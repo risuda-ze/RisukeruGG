@@ -16,6 +16,7 @@ export const leaveTeam = onCall({ region: 'asia-northeast1' }, async (request: C
   }
 
   const ctx = await getAuthContext(request, teamId);
+  const currentTeamIds = (userData.teamIds as string[] | undefined) ?? [teamId];
 
   let isSoloTeam = false;
   let existingTeamCode: string | undefined;
@@ -83,7 +84,10 @@ export const leaveTeam = onCall({ region: 'asia-northeast1' }, async (request: C
       plan: userData.plan,
       joinedAt: now,
     });
-    tx.update(db.doc(`users/${uid}`), { currentTeamId: soloTeamId });
+    tx.update(db.doc(`users/${uid}`), {
+      currentTeamId: soloTeamId,
+      teamIds: currentTeamIds.filter((id) => id !== teamId).concat(soloTeamId),
+    });
 
     return { success: true, newSoloTeamId: soloTeamId };
   });

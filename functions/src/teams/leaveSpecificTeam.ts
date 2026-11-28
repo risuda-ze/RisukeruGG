@@ -95,6 +95,8 @@ export const leaveSpecificTeam = onCall(
         if (teamCode) tx.delete(db.doc(`teamCodes/${teamCode}`));
 
         let newActiveTeamId: string;
+        // 新ソロチームを生成したときは、それが唯一の所属チームになる
+        let newTeamIds: string[] | FieldValue = FieldValue.arrayRemove(teamId);
 
         if (remainingTeamIds.length === 0) {
           /* 他チームなし: 新ソロチームを自動生成 */
@@ -119,7 +121,7 @@ export const leaveSpecificTeam = onCall(
             plan: userData.plan,
             joinedAt: now,
           });
-          remainingTeamIds.push(newActiveTeamId);
+          newTeamIds = [newActiveTeamId];
         } else {
           /* 他チームあり: アクティブチームだった場合は最初の残チームに切替 */
           newActiveTeamId =
@@ -129,7 +131,7 @@ export const leaveSpecificTeam = onCall(
         }
 
         tx.update(db.doc(`users/${uid}`), {
-          teamIds: FieldValue.arrayRemove(teamId),
+          teamIds: newTeamIds,
           currentTeamId: newActiveTeamId,
         });
 
@@ -157,6 +159,8 @@ export const leaveSpecificTeam = onCall(
       }
 
       let newActiveTeamId: string;
+      // 新ソロチームを生成したときは、それが唯一の所属チームになる
+      let newTeamIds: string[] | FieldValue = FieldValue.arrayRemove(teamId);
 
       if (remainingTeamIds.length === 0) {
         const soloTeamCode = randomBytes(6)
@@ -180,7 +184,7 @@ export const leaveSpecificTeam = onCall(
           plan: userData.plan,
           joinedAt: now,
         });
-        remainingTeamIds.push(newActiveTeamId);
+        newTeamIds = [newActiveTeamId];
       } else {
         newActiveTeamId =
           userData.currentTeamId === teamId
@@ -189,7 +193,7 @@ export const leaveSpecificTeam = onCall(
       }
 
       tx.update(db.doc(`users/${uid}`), {
-        teamIds: FieldValue.arrayRemove(teamId),
+        teamIds: newTeamIds,
         currentTeamId: newActiveTeamId,
       });
 
