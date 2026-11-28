@@ -27,7 +27,13 @@ async function switchToTeam(page: Page, targetTeamName: string, expectedTeamCode
   await expect(info).toBeVisible();
   if (!(await info.getByText(expectedTeamCode, { exact: true }).isVisible())) {
     await page.getByTestId('team-switcher').press('Enter');
+    // 切替は switchActiveTeam の完了後にページを再読み込みする。チームコードは users/{uid} の購読で
+    // 再読み込みより先に変わることがあるため、再読み込みの完了を待たないと次の page.goto が中断される。
+    // シード直後は Functions Emulator の初回起動で switchActiveTeam が数秒かかるので、
+    // 待つのはコードの表示（既定 5 秒）ではなく再読み込み（テストのタイムアウトまで）にする。
+    const reloaded = page.waitForEvent('load');
     await page.getByRole('button', { name: new RegExp(targetTeamName) }).last().click();
+    await reloaded;
   }
   await expect(info.getByText(expectedTeamCode, { exact: true })).toBeVisible();
 }
