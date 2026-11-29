@@ -1,0 +1,40 @@
+
+Running 7 tests using 1 worker
+
+[1/7] review-artifacts\pr-325\shots.spec.ts:29:1 › AC-1 スタッフ一覧 PC
+review-artifacts\pr-325\shots.spec.ts:29:1 › AC-1 スタッフ一覧 PC
+[after] AC-1 スタッフ一覧 PC: 削除ボタン数=0
+
+[2/7] review-artifacts\pr-325\shots.spec.ts:37:1 › AC-1 スタッフ一覧 モバイル
+review-artifacts\pr-325\shots.spec.ts:37:1 › AC-1 スタッフ一覧 モバイル
+[after] AC-1 スタッフ一覧 モバイル: 削除ボタン数=0
+
+[3/7] review-artifacts\pr-325\shots.spec.ts:45:1 › AC-2 一覧の削除失敗（メンバー、cancelCollabSession を 403）
+review-artifacts\pr-325\shots.spec.ts:45:1 › AC-2 一覧の削除失敗（メンバー、cancelCollabSession を 403）
+[after] console.error: Failed to load resource: the server responded with a status of 403 (Forbidden)
+
+[after] AC-2 一覧の削除失敗（メンバー、cancelCollabSession を 403）: トースト=この操作を行う権限がありません
+
+[4/7] review-artifacts\pr-325\shots.spec.ts:56:1 › AC-3 詳細の削除失敗（cancelCollabSession を 403）
+review-artifacts\pr-325\shots.spec.ts:56:1 › AC-3 詳細の削除失敗（cancelCollabSession を 403）
+[after] console.error: Failed to load resource: the server responded with a status of 403 (Forbidden)
+
+[after] AC-3 詳細の削除失敗（cancelCollabSession を 403）: alert=この操作を行う権限がありません
+
+[5/7] review-artifacts\pr-325\shots.spec.ts:68:1 › AC-3 /collabs/[id] のキャンセル失敗（cancelCollabSession を 403）
+review-artifacts\pr-325\shots.spec.ts:68:1 › AC-3 /collabs/[id] のキャンセル失敗（cancelCollabSession を 403）
+[after] console.error: Failed to load resource: the server responded with a status of 403 (Forbidden)
+
+[after] AC-3 /collabs/[id] のキャンセル失敗（cancelCollabSession を 403）: url=http://localhost:3000/collabs/collab002 alert=この操作を行う権限がありません,
+
+[6/7] review-artifacts\pr-325\shots.spec.ts:78:1 › AC-4 開いた後に回答が届いてから候補日程を削除して保存
+review-artifacts\pr-325\shots.spec.ts:78:1 › AC-4 開いた後に回答が届いてから候補日程を削除して保存
+[after] AC-4 開いた後に回答が届いてから候補日程を削除して保存: モーダル表示=1 回答者キー=レビュー確認の回答者
+
+[7/7] review-artifacts\pr-325\shots.spec.ts:98:1 › AC-7 保存が済んで確定だけ失敗（confirmCollabDate を 500）
+review-artifacts\pr-325\shots.spec.ts:98:1 › AC-7 保存が済んで確定だけ失敗（confirmCollabDate を 500）
+[after] console.error: Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+
+[after] AC-7 保存が済んで確定だけ失敗（confirmCollabDate を 500）: alert=変更は保存しました。調整の確定に失敗しました（サーバーで問題が発生しました。時間をおいて再試行してください）。開き直してから確定してください 確定disabled=true 保存disabled=true
+
+  7 passed (21.4s)

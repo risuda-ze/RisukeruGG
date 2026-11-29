@@ -1,0 +1,32 @@
+
+Running 7 tests using 1 worker
+
+[1/7] review-artifacts\pr-325\shots.spec.ts:29:1 › AC-1 スタッフ一覧 PC
+review-artifacts\pr-325\shots.spec.ts:29:1 › AC-1 スタッフ一覧 PC
+[before] AC-1 スタッフ一覧 PC: 削除ボタン数=4
+
+[2/7] review-artifacts\pr-325\shots.spec.ts:37:1 › AC-1 スタッフ一覧 モバイル
+review-artifacts\pr-325\shots.spec.ts:37:1 › AC-1 スタッフ一覧 モバイル
+[before] AC-1 スタッフ一覧 モバイル: 削除ボタン数=1
+
+[3/7] review-artifacts\pr-325\shots.spec.ts:45:1 › AC-2 一覧の削除失敗（メンバー、cancelCollabSession を 403）
+review-artifacts\pr-325\shots.spec.ts:45:1 › AC-2 一覧の削除失敗（メンバー、cancelCollabSession を 403）
+[before] AC-2 一覧の削除失敗（メンバー、cancelCollabSession を 403）: トースト=
+
+[4/7] review-artifacts\pr-325\shots.spec.ts:56:1 › AC-3 詳細の削除失敗（cancelCollabSession を 403）
+review-artifacts\pr-325\shots.spec.ts:56:1 › AC-3 詳細の削除失敗（cancelCollabSession を 403）
+[before] AC-3 詳細の削除失敗（cancelCollabSession を 403）: alert=
+
+[5/7] review-artifacts\pr-325\shots.spec.ts:68:1 › AC-3 /collabs/[id] のキャンセル失敗（cancelCollabSession を 403）
+review-artifacts\pr-325\shots.spec.ts:68:1 › AC-3 /collabs/[id] のキャンセル失敗（cancelCollabSession を 403）
+[before] AC-3 /collabs/[id] のキャンセル失敗（cancelCollabSession を 403）: url=http://localhost:3000/collabs/collab002 alert=
+
+[6/7] review-artifacts\pr-325\shots.spec.ts:78:1 › AC-4 開いた後に回答が届いてから候補日程を削除して保存
+review-artifacts\pr-325\shots.spec.ts:78:1 › AC-4 開いた後に回答が届いてから候補日程を削除して保存
+[before] AC-4 開いた後に回答が届いてから候補日程を削除して保存: モーダル表示=0 回答者キー=
+
+[7/7] review-artifacts\pr-325\shots.spec.ts:98:1 › AC-7 保存が済んで確定だけ失敗（confirmCollabDate を 500）
+review-artifacts\pr-325\shots.spec.ts:98:1 › AC-7 保存が済んで確定だけ失敗（confirmCollabDate を 500）
+[before] AC-7 保存が済んで確定だけ失敗（confirmCollabDate を 500）: alert= 確定disabled=false 保存disabled=false
+
+  7 passed (21.6s)

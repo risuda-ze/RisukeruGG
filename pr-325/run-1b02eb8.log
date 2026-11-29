@@ -1,0 +1,21 @@
+# HEAD 1b02eb82b365261215a8cc0e08fce22158730fed  2026-11-29T09:30:16+09:00
+## npx playwright test --project=emulator tests/e2e/collabs/collab-delete-permission.spec.ts
+
+Running 4 tests using 4 workers
+
+[1/4] [emulator] › tests\e2e\collabs\collab-delete-permission.spec.ts:33:5 › PC: スタッフの一覧の行の削除ボタン
+[2/4] [emulator] › tests\e2e\collabs\collab-delete-permission.spec.ts:33:5 › モバイル: スタッフの一覧の行の削除ボタン
+[3/4] [emulator] › tests\e2e\collabs\collab-delete-permission.spec.ts:33:5 › PC: メンバーの一覧の行の削除ボタン
+[4/4] [emulator] › tests\e2e\collabs\collab-delete-permission.spec.ts:33:5 › モバイル: メンバーの一覧の行の削除ボタン
+  4 passed (6.0s)
+exit=0
+## npx playwright test -c review-artifacts/pr-325/manual.config.ts
+
+Running 4 tests using 1 worker
+
+[1/4] review-artifacts\pr-325\manual.spec.ts:25:1 › AC-4: 開いた後に回答が届いたら、候補日程を削除した保存は競合で止まり、回答は残る
+[2/4] review-artifacts\pr-325\manual.spec.ts:58:1 › AC-9: updatedAt の無い collab006 は候補日程を変える保存ができる
+[3/4] review-artifacts\pr-325\manual.spec.ts:70:1 › AC-7: 保存が済んで確定だけ失敗したら保存済みと出て止まり、開き直すと確定できる
+[4/4] review-artifacts\pr-325\manual.spec.ts:91:1 › AC-1・AC-2 画面: スタッフの一覧に削除ボタンが無い
+  4 passed (20.1s)
+exit=0
