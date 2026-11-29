@@ -47,7 +47,7 @@ async function createCollab(page: Page, title: string) {
 
   // 参加者追加（外部参加者）
   await page.locator('input[placeholder*="外部参加者"]').fill('テスト参加者');
-  await page.getByRole('button', { name: '追加' }).first().click();
+  await page.getByRole('button', { name: '追加', exact: true }).first().click();
 
   // 候補日程追加（MiniCalendar の確定日時テキストボックスへ直接入力）
   await page.getByRole('button', { name: '別の日程を提案する' }).click();
@@ -56,7 +56,10 @@ async function createCollab(page: Page, title: string) {
   const dateReadout = page.getByTestId('mini-calendar').locator('input[type="text"]');
   await dateReadout.fill('2099/12/31 10:00');
   await dateReadout.press('Enter');
-  await page.getByRole('button', { name: '追加' }).last().click();
+  // ポップアップは外側クリックかトリガーの再クリックでしか閉じない。確定した日時が出たトリガーを押して閉じる
+  await page.getByText('2099/12/31（木） 10:00', { exact: true }).click();
+  await expect(page.getByTestId('mini-calendar')).toHaveCount(0);
+  await page.getByRole('button', { name: '追加', exact: true }).last().click();
 
   await page.getByRole('button', { name: '新規追加' }).click();
   await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
