@@ -48,6 +48,9 @@ export const leaveTeam = onCall({ region: 'asia-northeast1' }, async (request: C
     const tasksSnap = await tx.get(
       db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', uid)
     );
+    // teamIds を上書きするため、同時の参加を消さないようトランザクション内で読む
+    const userSnap = await tx.get(db.doc(`users/${uid}`));
+    const currentTeamIds = (userSnap.data()?.teamIds as string[] | undefined) ?? [teamId];
 
     const now = FieldValue.serverTimestamp();
 
@@ -83,7 +86,10 @@ export const leaveTeam = onCall({ region: 'asia-northeast1' }, async (request: C
       plan: userData.plan,
       joinedAt: now,
     });
-    tx.update(db.doc(`users/${uid}`), { currentTeamId: soloTeamId });
+    tx.update(db.doc(`users/${uid}`), {
+      currentTeamId: soloTeamId,
+      teamIds: currentTeamIds.filter((id) => id !== teamId).concat(soloTeamId),
+    });
 
     return { success: true, newSoloTeamId: soloTeamId };
   });

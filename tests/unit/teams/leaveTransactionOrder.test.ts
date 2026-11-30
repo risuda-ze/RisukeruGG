@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FieldValue } from 'firebase-admin/firestore';
 
 /**
  * leaveTeam / leaveSpecificTeam のトランザクションが、読み取りを書き込みより前に行うことの回帰テスト。
  * Admin SDK は書き込みの後の tx.get を
  * 「Firestore transactions require all reads to be executed before all writes.」で拒否する。
  * その制約を再現した tx を渡し、関数が最後まで通ることを確かめる。
+ * あわせて、退出後の users/{uid} の teamIds・currentTeamId を確かめる。
  */
 
 const UID = 'u1';
@@ -13,6 +15,8 @@ const TEAM = 'teamAlpha';
 const state = vi.hoisted(() => ({
   role: 'staff',
   user: {} as Record<string, unknown>,
+  // トランザクション内で読む users/{uid}。null なら user と同じ
+  userInTx: null as Record<string, unknown> | null,
   members: [] as { id: string; role: string }[],
   updates: [] as { path: string; data: Record<string, unknown> }[],
 }));
@@ -47,12 +51,13 @@ vi.mock('../../../functions/src/lib/validateAuth', () => {
         wrote = true;
       };
       return fn({
-        get: async () => {
+        get: async (ref: { path?: string }) => {
           if (wrote) {
             throw new Error(
               'Firestore transactions require all reads to be executed before all writes.'
             );
           }
+          if (ref.path === `users/${UID}`) return { data: () => state.userInTx ?? state.user };
           return { docs: [{ ref: { path: `teams/${TEAM}/tasks/task1` } }] };
         },
         set: write,
@@ -85,6 +90,7 @@ const request = (data: unknown) => ({ data }) as never;
 
 beforeEach(() => {
   state.updates = [];
+  state.userInTx = null;
   state.user = {
     displayName: 'テスト',
     plan: 'light',
@@ -120,5 +126,95 @@ describe('退出トランザクションの読み取り順', () => {
       newActiveTeamId: 'teamBeta',
     });
     expect(state.updates).toContainEqual(TASK_UNASSIGNED);
+  });
+});
+
+describe('退出後の teamIds', () => {
+  const userUpdate = () => state.updates.find((u) => u.path === `users/${UID}`)?.data;
+
+  it('leaveSpecificTeam: 唯一の所属チームからスタッフが退出すると、新ソロチームだけが残る', async () => {
+    state.role = 'staff';
+    state.user.teamIds = [TEAM];
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({ teamIds: ['newSoloTeam'], currentTeamId: 'newSoloTeam' });
+  });
+
+  it('leaveSpecificTeam: 唯一の所属であるソロチームから退出すると、新ソロチームだけが残る', async () => {
+    state.role = 'member';
+    state.user.teamIds = [TEAM];
+    state.members = [{ id: UID, role: 'member' }];
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({ teamIds: ['newSoloTeam'], currentTeamId: 'newSoloTeam' });
+  });
+
+  it('leaveSpecificTeam: 他に所属チームがあれば、退出したチームだけを除く', async () => {
+    state.role = 'staff';
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({
+      teamIds: FieldValue.arrayRemove(TEAM),
+      currentTeamId: 'teamBeta',
+    });
+  });
+
+  it('leaveTeam: 退出したチームを除き、新ソロチームを加える', async () => {
+    state.role = 'staff';
+    await leaveTeam.run(request({}));
+    expect(userUpdate()).toEqual({
+      teamIds: ['teamBeta', 'newSoloTeam'],
+      currentTeamId: 'newSoloTeam',
+    });
+  });
+
+  it('leaveTeam: teamIds が無いユーザーは新ソロチームだけになる', async () => {
+    state.role = 'staff';
+    delete state.user.teamIds;
+    await leaveTeam.run(request({}));
+    expect(userUpdate()).toEqual({ teamIds: ['newSoloTeam'], currentTeamId: 'newSoloTeam' });
+  });
+
+  // 退出側が users/{uid} を読んだあとに joinTeam が teamGamma を追加した場合
+  it('leaveSpecificTeam: トランザクションの前に読んだ後で参加したチームを消さない', async () => {
+    state.role = 'staff';
+    state.user.teamIds = [TEAM];
+    state.userInTx = { ...state.user, teamIds: [TEAM, 'teamGamma'] };
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({
+      teamIds: FieldValue.arrayRemove(TEAM),
+      currentTeamId: 'teamGamma',
+    });
+  });
+
+  it('leaveSpecificTeam: ソロチームのメンバーでも、後で参加したチームを消さない', async () => {
+    state.role = 'member';
+    state.user.teamIds = [TEAM];
+    state.members = [{ id: UID, role: 'member' }];
+    state.userInTx = { ...state.user, teamIds: [TEAM, 'teamGamma'] };
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({
+      teamIds: FieldValue.arrayRemove(TEAM),
+      currentTeamId: 'teamGamma',
+    });
+  });
+
+  it('leaveTeam: トランザクションの前に読んだ後で参加したチームを消さない', async () => {
+    state.role = 'staff';
+    state.user.teamIds = [TEAM];
+    state.userInTx = { ...state.user, teamIds: [TEAM, 'teamGamma'] };
+    await leaveTeam.run(request({}));
+    expect(userUpdate()).toEqual({
+      teamIds: ['teamGamma', 'newSoloTeam'],
+      currentTeamId: 'newSoloTeam',
+    });
+  });
+
+  // T-7: ソロチームのメンバーで、他にも所属チームがある
+  it('leaveSpecificTeam: 他に所属があるソロチームのメンバーは、退出したチームだけを除く', async () => {
+    state.role = 'member';
+    state.members = [{ id: UID, role: 'member' }];
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({
+      teamIds: FieldValue.arrayRemove(TEAM),
+      currentTeamId: 'teamBeta',
+    });
   });
 });
