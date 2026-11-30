@@ -14,7 +14,7 @@ description: review-finding Issue のうち2回以上発生した指摘を、ESL
 1. 既存ルールの有効化: typescript-eslint / eslint-config-next / eslint 本体に該当ルールがあれば `eslint.config.mjs` で有効にする
 2. `no-restricted-syntax` / `no-restricted-imports` / `no-restricted-properties`: AST セレクタで書けるもの。`message` に「なぜ駄目か」と「代わりに何を書くか」を必ず書く
 3. ローカルルール: 上で書けないものだけ `eslint-rules/<rule>.mjs` に実装し、flat config にインラインのプラグインとして登録する。`meta.messages` に理由と代替を書き、`tests/unit/eslint-rules/` に RuleTester のテストを置く
-4. E2E: UI の振る舞い（例: 失敗時にエラー表示が出る）は `tests/e2e/` の smoke spec にする。`expect` の第2引数に理由付きメッセージを書く
+4. E2E: UI の振る舞い（例: 失敗時にエラー表示が出る）は `tests/e2e/` の spec にする。未認証で確かめられるものは smoke プロジェクトに置く。ログイン後の画面は emulator プロジェクトになるが CI では実行されず機械検査にならないため、ユニットテストで書けるならそちらを選ぶ。`expect` の第2引数に理由付きメッセージを書く
 
 ## 手順
 

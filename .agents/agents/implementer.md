@@ -16,7 +16,7 @@ skills: run-and-debug, regression-check, file-issue
 ## 手順
 
 1. 正本仕様と変更仕様を読み、触る関数の呼び出し元をすべて grep してから方針を決める
-2. 実装し、受入条件ごとのテストを `tests/unit/`（UI は `tests/e2e/`）に追加する
+2. 実装し、受入条件ごとのテストを `tests/unit/`（UI は `tests/e2e/`。smoke / emulator プロジェクトの振り分けは AGENTS.md のテスト規約）に追加する
 3. run-and-debug で実際に動かし、受入条件の操作を自分で行って確認する。不具合は再現 → 原因特定 → 修正 → 再確認
 4. commit・push する（push 時に hook が `pnpm verify` を実行する。失敗したら直す）
 5. regression-check の「実装結果」形式で返す
