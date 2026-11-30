@@ -42,6 +42,9 @@ export default defineConfig({
         '**/e2e/unavailability/unavailability-edit.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
+      // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、
+      // 並列に動かすと互いの状態を書き換える。実行方法によらず 1 ワーカーで順に動かす
+      workers: 1,
     },
   ],
   webServer: {
