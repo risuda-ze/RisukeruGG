@@ -2,142 +2,148 @@ import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
 /**
- * コラボ調整機能 UIリデザイン E2E テスト
+ * コラボ調整機能 UIリデザイン E2E テスト（emulator プロジェクト専用）
  * spec.md 受け入れ基準 SC-001〜SC-013 に対応
  *
- * 前提: テスト実行前にログイン済みセッションが必要。
- * 未認証の場合、(protected)/layout.tsx が auth 解決後にクライアントサイドで
- * /login へリダイレクトするため、リダイレクト完了かボード表示を待ってから
- * 判定し、未認証環境ではスキップする。
+ * 実行前提: Firebase Emulator 起動済み + node scripts/seed.mjs でシード投入済み
+ * 実行方法: pnpm test:e2e:emulator tests/e2e/collabs/collab-ui-redesign.spec.ts
+ * SC-001〜SC-008 は taro（シードの調整中・予定確定のコラボがあるチーム）でサインインして実行する。
  */
 
-const COLLAB_URL = 'http://localhost:3000/collabs';
+const PASSWORD = 'password123';
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const PC_VIEWPORT = { width: 1440, height: 900 };
 
 const board = (page: Page) => page.getByTestId('collab-board');
 const rows = (page: Page) => page.getByTestId('collab-row');
-const adjustRows = (page: Page) =>
-  page.locator('[data-testid="collab-zone"][data-zone="adjust"]').getByTestId('collab-row');
+const zoneRows = (page: Page, zone: 'adjust' | 'fixed') =>
+  page.locator(`[data-testid="collab-zone"][data-zone="${zone}"]`).getByTestId('collab-row');
 const modal = (page: Page) => page.getByTestId('collab-detail-modal');
 
-/** /collabs へ遷移し、認証済みなら true を返す（未認証リダイレクトを待ってから判定） */
-async function gotoCollabs(page: Page): Promise<boolean> {
-  await page.goto(COLLAB_URL);
-  await Promise.race([
-    page.waitForURL('**/login**', { timeout: 15000 }).catch(() => {}),
-    board(page).waitFor({ state: 'visible', timeout: 15000 }).catch(() => {}),
-  ]);
-  return !page.url().includes('login');
+/** Emulator のユーザーでサインインする */
+async function signIn(page: Page, email: string) {
+  await page.goto('/');
+  await page.waitForFunction(
+    () =>
+      (window as Window & { __firebaseEmulatorsConnected?: boolean })
+        .__firebaseEmulatorsConnected === true,
+    { timeout: 10000 }
+  );
+  await signInWithEmulator(page, email, PASSWORD);
 }
 
-test.describe('SC-001〜SC-004: US1 コラボ一覧の閲覧', () => {
-  /* SC-001: /collabs にアクセスしてコラボ一覧が表示される */
-  test('SC-001: コラボ画面が表示される', async ({ page }) => {
-    await page.setViewportSize(PC_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    await expect(board(page)).toBeVisible({ timeout: 10000 });
+/** /collabs を開き、コラボ画面の表示を待つ */
+async function gotoCollabs(page: Page) {
+  await page.goto('/collabs');
+  await expect(board(page)).toBeVisible({ timeout: 15000 });
+}
+
+/** 新規作成モーダルからコラボを 1 件作成する（タイトル・外部参加者・候補日程 1 件） */
+async function createCollab(page: Page, title: string) {
+  await page.getByRole('button', { name: 'コラボ調整開始' }).click();
+  await expect(modal(page)).toBeVisible({ timeout: 5000 });
+
+  await page.locator('input[placeholder*="タイトル"]').fill(title);
+
+  // 参加者追加（外部参加者）
+  await page.locator('input[placeholder*="外部参加者"]').fill('テスト参加者');
+  await page.getByRole('button', { name: '追加', exact: true }).first().click();
+
+  // 候補日程追加（MiniCalendar の確定日時テキストボックスへ直接入力）
+  await page.getByRole('button', { name: '別の日程を提案する' }).click();
+  // MiniCalendar は DateField のトリガーを開くまで DOM に出ない
+  await page.getByText('日付を選択', { exact: true }).click();
+  const dateReadout = page.getByTestId('mini-calendar').locator('input[type="text"]');
+  await dateReadout.fill('2099/12/31 10:00');
+  await dateReadout.press('Enter');
+  // ポップアップは外側クリックかトリガーの再クリックでしか閉じない。確定した日時が出たトリガーを押して閉じる
+  await page.getByText('2099/12/31（木） 10:00', { exact: true }).click();
+  await expect(page.getByTestId('mini-calendar')).toHaveCount(0);
+  await page.getByRole('button', { name: '追加', exact: true }).last().click();
+
+  await page.getByRole('button', { name: '新規追加' }).click();
+  await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
+}
+
+/** 実行ごとに一意なタイトル（Emulator のデータは実行をまたいで残るため） */
+const uniqueTitle = (prefix: string) => `${prefix} ${Date.now()}`;
+
+test.describe('SC-001〜SC-008: taro でサインイン', () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, 'taro@example.com');
   });
 
-  /* SC-002: 調整中ゾーンと予定確定ゾーンの2ゾーンが表示される（PC） */
-  test('SC-002: PCで2ゾーン表示される', async ({ page }) => {
-    await page.setViewportSize(PC_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    await expect(page.getByTestId('collab-zone')).toHaveCount(2, { timeout: 10000 });
+  test.describe('SC-001〜SC-004: US1 コラボ一覧の閲覧', () => {
+    /* SC-001: /collabs にアクセスしてコラボ一覧が表示される */
+    test('SC-001: コラボ画面が表示される', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+    });
+
+    /* SC-002: 調整中ゾーンと予定確定ゾーンの2ゾーンが表示される（PC） */
+    test('SC-002: PCで2ゾーン表示される', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      await expect(page.getByTestId('collab-zone')).toHaveCount(2);
+    });
+
+    /* SC-003: モバイルでピルタブが表示される */
+    test('SC-003: モバイルでピルタブが表示される', async ({ page }) => {
+      await page.setViewportSize(MOBILE_VIEWPORT);
+      await gotoCollabs(page);
+      await expect(page.getByTestId('collab-zone-tabs')).toBeVisible();
+    });
+
+    /* SC-004: 横長カードにタイトル・バッジが表示される（シードに調整中のコラボがある） */
+    test('SC-004: 横長カードの構成要素確認', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      const firstRow = rows(page).first();
+      await expect(firstRow.getByTestId('collab-row-title')).toBeVisible();
+      await expect(firstRow.locator('[data-slot="badge"]')).toBeVisible();
+    });
   });
 
-  /* SC-003: モバイルでピルタブが表示される */
-  test('SC-003: モバイルでピルタブが表示される', async ({ page }) => {
-    await page.setViewportSize(MOBILE_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    await expect(page.getByTestId('collab-zone-tabs')).toBeVisible({ timeout: 10000 });
+  test.describe('SC-006〜SC-007: US2 新規コラボ作成', () => {
+    /* SC-006: バリデーションエラーが表示される */
+    test('SC-006: 必須項目未入力時にバリデーションエラー', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      await page.getByRole('button', { name: 'コラボ調整開始' }).click();
+      await expect(modal(page)).toBeVisible({ timeout: 5000 });
+      // 「新規追加」ボタンをクリック（未入力のまま）
+      await page.getByRole('button', { name: '新規追加' }).click();
+      await expect(page.getByText('タイトルを入力してください')).toBeVisible();
+    });
+
+    /* SC-007: 必須項目入力後に保存して一覧（調整中ゾーン）に反映される */
+    test('SC-007: 正常な新規作成フロー', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      const title = uniqueTitle('E2E新規作成');
+      await createCollab(page, title);
+      await expect(zoneRows(page, 'adjust').filter({ hasText: title })).toHaveCount(1);
+    });
   });
 
-  /* SC-004: 横長カードにタイトル・バッジ・アバター・回答状況が表示される */
-  test('SC-004: 横長カードの構成要素確認', async ({ page }) => {
-    await page.setViewportSize(PC_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    const count = await rows(page).count();
-    if (count === 0) {
-      // セッションがない場合、空状態メッセージを確認
-      await expect(page.getByTestId('collab-empty').first()).toBeVisible({ timeout: 5000 });
-      return;
-    }
-    const firstRow = rows(page).first();
-    await expect(firstRow.getByTestId('collab-row-title')).toBeVisible();
-    await expect(firstRow.locator('[data-slot="badge"]')).toBeVisible();
-  });
-});
+  test.describe('SC-008: US3 ステータス変更→ゾーン移動', () => {
+    test('SC-008: コラボ詳細で調整を確定すると予定確定ゾーンへ移る', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      // シードを変えないよう、このテストで作ったコラボを確定する
+      const title = uniqueTitle('E2E確定');
+      await createCollab(page, title);
+      const adjustRow = zoneRows(page, 'adjust').filter({ hasText: title });
+      await adjustRow.getByRole('button', { name: '詳細' }).click();
+      await expect(modal(page).getByRole('heading', { level: 2 })).toHaveText(title);
 
-test.describe('SC-006〜SC-007: US2 新規コラボ作成', () => {
-  /* SC-006: バリデーションエラーが表示される */
-  test('SC-006: 必須項目未入力時にバリデーションエラー', async ({ page }) => {
-    await page.setViewportSize(PC_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    // 「コラボ調整開始」ボタンをクリック
-    const startBtn = page.getByRole('button', { name: 'コラボ調整開始' });
-    await expect(startBtn).toBeVisible({ timeout: 10000 });
-    await startBtn.click();
-    // モーダルが開く
-    await expect(modal(page)).toBeVisible({ timeout: 5000 });
-    // 「新規追加」ボタンをクリック（未入力のまま）
-    await page.getByRole('button', { name: '新規追加' }).click();
-    // バリデーションエラーが表示される
-    await expect(page.getByText('タイトルを入力してください')).toBeVisible({ timeout: 3000 });
-  });
+      await modal(page).getByRole('button', { name: '承諾' }).click();
+      await modal(page).getByRole('button', { name: '調整を確定' }).click();
+      await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
 
-  /* SC-007: 必須項目入力後に保存して一覧に反映される */
-  test('SC-007: 正常な新規作成フロー', async ({ page }) => {
-    await page.setViewportSize(PC_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    const startBtn = page.getByRole('button', { name: 'コラボ調整開始' });
-    await expect(startBtn).toBeVisible({ timeout: 10000 });
-    await startBtn.click();
-    await expect(modal(page)).toBeVisible({ timeout: 5000 });
-
-    // タイトル入力
-    const titleInput = page.locator('input[placeholder*="タイトル"]');
-    await titleInput.fill('E2Eテスト用コラボ');
-
-    // 参加者追加（外部参加者）
-    const extInput = page.locator('input[placeholder*="外部参加者"]');
-    await extInput.fill('テスト参加者');
-    await page.getByRole('button', { name: '追加' }).first().click();
-
-    // 候補日程追加（MiniCalendar の確定日時テキストボックスへ直接入力）
-    await page.getByRole('button', { name: '別の日程を提案する' }).click();
-    // MiniCalendar は DateField のトリガーを開くまで DOM に出ない
-    await page.getByText('日付を選択', { exact: true }).click();
-    const dateReadout = page.getByTestId('mini-calendar').locator('input[type="text"]');
-    await dateReadout.fill('2099/12/31 10:00');
-    await dateReadout.press('Enter');
-    await page.getByRole('button', { name: '追加' }).last().click();
-
-    // 新規追加ボタンをクリック
-    await page.getByRole('button', { name: '新規追加' }).click();
-    // モーダルが閉じる
-    await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
-  });
-});
-
-test.describe('SC-008: US3 ステータス変更→ゾーン移動', () => {
-  test('SC-008: コラボ詳細からステータス変更でゾーンが更新される', async ({ page }) => {
-    await page.setViewportSize(PC_VIEWPORT);
-    const authed = await gotoCollabs(page);
-    test.skip(!authed, '未認証のためスキップ');
-    // 既存の調整中コラボがある場合のみテスト
-    test.skip((await adjustRows(page).count()) === 0, '調整中コラボがないためスキップ');
-    // 詳細ボタンをクリック
-    await adjustRows(page).first().getByRole('button', { name: '詳細' }).click();
-    await expect(modal(page)).toBeVisible({ timeout: 5000 });
-    // モーダルが開いたことを確認
-    await expect(modal(page).getByRole('heading', { level: 2 })).toBeVisible();
+      await expect(zoneRows(page, 'fixed').filter({ hasText: title })).toHaveCount(1);
+      await expect(adjustRow).toHaveCount(0);
+    });
   });
 });
 
@@ -156,14 +162,7 @@ test.describe('SC-013: コラボ詳細の「回答」の欄', () => {
       page,
     }) => {
       await page.setViewportSize(PC_VIEWPORT);
-      await page.goto('/');
-      await page.waitForFunction(
-        () =>
-          (window as Window & { __firebaseEmulatorsConnected?: boolean })
-            .__firebaseEmulatorsConnected === true,
-        { timeout: 10000 }
-      );
-      await signInWithEmulator(page, user.email, 'password123');
+      await signIn(page, user.email);
       await page.goto('/collabs');
 
       await rows(page).filter({ hasText: SEEDED_TITLE }).first().click();
@@ -176,7 +175,9 @@ test.describe('SC-013: コラボ詳細の「回答」の欄', () => {
       await expect(modal(page).getByRole('button', { name: '返信' })).toHaveCount(0);
 
       // 「回答」の欄: 回答者ごとに 1 行、回答者名の昇順
-      const responseRows = modal(page).getByTestId('collab-responses').getByTestId('collab-response-row');
+      const responseRows = modal(page)
+        .getByTestId('collab-responses')
+        .getByTestId('collab-response-row');
       await expect(responseRows).toHaveCount(2);
 
       // 回答コメントあり: 候補日程は日時の昇順（6/24 が NG、6/25 が OK）。同じ本文の 2 件もそのまま出る
