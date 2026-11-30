@@ -27,7 +27,7 @@
 
 | サイドバーの区分 | 画面 | パス | 主な内容 | 正本 |
 | --- | --- | --- | --- | --- |
-| — | ダッシュボード | `/dashboard` | 今月の集計・タスクボード・コラボ打診・チームメンバーの要約、チーム作成・参加 | [task](./task/flows.md) / [team](./team/flows.md) |
+| — | ダッシュボード | `/dashboard` | サインイン直後に開く。今月の集計・タスクボード・コラボ打診・チームメンバーの要約、チーム作成・参加。共通ナビゲーションからの導線は無く、ほかには 404 画面のリンクから開く | [task](./task/flows.md) / [team](./team/flows.md) |
 | メイン | AIに相談 | `/chat` | AI アシスタントとの会話と登録提案 | [ai](./ai/flows.md) |
 | メイン | スケジュール | `/schedule` | 週・月カレンダー、予定の作成・編集、Google カレンダー書き出し | [schedule](./schedule/flows.md) |
 | メイン | 対応不可時間 | `/unavailability` | 所属者 × 日の一覧、所属者詳細、対応不可の入力・コメント | [unavailability](./unavailability/flows.md) |
@@ -60,8 +60,8 @@ flowchart LR
   LP["LP /"] -->|ログイン・無料で始める| Login["ログイン /login"]
   LP -->|フッター| Legal["規約類・リリースノート"]
   Login -->|規約リンク| Legal
+  Legal -->|ログインへ戻る| Login
   Login -->|Google サインイン成功| Dash["ダッシュボード /dashboard"]
-  Login -.->|ログイン済みで開く| Dash
   Protected["ログインが必要な画面"] -.->|未ログイン| Login
   Protected -.->|利用許可なし（クローズドベータ）| Wait["待機画面"]
   Wait -->|ログアウト| Login
@@ -71,7 +71,7 @@ flowchart LR
 
 ログイン後のどの画面からも、次の導線で各画面へ移れる。
 
-- PC: サイドバー（「メイン」「設定」「各種連携」の 3 区分）。ロゴは `/dashboard` へ移る
+- PC: サイドバー（「メイン」「設定」「各種連携」の 3 区分と、「設定」の直後のお問い合わせ）。ロゴは `/schedule` へ移る
 - モバイル: 下部ツールバー（スケジュール・タスク・AIに相談・コラボ）と「その他」ドロワー（サイドバーの残りの項目とお問い合わせ）
 - TopBar: お問い合わせ（`/settings/contact`）とアカウントメニュー（チーム変更・個人設定・ログアウト）
 - AI ボタン（右下）: `/chat`
@@ -90,7 +90,8 @@ flowchart LR
   Nav --> AIS["AI設定 /settings/ai"]
   Nav --> Prof["個人設定 /settings/profile"]
   Nav --> Dis["Discord連携 /integrations/discord"]
-  Logo["ロゴ"] --> Dash["ダッシュボード /dashboard"]
+  Logo["ロゴ"] --> Sch
+  Nav -->|お問い合わせ| Contact
   Top["TopBar"] -->|お問い合わせ| Contact["お問い合わせ /settings/contact"]
   Top -->|アカウントメニュー: 個人設定| Prof
   Top -->|アカウントメニュー: チーム変更| Same["同じ画面（アクティブチームのデータで再読み込み）"]
@@ -111,6 +112,7 @@ flowchart LR
 | チームメンバーの「管理」 | `/team` |
 | チームを作成する・チームコードで参加する | 作成・参加したチームがアクティブになり、同じ画面で表示を更新する |
 | 規約改定のお知らせのリンク | `/terms` / `/privacy-policy` |
+| PARTY プランの告知バナー（LIGHT プランのモバイル表示のみ） | `/settings/profile` |
 
 ```mermaid
 flowchart LR
@@ -118,6 +120,7 @@ flowchart LR
   Dash -->|コラボ打診| Col["/collabs"]
   Dash -->|チームメンバー| Team["/team"]
   Dash -->|チーム作成・参加| Dash
+  Dash -->|告知バナー| Prof["/settings/profile"]
 ```
 
 ### AIに相談
@@ -125,7 +128,8 @@ flowchart LR
 | 操作 | 結果・遷移先 |
 | --- | --- |
 | メッセージを送る | 同じ画面に応答を表示する。登録提案があれば提案カードを出す |
-| 提案カードの「登録する」・肯定の返答 | スケジュール・タスク・コラボを登録（タスクは更新も）し、カードを完了表示にする。画面は移らない |
+| 提案カードの「登録する」・肯定の返答 | スケジュール・タスク・コラボを登録（タスクは更新も）し、カードを完了表示にする |
+| 完了したカードの「確認する →」 | 登録した種類の画面（`/schedule` / `/tasks` / `/collabs`） |
 | 会話をリセット | 会話と提案を消して初期表示に戻る |
 | タスク詳細の「AIに相談」から来た場合 | 対象タスクをピン留めした状態で開く |
 
@@ -133,7 +137,8 @@ flowchart LR
 flowchart LR
   TaskModal["タスク詳細モーダル（/tasks）"] -->|AIに相談| Chat["AIに相談 /chat"]
   Chat -->|送信| Answer["応答・提案カード"]
-  Answer -->|登録する| Done["提案カード完了（各画面のデータに反映）"]
+  Answer -->|登録する| Done["提案カード完了"]
+  Done -->|確認する →| Dest["/schedule ・ /tasks ・ /collabs"]
   Answer -->|リセット| Chat
 ```
 
