@@ -70,8 +70,8 @@ pnpm lint:fix     # ESLint 自動修正
 pnpm format       # Prettier フォーマット
 
 pnpm test                   # Vitest ユニットテスト (run mode)
-pnpm test:e2e:smoke         # Playwright E2E（CI と同じ smoke プロジェクト）
-pnpm test:e2e:emulator      # Playwright E2E（Emulator 必須）
+pnpm test:e2e:smoke         # Playwright E2E（未認証の画面）
+pnpm test:e2e:emulator      # Playwright E2E（ログイン後の画面。Emulator 必須）
 pnpm vitest run tests/unit/tasks/columnTransition.test.ts   # 単一ファイル
 
 node scripts/agent/dev-up.mjs        # 自分でアプリを動かす前の環境確認・dev サーバー起動
@@ -90,7 +90,7 @@ node scripts/agent/file-issue.mjs    # 範囲外の課題・共通指摘の起�
 - 配置: ページ `src/app/`、UI `src/components/`、状態 `src/stores/`（zustand）、副作用のないロジック `src/lib/`、共有 hooks `src/hooks/`、型 `src/types/`、サーバー処理 `functions/src/<機能>/`
 - Firestore ドキュメントの型は `src/types/` の既存定義を再利用する。外部入力は zod で検証してから型付けする
 - 日時は JST 基準（NFR-010）、演算は date-fns
-- テスト: ユニットは `tests/unit/<機能>/<対象>.test.ts(x)`（Firebase 依存は `tests/unit/setup.ts` の方式でモック）、UI 変更は `tests/e2e/` の smoke で通る spec
+- テスト: ユニットは `tests/unit/<機能>/<対象>.test.ts(x)`（Firebase 依存は `tests/unit/setup.ts` の方式でモック）、UI 変更は `tests/e2e/` の spec。未認証で確かめられる変更は smoke プロジェクト、ログイン後の画面の変更は emulator プロジェクトに置き、`playwright.config.ts` の該当プロジェクトの `testMatch` に足す。どちらのプロジェクトも CI で実行される
 
 ## PR規約
 

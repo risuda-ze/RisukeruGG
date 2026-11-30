@@ -5,6 +5,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // リトライで通ったテスト（flaky）も CI では失敗にする。リトライは失敗時のトレース取得のためで、不安定を隠さない
+  failOnFlakyTests: !!process.env.CI,
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
@@ -27,8 +29,8 @@ export default defineConfig({
       ],
       use: { ...devices['Desktop Chrome'] },
     },
-    // ローカル専用: Firebase Emulator + シードデータが必須
-    // `pnpm test:e2e --project=emulator` で実行する
+    // Firebase Emulator + シードデータが必須（CI は e2e-emulator-tests job で実行）
+    // ローカルは `pnpm test:e2e:emulator` で実行する
     {
       name: 'emulator',
       testMatch: [
