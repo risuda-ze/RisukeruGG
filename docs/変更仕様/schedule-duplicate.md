@@ -1,7 +1,7 @@
 # スケジュールの複製新規作成 変更仕様
 
 **作成日**: 2026-12-01
-**状態**: 仕様確定待ち（Issue #275）
+**状態**: 仕様確定（Issue #275）。実装は同じ PR #341
 **正本**: [docs/仕様・計画/schedule/](../仕様・計画/schedule/README.md)（SC-015〜SC-018、flows.md「スケジュール複製新規作成フロー」）
 
 ## 目的
@@ -30,6 +30,7 @@
   - SC-016・flows.md 手順 3: 引き継ぐ項目を `title`、`categoryId`、`startAt`、`endAt`、`allDay`、`description`、`participantIds` にする（`platform` を除き `categoryId` を足す）
   - SC-017・flows.md 手順 6: 「`id` と `version`」を「`id` と共通フィールド」にする（model.md の制約と合わせる）
   - SC-018・flows.md 手順 4: 複製フォームは下書きを持たない（SC-013 の例外）こと、通常の下書きを保存・閉じるのいずれでも上書き・削除しないことを明記する
+  - flows.md「下書き保存・復元フロー」手順 2: 複製新規作成のフォームを除くと添える
 
 ## 決定事項
 

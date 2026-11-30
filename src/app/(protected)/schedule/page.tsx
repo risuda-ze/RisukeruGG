@@ -78,6 +78,8 @@ export default function SchedulePage() {
   const didInitMobileView = useRef(false);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState<ScheduleEntry | null>(null);
+  /* 複製新規作成の複製元（SC-015） */
+  const [duplicateSource, setDuplicateSource] = useState<ScheduleEntry | null>(null);
   /* セルクリック時の初期日付（ScheduleModal に渡す） */
   const [clickedDate, setClickedDate] = useState<Date | null>(null);
   /* ヒントバーの表示/非表示（localStorage 永続化） */
@@ -375,6 +377,20 @@ export default function SchedulePage() {
           categories={categories}
           onClose={() => setSelectedSchedule(null)}
           onDeleted={() => setSelectedSchedule(null)}
+          onDuplicate={canCreate ? (s) => { setSelectedSchedule(null); setDuplicateSource(s); } : undefined}
+        />
+      )}
+
+      {/* スケジュール複製新規作成モーダル */}
+      {duplicateSource && currentTeamId && (
+        <ScheduleModal
+          schedule={null}
+          duplicateFrom={duplicateSource}
+          teamId={currentTeamId}
+          canEdit
+          categories={categories}
+          onClose={() => setDuplicateSource(null)}
+          onDeleted={() => {}}
         />
       )}
 
