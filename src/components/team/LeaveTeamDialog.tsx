@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { leaveSpecificTeam } from '@/lib/repositories/teams';
+import { useAuthStore } from '@/stores/auth';
 
 interface LeaveTeamDialogProps {
   open: boolean;
@@ -24,6 +25,8 @@ export function LeaveTeamDialog({
 }: LeaveTeamDialogProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 退出後にほかの所属チームが残らないときだけ、新しいソロチームが作られる
+  const hasOtherTeams = useAuthStore((s) => s.teamIds.some((id) => id !== teamId));
 
   const handleLeave = async () => {
     if (isLastMemberWithOthers) return;
@@ -64,12 +67,20 @@ export function LeaveTeamDialog({
         <p className="text-sm text-live">先に別の所属者をメンバーに変更してください</p>
       ) : isSoloMember ? (
         <>
-          <p className="text-sm text-text">ソロチームを退出します。自動的に新しいソロチームが作成されます。</p>
+          <p className="text-sm text-text">
+            {hasOtherTeams
+              ? 'ソロチームを退出します。このチームは削除され、ほかの所属チームに切り替わります。'
+              : 'ソロチームを退出します。自動的に新しいソロチームが作成されます。'}
+          </p>
           {error && <p className="mt-2 text-sm text-live">{error}</p>}
         </>
       ) : (
         <>
-          <p className="text-sm text-text">チームを脱退すると、ソロチームに自動移行します。</p>
+          <p className="text-sm text-text">
+            {hasOtherTeams
+              ? 'チームを脱退すると、ほかの所属チームに切り替わります。'
+              : 'チームを脱退すると、ソロチームに自動移行します。'}
+          </p>
           {error && <p className="mt-2 text-sm text-live">{error}</p>}
         </>
       )}

@@ -46,19 +46,6 @@ export const leaveSpecificTeam = onCall(
       const membersSnap = await db.collection(`teams/${teamId}/members`).get();
       const isSolo = membersSnap.size <= 1;
 
-      if (!isSolo) {
-        /* 複数所属者のチーム: 自分以外にメンバー（全権限のロール）がいるか確認 */
-        const otherMemberCount = membersSnap.docs.filter(
-          (d) => d.id !== uid && toTeamRole(d.data().role) === 'member'
-        ).length;
-        if (otherMemberCount === 0) {
-          throw new HttpsError(
-            'failed-precondition',
-            '先に別の所属者をメンバーに変更してください'
-          );
-        }
-      }
-
       if (isSolo) {
         /* ソロチーム: チームを削除して脱退 */
         const teamDocSnap = await db.doc(`teams/${teamId}`).get();
@@ -122,6 +109,14 @@ export const leaveSpecificTeam = onCall(
 
         await deleteUserUnavailability(teamId, uid);
         return result;
+      }
+
+      /* 複数所属者のチーム: 自分以外にメンバー（全権限のロール）がいるか確認 */
+      const otherMemberCount = membersSnap.docs.filter(
+        (d) => d.id !== uid && toTeamRole(d.data().role) === 'member'
+      ).length;
+      if (otherMemberCount === 0) {
+        throw new HttpsError('failed-precondition', '先に別の所属者をメンバーに変更してください');
       }
     }
 
