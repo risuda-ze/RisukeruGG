@@ -37,6 +37,22 @@ export function isLastMember(
 }
 
 /**
+ * 自分が最後のメンバーで、ほかに所属者がいるチームを、そのチームの自分以外の所属者（指名の候補）とともに返す。
+ * アカウント削除では、これらすべてのチームで新しいメンバーの指名が必要（TE-010-3）。
+ */
+export function teamsNeedingNewMember<
+  T extends { id: string },
+  M extends { userId: string; role: TeamRole },
+>(
+  teams: ReadonlyArray<{ team: T; members: ReadonlyArray<M> }>,
+  uid: string | null | undefined
+): { team: T; candidates: M[] }[] {
+  return teams
+    .filter(({ members }) => isLastMember(members, uid) && members.length > 1)
+    .map(({ team, members }) => ({ team, candidates: members.filter((m) => m.userId !== uid) }));
+}
+
+/**
  * 作成者本人かメンバーか。スタッフが「自分が作ったもの」を扱えるかの判定。
  * `createdBy` が無い・Discord 経由（'discord-bot'）・退会済みは誰にも一致せず、メンバーのみが扱える。
  */

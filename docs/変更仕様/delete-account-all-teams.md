@@ -1,7 +1,7 @@
 # アカウント削除で、指名が必要なチームをすべて出す 変更仕様
 
 **作成日**: 2026-12-01
-**状態**: 仕様レビュー中（Issue #310）
+**状態**: 実装済み（PR #343。Issue #310）
 **正本**: [team/requirements.md](../仕様・計画/team/requirements.md)（TE-010-3）、[user/flows.md](../仕様・計画/user/flows.md)（アカウント削除フロー）
 
 ## 背景・目的
@@ -48,7 +48,7 @@
 
 - `src/app/(protected)/settings/profile/page.tsx`
 - `src/lib/utils/teamRoles.ts`（該当チームを求める純粋関数）
-- `src/lib/repositories/teams.ts`（所属チームと所属者をまとめて読む。`permission-denied` のチームを除く）
+- `src/lib/repositories/teams.ts`（所属チームと所属者をまとめて読む。`permission-denied` のチームを除く。読み込みに使う `getTeamMembers` の `getDocs` を、同じファイルの他の関数と同じ静的 import にする。動的 import は同時に呼ぶとユニットテストのモックが効かず、静的 import 済みのモジュールなので分割の効果も無い）
 - `tests/unit/teams/`（該当チームの判定、読み込みでの `permission-denied` の扱い）
 - `tests/e2e/settings/delete-account-assignment.spec.ts` と `playwright.config.ts`（emulator プロジェクトの `testMatch` に追加）
 

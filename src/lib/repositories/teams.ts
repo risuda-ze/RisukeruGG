@@ -1,4 +1,4 @@
-import { doc, getDoc, collection, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '@/lib/firebase/client';
 import { MEMBER_DUTIES } from '@/types/entities';
@@ -70,9 +70,31 @@ export async function getTeam(teamId: string): Promise<Team | null> {
 }
 
 export async function getTeamMembers(teamId: string): Promise<TeamMember[]> {
-  const { getDocs } = await import('firebase/firestore');
   const snap = await getDocs(collection(db, 'teams', teamId, 'members'));
   return snap.docs.map((d) => toTeamMember(d.id, d.data() as Record<string, unknown>));
+}
+
+/**
+ * 複数チームのチーム文書と所属者をまとめて読む（アカウント削除の指名判定・TE-010-3）。
+ * チーム文書・所属者はどちらも所属者だけが読めるため、`permission-denied` のチームは所属していないものとして除く
+ * （サーバーの deleteAccount も所属者ドキュメントの無いチームを飛ばす）。それ以外の失敗とチーム文書が無い場合は例外にする。
+ */
+export async function getTeamsWithMembers(
+  teamIds: readonly string[]
+): Promise<{ team: Team; members: TeamMember[] }[]> {
+  const results = await Promise.all(
+    teamIds.map(async (teamId) => {
+      try {
+        const [team, members] = await Promise.all([getTeam(teamId), getTeamMembers(teamId)]);
+        if (!team) throw new Error(`チームが見つかりません: ${teamId}`);
+        return { team, members };
+      } catch (err) {
+        if ((err as { code?: unknown } | null)?.code === 'permission-denied') return null;
+        throw err;
+      }
+    })
+  );
+  return results.filter((r) => r !== null);
 }
 
 export function subscribeTeam(teamId: string, callback: (team: Team | null) => void): Unsubscribe {
