@@ -13,10 +13,10 @@
 
 1. メンバーまたはスタッフが既存スケジュールの詳細モーダルを開く
 2. 詳細モーダルの複製新規作成導線から、新規スケジュール作成を開始する
-3. 新規作成フォームに `title`、`startAt`、`endAt`、`allDay`、`platform`、`description`、`participantIds` を初期値として引き継ぐ
+3. 新規作成フォームに `title`、`categoryId`、`startAt`、`endAt`、`allDay`、`description`、`participantIds` を初期値として引き継ぐ
 4. 複製起点の新規作成では、通常の未確定下書きよりも参照元から生成した初期値を優先して表示する
 5. ユーザーは必要な項目を編集し、保存を実行する
-6. 保存時に新しい `scheduleId` で `teams/{teamId}/schedules/{scheduleId}` を作成し、`version` は新規値として扱う
+6. 保存時に新しい `scheduleId` で `teams/{teamId}/schedules/{scheduleId}` を作成し、共通フィールドは新規値として扱う
 7. 参照元スケジュールとの恒久的なリンクは保持せず、週ビュー / 月ビューに別エントリとして反映する
 
 ## スケジュール編集フロー
