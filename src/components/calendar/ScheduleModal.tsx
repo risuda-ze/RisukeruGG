@@ -285,7 +285,8 @@ export function ScheduleModal({
           </div>
 
           {/* ── フッター */}
-          <div className="flex flex-none items-center gap-3 border-t border-border px-6.5 py-4">
+          {/* 削除・複製・キャンセル・保存する の 4 つはスマホ幅で 1 行に収まらないため折り返す */}
+          <div className="flex flex-none flex-wrap items-center gap-3 border-t border-border px-6.5 py-4">
             {!isNew && canEdit && (
               <button onClick={handleDelete} className={buttonVariants({ variant: 'danger', size: 'sm' })}>
                 <Icon name="delete" size={15} />削除
