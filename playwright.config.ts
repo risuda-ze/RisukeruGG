@@ -40,6 +40,7 @@ export default defineConfig({
         '**/e2e/theme-toggle.spec.ts',
         '**/e2e/unavailability/unavailability-view.spec.ts',
         '**/e2e/unavailability/unavailability-edit.spec.ts',
+        '**/e2e/schedule/schedule-duplicate.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、

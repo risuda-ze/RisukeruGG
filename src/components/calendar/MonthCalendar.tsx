@@ -182,6 +182,7 @@ function WeekRow({
                 .filter(Boolean)
                 .join(' ')}
               style={{ paddingTop: `${colTopOffset[colIndex]}px` }}
+              data-date={format(day, 'yyyy-MM-dd')}
               onClick={() => onDateClick?.(day)}
             >
               {/* 日付番号（ホバーでツールチップ表示） */}
