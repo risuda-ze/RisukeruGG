@@ -63,6 +63,8 @@ test('アクティブでないチームで最後のメンバーなら、その�
   request,
 }) => {
   const rina = await uidOf(request, 'teamBeta', 'サポート里奈');
+  const hanako = await uidOf(request, 'teamBeta', '運営花子');
+  const taro = await uidOf(request, 'teamBeta', '配信太郎');
   await setRole(request, 'teamBeta', rina, 'staff');
   try {
     // 運営花子: アクティブは teamAlpha（ほかにメンバーがいる）。teamBeta では唯一のメンバーになる
@@ -78,11 +80,14 @@ test('アクティブでないチームで最後のメンバーなら、その�
 
     await page.getByRole('dialog').getByRole('button', { name: '削除する' }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 15000 });
-    // 先頭の候補（teamBeta の自分以外の所属者）が初期選択されて送られる
-    const sentData = (sent[0] as { data: { memberAssignments: { teamId: string }[] } }).data;
+    // 先頭の候補（teamBeta の自分以外の所属者のどちらか）が初期選択されて送られる
+    const sentData = (
+      sent[0] as { data: { memberAssignments: { teamId: string; newMemberId: string }[] } }
+    ).data;
     expect(sentData.memberAssignments).toHaveLength(1);
     expect(sentData.memberAssignments[0].teamId).toBe('teamBeta');
-    expect(sentData.memberAssignments[0]).toHaveProperty('newMemberId');
+    expect([rina, taro]).toContain(sentData.memberAssignments[0].newMemberId);
+    expect(sentData.memberAssignments[0].newMemberId).not.toBe(hanako);
   } finally {
     await setRole(request, 'teamBeta', rina, 'member');
   }
