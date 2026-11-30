@@ -85,7 +85,8 @@ for (const seg of segments) {
   if (isGit('push')) {
     // force push は拒否せずユーザー確認に回す（他の判定を通過した後に ask を返す）
     if (/--force|\s-f(\s|$)|\s\+\S/.test(seg)) askReason = 'force push を実行しようとしている。';
-    if (PROTECTED.includes(currentBranch()) || /[\s:](main|develop)(\s|$)/.test(seg)) {
+    // main / develop の直後が英数字・_ . / - 以外か行末なら保護ブランチとみなす（) や > が続く形も拒否する）
+    if (PROTECTED.includes(currentBranch()) || /[\s:](main|develop)(?![\w./-])/.test(seg)) {
       deny('main / develop への push は禁止。feature/* ブランチを push して PR を作る。');
     }
     // push 前に CI と同じ検証を通す（CI の Lint & TypeScript / Unit Tests と同じスクリプト）
