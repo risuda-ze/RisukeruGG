@@ -2,22 +2,38 @@
 
 ## 変更の概要
 
-Issue #303 の決定に合わせて、E2E テストの置き場所の規約を直した。ドキュメントだけの変更（4 ファイル・5 行）。
+ログイン後の画面の E2E（Playwright の emulator プロジェクト）を、CI で Firebase Emulator を起動して実行するようにした。あわせてテスト規約を「未認証の画面は smoke、ログイン後の画面は emulator。どちらも CI で実行する」に改めた。アプリの画面とコードの変更はない。
 
-- AGENTS.md: 「UI 変更は smoke で通る spec」を、「未認証で確かめられる変更は smoke プロジェクト、ログイン後の画面の変更は emulator プロジェクト（`playwright.config.ts` の `testMatch` に足す）。emulator は CI で実行されないので、ローカルで `pnpm test:e2e:emulator` を流した結果を PR に書く」に改めた
-- 同じ規約を写している `.agents/agents/implementer.md`・`.agents/skills/regression-check/SKILL.md`・`.agents/skills/lint-from-findings/SKILL.md` を AGENTS.md に揃えた。lint-from-findings では、emulator の spec は CI で動かず機械検査にならないので、ユニットテストで書けるならそちらを選ぶ、とした
-- ci.yml・playwright.config.ts・tests/e2e は変えていない。アプリの画面とコードの変更もない
+- `.github/workflows/ci.yml`: `E2E Tests (Playwright / emulator)` job を追加。プロジェクト ID `demo-risukeru` の Emulator を起動し、シード投入のあとで emulator プロジェクトの spec を流す。実 Firebase と GitHub の Secrets には接続しない。Functions の `defineSecret` にはダミー値を与える（対象の spec は Discord・メール・Stripe を通らない）
+- `playwright.config.ts`: CI では、リトライで通ったテスト（flaky）も失敗にする（`failOnFlakyTests`）。既存の smoke job にも効く
+- AGENTS.md と、同じ規約を写している implementer・regression-check・lint-from-findings の記述を揃えた
+- Issue #303 の決定は「CI で Emulator を動かすのは #296・#304 の解消後に検討」だった。両 Issue が close 済みのため、ユーザーの指示で CI での実行まで入れ、#303 に決定の更新を記録した
 
 ## 二次レビュー結果まとめ
 
-- 最終セットの結論: 一次（code-reviewer）は受入条件 (A) 規約を未認証→smoke・ログイン後→emulator に合わせる、(B) ci.yml を変えない、(C) 写しを揃える、のそれぞれについて実態と突き合わせた。smoke の 7 spec はどれもサインインせず、サインインする 8 spec はすべて emulator の `testMatch` にあり、未登録の spec はない。CI は smoke だけを実行し（ci.yml:65）、package.json:26 に emulator 用のスクリプトがある。旧規約の写しも残っていない。二次（review-auditor）は同じ点を検索し直して一致を確かめ、pass とした
-- 二次が不適切と判定した一次の指摘: なし。一次が対象外とした `docs/変更仕様/comment-policy.md` の AC-33（smoke だけを挙げている）は、過去の変更単位の受入条件で規約の写しではないため書き換えない、という判断を二次も妥当とした
+- 最終セットの結論: 一次（code-reviewer）は受入条件 (A) emulator の spec が CI で実行され、実 Firebase・Secrets に依存しない、(B) flaky が CI で失敗になる、(C) 規約の記述が実態と一致する、(D) #303 の決定と一致する、のそれぞれを確かめた。CI の実行件数とローカルの一覧が 40 件で一致した。一時 spec で、flaky のとき CI では終了コード 1、ローカルでは 0 になることも確かめた。旧記述の残りもない。二次（review-auditor）は差分・Issue・PR 本文を見直して一致を確かめ、pass とした
+- 二次が不適切と判定した一次の指摘: なし。前のセットの一次指摘 F1（#303 の決定と PR のタイトル・本文が実装と食い違う）も、二次は妥当と判定した。#303 へのコメントと PR 本文の更新で解消した
 - 別 Issue に切り出した指摘: なし
 
 | セット | 範囲 | 一次判定 | 二次判定 | 主な指摘・判断 |
 | ------ | ---- | -------- | -------- | -------------- |
-| 1（最終） | full | 合格（要修正 0） | pass | 規約の記述と playwright.config.ts・ci.yml・package.json・tests/e2e の実態が一致。写しの漏れなし。CI（Lint & TypeScript / Unit Tests / E2E smoke）は全件 pass |
+| 1（5fc2a5f、規約のみの変更） | full | 合格 | pass | 規約と設定の実態が一致。その後 CI 実行を上乗せしたため、内容が変わった |
+| 2（d2dab07） | full | 要修正 1 | pass | F1: #303 の決定と PR のタイトル・本文が CI 実行の実装と食い違う |
+| 3（d2dab07、最終） | full | 合格 | pass | F1 の解消を確認。規約・ci.yml・playwright.config.ts・#303・PR 本文の 5 つが一致 |
+
+## lint / E2E 定義の変更
+
+| 変更 | 内容 | 理由（finding Issue など） |
+| ---- | ---- | -------------------------- |
+| ci.yml に `E2E Tests (Playwright / emulator)` job を追加 | Emulator を起動し、シード投入後に emulator プロジェクトを実行する。Java と Emulator 本体はキャッシュする | #303（ログイン後の画面の E2E が CI で実行されていなかった） |
+| playwright.config.ts に `failOnFlakyTests: !!process.env.CI` | CI ではリトライで通ったテストも失敗にする。ローカルは従来どおり | 不安定をリトライで隠さない（AGENTS.md の負債ゼロ基準） |
+
+- 違反したときの出力例: 1 回目だけ失敗する一時 spec を CI=1 で実行すると、結果が「1 flaky」となり終了コード 1 で終わった（確認後に spec は削除）
+- 既存の spec の状況: emulator の 9 spec・40 tests は CI で全件 pass（flaky 0）。修正が要った spec はない
+- CI の実行時間: 新しい job は約 4 分（run 46524258176 で 22:09:56〜22:13:59）。他の job と並列に動くため、CI 全体の待ち時間は smoke の約 1 分半から約 4 分に延びる。Emulator 本体のキャッシュは初回ミスで保存済みのため、次回からはダウンロード分が縮む見込み
+- 必須チェックへの影響: この PR では必須チェックを変えていない。新しい job が落ちても、現状ではマージは止まらない
 
 ## 人が確認すべき点
 
-- ログイン後の画面の E2E は CI で実行されず、実装者がローカルで流した結果を PR に書くことに頼る運用になる。Issue #303 で決めた方針どおりだが、この記載が抜けた PR をレビューで止められるかは運用で見ていく必要がある
+- develop の必須チェック（branch protection）への `E2E Tests (Playwright / emulator)` の追加は、ユーザーの手作業になる（PR 本文の「マージ前後の作業（人）」）。追加するまでは、この job が落ちてもマージを止められない。安定を確かめてから追加する方針
+- `failOnFlakyTests` で、CI の smoke と emulator のどちらでも、リトライで通ったテストが失敗扱いになる。以後 CI が flaky で落ちたら、再実行で通すのではなく Issue にして直す運用になる
