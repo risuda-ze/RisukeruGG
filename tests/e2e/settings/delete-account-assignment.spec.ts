@@ -6,8 +6,9 @@ import { signInWithEmulator } from '../../helpers/auth';
  * アクティブかどうかを問わずすべて出し、全チーム分の指名を送る（TE-010-3）。
  *
  * 実行前提: Firebase Emulator が起動済み（pnpm emulators）、node scripts/seed.mjs でシード投入済み。
- * deleteAccount の呼び出しは横取りして成功を返すため、アカウントは削除しない。
+ * 最初の 2 件は deleteAccount の呼び出しを横取りして成功を返すため、シードのアカウントは削除しない。
  * teamBeta のサポート里奈のロールは一時的に staff にし、最後に member へ戻す。
+ * 最後の 1 件は、テストの中で作るユーザーを Functions Emulator の deleteAccount で実際に削除する。
  */
 
 const PASSWORD = 'password123';
@@ -38,13 +39,18 @@ async function setRole(request: APIRequestContext, teamId: string, uid: string, 
   expect(res.ok()).toBe(true);
 }
 
-/** ログインしてアカウントタブを開き、deleteAccount に送る内容を記録する（呼び出しは成功を返す） */
-async function openAccountTab(page: Page, email: string) {
+/**
+ * ログインしてアカウントタブを開く。intercept のときは deleteAccount に送る内容を記録し、
+ * 呼び出しは横取りして成功を返す（実際には削除しない）
+ */
+async function openAccountTab(page: Page, email: string, intercept = true) {
   const sent: unknown[] = [];
-  await page.route('**/deleteAccount', async (route) => {
-    sent.push(route.request().postDataJSON());
-    await route.fulfill({ json: { result: { success: true } } });
-  });
+  if (intercept) {
+    await page.route('**/deleteAccount', async (route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fulfill({ json: { result: { success: true } } });
+    });
+  }
   await page.goto('/');
   await page.waitForFunction(
     () =>
@@ -104,4 +110,110 @@ test('指名が必要なチームが無ければ指名欄を出さず、空で�
   await confirm.click();
   await expect(page).toHaveURL(/\/login/, { timeout: 15000 });
   expect(sent[0]).toEqual({ data: { memberAssignments: [] } });
+});
+
+test('アクティブでないチームで指名して削除すると、指名した所属者がメンバーになり、アカウントが削除される', async ({
+  page,
+  request,
+}) => {
+  // ほかの spec と共有しないよう、削除するユーザーとチームはこのテストで作る
+  const suffix = Date.now().toString(36);
+  const email = `delete-account-${suffix}@example.com`;
+  const teamId = `deleteAccountTeam-${suffix}`;
+  const signUp = await request.post(
+    'http://localhost:9098/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key',
+    { data: { email, password: PASSWORD, displayName: '削除確認', returnSecureToken: true } }
+  );
+  expect(signUp.ok()).toBe(true);
+  const uid = ((await signUp.json()) as { localId: string }).localId;
+
+  // onUserCreate（Functions Emulator）が users/{uid} とソロチームを作るのを待つ
+  let soloTeamId = '';
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`${FIRESTORE}/users/${uid}`, { headers: OWNER });
+        if (!res.ok()) return '';
+        const doc = (await res.json()) as {
+          fields: { currentTeamId?: { stringValue: string } };
+        };
+        soloTeamId = doc.fields.currentTeamId?.stringValue ?? '';
+        return soloTeamId;
+      },
+      { timeout: 15000 }
+    )
+    .not.toBe('');
+
+  // アクティブでないチーム: 自分が唯一のメンバー、マネージャー健太（シード）がスタッフ。
+  // 健太の users/{uid} は変えない（所属者ドキュメントだけ置く）
+  const kenta = await uidOf(request, 'teamAlpha', 'マネージャー健太');
+  const now = { timestampValue: new Date().toISOString() };
+  const str = (v: string) => ({ stringValue: v });
+  const put = async (path: string, fields: Record<string, unknown>) =>
+    expect(
+      (await request.patch(`${FIRESTORE}/${path}`, { headers: OWNER, data: { fields } })).ok()
+    ).toBe(true);
+  try {
+    await put(`teams/${teamId}`, { name: str('削除確認チーム'), createdAt: now });
+    await put(`teams/${teamId}/members/${uid}`, {
+      role: str('member'),
+      displayName: str('削除確認'),
+      plan: str('light'),
+      joinedAt: now,
+    });
+    await put(`teams/${teamId}/members/${kenta}`, {
+      role: str('staff'),
+      displayName: str('マネージャー健太'),
+      plan: str('party'),
+      joinedAt: now,
+    });
+    const teamIds = `${FIRESTORE}/users/${uid}?updateMask.fieldPaths=teamIds`;
+    const ids = { arrayValue: { values: [str(soloTeamId), str(teamId)] } };
+    expect(
+      (await request.patch(teamIds, { headers: OWNER, data: { fields: { teamIds: ids } } })).ok()
+    ).toBe(true);
+
+    await openAccountTab(page, email, false);
+    await page.getByRole('button', { name: '削除する' }).click();
+    const assignment = page.getByTestId('new-member-assignment');
+    await expect(assignment).toHaveCount(1, { timeout: 15000 });
+    await expect(assignment).toContainText('削除確認チーム');
+    await page.getByRole('dialog').getByRole('button', { name: '削除する' }).click();
+    await expect(page).toHaveURL(/\/login/, { timeout: 30000 });
+
+    // 指名した健太がメンバーになり、自分の所属者ドキュメントは消える
+    const kentaDoc = (await (
+      await request.get(`${FIRESTORE}/teams/${teamId}/members/${kenta}`, { headers: OWNER })
+    ).json()) as { fields: { role: { stringValue: string } } };
+    expect(kentaDoc.fields.role.stringValue).toBe('member');
+    const myMember = await request.get(`${FIRESTORE}/teams/${teamId}/members/${uid}`, {
+      headers: OWNER,
+    });
+    expect(myMember.status()).toBe(404);
+    // ソロチームはチームごと消え、users/{uid} はゴーストになる（US-008〜US-010）
+    expect(
+      (await request.get(`${FIRESTORE}/teams/${soloTeamId}`, { headers: OWNER })).status()
+    ).toBe(404);
+    const ghost = (await (
+      await request.get(`${FIRESTORE}/users/${uid}`, { headers: OWNER })
+    ).json()) as { fields: Record<string, { booleanValue?: boolean }> };
+    expect(ghost.fields.deleted?.booleanValue).toBe(true);
+    expect(ghost.fields).not.toHaveProperty('teamIds');
+    // 認証アカウントも消えている（US-007）
+    const signIn = await request.post(
+      'http://localhost:9098/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key',
+      { data: { email, password: PASSWORD, returnSecureToken: true } }
+    );
+    expect(signIn.ok()).toBe(false);
+  } finally {
+    // このテストで作ったものを消す（健太の所属者ドキュメントもこのチームのものだけ）
+    for (const path of [
+      `teams/${teamId}/members/${kenta}`,
+      `teams/${teamId}/members/${uid}`,
+      `teams/${teamId}`,
+      `users/${uid}`,
+    ]) {
+      await request.delete(`${FIRESTORE}/${path}`, { headers: OWNER });
+    }
+  }
 });
