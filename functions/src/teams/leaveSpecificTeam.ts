@@ -10,6 +10,14 @@ interface LeaveSpecificTeamData {
   teamId: string;
 }
 
+/** 所属チーム一覧。teamIds が無い古いユーザーは currentTeamId で補う */
+function teamIdsOf(user: Record<string, unknown> | undefined): string[] {
+  return (
+    (user?.teamIds as string[] | undefined) ??
+    (user?.currentTeamId ? [user.currentTeamId as string] : [])
+  );
+}
+
 /** 特定チームから脱退する。アクティブチームから脱退した場合は別チームに自動切替 */
 export const leaveSpecificTeam = onCall(
   { region: 'asia-northeast1' },
@@ -22,9 +30,7 @@ export const leaveSpecificTeam = onCall(
     }
 
     const userData = await getUserDoc(uid);
-    const currentTeamIds =
-      (userData.teamIds as string[] | undefined) ??
-      (userData.currentTeamId ? [userData.currentTeamId as string] : []);
+    const currentTeamIds = teamIdsOf(userData);
 
     if (!currentTeamIds.includes(teamId)) {
       throw new HttpsError('not-found', 'このチームに所属していません');
@@ -85,9 +91,10 @@ export const leaveSpecificTeam = onCall(
       /* ソロチーム: チームを削除して脱退 */
       const teamDocSnap = await db.doc(`teams/${teamId}`).get();
       const teamCode = teamDocSnap.data()?.teamCode as string | undefined;
-      const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
-
       const result = await db.runTransaction(async (tx) => {
+        // teamIds を上書きすることがあるため、同時の参加を消さないようトランザクション内で読む
+        const userSnap = await tx.get(db.doc(`users/${uid}`));
+        const remainingTeamIds = teamIdsOf(userSnap.data()).filter((id) => id !== teamId);
         const now = FieldValue.serverTimestamp();
 
         tx.delete(db.doc(`teams/${teamId}/members/${uid}`));
@@ -148,9 +155,11 @@ export const leaveSpecificTeam = onCall(
       const tasksSnap = await tx.get(
         db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', uid)
       );
+      // teamIds を上書きすることがあるため、同時の参加を消さないようトランザクション内で読む
+      const userSnap = await tx.get(db.doc(`users/${uid}`));
 
       const now = FieldValue.serverTimestamp();
-      const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
+      const remainingTeamIds = teamIdsOf(userSnap.data()).filter((id) => id !== teamId);
 
       tx.delete(db.doc(`teams/${teamId}/members/${uid}`));
 
