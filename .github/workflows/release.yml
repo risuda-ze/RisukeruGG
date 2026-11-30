@@ -42,8 +42,9 @@ jobs:
           esac
 
           # 次回分の下書き Release（1 件だけ持つ運用）があれば、それを公開する
-          draft_ids=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.draft) | .id] | join(" ")')
-          read -r -a drafts <<< "$draft_ids"
+          # --paginate で全ページを見る（--jq はページごとに適用されるため、id を 1 行ずつ出して全行を読む）
+          draft_ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft) | .id')
+          read -r -d '' -a drafts <<< "$draft_ids" || true
           case ${#drafts[@]} in
             0)
               gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
