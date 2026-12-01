@@ -21,7 +21,7 @@
   },
   "src/app/(protected)/schedule/page.tsx": {
     "no-restricted-syntax": {
-      "count": 14
+      "count": 13
     }
   },
   "src/app/(protected)/settings/ai/page.tsx": {
@@ -86,12 +86,12 @@
   },
   "src/components/calendar/MonthCalendar.tsx": {
     "no-restricted-syntax": {
-      "count": 5
+      "count": 4
     }
   },
   "src/components/calendar/ScheduleModal.tsx": {
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/calendar/WeekCalendar.tsx": {
@@ -101,7 +101,7 @@
   },
   "src/components/collab/CollabDetailModal.tsx": {
     "no-restricted-syntax": {
-      "count": 32
+      "count": 31
     }
   },
   "src/components/collab/CollabResponseForm.tsx": {
@@ -126,7 +126,7 @@
   },
   "src/components/kanban/TaskCard.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/kanban/TaskControlBar.tsx": {
@@ -161,7 +161,7 @@
   },
   "src/components/layout/TeamSwitcher.tsx": {
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/layout/ThemeToggle.tsx": {
@@ -196,7 +196,7 @@
   },
   "src/components/unavailability/MemberDetail.tsx": {
     "no-restricted-syntax": {
-      "count": 5
+      "count": 4
     }
   },
   "src/components/unavailability/UnavailabilityBoard.tsx": {
