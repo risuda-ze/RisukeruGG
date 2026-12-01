@@ -361,7 +361,7 @@ tests/
 - Firestoreへのアクセスは `src/lib/repositories/` 経由に限定
 - コレクション構造は常に `teams/{teamId}/...` サブコレクション
 - デザインシステムの正本は `docs/DESIGN.md`。色・角丸・時間はトークン経由で指定し、生の値を書かない
-- UI は `src/components/ui/*` の部品（`Button` / `Card` / `Badge` / `Modal` 等）を使い、独自のボタン・カード・モーダルを実装しない
+- UI は `src/components/ui/*` の部品（`Button` / `Card` / `Badge` / `Modal` 等）を使い、独自のボタン・カード・モーダルを実装しない（`pnpm lint` で検査する。既存の違反は `eslint-suppressions.json` で件数を抑制中）
 - レスポンシブ: `md` (768px) ブレークポイントでサイドバー/ボトムナビを切り替え
 
 ---
