@@ -38,6 +38,16 @@ describe('ui 部品を使うルール', () => {
       'Base UI の直接 import',
       `import { Dialog } from '@base-ui/react/dialog';\nexport const D = Dialog;\n`,
     ],
+    [
+      'motion.button',
+      `import { motion } from 'motion/react';\n${jsx('<motion.button type="button">x</motion.button>')}`,
+    ],
+    ['<dialog> 要素', jsx('<dialog open>x</dialog>')],
+    ["role={'alertdialog'}", jsx("<div role={'alertdialog'}>x</div>")],
+    [
+      'DialogShell の中の入れ子のカード',
+      `import { DialogShell } from '@/components/ui/Dialog';\n${jsx('<DialogShell onClose={() => {}} label="x"><div><div className="rounded-lg border bg-card p-4" /></div></DialogShell>')}`,
+    ],
   ])('%s を検出する', async (_name, code) => {
     expect(await countUiPartsErrors(code)).toBe(1);
   });
@@ -50,8 +60,34 @@ describe('ui 部品を使うルール', () => {
       jsx('<span className="rounded-full px-2 text-sm">x</span>'),
     ],
     ['className 以外の文字列', jsx('<div title="fixed inset-0">x</div>')],
+    // UI-022 の対象外: 浮かせるポップオーバー・ドロップダウン、モーダルの外枠と直下の本体
+    [
+      'absolute のポップオーバー',
+      jsx('<div className="absolute right-0 rounded-md border border-border bg-card p-1.5" />'),
+    ],
+    ['fixed のポップオーバー', jsx('<div className="fixed z-50 rounded-[12px] border bg-card" />')],
+    [
+      'DialogShell の className',
+      `import { DialogShell } from '@/components/ui/Dialog';\n${jsx('<DialogShell onClose={() => {}} label="x" className="rounded-lg border bg-card">x</DialogShell>')}`,
+    ],
+    [
+      'DialogShell 直下の本体',
+      `import { DialogShell } from '@/components/ui/Dialog';\n${jsx('<DialogShell onClose={() => {}} label="x"><div className="relative rounded-lg border border-border bg-card">x</div></DialogShell>')}`,
+    ],
   ])('%s は検出しない', async (_name, code) => {
     expect(await countUiPartsErrors(code)).toBe(0);
+  });
+
+  it('Base UI の import は .ts と、サブパスなしも検出する', async () => {
+    const code = `import { mergeProps } from '@base-ui/react';\nexport const m = mergeProps;\n`;
+    expect(await countUiPartsErrors(code, 'src/lib/sample.ts')).toBe(1);
+  });
+
+  it('TaskCard.tsx はカードの手書きだけ認める（UI-022 の例外）', async () => {
+    const path = 'src/components/kanban/TaskCard.tsx';
+    const card = jsx('<div className="rounded-lg border bg-card p-4" />');
+    expect(await countUiPartsErrors(card, path)).toBe(0);
+    expect(await countUiPartsErrors(jsx('<button type="button">x</button>'), path)).toBe(1);
   });
 
   it('src/components/ui の中は対象外', async () => {
