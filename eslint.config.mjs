@@ -3,11 +3,12 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 
 // className の文字列（cn() の引数・テンプレート文字列も含む）が、空白区切りのクラス名をすべて含むか。
-// esquery のセレクターの正規表現では \b が効かないため、空白か端で区切る
+// esquery のセレクターの正規表現では \b が効かないため、空白か端で区切る。
+// テンプレート文字列は改行を含むため、. ではなく [\s\S] で先を読む
 const hasClasses = (...patterns) =>
-  patterns.map((p) => String.raw`(?=.*(^|\s)${p}(\s|$))`).join('');
+  patterns.map((p) => String.raw`(?=[\s\S]*(^|\s)${p}(\s|$))`).join('');
 const lacksClasses = (...patterns) =>
-  patterns.map((p) => String.raw`(?!.*(^|\s)${p}(\s|$))`).join('');
+  patterns.map((p) => String.raw`(?![\s\S]*(^|\s)${p}(\s|$))`).join('');
 const classNameMatches = (regex, message, attribute = "JSXAttribute[name.name='className']") => [
   { selector: `${attribute} Literal[value=/${regex}/]`, message },
   { selector: `${attribute} TemplateElement[value.raw=/${regex}/]`, message },
@@ -34,7 +35,8 @@ const uiPartsRulesExceptCard = [
     '`fixed inset-0` のオーバーレイを手書きしない。Modal / DialogShell を使う（UI-025）。'
   ),
   ...classNameMatches(
-    hasClasses('rounded-full', String.raw`text-(xs|\[1[01]px\])`) + String.raw`(?=.*(^|\s)px-)`,
+    hasClasses('rounded-full', String.raw`text-(xs|\[1[01]px\])`) +
+      String.raw`(?=[\s\S]*(^|\s)px-)`,
     'バッジ・ピルを手書きしない。Badge（見た目だけなら badgeVariants()）、押せるものなら Button を使う（UI-024）。'
   ),
 ];
@@ -43,7 +45,7 @@ const uiPartsRulesExceptCard = [
 const cardRules = classNameMatches(
   '^' +
     hasClasses('bg-card', 'border') +
-    String.raw`(?=.*(^|\s)rounded)` +
+    String.raw`(?=[\s\S]*(^|\s)rounded)` +
     lacksClasses('absolute', 'fixed'),
   'カードの外枠（bg-card + border + rounded）を手書きしない。Card の variant / accent / interactive / noPadding で表す（UI-022）。',
   "JSXElement:not([openingElement.name.name='DialogShell']):not(JSXElement[openingElement.name.name='DialogShell'] > JSXElement) > JSXOpeningElement > JSXAttribute[name.name='className']"

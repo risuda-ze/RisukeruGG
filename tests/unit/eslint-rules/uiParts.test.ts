@@ -43,6 +43,10 @@ describe('ui 部品を使うルール', () => {
       `import { motion } from 'motion/react';\n${jsx('<motion.button type="button">x</motion.button>')}`,
     ],
     ['<dialog> 要素', jsx('<dialog open>x</dialog>')],
+    [
+      '改行で始まるテンプレート文字列のカード',
+      jsx('<div className={`\n  rounded-lg border bg-card p-4 ${x}`} />'),
+    ],
     ["role={'alertdialog'}", jsx("<div role={'alertdialog'}>x</div>")],
     [
       'DialogShell の中の入れ子のカード',
