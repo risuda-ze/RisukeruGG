@@ -3,7 +3,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '@/lib/firebase/client';
 import { MEMBER_DUTIES } from '@/types/entities';
 import { toTeamRole } from '@/lib/utils/teamRoles';
-import type { Team, TeamMember, TeamRole, DiscordTeamConfig, MemberDuty } from '@/types/entities';
+import type { Team, TeamMember, TeamRole, MemberDuty } from '@/types/entities';
 
 const functions = getFunctions(undefined, 'asia-northeast1');
 
