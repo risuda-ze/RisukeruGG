@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { updateProfile } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -9,7 +9,7 @@ import Link from 'next/link';
 import packageJson from '../../../../../package.json';
 import { auth, db, storage } from '@/lib/firebase/client';
 import { useAuthStore } from '@/stores/auth';
-import { deleteAccount } from '@/lib/repositories/teams';
+import { deleteAccount, getTeamsWithMembers } from '@/lib/repositories/teams';
 import { DiscordUsernameDialog } from '@/components/team/DiscordUsernameDialog';
 import { TopBar } from '@/components/layout/TopBar';
 import { Button } from '@/components/ui/Button';
@@ -21,7 +21,8 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { isPartyPlan, isFreePartyMode } from '@/lib/plan';
 import { createStripeCheckoutSession, createStripePortalSession } from '@/lib/repositories/billing';
 import { trackEvent } from '@/lib/analytics';
-import { isLastMember } from '@/lib/utils/teamRoles';
+import { teamsNeedingNewMember } from '@/lib/utils/teamRoles';
+import type { Team, TeamMember } from '@/types/entities';
 
 // アプリ情報タブを含む4タブ構成
 type Tab = 'profile' | 'plan' | 'account' | 'app-info';
@@ -37,13 +38,13 @@ export default function ProfileSettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const currentUser = useAuthStore((s) => s.currentUser);
   const currentTeam = useAuthStore((s) => s.currentTeam);
+  const currentTeamId = useAuthStore((s) => s.currentTeamId);
+  const teamIds = useAuthStore((s) => s.teamIds);
   const members = useAuthStore((s) => s.members);
   const signOut = useAuthStore((s) => s.signOut);
   const router = useRouter();
 
   const myMember = members.find((m) => m.userId === currentUser?.uid);
-  /* 自分が最後のメンバーで、ほかに所属者がいる間は、削除前に新しいメンバーの指名が必要 */
-  const isMemberWithOthers = isLastMember(members, currentUser?.uid) && members.length > 1;
   // 通知制限（PL-002）の判定。試用モード中は PARTY 相当として全通知カテゴリを解放する
   const isParty = isPartyPlan(myMember?.plan);
 
@@ -165,13 +166,54 @@ export default function ProfileSettingsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [newMemberId, setNewMemberId] = useState('');
+  // チームごとに選び直した新しいメンバー（teamId → userId）。選んでいないチームは先頭の候補
+  const [newMemberIds, setNewMemberIds] = useState<Record<string, string>>({});
+
+  /*
+   * 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）。アクティブかどうかを問わず、
+   * 所属する全チーム（teamIds と currentTeamId。サーバーの deleteAccount と同じ範囲）を読んで求める。
+   * 読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る。
+   */
+  const teamsLoadKey = Array.from(
+    new Set([...teamIds, ...(currentTeamId ? [currentTeamId] : [])])
+  ).join(',');
+  const [teamsLoad, setTeamsLoad] = useState<{
+    key: string;
+    result: { ok: true; teams: { team: Team; candidates: TeamMember[] }[] } | { ok: false };
+  } | null>(null);
+  const loadedTeams = teamsLoad?.key === teamsLoadKey ? teamsLoad.result : null;
+  const lastMemberTeams = loadedTeams?.ok ? loadedTeams.teams : [];
+
+  useEffect(() => {
+    if (activeTab !== 'account' || !currentUser) return;
+    let cancelled = false;
+    getTeamsWithMembers(teamsLoadKey.split(',').filter(Boolean))
+      .then((teams) => {
+        if (!cancelled) {
+          setTeamsLoad({
+            key: teamsLoadKey,
+            result: { ok: true, teams: teamsNeedingNewMember(teams, currentUser.uid) },
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTeamsLoad({ key: teamsLoadKey, result: { ok: false } });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, currentUser, teamsLoadKey]);
+
+  const memberAssignments = lastMemberTeams.map((t) => ({
+    teamId: t.team.id,
+    newMemberId: newMemberIds[t.team.id] ?? t.candidates[0]?.userId ?? '',
+  }));
+  // 指名が無いチームが残っているか
+  const missingNewMember = memberAssignments.some((a) => !a.newMemberId);
 
   function openDeleteDialog() {
     setDeleteError(null);
-    // 新しいメンバーの指名が必要な場合は先頭候補を初期選択
-    const candidates = members.filter((m) => m.userId !== currentUser?.uid);
-    setNewMemberId(candidates[0]?.userId ?? '');
+    setNewMemberIds({});
     setShowDeleteDialog(true);
   }
 
@@ -179,10 +221,6 @@ export default function ProfileSettingsPage() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      const memberAssignments =
-        isMemberWithOthers && newMemberId && currentTeam
-          ? [{ teamId: currentTeam.id, newMemberId }]
-          : [];
       await deleteAccount({ memberAssignments });
       await signOut();
       router.replace('/login');
@@ -467,7 +505,7 @@ export default function ProfileSettingsPage() {
                   <div>
                     <p className="text-sm font-semibold text-text mb-0.5">アカウントを削除する</p>
                     <p className="text-[12px] text-text-muted">
-                      {isMemberWithOthers
+                      {lastMemberTeams.length > 0
                         ? '削除前に新しいメンバーを選択してください。'
                         : 'アカウント・チームデータ・スケジュールがすべて削除されます。'}
                     </p>
@@ -584,7 +622,7 @@ export default function ProfileSettingsPage() {
             <Button
               variant="danger"
               loading={deleting}
-              disabled={isMemberWithOthers && !newMemberId}
+              disabled={!loadedTeams?.ok || missingNewMember}
               onClick={handleDeleteAccount}
             >
               削除する
@@ -593,20 +631,33 @@ export default function ProfileSettingsPage() {
         }
       >
         <div className="space-y-3 text-sm">
-          {/* メンバーが複数の所属者がいるチームを持つ場合は指名UIを表示 */}
-          {isMemberWithOthers && (
-            <div className="rounded-[10px] border border-warning/30 bg-warning/10 p-3 space-y-2">
+          {loadedTeams === null && (
+            <p className="text-[12px] text-text-muted">所属チームを確認しています…</p>
+          )}
+          {loadedTeams?.ok === false && (
+            <p className="text-[12px] text-live bg-live/10 border border-live/30 rounded-[8px] px-3 py-2">
+              所属チームの読み込みに失敗しました。時間をおいて再度お試しください。
+            </p>
+          )}
+          {/* 自分が最後のメンバーで、ほかに所属者がいるチームごとに、新しいメンバーの指名欄を表示 */}
+          {lastMemberTeams.length > 0 && (
+            <div className="rounded-[10px] border border-warning/30 bg-warning/10 p-3 space-y-3">
               <p className="text-[12px] font-semibold text-orange-text">
                 新しいメンバーを選択してください
               </p>
-              <Dropdown
-                value={newMemberId}
-                options={members
-                  .filter((m) => m.userId !== currentUser?.uid)
-                  .map((m) => ({ value: m.userId, label: m.displayName }))}
-                onChange={setNewMemberId}
-                scroll
-              />
+              {lastMemberTeams.map(({ team, candidates }, i) => (
+                <div key={team.id} className="space-y-1" data-testid="new-member-assignment">
+                  <p className="text-[12px] text-text">{team.name}</p>
+                  <Dropdown
+                    value={memberAssignments[i].newMemberId}
+                    options={candidates.map((m) => ({ value: m.userId, label: m.displayName }))}
+                    onChange={(userId) =>
+                      setNewMemberIds((prev) => ({ ...prev, [team.id]: userId }))
+                    }
+                    scroll
+                  />
+                </div>
+              ))}
             </div>
           )}
           <p className="text-text">以下のデータが完全に削除されます：</p>
