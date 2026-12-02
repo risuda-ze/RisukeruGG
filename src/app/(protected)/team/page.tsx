@@ -647,7 +647,7 @@ function TeamPageInner() {
         onClose={() => setDialog(null)}
         teamId={teamId ?? ''}
         isSoloMember={isMember && members.length <= 1}
-        isMultiMember={isLastMember(members, currentUser?.uid) && members.length > 1}
+        isLastMemberWithOthers={isLastMember(members, currentUser?.uid) && members.length > 1}
         onSuccess={() => setDialog(null)}
       />
     </div>
