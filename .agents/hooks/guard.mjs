@@ -1,6 +1,7 @@
 // PreToolUse(Bash|PowerShell) ガード。違反コマンドを exit 2 で拒否し、理由と正しい手順を返す。
 // ルールの正本はこのファイル。AGENTS.md には「hooks が拒否する」とだけ書く。
 // ponytail: コマンド文字列の正規表現判定。エイリアスやスクリプト経由の迂回は防げない。最終防衛線は GitHub ruleset。
+// main / develop への push の拒否は GitHub ruleset に任せ、ここでは判定しない。
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -85,9 +86,6 @@ for (const seg of segments) {
   if (isGit('push')) {
     // force push は拒否せずユーザー確認に回す（他の判定を通過した後に ask を返す）
     if (/--force|\s-f(\s|$)|\s\+\S/.test(seg)) askReason = 'force push を実行しようとしている。';
-    if (PROTECTED.includes(currentBranch()) || /[\s:](main|develop)(\s|$)/.test(seg)) {
-      deny('main / develop への push は禁止。feature/* ブランチを push して PR を作る。');
-    }
     // push 前に CI と同じ検証を通す（CI の Lint & TypeScript / Unit Tests と同じスクリプト）
     const r = run('pnpm', ['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
     if (r.status !== 0) {
