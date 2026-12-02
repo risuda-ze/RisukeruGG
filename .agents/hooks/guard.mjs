@@ -1,6 +1,7 @@
 // PreToolUse(Bash|PowerShell) ガード。違反コマンドを exit 2 で拒否し、理由と正しい手順を返す。
 // ルールの正本はこのファイル。AGENTS.md には「hooks が拒否する」とだけ書く。
 // ponytail: コマンド文字列の正規表現判定。エイリアスやスクリプト経由の迂回は防げない。最終防衛線は GitHub ruleset。
+// main / develop への push の拒否は GitHub ruleset に任せ、ここでは判定しない。
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
