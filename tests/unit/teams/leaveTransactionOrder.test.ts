@@ -147,6 +147,28 @@ describe('退出後の teamIds', () => {
     expect(userUpdate()).toEqual({ teamIds: ['newSoloTeam'], currentTeamId: 'newSoloTeam' });
   });
 
+  it('leaveSpecificTeam: 唯一の所属チームから、ほかにメンバーがいるチームのメンバーが退出すると、新ソロチームだけが残る', async () => {
+    state.role = 'member';
+    state.user.teamIds = [TEAM];
+    await expect(leaveSpecificTeam.run(request({ teamId: TEAM }))).resolves.toEqual({
+      success: true,
+      newActiveTeamId: 'newSoloTeam',
+    });
+    expect(userUpdate()).toEqual({ teamIds: ['newSoloTeam'], currentTeamId: 'newSoloTeam' });
+    expect(state.updates).toContainEqual(TASK_UNASSIGNED);
+  });
+
+  it('leaveSpecificTeam: ほかにメンバーがいるチームのメンバーが、後で参加したチームを消さない', async () => {
+    state.role = 'member';
+    state.user.teamIds = [TEAM];
+    state.userInTx = { ...state.user, teamIds: [TEAM, 'teamGamma'] };
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
+    expect(userUpdate()).toEqual({
+      teamIds: FieldValue.arrayRemove(TEAM),
+      currentTeamId: 'teamGamma',
+    });
+  });
+
   it('leaveSpecificTeam: 他に所属チームがあれば、退出したチームだけを除く', async () => {
     state.role = 'staff';
     await leaveSpecificTeam.run(request({ teamId: TEAM }));

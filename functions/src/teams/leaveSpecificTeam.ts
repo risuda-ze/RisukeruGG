@@ -46,38 +46,61 @@ export const leaveSpecificTeam = onCall(
       const membersSnap = await db.collection(`teams/${teamId}/members`).get();
       const isSolo = membersSnap.size <= 1;
 
-      if (!isSolo) {
-        /* 複数所属者のチーム: 自分以外にメンバー（全権限のロール）がいるか確認 */
-        const otherMemberCount = membersSnap.docs.filter(
-          (d) => d.id !== uid && toTeamRole(d.data().role) === 'member'
-        ).length;
-        if (otherMemberCount === 0) {
-          throw new HttpsError(
-            'failed-precondition',
-            '先に別の所属者をメンバーに変更してください'
-          );
-        }
-
-        const remainingTeamIds = currentTeamIds.filter((id) => id !== teamId);
-
+      if (isSolo) {
+        /* ソロチーム: チームを削除して脱退 */
+        const teamDocSnap = await db.doc(`teams/${teamId}`).get();
+        const teamCode = teamDocSnap.data()?.teamCode as string | undefined;
         const result = await db.runTransaction(async (tx) => {
-          // Firestore トランザクションの制約: 読み取りは書き込みより前に実行する必要がある
-          const tasksSnap = await tx.get(
-            db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', uid)
-          );
+          // teamIds を上書きすることがあるため、同時の参加を消さないようトランザクション内で読む
+          const userSnap = await tx.get(db.doc(`users/${uid}`));
+          const remainingTeamIds = teamIdsOf(userSnap.data()).filter((id) => id !== teamId);
+          const now = FieldValue.serverTimestamp();
 
           tx.delete(db.doc(`teams/${teamId}/members/${uid}`));
+          tx.delete(db.doc(`teams/${teamId}`));
+          if (teamCode) tx.delete(db.doc(`teamCodes/${teamCode}`));
 
-          for (const taskDoc of tasksSnap.docs) {
-            tx.update(taskDoc.ref, { assigneeId: null, ...updatedFields(uid) });
+          let newActiveTeamId: string;
+          // 新ソロチームを生成したときは、それが唯一の所属チームになる
+          let newTeamIds: string[] | FieldValue = FieldValue.arrayRemove(teamId);
+
+          if (remainingTeamIds.length === 0) {
+            /* 他チームなし: 新ソロチームを自動生成 */
+            const soloTeamCode = randomBytes(6)
+              .toString('base64url')
+              .replace(/[^a-zA-Z0-9]/g, '')
+              .slice(0, 8)
+              .toUpperCase();
+            const soloTeamRef = db.collection('teams').doc();
+            newActiveTeamId = soloTeamRef.id;
+
+            tx.set(soloTeamRef, {
+              name: `${userData.displayName}のチーム`,
+              teamCode: soloTeamCode,
+              createdAt: now,
+            });
+            tx.set(db.doc(`teamCodes/${soloTeamCode}`), {
+              teamId: newActiveTeamId,
+              createdAt: now,
+            });
+            tx.set(db.doc(`teams/${newActiveTeamId}/members/${uid}`), {
+              role: 'member',
+              displayName: userData.displayName,
+              avatarUrl: userData.avatarUrl ?? null,
+              plan: userData.plan,
+              joinedAt: now,
+            });
+            newTeamIds = [newActiveTeamId];
+          } else {
+            /* 他チームあり: アクティブチームだった場合は最初の残チームに切替 */
+            newActiveTeamId =
+              userData.currentTeamId === teamId
+                ? remainingTeamIds[0]
+                : (userData.currentTeamId as string);
           }
 
-          const newActiveTeamId =
-            userData.currentTeamId === teamId
-              ? (remainingTeamIds[0] ?? null)
-              : (userData.currentTeamId as string);
           tx.update(db.doc(`users/${uid}`), {
-            teamIds: FieldValue.arrayRemove(teamId),
+            teamIds: newTeamIds,
             currentTeamId: newActiveTeamId,
           });
 
@@ -88,68 +111,16 @@ export const leaveSpecificTeam = onCall(
         return result;
       }
 
-      /* ソロチーム: チームを削除して脱退 */
-      const teamDocSnap = await db.doc(`teams/${teamId}`).get();
-      const teamCode = teamDocSnap.data()?.teamCode as string | undefined;
-      const result = await db.runTransaction(async (tx) => {
-        // teamIds を上書きすることがあるため、同時の参加を消さないようトランザクション内で読む
-        const userSnap = await tx.get(db.doc(`users/${uid}`));
-        const remainingTeamIds = teamIdsOf(userSnap.data()).filter((id) => id !== teamId);
-        const now = FieldValue.serverTimestamp();
-
-        tx.delete(db.doc(`teams/${teamId}/members/${uid}`));
-        tx.delete(db.doc(`teams/${teamId}`));
-        if (teamCode) tx.delete(db.doc(`teamCodes/${teamCode}`));
-
-        let newActiveTeamId: string;
-        // 新ソロチームを生成したときは、それが唯一の所属チームになる
-        let newTeamIds: string[] | FieldValue = FieldValue.arrayRemove(teamId);
-
-        if (remainingTeamIds.length === 0) {
-          /* 他チームなし: 新ソロチームを自動生成 */
-          const soloTeamCode = randomBytes(6)
-            .toString('base64url')
-            .replace(/[^a-zA-Z0-9]/g, '')
-            .slice(0, 8)
-            .toUpperCase();
-          const soloTeamRef = db.collection('teams').doc();
-          newActiveTeamId = soloTeamRef.id;
-
-          tx.set(soloTeamRef, {
-            name: `${userData.displayName}のチーム`,
-            teamCode: soloTeamCode,
-            createdAt: now,
-          });
-          tx.set(db.doc(`teamCodes/${soloTeamCode}`), { teamId: newActiveTeamId, createdAt: now });
-          tx.set(db.doc(`teams/${newActiveTeamId}/members/${uid}`), {
-            role: 'member',
-            displayName: userData.displayName,
-            avatarUrl: userData.avatarUrl ?? null,
-            plan: userData.plan,
-            joinedAt: now,
-          });
-          newTeamIds = [newActiveTeamId];
-        } else {
-          /* 他チームあり: アクティブチームだった場合は最初の残チームに切替 */
-          newActiveTeamId =
-            userData.currentTeamId === teamId
-              ? remainingTeamIds[0]
-              : (userData.currentTeamId as string);
-        }
-
-        tx.update(db.doc(`users/${uid}`), {
-          teamIds: newTeamIds,
-          currentTeamId: newActiveTeamId,
-        });
-
-        return { success: true, newActiveTeamId };
-      });
-
-      await deleteUserUnavailability(teamId, uid);
-      return result;
+      /* 複数所属者のチーム: 自分以外にメンバー（全権限のロール）がいるか確認 */
+      const otherMemberCount = membersSnap.docs.filter(
+        (d) => d.id !== uid && toTeamRole(d.data().role) === 'member'
+      ).length;
+      if (otherMemberCount === 0) {
+        throw new HttpsError('failed-precondition', '先に別の所属者をメンバーに変更してください');
+      }
     }
 
-    /* スタッフの通常脱退フロー */
+    /* スタッフ、またはほかにメンバーがいるチームのメンバーの退出 */
     const result = await db.runTransaction(async (tx) => {
       // Firestore トランザクションの制約: 読み取りは書き込みより前に実行する必要がある
       const tasksSnap = await tx.get(
