@@ -19,7 +19,7 @@ for (const [name, port] of Object.entries(EMULATORS))
   if (!(await isOpen(port))) down.push(`${name}:${port}`);
 if (down.length) {
   console.error(
-    `Emulator が起動していない（${down.join(', ')}）。README「開発環境」の手順で Emulator を起動してから再実行する。`
+    `Emulator が起動していない（${down.join(', ')}）。docs/開発手順書.md「セットアップ」の手順で Emulator を起動してから再実行する。`
   );
   process.exit(1);
 }

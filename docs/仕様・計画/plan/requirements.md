@@ -33,4 +33,4 @@
 ## 注記
 
 - タスク数 / コラボ数のインクリメント条件は task / collab カテゴリの作成フローに連動する
-- 決済基盤は Stripe（Checkout + Customer Portal）。実装詳細・環境変数（Secrets）は README「Stripe 課金（T4）」を参照
+- 決済基盤は Stripe（Checkout + Customer Portal）。実装詳細・環境変数（Secrets）は [基本設計書](../基本設計書.md)「Stripe 課金」を参照
