@@ -32,6 +32,7 @@
 | `schedule/README.md`、`flows.md`、`requirements.md`（SC-003） | 参加メンバー | 「参加者」 |
 | `schedule/model.md` | `participantIds`、参照先 | 「関連メンバー」→「参加者」、「メンバー所属」→「所属者」 |
 | `schedule/requirements.md` | SC-008-8 | 「他メンバー」→「他の所属者」 |
+| `画面遷移.md` | 1枚紙への遷移（自分の工程・詳細画面） | 「メンバー詳細」→ 画面名「メンバー・スタッフの詳細」 |
 
 ## 変えない「メンバー」
 
