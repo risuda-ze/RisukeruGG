@@ -124,7 +124,7 @@ test.describe('SC-021: v3 機能回帰なし', () => {
     expect(page.url()).not.toContain('/login');
 
     await expect(page.getByRole('button', { name: 'すべて' })).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('select').filter({ hasText: 'すべて' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: '担当者でフィルタ' })).toHaveText(/担当者: すべて/);
     await expect(page.getByTestId('task-card').first()).toBeVisible();
   });
 

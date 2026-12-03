@@ -25,6 +25,8 @@ export interface DropdownProps {
   disabled?: boolean;
   onChange?: (value: string) => void;
   className?: string;
+  /** 見えるラベルが無いときのトリガーの名前 */
+  'aria-label'?: string;
 }
 
 /** 単一選択のドロップダウン。Base UI の Select（キーボード操作・先行入力・ポータル描画）に載せている */
@@ -40,6 +42,7 @@ export function Dropdown({
   disabled,
   onChange,
   className,
+  'aria-label': ariaLabel,
 }: DropdownProps) {
   const iconSize = size === 'sm' ? 15 : 17;
   return (
@@ -54,6 +57,7 @@ export function Dropdown({
     >
       <Select.Trigger
         data-slot="dropdown-trigger"
+        aria-label={ariaLabel}
         className={cn(
           'group flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-card text-left font-medium whitespace-nowrap text-text outline-none transition-colors duration-(--duration-fast) ease-out hover:bg-surface focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 data-disabled:cursor-not-allowed data-disabled:opacity-40 data-popup-open:border-brand',
           size === 'sm' ? 'h-9 pr-2 pl-3 text-[0.8125rem]' : 'h-11 pr-3 pl-3.5 text-sm',
