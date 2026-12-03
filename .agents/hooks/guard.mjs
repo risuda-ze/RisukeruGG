@@ -21,13 +21,19 @@ function deny(reason) {
   process.exit(2);
 }
 
+// シェルを介さない。shell: true は引数を引用符なしで連結するため、Windows で空白を含む引数が分割される（DEP0190）。
+// 起動できなければ拒否する（失敗側に倒す）
 function run(cmd, args, opts = {}) {
-  return spawnSync(cmd, args, {
-    cwd,
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-    ...opts,
-  });
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', ...opts });
+  if (r.error) deny(`${cmd} を起動できない: ${r.error.message}`);
+  return r;
+}
+
+// Windows の pnpm は .cmd でシェルなしでは起動できない。cmd.exe に1本の文字列で渡す（引数は空白を含まない固定値だけ）
+function runPnpm(args, opts) {
+  return process.platform === 'win32'
+    ? run(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `pnpm ${args.join(' ')}`], opts)
+    : run('pnpm', args, opts);
 }
 
 function currentBranch() {
@@ -87,7 +93,7 @@ for (const seg of segments) {
     // force push は拒否せずユーザー確認に回す（他の判定を通過した後に ask を返す）
     if (/--force|\s-f(\s|$)|\s\+\S/.test(seg)) askReason = 'force push を実行しようとしている。';
     // push 前に CI と同じ検証を通す（CI の Lint & TypeScript / Unit Tests と同じスクリプト）
-    const r = run('pnpm', ['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const r = runPnpm(['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
     if (r.status !== 0) {
       const out = `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-40).join('\n');
       deny(`pnpm verify が失敗したので push を拒否した。直してから再度 push する。\n${out}`);
@@ -116,7 +122,7 @@ for (const seg of segments) {
     }
     const pr = seg.match(/\bmerge\s+(\S+)/)?.[1];
     const check = resolve(cwd, 'scripts/agent/check-review.mjs');
-    const r = run('node', [check, ...(pr && !pr.startsWith('-') ? [pr] : [])]);
+    const r = run(process.execPath, [check, ...(pr && !pr.startsWith('-') ? [pr] : [])]);
     if (r.status !== 0) deny(`${r.stdout}${r.stderr}`.trim());
   }
 
