@@ -1,4 +1,5 @@
 import { addDays, max, min, startOfDay } from 'date-fns';
+import { getEventLastDay } from '@/lib/utils/eventDays';
 import type { TaskItem } from '@/types/taskItems';
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
 
@@ -71,9 +72,16 @@ export function contains(outer: DateRange, inner: DateRange): boolean {
   return outer.startAt <= inner.startAt && inner.dueAt <= outer.dueAt;
 }
 
-/** 範囲が占める最後の日の翌日 00:00:00。終日の dueAt はそのまま、時刻ありは締切を含む日の翌日 */
+/**
+ * 範囲が占める最後の日の翌日 00:00:00。最後の日はカレンダーと同じく dueAt の時刻を含まない日
+ * （getEventLastDay）。startAt と dueAt が同じ値なら startAt の日だけを占める
+ */
 function dayEndOf(r: DateRange): Date {
-  return r.allDay ? r.dueAt : addDays(startOfDay(r.dueAt), 1);
+  const lastDay =
+    r.startAt.getTime() === r.dueAt.getTime()
+      ? startOfDay(r.startAt)
+      : getEventLastDay({ startAt: r.startAt, endAt: r.dueAt });
+  return addDays(lastDay, 1);
 }
 
 /**

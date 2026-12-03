@@ -2,11 +2,16 @@ import { addDays, startOfDay, subDays } from 'date-fns';
 import type { TaskStatus } from '@/types/entities';
 import type { Playbook } from '@/types/briefs';
 import type { TaskItem } from '@/types/taskItems';
-import type {
-  CreateTaskItemInput,
-  GenerateTaskItemsInput,
-  TaskItemDatesInput,
-  UpdateTaskItemInput,
+import type { z } from 'zod';
+import {
+  createTaskItemInputSchema,
+  generateTaskItemsInputSchema,
+  taskItemDatesInputSchema,
+  updateTaskItemInputSchema,
+  type CreateTaskItemInput,
+  type GenerateTaskItemsInput,
+  type TaskItemDatesInput,
+  type UpdateTaskItemInput,
 } from '@/lib/validations/taskItems';
 import {
   contains,
@@ -107,9 +112,21 @@ async function loadAncestors(port: TaskItemsPort, ctx: TaskItemContext, ancestor
   return [...items].reverse();
 }
 
+/** 入力を Zod で検証する。不正なら invalid-argument */
+function validate<S extends z.ZodType>(schema: S, input: unknown): z.infer<S> {
+  const r = schema.safeParse(input);
+  if (!r.success) {
+    throw new TaskItemOperationError(
+      'invalid-argument',
+      r.error.issues[0]?.message ?? '入力が不正です'
+    );
+  }
+  return r.data;
+}
+
 function toRange(input: TaskItemDatesInput): DateRange | null {
   try {
-    return normalizeDates(input);
+    return normalizeDates(validate(taskItemDatesInputSchema, input));
   } catch (e) {
     if (e instanceof InvalidDatesError)
       throw new TaskItemOperationError('invalid-dates', e.message);
@@ -186,6 +203,7 @@ export async function createTaskItem(
   confirm?: ConfirmWiden
 ): Promise<OperationResult & { id: string | null }> {
   assertCanWriteTaskItems(ctx);
+  input = validate(createTaskItemInputSchema, input);
   const range = toRange(input.dates);
   const parent = input.parentId ? await loadOrThrow(port, ctx, input.parentId) : null;
   const id = port.newId();
@@ -235,6 +253,7 @@ export async function updateTaskItem(
   input: UpdateTaskItemInput
 ): Promise<OperationResult> {
   assertCanWriteTaskItems(ctx);
+  input = validate(updateTaskItemInputSchema, input);
   const item = await loadOrThrow(port, ctx, id);
   const tx = newTx(ctx);
   const patch: TaskItemPatch = {};
@@ -414,6 +433,7 @@ export async function generateTaskItemsFromPlaybook(
   categoryIds: readonly string[]
 ): Promise<{ parentId: string; childIds: string[] }> {
   assertCanWriteTaskItems(ctx);
+  input = validate(generateTaskItemsInputSchema, input);
   if (playbook.steps.length === 0) {
     throw new TaskItemOperationError('invalid-argument', '工程のない進め方からは生成できません');
   }

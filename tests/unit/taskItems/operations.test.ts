@@ -479,3 +479,21 @@ describe('進め方から生成', () => {
     ).toBe(true);
   });
 });
+
+describe('入力の検証', () => {
+  it('操作層でも Zod で検証し、タイトルが空や 101 文字なら invalid-argument', async () => {
+    port.put({ id: 'a' });
+    await expect(updateTaskItem(port, ctx, 'a', { title: ' ' })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    await expect(
+      createTaskItem(
+        port,
+        ctx,
+        { ...createTaskItemInputSchema.parse({ title: 'x' }), title: 'あ'.repeat(101) },
+        statuses
+      )
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(port.commits).toHaveLength(0);
+  });
+});

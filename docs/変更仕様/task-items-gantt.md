@@ -346,6 +346,8 @@
 | B      | ガントの閲覧（PC）、タスクの作成、タスク詳細ドロワー、進め方からの生成、進め方編集への 2 項目追加、カテゴリ削除・状態削除の拡張 | A                                                      |
 | C      | 並び替え、検索、追加読み込み、モバイル表示                                                                                      | B                                                      |
 
+正本の更新は、PR A でデータモデル・権限・`StepDef` の分（`task/model.md`、`team/model.md`・`team/requirements.md`、`production/model.md`）を行う。画面と作成の挙動に関わる分（`task/requirements.md`・`flows.md` のカテゴリ削除・状態削除、`production/README.md`、`plan/requirements.md`、`docs/共通用語/共通用語.md`）は PR B で行う。
+
 ## 受入条件
 
 日時は JST で書く。操作者を書いていない条件は、メンバーが操作する。時刻を書かず日付だけで書いた開始・締切は終日を表し、締切の日付は画面に出る日付（`dueAt` はその翌日 00:00:00）である。

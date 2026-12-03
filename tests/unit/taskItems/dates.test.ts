@@ -127,3 +127,23 @@ describe('widenToFit / planWiden', () => {
     expect(changes[1]!.after).toEqual({ startAt: d(10), dueAt: d(23), allDay: true });
   });
 });
+
+describe('時刻ありの子の最後の日', () => {
+  const d = (day: number, h = 0) => new Date(2026, 11, day, h);
+  it('締切ちょうど 00:00 の日は含めない（カレンダーと同じ）', () => {
+    expect(
+      widenToFit(
+        { startAt: d(10), dueAt: d(12), allDay: true },
+        { startAt: d(11, 10), dueAt: d(13), allDay: false }
+      )
+    ).toEqual({ startAt: d(10), dueAt: d(13), allDay: true });
+  });
+  it('開始と締切が同じ値なら開始の日だけ', () => {
+    expect(
+      widenToFit(
+        { startAt: d(10), dueAt: d(11), allDay: true },
+        { startAt: d(12), dueAt: d(12), allDay: false }
+      )
+    ).toEqual({ startAt: d(10), dueAt: d(13), allDay: true });
+  });
+});
