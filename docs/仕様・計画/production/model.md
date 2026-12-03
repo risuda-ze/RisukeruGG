@@ -128,7 +128,7 @@ teams/{teamId}/briefs/{briefId}/briefEvents/{eventId}                 ← BriefE
 
 ### team 側で管理するもの
 
-- `assigneeId` / `performerIds` / `createdBy` が参照するメンバー情報とロール
+- `assigneeId` / `performerIds` / `createdBy` が参照する所属者の情報とロール
 - `TeamMember.discordUsername` / `discordUserId`（メンション解決）
 
 ### integration 側で管理するもの

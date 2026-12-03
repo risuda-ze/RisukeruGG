@@ -41,7 +41,7 @@ teams/{teamId}/members/{uid}
 
 - `plan`
 
-TeamMember 側の `plan` はチーム UI でメンバーの現在プランを表示・判定するための参照値であり、月次カウントは保持しない。
+TeamMember 側の `plan` はチーム UI で所属者の現在プランを表示・判定するための参照値であり、月次カウントは保持しない。
 
 ## 制約
 
