@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Select } from '@base-ui/react/select';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { cn } from '@/lib/utils/cn';
@@ -7,6 +8,8 @@ import { cn } from '@/lib/utils/cn';
 export interface DropdownOption {
   value: string;
   label: string;
+  /** 選択肢と、選択中のトリガーの先頭に出す要素（アバターなど） */
+  leading?: ReactNode;
 }
 
 export interface DropdownProps {
@@ -45,6 +48,7 @@ export function Dropdown({
   'aria-label': ariaLabel,
 }: DropdownProps) {
   const iconSize = size === 'sm' ? 15 : 17;
+  const selected = options.find((opt) => opt.value === value);
   return (
     <Select.Root
       items={options}
@@ -66,6 +70,7 @@ export function Dropdown({
       >
         <span className="flex min-w-0 items-center gap-2 group-data-placeholder:text-text-muted">
           {icon && <Icon name={icon} size={iconSize} />}
+          {selected?.leading}
           <Select.Value placeholder={placeholder} className="truncate" />
         </span>
         <Select.Icon className="flex shrink-0 text-text-muted transition-transform duration-(--duration-fast) ease-out group-data-popup-open:rotate-180">
@@ -99,6 +104,7 @@ export function Dropdown({
                   value={opt.value}
                   className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-[0.875rem] whitespace-nowrap text-text-2 outline-none select-none data-highlighted:bg-surface data-highlighted:text-text data-selected:font-semibold data-selected:text-text"
                 >
+                  {opt.leading}
                   <Select.ItemText>{opt.label}</Select.ItemText>
                   <Select.ItemIndicator className="ml-auto flex">
                     <Icon name="check" size={15} />

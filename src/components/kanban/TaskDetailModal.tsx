@@ -62,8 +62,6 @@ export function TaskDetailModal({
   const draftKey = isNew ? null : DRAFT_KEYS.taskEdit(task.id);
   const savedDraft = draftKey ? loadDraft<TaskDetailDraft>(draftKey) : null;
 
-  const [showAssigneePicker, setShowAssigneePicker] = useState(false);
-
   /* タイトル */
   const [titleValue, setTitleValue] = useState(task?.title ?? '');
   const [editingTitle, setEditingTitle] = useState(isNew);
@@ -97,12 +95,6 @@ export function TaskDetailModal({
   function handleTitleConfirm() {
     if (!titleValue.trim()) setTitleValue(task!.title);
     setEditingTitle(false);
-  }
-
-  /* 担当者変更（ローカル反映のみ・ピッカーを閉じる） */
-  function handleAssigneeChange(val: string) {
-    setAssigneeId(val);
-    setShowAssigneePicker(false);
   }
 
   /** 終日トグル: ON→OFF 時は 21:00 をデフォルト時刻に設定 */
@@ -326,34 +318,29 @@ export function TaskDetailModal({
               <div>
                 <label className="block text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-1.5">担当者</label>
                 {canEdit ? (
-                  <>
-                    <Button type="button" variant="ghost" onClick={() => setShowAssigneePicker((v) => !v)}
-                      className="w-full justify-start rounded-sm border-border bg-canvas px-3 text-left text-[13px] font-normal hover:bg-canvas">
-                      {currentAssignee ? (
-                        <><Avatar initials={currentAssignee.displayName.slice(0, 2)} src={currentAssignee.avatarUrl} bgClass="bg-primary/10" textClass="text-brand-2" size="sm" />
-                          <span className="flex-1 text-text truncate">{currentAssignee.displayName}</span></>
-                      ) : <span className="flex-1 text-text-muted">なし</span>}
-                      <Icon name="chevron_down" size={14} className={`text-text-muted${showAssigneePicker ? ' rotate-180' : ''}`} />
-                    </Button>
-                    {showAssigneePicker && (
-                      <div className="mt-1 border border-border rounded-[10px] overflow-hidden z-10 relative">
-                        <Button type="button" variant="ghost" onClick={() => handleAssigneeChange('')}
-                          className={`w-full justify-start rounded-none border-0 px-3 text-left text-[13px] font-normal focus-visible:-outline-offset-2 ${!assigneeId ? 'bg-primary/10 text-brand-2 hover:bg-primary/10' : 'text-text-muted'}`}>
-                          <div className="w-6 h-6 rounded-full border border-dashed border-border flex items-center justify-center shrink-0"><Icon name="person_off" size={12} /></div>
-                          <span className="flex-1">なし</span>
-                          {!assigneeId && <Icon name="check" size={14} />}
-                        </Button>
-                        {members.map((m) => (
-                          <Button type="button" variant="ghost" key={m.userId} onClick={() => handleAssigneeChange(m.userId)}
-                            className={`w-full justify-start rounded-none border-0 border-t border-border px-3 text-left text-[13px] font-normal focus-visible:-outline-offset-2 ${assigneeId === m.userId ? 'bg-primary/10 hover:bg-primary/10' : ''}`}>
-                            <Avatar initials={m.displayName.slice(0, 2)} src={m.avatarUrl} bgClass="bg-primary/10" textClass="text-brand-2" size="sm" />
-                            <span className={`flex-1 truncate ${assigneeId === m.userId ? 'text-brand-2 font-semibold' : 'text-text'}`}>{m.displayName}</span>
-                            {assigneeId === m.userId && <Icon name="check" size={14} className="text-brand-2" />}
-                          </Button>
-                        ))}
-                      </div>
-                    )}
-                  </>
+                  <Dropdown
+                    // 元メンバーなど選択肢に無い担当者は「なし」と同じ見た目にする（従来どおり）
+                    value={currentAssignee ? assigneeId : ''}
+                    placeholder="なし"
+                    options={[
+                      {
+                        value: '',
+                        label: 'なし',
+                        leading: (
+                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-dashed border-border">
+                            <Icon name="person_off" size={12} />
+                          </span>
+                        ),
+                      },
+                      ...members.map((m) => ({
+                        value: m.userId,
+                        label: m.displayName,
+                        leading: <Avatar initials={m.displayName.slice(0, 2)} src={m.avatarUrl} bgClass="bg-primary/10" textClass="text-brand-2" size="sm" />,
+                      })),
+                    ]}
+                    onChange={setAssigneeId}
+                    scroll
+                  />
                 ) : <span className="text-[13px] text-text py-2 block">{currentAssignee?.displayName ?? '—'}</span>}
               </div>
               {/* 締切日 */}
