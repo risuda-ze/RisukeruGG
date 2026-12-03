@@ -111,6 +111,23 @@ test.describe('SC-019: TaskDetailModal のステータス・カテゴリ表示',
     await expect(modal.getByText('ステータス')).toBeVisible();
     await expect(modal.getByText('カテゴリ')).toBeVisible();
   });
+
+  test('担当者はステータスと同じ Dropdown で選べ、「なし」に戻せる', async ({ page }) => {
+    await page.goto('/tasks');
+    await page.getByTestId('task-card').first().click();
+    const modal = page.getByRole('dialog');
+    await expect(modal).toBeVisible();
+
+    // 担当者はステータス・カテゴリに続く 3 つ目の Dropdown
+    const assignee = modal.getByRole('combobox').nth(2);
+    await assignee.click();
+    await page.getByRole('option', { name: '配信太郎' }).click();
+    await expect(assignee).toHaveText(/配信太郎/);
+
+    await assignee.click();
+    await page.getByRole('option', { name: 'なし' }).click();
+    await expect(assignee).toHaveText(/なし/);
+  });
 });
 
 /**
