@@ -25,10 +25,14 @@ if (down.length) {
 }
 
 if (!(await isOpen(APP))) {
-  const child = spawn('pnpm', ['dev'], {
+  // シェルを介さない（shell: true に引数配列を渡すと DEP0190）。Windows の pnpm は .cmd なので cmd.exe 経由で起動する
+  const [cmd, args] =
+    process.platform === 'win32'
+      ? [process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'pnpm dev']]
+      : ['pnpm', ['dev']];
+  const child = spawn(cmd, args, {
     detached: true,
     stdio: 'ignore',
-    shell: process.platform === 'win32',
     env: { ...process.env, NEXT_PUBLIC_USE_EMULATORS: 'true' },
   });
   child.unref();
