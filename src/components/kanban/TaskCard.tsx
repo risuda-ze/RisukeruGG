@@ -6,6 +6,7 @@ import { ja } from 'date-fns/locale';
 import type { Task, TeamMember, TaskStatus, Category } from '@/types/entities';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
 import UrgencyChip from './UrgencyChip';
 import { getUrgencyLevel } from '@/lib/urgency';
 
@@ -53,12 +54,12 @@ function TaskCardComponent({
     >
       {/* カテゴリチップ */}
       {category && (
-        <span
-          className="inline-flex items-center gap-1 self-start rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide leading-none"
+        <Badge
+          className="gap-1 self-start px-2 py-0.5 text-[10px] leading-none font-bold normal-case"
           style={{
             backgroundColor: category.color + '26',
             color: category.color,
-            border: `1px solid ${category.color}4d`,
+            borderColor: category.color + '4d',
           }}
         >
           {category.icon && (
@@ -67,7 +68,7 @@ function TaskCardComponent({
             </span>
           )}
           {category.name}
-        </span>
+        </Badge>
       )}
 
       {/* タイトル + アクションボタン */}

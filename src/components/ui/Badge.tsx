@@ -10,6 +10,8 @@ export interface BadgeProps {
   dot?: boolean;
   children: React.ReactNode;
   className?: string;
+  /** ユーザーが選んだカテゴリ色など、トークンに無い色を当てる */
+  style?: React.CSSProperties;
 }
 
 const PRIMARY = 'border-primary bg-surface-2 text-text';
@@ -46,9 +48,9 @@ export const badgeVariants = cva(
   }
 );
 
-export function Badge({ children, variant = 'default', dot = false, className }: BadgeProps) {
+export function Badge({ children, variant = 'default', dot = false, className, style }: BadgeProps) {
   return (
-    <span data-slot="badge" className={cn(badgeVariants({ variant }), className)}>
+    <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} style={style}>
       {dot && (
         <span
           className={cn(

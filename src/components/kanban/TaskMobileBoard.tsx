@@ -5,6 +5,7 @@ import { useTasksStore } from '@/stores/tasks';
 import { sortTasksByDueDate } from '@/lib/utils/taskOrdering';
 import type { Task, TeamMember, Category } from '@/types/entities';
 import TaskCard from './TaskCard';
+import { Button } from '@/components/ui/Button';
 
 interface TaskMobileBoardProps {
   tasks: Task[];
@@ -53,15 +54,15 @@ export default function TaskMobileBoard({
           const count = countsByColumn.get(col.id) ?? 0;
           const isActive = col.id === selectedColumnId;
           return (
-            <button
+            <Button
               key={col.id}
+              variant="ghost"
               onClick={() => setSelectedColumnId(col.id)}
-              className="flex-none flex items-center gap-1.5 px-3 py-2 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors"
-              style={
+              className={`flex-none gap-1.5 rounded-full border px-3 text-[12px] ${
                 isActive
-                  ? { background: 'var(--surface-2)', border: '1px solid var(--primary-active)', color: 'var(--brand-2)' }
-                  : { background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-2)' }
-              }
+                  ? 'border-primary-active bg-surface-2 text-brand-2 hover:bg-surface-2'
+                  : 'border-border bg-surface text-text-2'
+              }`}
               aria-pressed={isActive}
             >
               <span
@@ -75,7 +76,7 @@ export default function TaskMobileBoard({
               >
                 {count}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -114,16 +115,16 @@ export default function TaskMobileBoard({
 
       {/* 固定 FAB: ＋ タスクを追加 */}
       {canEdit && (
-        <button
+        <Button
           onClick={() => onAdd(selectedColumnId)}
-          className="fixed right-4 bottom-20 z-10 flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-[13px] font-semibold text-text-on-primary transition-colors duration-(--duration-instant) hover:bg-primary-hover active:bg-primary-active"
+          className="fixed right-4 bottom-20 z-10 rounded-full px-4 text-[13px]"
           aria-label="タスクを追加"
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
             <path strokeLinecap="round" strokeLinejoin="round" d="M8 3v10M3 8h10" />
           </svg>
           タスクを追加
-        </button>
+        </Button>
       )}
     </div>
   );

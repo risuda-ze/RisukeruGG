@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
 import { useAIChatStore } from '@/stores/aiChat';
 import { format } from 'date-fns';
 import { ja } from 'date-fns/locale';
@@ -235,22 +236,21 @@ export function TaskDetailModal({
                 <div className="flex items-center gap-2">
                   <h2 className="text-[18px] font-bold text-text leading-snug">{titleValue || '（タイトルなし）'}</h2>
                   {canEdit && (
-                    <button onClick={() => setEditingTitle(true)} className="shrink-0 text-text-muted hover:text-brand-2 transition-colors" aria-label="タイトルを編集">
+                    <Button variant="ghost" size="icon-sm" onClick={() => setEditingTitle(true)} className="border-transparent text-text-muted hover:text-brand-2" aria-label="タイトルを編集">
                       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3.5 h-3.5">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M11.013 2.513a1.75 1.75 0 0 1 2.475 2.474L6.226 12.25a2.751 2.751 0 0 1-.892.566l-2.35.864a.75.75 0 0 1-.96-.96l.864-2.35a2.75 2.75 0 0 1 .566-.892l7.56-7.559Z" />
                       </svg>
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
             </div>
-            <button onClick={handleCancel}
-              className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center border border-border text-text-muted hover:text-text transition-colors"
-              style={{ background: 'var(--surface)' }} aria-label="閉じる">
+            <Button variant="ghost" size="icon-sm" onClick={handleCancel}
+              className="rounded-full border-border bg-surface text-text-muted hover:text-text" aria-label="閉じる">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-4 h-4">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 4l8 8M12 4l-8 8" />
               </svg>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -327,29 +327,29 @@ export function TaskDetailModal({
                 <label className="block text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-1.5">担当者</label>
                 {canEdit ? (
                   <>
-                    <button type="button" onClick={() => setShowAssigneePicker((v) => !v)}
-                      className="w-full flex items-center gap-2 px-3 py-2 border border-border rounded-[8px] bg-canvas text-left text-[13px] outline-none hover:border-border transition-colors">
+                    <Button type="button" variant="ghost" onClick={() => setShowAssigneePicker((v) => !v)}
+                      className="w-full justify-start rounded-sm border-border bg-canvas px-3 text-left text-[13px] font-normal hover:bg-canvas">
                       {currentAssignee ? (
                         <><Avatar initials={currentAssignee.displayName.slice(0, 2)} src={currentAssignee.avatarUrl} bgClass="bg-primary/10" textClass="text-brand-2" size="sm" />
                           <span className="flex-1 text-text truncate">{currentAssignee.displayName}</span></>
                       ) : <span className="flex-1 text-text-muted">なし</span>}
                       <Icon name="chevron_down" size={14} className={`text-text-muted${showAssigneePicker ? ' rotate-180' : ''}`} />
-                    </button>
+                    </Button>
                     {showAssigneePicker && (
                       <div className="mt-1 border border-border rounded-[10px] overflow-hidden z-10 relative">
-                        <button type="button" onClick={() => handleAssigneeChange('')}
-                          className={`w-full flex items-center gap-2 px-3 py-2 text-[13px] transition-colors text-left ${!assigneeId ? 'bg-primary/10 text-brand-2' : 'hover:bg-surface text-text-muted'}`}>
+                        <Button type="button" variant="ghost" onClick={() => handleAssigneeChange('')}
+                          className={`w-full justify-start rounded-none border-0 px-3 text-left text-[13px] font-normal focus-visible:-outline-offset-2 ${!assigneeId ? 'bg-primary/10 text-brand-2 hover:bg-primary/10' : 'text-text-muted'}`}>
                           <div className="w-6 h-6 rounded-full border border-dashed border-border flex items-center justify-center shrink-0"><Icon name="person_off" size={12} /></div>
                           <span className="flex-1">なし</span>
                           {!assigneeId && <Icon name="check" size={14} />}
-                        </button>
+                        </Button>
                         {members.map((m) => (
-                          <button type="button" key={m.userId} onClick={() => handleAssigneeChange(m.userId)}
-                            className={`w-full flex items-center gap-2 px-3 py-2 text-[13px] transition-colors text-left border-t border-border ${assigneeId === m.userId ? 'bg-primary/10' : 'hover:bg-surface'}`}>
+                          <Button type="button" variant="ghost" key={m.userId} onClick={() => handleAssigneeChange(m.userId)}
+                            className={`w-full justify-start rounded-none border-0 border-t border-border px-3 text-left text-[13px] font-normal focus-visible:-outline-offset-2 ${assigneeId === m.userId ? 'bg-primary/10 hover:bg-primary/10' : ''}`}>
                             <Avatar initials={m.displayName.slice(0, 2)} src={m.avatarUrl} bgClass="bg-primary/10" textClass="text-brand-2" size="sm" />
                             <span className={`flex-1 truncate ${assigneeId === m.userId ? 'text-brand-2 font-semibold' : 'text-text'}`}>{m.displayName}</span>
                             {assigneeId === m.userId && <Icon name="check" size={14} className="text-brand-2" />}
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     )}
@@ -398,11 +398,11 @@ export function TaskDetailModal({
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase">詳細</label>
                 {canEdit && !editingDesc && (
-                  <button onClick={() => setEditingDesc(true)} className="text-text-muted hover:text-brand-2 transition-colors" aria-label="詳細を編集">
+                  <Button variant="ghost" size="icon-sm" onClick={() => setEditingDesc(true)} className="-my-2 border-transparent text-text-muted hover:text-brand-2" aria-label="詳細を編集">
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3.5 h-3.5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M11.013 2.513a1.75 1.75 0 0 1 2.475 2.474L6.226 12.25a2.751 2.751 0 0 1-.892.566l-2.35.864a.75.75 0 0 1-.96-.96l.864-2.35a2.75 2.75 0 0 1 .566-.892l7.56-7.559Z" />
                     </svg>
-                  </button>
+                  </Button>
                 )}
               </div>
               {editingDesc ? (
@@ -411,16 +411,15 @@ export function TaskDetailModal({
                     placeholder="詳細を入力..." rows={4}
                     className="w-full bg-canvas border border-border text-text px-3.5 py-2.5 rounded-[12px] text-[14px] outline-none transition-colors focus:border-primary resize-y" />
                   <div className="flex gap-2 justify-end">
-                    <button onClick={() => { setDescription(task?.description ?? ''); setEditingDesc(false); }}
-                      className="px-3 py-1.5 rounded-[8px] text-[12px] font-semibold border border-border text-text-muted hover:text-text">
+                    <Button variant="ghost" size="sm" onClick={() => { setDescription(task?.description ?? ''); setEditingDesc(false); }}
+                      className="text-text-muted hover:text-text">
                       キャンセル
-                    </button>
+                    </Button>
                     {!isNew && (
-                      <button onClick={() => setEditingDesc(false)}
-                        className="px-3 py-1.5 rounded-[8px] text-[12px] font-semibold"
-                        style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}>
+                      <Button variant="subtle" size="sm" onClick={() => setEditingDesc(false)}
+                        className="bg-primary/35 text-brand-2 hover:bg-primary/45">
                         完了
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -437,35 +436,32 @@ export function TaskDetailModal({
         <div className="px-5 md:px-8 py-3 md:py-4 shrink-0 flex items-center gap-3" style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
           {/* 削除ボタン（編集モード・canEdit のみ） */}
           {!isNew && canEdit && (
-            <button onClick={handleDelete}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[13px] font-semibold border transition-colors"
-              style={{ background: 'var(--danger-tint)', color: 'var(--danger)', borderColor: 'color-mix(in oklab, var(--danger) 30%, transparent)' }}>
+            <Button variant="ghost" size="sm" onClick={handleDelete}
+              className="gap-1.5 border-danger/30 bg-danger-tint px-3.5 text-danger hover:bg-danger-tint hover:brightness-110 max-md:h-11">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3.5 h-3.5">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2 4h12M5 4V2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5V4m2 0-1 9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1L3 4" />
               </svg>
               削除
-            </button>
+            </Button>
           )}
           {/* AIに相談（編集モード・canEdit のみ）: タスクをピン留めして AI チャットへ */}
           {!isNew && canEdit && (
-            <button onClick={handleConsultAI}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[13px] font-semibold border border-primary/20 text-primary bg-primary/5 hover:bg-primary/10 transition-colors mr-auto">
+            <Button variant="ghost" size="sm" onClick={handleConsultAI}
+              className="mr-auto gap-1.5 border-primary/20 bg-primary/5 px-3.5 text-primary hover:bg-primary/10 max-md:h-11">
               <Icon name="auto_awesome" size={14} />
               AIに相談
-            </button>
+            </Button>
           )}
           {/* キャンセル + 保存 */}
           <div className="ml-auto flex items-center gap-2">
             {saveError && <p className="text-[11px] text-live">{saveError}</p>}
-            <button onClick={handleCancel}
-              className="px-4 py-2 rounded-[10px] text-[13px] font-semibold border border-border text-text-muted hover:text-text transition-colors">
+            <Button variant="ghost" size="sm" onClick={handleCancel} className="text-text-muted hover:text-text max-md:h-11">
               キャンセル
-            </button>
-            <button onClick={handleSave} disabled={saving}
-              className="px-5 py-2 rounded-[10px] text-[13px] font-semibold disabled:opacity-40 transition-opacity"
-              style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}>
+            </Button>
+            <Button variant="subtle" size="sm" onClick={handleSave} disabled={saving}
+              className="bg-primary/35 px-5 text-brand-2 hover:bg-primary/45 max-md:h-11">
               {saving ? (isNew ? '作成中...' : '保存中...') : '保存'}
-            </button>
+            </Button>
           </div>
         </div>
     </DialogShell>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import type { Category, TeamMember } from '@/types/entities';
 import { Button } from '@/components/ui/Button';
+import { Dropdown } from '@/components/ui/Dropdown';
 
 interface TaskControlBarProps {
   categories: Category[];
@@ -41,26 +42,32 @@ export function TaskControlBar({
       {/* 左エリア: フィルタ（横スクロール可能） */}
       <div className="flex items-center gap-2 flex-1 min-w-0 overflow-x-auto scrollbar-none">
         {/* 「すべて」バッジ: activeCategoryIds が空の場合にアクティブ */}
-        <button
+        <Button
+          variant="subtle"
+          size="sm"
           onClick={onClearCategories}
-          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+          aria-pressed={activeCategoryIds.length === 0}
+          className={`rounded-full ${
             activeCategoryIds.length === 0
-              ? 'bg-primary/35 text-brand-2'
-              : 'bg-surface border border-border text-text-muted hover:text-text'
+              ? 'bg-primary/35 text-brand-2 hover:bg-primary/45'
+              : 'border-border bg-surface text-text-muted hover:text-text'
           }`}
         >
           すべて
-        </button>
+        </Button>
 
         {/* カテゴリバッジ: activeCategoryIds に含まれる場合アクティブスタイル */}
         {categories.map((cat) => (
-          <button
+          <Button
             key={cat.id}
+            variant="subtle"
+            size="sm"
             onClick={() => onCategoryToggle(cat.id)}
-            className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+            aria-pressed={activeCategoryIds.includes(cat.id)}
+            className={`gap-1 rounded-full px-3 ${
               activeCategoryIds.includes(cat.id)
-                ? 'bg-primary/35 text-brand-2'
-                : 'bg-surface border border-border text-text-muted hover:text-text'
+                ? 'bg-primary/35 text-brand-2 hover:bg-primary/45'
+                : 'border-border bg-surface text-text-muted hover:text-text'
             }`}
           >
             {cat.icon && (
@@ -69,23 +76,23 @@ export function TaskControlBar({
               </span>
             )}
             {cat.name}
-          </button>
+          </Button>
         ))}
 
         {/* 担当者プルダウン: チームの全メンバーを常に表示 */}
-        <select
+        <Dropdown
           value={activeAssigneeId ?? ''}
-          onChange={(e) => onAssigneeChange(e.target.value || null)}
-          className="shrink-0 rounded-full px-3 py-1.5 text-xs border border-border bg-surface text-text-muted hover:text-text transition-colors cursor-pointer outline-none focus:border-primary"
+          options={[
+            { value: '', label: '担当者: すべて' },
+            ...members.map((m) => ({ value: m.userId, label: m.displayName })),
+          ]}
+          // 値 '' は Base UI では未選択扱いになり placeholder が出るため、placeholder に同じ文言を入れる
+          placeholder="担当者: すべて"
+          onChange={(v) => onAssigneeChange(v || null)}
+          size="sm"
+          className="w-auto shrink-0 rounded-full"
           aria-label="担当者でフィルタ"
-        >
-          <option value="">担当者: すべて</option>
-          {members.map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {m.displayName}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       {/* 右エリア: アクションボタン群（縮まない） */}
@@ -106,15 +113,16 @@ export function TaskControlBar({
         </Button>
 
         {/* ヒント表示ボタン */}
-        <button
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={onShowHint}
-          className="w-8 h-8 rounded-full flex items-center justify-center border border-border text-text-muted hover:text-text transition-colors"
-          style={{ background: 'var(--surface)' }}
+          className="rounded-full border-border bg-surface text-[13px] font-bold text-text-muted hover:text-text"
           aria-label="ヒントを表示"
           title="操作ヒントを表示"
         >
-          <span className="text-[13px] font-bold">?</span>
-        </button>
+          ?
+        </Button>
       </div>
     </div>
   );

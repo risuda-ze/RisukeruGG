@@ -8,6 +8,8 @@ import { updateTask } from '@/lib/repositories/tasks';
 import { sortTasksByDueDate } from '@/lib/utils/taskOrdering';
 import type { TaskStatus, Task, TeamMember, Category } from '@/types/entities';
 import TaskCard from './TaskCard';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 
 interface KanbanBoardProps {
   teamId: string;
@@ -69,15 +71,17 @@ export default function KanbanBoard({
           <span className="flex-1 text-text-secondary">
             タスクカードをドラッグして列間を移動できます。カード右上のボタンで編集・削除、列下部の「＋」から素早く追加できます。
           </span>
-          <button
+          <Button
+            variant="ghost"
+            size="icon-sm"
             onClick={onDismissHint}
-            className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-text-muted hover:text-text transition-colors"
+            className="-my-2 rounded-full border-transparent text-text-muted hover:text-text"
             aria-label="ヒントを閉じる"
           >
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2} className="w-3 h-3">
               <path strokeLinecap="round" d="M4 4l8 8M12 4l-8 8" />
             </svg>
-          </button>
+          </Button>
         </div>
       )}
 
@@ -167,12 +171,9 @@ function TaskStatusPanel({
           {column.name}
         </span>
         {/* 件数バッジ */}
-        <span
-          className="min-w-[22px] h-[22px] px-1.5 rounded-full flex items-center justify-center text-[11px] font-bold font-num text-text-muted"
-          style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
-        >
+        <Badge className="h-[22px] min-w-[22px] justify-center border-border bg-card px-1.5 py-0 font-num text-[11px] font-bold tracking-normal text-text-muted">
           {tasks.length}
-        </span>
+        </Badge>
       </div>
 
       {/* カードリスト */}
@@ -217,16 +218,17 @@ function TaskStatusPanel({
 
       {/* ＋ タスクを追加 ボタン */}
       {canEdit && (
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => onAddTask(column.id)}
-          className="flex items-center justify-center gap-1.5 w-full py-2.5 text-[12px] text-text-muted hover:text-text transition-colors shrink-0"
-          style={{ borderTop: '1px dashed var(--border)' }}
+          className="w-full gap-1.5 rounded-t-none border-0 border-t border-dashed border-border text-[12px] font-normal text-text-muted hover:text-text focus-visible:-outline-offset-2"
         >
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3.5 h-3.5">
             <path strokeLinecap="round" strokeLinejoin="round" d="M8 3v10M3 8h10" />
           </svg>
           タスクを追加
-        </button>
+        </Button>
       )}
     </div>
   );
