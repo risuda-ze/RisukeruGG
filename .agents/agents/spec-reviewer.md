@@ -13,7 +13,7 @@ skills: spec-review, file-issue
 ## 手順
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
-2. 変更仕様が参照する正本仕様と `docs/仕様・計画/risukeru_gg_事業計画_1.md` を読む
+2. 変更仕様が参照する正本仕様と `docs/仕様・計画/事業計画.md` を読む
 3. spec-review の viewpoints.md を全観点確認し、影響ファイルを `src/` `functions/src/` で確認する
 4. review-report.md の形式で報告を書き、判定が「承認可」なら pass、それ以外は fail で投稿する
    `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`
