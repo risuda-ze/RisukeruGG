@@ -349,7 +349,7 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 ### Toast
 
 - 面 `--card`、左 3px のステータス色レール、角丸 `--radius-lg`。出現 `slide-in-right`（base / spring）。
-- 文言は #207 の規約に従う。
+- 文言は `docs/仕様・計画/ui/requirements.md` の UI-044・UI-045 に従う。
 
 ### Table / List
 
