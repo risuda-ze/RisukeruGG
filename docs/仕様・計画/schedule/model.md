@@ -19,7 +19,7 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 | `endAt`          | timestamp                             | 終了日時 |
 | `allDay`         | boolean（任意）                       | 終日予定かどうか。未設定は `false` 扱い |
 | `description`    | string                                | 詳細説明。閲覧時は Markdown 表示対象 |
-| `participantIds` | string[]                              | 関連メンバーの UID 一覧 |
+| `participantIds` | string[]                              | 参加者の UID 一覧 |
 | `collabPartnerName` | string \| null                    | コラボ相手の表示名。コラボ確定で作ったスケジュールは `CollabSession.partnerName`、それ以外は `null`。Google カレンダー書き出しの説明欄に使う |
 | `linkedTaskIds`  | string[]                              | 紐付くタスク ID の一覧。作成時は空配列で保存する |
 | `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
@@ -45,7 +45,7 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 ### team 側で管理するもの
 
 - 操作権限の根拠となるロール（メンバー / スタッフ）と作成者の定義
-- `participantIds` が参照するメンバー所属
+- `participantIds` が参照する所属者
 
 ### task 側で管理するもの
 

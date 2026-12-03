@@ -25,7 +25,7 @@
 
 ### team との境界
 
-- schedule は `participantIds` を通じて参加メンバーを扱うが、所属管理やロール定義は team を参照する
+- schedule は `participantIds` を通じて参加者を扱うが、所属管理やロール定義は team を参照する
 
 ### task との境界
 

@@ -33,7 +33,7 @@
 
 ### team との境界
 
-- 担当者・出演者はメンバー UID を参照する。ロール定義と権限境界は team を参照する
+- 担当者・出演者は所属者の UID を参照する。ロール定義と権限境界は team を参照する
 - Discord メンション用のユーザー名（`TeamMember.discordUsername`）は team が保持する
 
 ### integration との境界

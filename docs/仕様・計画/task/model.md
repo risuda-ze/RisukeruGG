@@ -17,7 +17,7 @@ Firestore コレクション配置: `teams/{teamId}/tasks/{taskId}`
 | `columnId`         | string          | 所属列を表す `TaskStatus.id`                                                                                          |
 | `categoryId`       | string \| null  | タスクカテゴリ ID。未分類なら `null`                                                                                  |
 | `description`      | string \| null  | 詳細説明                                                                                                              |
-| `assigneeId`       | string \| null  | 担当者のメンバー UID                                                                                                  |
+| `assigneeId`       | string \| null  | 担当者（所属者）の UID                                                                                               |
 | `dueDate`          | Date \| null    | 締切日                                                                                                                |
 | `dueDateAllDay`    | boolean（任意） | 締切が終日かどうか。`true` または未設定は日付のみ、`false` は `dueDate` の時刻まで使う                                |
 | `linkedScheduleId` | string \| null  | 関連する動画投稿予定スケジュール ID                                                                                   |
@@ -67,7 +67,7 @@ Firestore コレクション配置: `teams/{teamId}/categories/{categoryId}`
 
 ### team 側で管理するもの
 
-- `assigneeId` が参照するメンバー情報
+- `assigneeId` が参照する所属者の情報
 - ロール（メンバー / スタッフ）による操作権限
 
 ### schedule 側で管理するもの
