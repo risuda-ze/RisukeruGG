@@ -1,0 +1,480 @@
+import { addDays, startOfDay, subDays } from 'date-fns';
+import type { TaskStatus } from '@/types/entities';
+import type { Playbook } from '@/types/briefs';
+import type { TaskItem } from '@/types/taskItems';
+import type {
+  CreateTaskItemInput,
+  GenerateTaskItemsInput,
+  TaskItemDatesInput,
+  UpdateTaskItemInput,
+} from '@/lib/validations/taskItems';
+import {
+  contains,
+  InvalidDatesError,
+  normalizeDates,
+  planWiden,
+  rangeOf,
+  sameRange,
+  type DateRange,
+} from '../dates';
+import {
+  TaskItemOperationError,
+  type TaskItemContext,
+  type TaskItemDraft,
+  type TaskItemEventDraft,
+  type TaskItemPatch,
+  type TaskItemsPort,
+  type TaskItemsTransaction,
+} from './port';
+
+/**
+ * 新タスクの操作層。画面からの書き込みはすべてここを通す。
+ * 各操作は「権限判定 → 読み込み → 計画 → 変更の記録 → commit」の順で、1 回の writeBatch にまとめる。
+ * 値が変わらない操作は commit しない。
+ */
+
+/** 1 つの最上位タスクの配下の上限。1 回の writeBatch（500 書き込み）に収めるため */
+export const MAX_DESCENDANTS = 200;
+/** 兄弟の order の間隔。最初の子は 1000 */
+export const ORDER_STEP = 1000;
+
+/** 祖先を広げる前の確認。直近の親の変更前後を渡し、false なら何も保存しない */
+export type ConfirmWiden = (change: {
+  before: DateRange | null;
+  after: DateRange;
+}) => Promise<boolean>;
+
+export interface OperationResult {
+  committed: boolean;
+}
+
+/* ── 権限 ─────────────────────────────────────────────── */
+
+/** 新タスクの書き込みはメンバーだけ。スタッフは閲覧のみ */
+export function assertCanWriteTaskItems(ctx: TaskItemContext): void {
+  if (ctx.role === 'member') return;
+  throw new TaskItemOperationError(
+    'permission-denied',
+    'タスクの作成・編集・削除はメンバーのみ行えます'
+  );
+}
+
+/* ── 内部ヘルパー ─────────────────────────────────────── */
+
+function newTx(ctx: TaskItemContext): TaskItemsTransaction {
+  return { actor: ctx.actorId, creates: [], patches: [], deletes: [], events: [] };
+}
+
+function rootIdOf(item: Pick<TaskItem, 'id' | 'ancestorIds'>): string {
+  return item.ancestorIds[0] ?? item.id;
+}
+
+function event(
+  ctx: TaskItemContext,
+  item: Pick<TaskItem, 'id' | 'ancestorIds'>,
+  type: TaskItemEventDraft['type'],
+  before: unknown,
+  after: unknown
+): TaskItemEventDraft {
+  return {
+    itemId: item.id,
+    rootId: rootIdOf(item),
+    type,
+    before,
+    after,
+    actorId: ctx.actorId,
+    source: ctx.source,
+  };
+}
+
+function datesFields(r: DateRange | null) {
+  return { startAt: r?.startAt ?? null, dueAt: r?.dueAt ?? null, allDay: r?.allDay ?? false };
+}
+
+async function loadOrThrow(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string
+): Promise<TaskItem> {
+  const item = await port.getItem(ctx.teamId, id);
+  if (!item) throw new TaskItemOperationError('not-found', 'タスクが見つかりません');
+  return item;
+}
+
+/** 祖先を直近の親から最上位の順で読む */
+async function loadAncestors(port: TaskItemsPort, ctx: TaskItemContext, ancestorIds: string[]) {
+  const items = await port.getItems(ctx.teamId, ancestorIds);
+  return [...items].reverse();
+}
+
+function toRange(input: TaskItemDatesInput): DateRange | null {
+  try {
+    return normalizeDates(input);
+  } catch (e) {
+    if (e instanceof InvalidDatesError)
+      throw new TaskItemOperationError('invalid-dates', e.message);
+    throw e;
+  }
+}
+
+/** 兄弟の末尾の order。兄弟がいなければ ORDER_STEP */
+async function nextChildOrder(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  parentId: string
+): Promise<number> {
+  const siblings = await port.listChildren(ctx.teamId, parentId);
+  return siblings.reduce((m, s) => Math.max(m, s.order), 0) + ORDER_STEP;
+}
+
+async function assertWithinLimit(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  rootId: string,
+  adding: number
+): Promise<void> {
+  const count = await port.countDescendants(ctx.teamId, rootId);
+  if (count + adding > MAX_DESCENDANTS) {
+    throw new TaskItemOperationError(
+      'limit-exceeded',
+      `1 つの最上位タスクの配下は ${MAX_DESCENDANTS} 件までです`
+    );
+  }
+}
+
+/**
+ * 子の範囲に合わせて祖先を広げる変更を積む。広げる祖先があれば確認し、キャンセルなら false。
+ * ancestors は直近の親から最上位の順。
+ */
+async function applyWiden(
+  tx: TaskItemsTransaction,
+  ctx: TaskItemContext,
+  ancestors: TaskItem[],
+  range: DateRange,
+  confirm: ConfirmWiden | undefined
+): Promise<boolean> {
+  const changes = planWiden(ancestors, range);
+  if (changes.length === 0) return true;
+  if (confirm && !(await confirm({ before: changes[0]!.before, after: changes[0]!.after })))
+    return false;
+  for (const c of changes) {
+    const a = ancestors.find((x) => x.id === c.id)!;
+    tx.patches.push({ id: c.id, patch: datesFields(c.after) });
+    tx.events.push(event(ctx, a, 'item.dates_changed', c.before, c.after));
+  }
+  return true;
+}
+
+/* ── 作成 ─────────────────────────────────────────────── */
+
+/** 状態の先頭（order 最小） */
+function firstStatusId(statuses: readonly TaskStatus[]): string {
+  const first = [...statuses].sort((a, b) => a.order - b.order)[0];
+  if (!first) throw new TaskItemOperationError('invalid-argument', '状態が 1 つもありません');
+  return first.id;
+}
+
+/**
+ * タスクを作成する。状態は先頭の状態。親を指定すると、その子の末尾に入る。
+ * 日時が親からはみ出す場合は祖先を広げる（confirm がキャンセルなら作らない）。
+ */
+export async function createTaskItem(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  input: CreateTaskItemInput,
+  statuses: readonly TaskStatus[],
+  confirm?: ConfirmWiden
+): Promise<OperationResult & { id: string | null }> {
+  assertCanWriteTaskItems(ctx);
+  const range = toRange(input.dates);
+  const parent = input.parentId ? await loadOrThrow(port, ctx, input.parentId) : null;
+  const id = port.newId();
+  const tx = newTx(ctx);
+
+  let ancestorIds: string[] = [];
+  let order = 0;
+  if (parent) {
+    ancestorIds = [...parent.ancestorIds, parent.id];
+    await assertWithinLimit(port, ctx, rootIdOf(parent), 1);
+    order = await nextChildOrder(port, ctx, parent.id);
+  }
+  const draft: TaskItemDraft = {
+    id,
+    title: input.title,
+    columnId: firstStatusId(statuses),
+    categoryId: input.categoryId,
+    description: input.description,
+    assigneeId: input.assigneeId,
+    ...datesFields(range),
+    parentId: parent?.id ?? null,
+    ancestorIds,
+    order,
+    playbookId: null,
+    playbookVersion: null,
+    linkedScheduleId: null,
+  };
+  tx.creates.push(draft);
+  tx.events.push(event(ctx, draft, 'item.created', null, { title: draft.title }));
+
+  if (parent && range) {
+    const ancestors = [parent, ...(await loadAncestors(port, ctx, parent.ancestorIds))];
+    if (!(await applyWiden(tx, ctx, ancestors, range, confirm)))
+      return { committed: false, id: null };
+  }
+  await port.commit(ctx.teamId, tx);
+  return { committed: true, id };
+}
+
+/* ── 編集 ─────────────────────────────────────────────── */
+
+/** タイトル・カテゴリ・担当者・説明を更新する。説明の変更は記録しない */
+export async function updateTaskItem(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string,
+  input: UpdateTaskItemInput
+): Promise<OperationResult> {
+  assertCanWriteTaskItems(ctx);
+  const item = await loadOrThrow(port, ctx, id);
+  const tx = newTx(ctx);
+  const patch: TaskItemPatch = {};
+  const fields = [
+    ['title', 'item.title_changed'],
+    ['categoryId', 'item.category_changed'],
+    ['assigneeId', 'item.assignee_changed'],
+    ['description', null],
+  ] as const;
+  for (const [key, type] of fields) {
+    const next = input[key];
+    if (next === undefined || next === item[key]) continue;
+    Object.assign(patch, { [key]: next });
+    if (type) tx.events.push(event(ctx, item, type, item[key], next));
+  }
+  if (Object.keys(patch).length === 0) return { committed: false };
+  tx.patches.push({ id, patch });
+  await port.commit(ctx.teamId, tx);
+  return { committed: true };
+}
+
+/**
+ * 日時を変更する。子より狭くする変更と、日時を持つ子がいるタスクを空にする変更は保存しない。
+ * 親からはみ出す場合は祖先を広げる（confirm がキャンセルなら保存しない）。
+ */
+export async function updateTaskItemDates(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string,
+  input: TaskItemDatesInput,
+  confirm?: ConfirmWiden
+): Promise<OperationResult> {
+  assertCanWriteTaskItems(ctx);
+  const item = await loadOrThrow(port, ctx, id);
+  const range = toRange(input);
+  if (sameRange(rangeOf(item), range)) return { committed: false };
+
+  const datedChildren = (await port.listChildren(ctx.teamId, id))
+    .map(rangeOf)
+    .filter((r): r is DateRange => r !== null);
+  if (datedChildren.length > 0) {
+    if (!range) {
+      throw new TaskItemOperationError(
+        'invalid-dates',
+        '日時を持つ子タスクがあるため、日時を空にできません'
+      );
+    }
+    if (!datedChildren.every((c) => contains(range, c))) {
+      throw new TaskItemOperationError('invalid-dates', '子タスクの日時より狭くできません');
+    }
+  }
+
+  const tx = newTx(ctx);
+  tx.patches.push({ id, patch: datesFields(range) });
+  tx.events.push(event(ctx, item, 'item.dates_changed', rangeOf(item), range));
+  if (range && item.ancestorIds.length > 0) {
+    const ancestors = await loadAncestors(port, ctx, item.ancestorIds);
+    if (!(await applyWiden(tx, ctx, ancestors, range, confirm))) return { committed: false };
+  }
+  await port.commit(ctx.teamId, tx);
+  return { committed: true };
+}
+
+/** 状態を変更する。配下全員も同じ状態にする。記録は対象の 1 件だけ */
+export async function changeTaskItemStatus(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string,
+  columnId: string
+): Promise<OperationResult> {
+  assertCanWriteTaskItems(ctx);
+  const item = await loadOrThrow(port, ctx, id);
+  const descendants = await port.listDescendants(ctx.teamId, id);
+  const targets = [item, ...descendants].filter((t) => t.columnId !== columnId);
+  if (targets.length === 0) return { committed: false };
+
+  const tx = newTx(ctx);
+  for (const t of targets) tx.patches.push({ id: t.id, patch: { columnId } });
+  tx.events.push(
+    event(ctx, item, 'item.status_changed', item.columnId, {
+      columnId,
+      descendantCount: descendants.length,
+    })
+  );
+  await port.commit(ctx.teamId, tx);
+  return { committed: true };
+}
+
+/**
+ * 親を付け替える。null なら最上位へ戻す。自分と自分の配下は親に選べない。
+ * 付け替え先の子の末尾に入る。日時が新しい親からはみ出す場合は広げる（元の親は変えない）。
+ */
+export async function moveTaskItem(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string,
+  newParentId: string | null,
+  confirm?: ConfirmWiden
+): Promise<OperationResult> {
+  assertCanWriteTaskItems(ctx);
+  const item = await loadOrThrow(port, ctx, id);
+  if (item.parentId === newParentId) return { committed: false };
+  const descendants = await port.listDescendants(ctx.teamId, id);
+  if (newParentId === id || descendants.some((d) => d.id === newParentId)) {
+    throw new TaskItemOperationError('invalid-argument', '自分と自分の配下は親に選べません');
+  }
+  const parent = newParentId ? await loadOrThrow(port, ctx, newParentId) : null;
+
+  const newAncestorIds = parent ? [...parent.ancestorIds, parent.id] : [];
+  const newRootId = newAncestorIds[0] ?? id;
+  if (newRootId !== id && newRootId !== rootIdOf(item)) {
+    await assertWithinLimit(port, ctx, newRootId, 1 + descendants.length);
+  }
+  const order = parent ? await nextChildOrder(port, ctx, parent.id) : 0;
+
+  const tx = newTx(ctx);
+  tx.patches.push({ id, patch: { parentId: newParentId, ancestorIds: newAncestorIds, order } });
+  for (const d of descendants) {
+    const below = d.ancestorIds.slice(d.ancestorIds.indexOf(id));
+    tx.patches.push({ id: d.id, patch: { ancestorIds: [...newAncestorIds, ...below] } });
+  }
+  const moved = { id, ancestorIds: newAncestorIds };
+  tx.events.push(
+    event(
+      ctx,
+      moved,
+      'item.parent_changed',
+      { parentId: item.parentId },
+      {
+        parentId: newParentId,
+        descendantCount: descendants.length,
+      }
+    )
+  );
+
+  const range = rangeOf(item);
+  if (parent && range) {
+    const ancestors = [parent, ...(await loadAncestors(port, ctx, parent.ancestorIds))];
+    if (!(await applyWiden(tx, ctx, ancestors, range, confirm))) return { committed: false };
+  }
+  await port.commit(ctx.teamId, tx);
+  return { committed: true };
+}
+
+/** 配下ごと削除する。変更の記録は残し、対象の item.removed を 1 件追記する */
+export async function deleteTaskItem(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string
+): Promise<OperationResult> {
+  assertCanWriteTaskItems(ctx);
+  const item = await loadOrThrow(port, ctx, id);
+  const descendants = await port.listDescendants(ctx.teamId, id);
+  const tx = newTx(ctx);
+  tx.deletes.push(id, ...descendants.map((d) => d.id));
+  tx.events.push(
+    event(ctx, item, 'item.removed', { title: item.title }, { descendantCount: descendants.length })
+  );
+  await port.commit(ctx.teamId, tx);
+  return { committed: true };
+}
+
+/* ── 進め方から生成 ───────────────────────────────────── */
+
+/**
+ * 進め方から親と子を終日で生成する。基準は親の締切日。
+ * 子の締切日は「親の締切日 −（leadDays − 最小の leadDays）日」、開始は「締切日 −（所要日数 − 1）日」。
+ * 既定の担当が所属者でなければ、既定カテゴリが存在しなければ null にする。
+ */
+export async function generateTaskItemsFromPlaybook(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  input: GenerateTaskItemsInput,
+  playbook: Playbook,
+  statuses: readonly TaskStatus[],
+  memberIds: readonly string[],
+  categoryIds: readonly string[]
+): Promise<{ parentId: string; childIds: string[] }> {
+  assertCanWriteTaskItems(ctx);
+  if (playbook.steps.length === 0) {
+    throw new TaskItemOperationError('invalid-argument', '工程のない進め方からは生成できません');
+  }
+  const columnId = firstStatusId(statuses);
+  const dueDay = startOfDay(input.dueDate);
+  const minLead = Math.min(...playbook.steps.map((s) => s.leadDays));
+  const parentId = port.newId();
+  const base = {
+    columnId,
+    description: null,
+    allDay: true,
+    linkedScheduleId: null,
+  };
+
+  const children: TaskItemDraft[] = playbook.steps.map((s, i) => {
+    const childDueDay = subDays(dueDay, s.leadDays - minLead);
+    return {
+      ...base,
+      id: port.newId(),
+      title: s.title,
+      categoryId:
+        s.defaultCategoryId && categoryIds.includes(s.defaultCategoryId)
+          ? s.defaultCategoryId
+          : null,
+      assigneeId:
+        s.defaultAssigneeId && memberIds.includes(s.defaultAssigneeId) ? s.defaultAssigneeId : null,
+      startAt: subDays(childDueDay, (s.durationDays ?? 1) - 1),
+      dueAt: addDays(childDueDay, 1),
+      parentId,
+      ancestorIds: [parentId],
+      order: (i + 1) * ORDER_STEP,
+      playbookId: null,
+      playbookVersion: null,
+    };
+  });
+  const parent: TaskItemDraft = {
+    ...base,
+    id: parentId,
+    title: input.title,
+    categoryId: null,
+    assigneeId: null,
+    startAt: new Date(Math.min(...children.map((c) => c.startAt!.getTime()))),
+    dueAt: addDays(dueDay, 1),
+    parentId: null,
+    ancestorIds: [],
+    order: 0,
+    playbookId: playbook.id,
+    playbookVersion: playbook.version,
+  };
+
+  const tx = newTx(ctx);
+  tx.creates.push(parent, ...children);
+  tx.events.push(
+    event(ctx, parent, 'item.created', null, {
+      title: parent.title,
+      playbookId: playbook.id,
+      childCount: children.length,
+    })
+  );
+  await port.commit(ctx.teamId, tx);
+  return { parentId, childIds: children.map((c) => c.id) };
+}
+
+export { TaskItemOperationError, type TaskItemContext, type TaskItemsPort } from './port';

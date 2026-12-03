@@ -54,6 +54,8 @@ teams/{teamId}/briefs/{briefId}/briefEvents/{eventId}                 ← BriefE
 | `requiredFields` | FieldDef[] | 始めるのに必要な情報 |
 | `reminderDaysBefore` | number | 締切の何日前にメンションするか（既定 1） |
 | `optional` | boolean | 飛ばせる工程か |
+| `durationDays` | number（任意、1〜365） | 所要日数。新タスクの生成で子の開始日を決める。未設定は 1 として扱う。ブリーフの生成は使わない |
+| `defaultCategoryId` | string \| null（任意） | 新タスクの生成で子に入れるカテゴリ。存在しないカテゴリは null にする。ブリーフの生成は使わない |
 
 ## Brief（ブリーフ）
 

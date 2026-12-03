@@ -42,6 +42,10 @@ export interface StepDef {
   reminderDaysBefore: number;
   /** 飛ばせる工程か */
   optional: boolean;
+  /** 所要日数（1〜365）。新タスクの生成で子の開始日を決める。未設定は 1 として扱う。旧ブリーフの生成は使わない */
+  durationDays?: number;
+  /** 新タスクの生成で子に入れるカテゴリ。旧ブリーフの生成は使わない */
+  defaultCategoryId?: string | null;
 }
 
 export type PlaybookOrigin = 'dialogue' | 'manual' | 'derived';

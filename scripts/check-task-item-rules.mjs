@@ -1,0 +1,290 @@
+// teams/{teamId}/taskItems・taskItemEvents の Security Rules とクエリの自己チェック（変更仕様 task-items-gantt）。
+// 実行: firebase emulators:exec --only firestore --project demo-risukeru "node scripts/check-task-item-rules.mjs"
+import assert from 'node:assert/strict';
+
+const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
+const ROOT = 'projects/demo-risukeru/databases/(default)/documents';
+const BASE = `http://${HOST}/v1/${ROOT}`;
+
+// Emulator は署名なし JWT を受け付ける。ベータゲートの allowlist 判定のためメールも載せる
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const token = (uid) =>
+  `${b64({ alg: 'none' })}.${b64({
+    sub: uid,
+    user_id: uid,
+    email: `${uid}@example.com`,
+    email_verified: true,
+    firebase: { sign_in_provider: 'google.com' },
+    iat: 0,
+    exp: 9999999999,
+  })}.`;
+const OWNER = 'owner'; // rules を迂回する（seed と同じ）
+
+/** JS の値 → Firestore REST の Value */
+function toValue(v) {
+  if (v === null) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  if (typeof v === 'number') return { integerValue: String(v) };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'object') return { mapValue: { fields: toFields(v) } };
+  return { stringValue: v };
+}
+const toFields = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toValue(v)]));
+const set = (path, data) => ({ update: { name: `${ROOT}/${path}`, fields: toFields(data) } });
+const patch = (path, data) => ({
+  update: { name: `${ROOT}/${path}`, fields: toFields(data) },
+  updateMask: { fieldPaths: Object.keys(data) },
+  currentDocument: { exists: true },
+});
+const remove = (path) => ({ delete: `${ROOT}/${path}` });
+
+async function post(url, body, auth) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+/** writes を 1 回の commit（writeBatch と同じ）で送り、HTTP ステータスを返す */
+const commit = async (writes, auth) => (await post(`${BASE}:commit`, { writes }, auth)).status;
+const read = async (path, auth) =>
+  (await fetch(`${BASE}/${path}`, { headers: { Authorization: `Bearer ${auth}` } })).status;
+
+/** teams/t1 配下のクエリ。結果のドキュメント ID を返す（拒否されたら例外） */
+async function runQuery(structuredQuery, auth) {
+  const { status, body } = await post(`${BASE}/teams/t1:runQuery`, { structuredQuery }, auth);
+  assert.equal(status, 200, JSON.stringify(body));
+  return body.filter((r) => r.document).map((r) => r.document.name.split('/').pop());
+}
+const fieldFilter = (field, op, value) => ({
+  fieldFilter: { field: { fieldPath: field }, op, value: toValue(value) },
+});
+const from = [{ collectionId: 'taskItems' }];
+
+const d = (day) => new Date(Date.UTC(2026, 11, day) - 9 * 3600 * 1000); // JST の 00:00
+const item = (id, extra = {}) => ({
+  title: id,
+  columnId: 'col1',
+  categoryId: null,
+  description: null,
+  assigneeId: null,
+  startAt: null,
+  dueAt: null,
+  allDay: false,
+  parentId: null,
+  ancestorIds: [],
+  order: 0,
+  playbookId: null,
+  playbookVersion: null,
+  linkedScheduleId: null,
+  createdBy: 'mem',
+  updatedBy: 'mem',
+  ...extra,
+});
+const ev = (itemId) => ({
+  itemId,
+  rootId: itemId,
+  type: 'item.created',
+  before: null,
+  after: null,
+  actorId: 'mem',
+  source: 'web',
+  createdAt: new Date(),
+});
+const T = 'teams/t1';
+
+// ── 準備: ベータゲートを有効にし（rules が読む文書が最も多い状態）、所属者を置く ──
+assert.equal(
+  await commit(
+    [
+      set('app_config/beta', { enabled: true }),
+      ...['mem', 'mem2', 'stf', 'out'].map((u) => set(`beta_allowlist/${u}@example.com`, {})),
+      set(`${T}/members/mem`, { role: 'member' }),
+      set(`${T}/members/mem2`, { role: 'member' }),
+      set(`${T}/members/stf`, { role: 'staff' }),
+      set(`${T}/taskItems/other`, item('other', { createdBy: 'mem2', updatedBy: 'mem2' })),
+      set(`${T}/taskItems/assigned`, item('assigned', { assigneeId: 'stf' })),
+      set(`${T}/taskItemEvents/e0`, ev('other')),
+    ],
+    OWNER
+  ),
+  200
+);
+const [mem, stf, out] = ['mem', 'stf', 'out'].map(token);
+const ok = (status, msg) => assert.equal(status, 200, msg);
+const ng = (status, msg) => assert.equal(status, 403, msg);
+
+// ── 権限 ──
+ok(
+  await commit(
+    [set(`${T}/taskItems/m1`, item('m1')), set(`${T}/taskItemEvents/e1`, ev('m1'))],
+    mem
+  ),
+  'メンバーは作成と記録ができる'
+);
+ng(
+  await commit([set(`${T}/taskItems/m2`, item('m2', { createdBy: 'mem2' }))], mem),
+  '他人名義では作成できない'
+);
+ok(
+  await commit([patch(`${T}/taskItems/other`, { title: 'x', updatedBy: 'mem' })], mem),
+  'AC-30: 別のメンバーが作ったタスクを編集できる'
+);
+ng(
+  await commit([patch(`${T}/taskItems/other`, { createdBy: 'mem' })], mem),
+  'AC-31: 作成者を書き換えられない'
+);
+
+ng(
+  await commit([set(`${T}/taskItems/s1`, item('s1', { createdBy: 'stf', updatedBy: 'stf' }))], stf),
+  'AC-28: スタッフは作成できない'
+);
+ng(
+  await commit([patch(`${T}/taskItems/assigned`, { columnId: 'col2', updatedBy: 'stf' })], stf),
+  'AC-28: 担当者のスタッフでも状態を変えられない'
+);
+ng(
+  await commit([patch(`${T}/taskItems/other`, { title: 'y' })], stf),
+  'AC-28: スタッフは更新できない'
+);
+ng(await commit([remove(`${T}/taskItems/assigned`)], stf), 'AC-28: スタッフは削除できない');
+ng(
+  await commit([set(`${T}/taskItemEvents/e2`, ev('assigned'))], stf),
+  'AC-29: スタッフは記録を追記できない'
+);
+
+ng(
+  await commit([patch(`${T}/taskItemEvents/e0`, { type: 'item.removed' })], mem),
+  'AC-32: 記録は更新できない'
+);
+ng(await commit([remove(`${T}/taskItemEvents/e0`)], mem), 'AC-32: 記録は削除できない');
+
+ok(await read(`${T}/taskItems/other`, stf), 'AC-27: スタッフは閲覧できる');
+ok(await read(`${T}/taskItemEvents/e0`, stf), 'AC-27: スタッフは記録を閲覧できる');
+ng(await read(`${T}/taskItems/other`, out), 'AC-33: 所属していないユーザーはタスクを読めない');
+ng(await read(`${T}/taskItemEvents/e0`, out), 'AC-33: 所属していないユーザーは記録を読めない');
+
+// ── 配下に及ぶ操作: 最上位 1 件 + 配下 200 件 + 記録を 1 回の writeBatch で書けるか ──
+const big = Array.from({ length: 200 }, (_, i) => `big${i}`);
+ok(
+  await commit(
+    [
+      set(`${T}/taskItems/bigRoot`, item('bigRoot')),
+      ...big.map((id) =>
+        set(`${T}/taskItems/${id}`, item(id, { parentId: 'bigRoot', ancestorIds: ['bigRoot'] }))
+      ),
+      set(`${T}/taskItemEvents/eBig`, ev('bigRoot')),
+    ],
+    mem
+  ),
+  '202 件の作成を 1 回で書ける（rules が読む文書数の上限に収まる）'
+);
+ok(
+  await commit(
+    [
+      patch(`${T}/taskItems/bigRoot`, { columnId: 'col2', updatedBy: 'mem' }),
+      ...big.map((id) => patch(`${T}/taskItems/${id}`, { columnId: 'col2', updatedBy: 'mem' })),
+      set(`${T}/taskItemEvents/eBig2`, ev('bigRoot')),
+    ],
+    mem
+  ),
+  '状態の変更（202 件の更新）を 1 回で書ける'
+);
+
+// ── クエリ ──
+ok(
+  await commit(
+    [
+      set(`${T}/taskItems/r1`, item('r1', { startAt: d(1), dueAt: d(5), allDay: true })), // 範囲の前
+      set(`${T}/taskItems/r2`, item('r2', { startAt: d(8), dueAt: d(12), allDay: true })), // 範囲の始まりと交わる
+      set(`${T}/taskItems/r3`, item('r3', { startAt: d(6), dueAt: d(30), allDay: true })), // 範囲を覆う
+      set(`${T}/taskItems/r4`, item('r4', { startAt: d(15), dueAt: d(16), allDay: true })), // 範囲の内側
+      set(`${T}/taskItems/r5`, item('r5', { startAt: d(25), dueAt: d(26), allDay: true })), // 範囲の後
+      set(`${T}/taskItems/r4c`, item('r4c', { parentId: 'r4', ancestorIds: ['r4'] })),
+    ],
+    mem
+  ),
+  'クエリ用のタスクを置く'
+);
+const inRange = await runQuery(
+  {
+    from,
+    where: {
+      compositeFilter: {
+        op: 'AND',
+        filters: [
+          fieldFilter('startAt', 'LESS_THAN_OR_EQUAL', d(20)),
+          fieldFilter('dueAt', 'GREATER_THAN_OR_EQUAL', d(10)),
+        ],
+      },
+    },
+    orderBy: [
+      { field: { fieldPath: 'startAt' }, direction: 'ASCENDING' },
+      { field: { fieldPath: 'dueAt' }, direction: 'ASCENDING' },
+    ],
+  },
+  stf
+);
+assert.deepEqual(
+  inRange,
+  ['r3', 'r2', 'r4'],
+  '2 フィールドの不等号で表示範囲と交わるタスクを開始順に取れる'
+);
+
+const undated = await runQuery(
+  { from, where: { unaryFilter: { field: { fieldPath: 'dueAt' }, op: 'IS_NULL' } } },
+  stf
+);
+assert.ok(undated.includes('r4c') && !undated.includes('r4'), '日時がないタスクを取れる');
+
+const desc = await runQuery(
+  { from, where: fieldFilter('ancestorIds', 'ARRAY_CONTAINS', 'bigRoot') },
+  mem
+);
+assert.equal(desc.length, 200, '配下を ancestorIds で取れる');
+const children = await runQuery({ from, where: fieldFilter('parentId', 'EQUAL', 'r4') }, mem);
+assert.deepEqual(children, ['r4c'], '直下の子を parentId で取れる');
+
+const { status: countStatus, body: countBody } = await post(
+  `${BASE}/teams/t1:runAggregationQuery`,
+  {
+    structuredAggregationQuery: {
+      structuredQuery: { from, where: fieldFilter('ancestorIds', 'ARRAY_CONTAINS', 'bigRoot') },
+      aggregations: [{ alias: 'count', count: {} }],
+    },
+  },
+  mem
+);
+assert.equal(countStatus, 200);
+assert.equal(
+  countBody[0].result.aggregateFields.count.integerValue,
+  '200',
+  '配下の件数を数えられる'
+);
+
+const events = await runQuery(
+  {
+    from: [{ collectionId: 'taskItemEvents' }],
+    where: fieldFilter('itemId', 'EQUAL', 'bigRoot'),
+    orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
+  },
+  stf
+);
+assert.equal(events.length, 2, 'タスクの変更の記録を取れる');
+
+// ── 削除: 最上位と配下 200 件、記録 1 件を 1 回で ──
+ok(
+  await commit(
+    [
+      remove(`${T}/taskItems/bigRoot`),
+      ...big.map((id) => remove(`${T}/taskItems/${id}`)),
+      set(`${T}/taskItemEvents/eBig3`, ev('bigRoot')),
+    ],
+    mem
+  ),
+  '配下ごとの削除（201 件）を 1 回で書ける'
+);
+
+console.log('task item rules: OK');

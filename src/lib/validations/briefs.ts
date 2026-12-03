@@ -30,6 +30,13 @@ export const stepDefSchema = z.object({
   requiredFields: z.array(fieldDefSchema).max(20).default([]),
   reminderDaysBefore: z.number().int().min(0).max(30).default(1),
   optional: z.boolean().default(false),
+  durationDays: z
+    .number()
+    .int()
+    .min(1, '1〜365 の整数で入力してください。')
+    .max(365, '1〜365 の整数で入力してください。')
+    .optional(),
+  defaultCategoryId: z.string().nullable().optional(),
 });
 
 export const playbookInputSchema = z.object({

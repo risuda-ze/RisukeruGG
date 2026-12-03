@@ -1,6 +1,7 @@
 import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { updatedFields } from '../lib/audit';
+import { getAssignedTaskRefs } from '../lib/assignedTasks';
 import { randomBytes } from 'crypto';
 import { db, requireAuth, getUserDoc } from '../lib/validateAuth';
 import { toTeamRole } from '../lib/role';
@@ -123,9 +124,7 @@ export const leaveSpecificTeam = onCall(
     /* スタッフ、またはほかにメンバーがいるチームのメンバーの退出 */
     const result = await db.runTransaction(async (tx) => {
       // Firestore トランザクションの制約: 読み取りは書き込みより前に実行する必要がある
-      const tasksSnap = await tx.get(
-        db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', uid)
-      );
+      const assignedRefs = await getAssignedTaskRefs(tx, teamId, uid);
       // teamIds を上書きすることがあるため、同時の参加を消さないようトランザクション内で読む
       const userSnap = await tx.get(db.doc(`users/${uid}`));
 
@@ -134,8 +133,8 @@ export const leaveSpecificTeam = onCall(
 
       tx.delete(db.doc(`teams/${teamId}/members/${uid}`));
 
-      for (const taskDoc of tasksSnap.docs) {
-        tx.update(taskDoc.ref, { assigneeId: null, ...updatedFields(uid) });
+      for (const ref of assignedRefs) {
+        tx.update(ref, { assigneeId: null, ...updatedFields(uid) });
       }
 
       let newActiveTeamId: string;
