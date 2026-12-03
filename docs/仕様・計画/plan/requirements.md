@@ -17,7 +17,7 @@
 - **PL-007**: LIGHT プランの月次カウント（タスク数・コラボ数）は毎月 1 日 0:00 JST に自動リセットする
 - **PL-008**: PARTY プランの課金は Stripe Checkout + Customer Portal で行う（2026-07-17 決定 / T4）
   - 課金単位はユーザー単位・月額500円（税込）。新規契約時は Stripe の `trial_period_days = 14`（14日間無料トライアル）を付与する
-  - 「PARTY プランへアップグレード」CTA は Cloud Functions の `createStripeCheckoutSession`（callable）を呼び出し、返却された Checkout URL へ遷移する。契約済み PARTY ユーザーには Customer Portal（`createStripePortalSession`）への「支払い設定」導線を表示する
+  - 「PARTYプランにアップグレード」CTA は Cloud Functions の `createStripeCheckoutSession`（callable）を呼び出し、返却された Checkout URL へ遷移する。契約済み PARTY ユーザーには Customer Portal（`createStripePortalSession`）への「支払い設定を開く」導線を表示する
   - プラン状態の反映は Stripe Webhook（`stripeWebhook`）が担う。`checkout.session.completed` → `plan = party`、`customer.subscription.deleted` → `plan = light`。支払い失敗（`invoice.payment_failed`）時の猶予は Stripe 側に委ね、降格は subscription 削除の受信時のみ行う
   - `users/{uid}.plan` / `planUpdatedAt` / `stripeCustomerId` および `teams/{teamId}/members/{uid}.plan` はサーバー（Webhook / Admin SDK）専用フィールドとし、Firestore ルールでクライアントからの書き換えを禁止する（PL-009）
   - 試用モード（PL-011）が有効な間は課金導線を表示しない。T4 完了・課金公開と同時に `FREE_PARTY_MODE` を無効化する
