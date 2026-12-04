@@ -43,19 +43,19 @@ teams/{teamId}/briefs/{briefId}/briefEvents/{eventId}                 ← BriefE
 
 `StepDef`:
 
-| フィールド           | 型             | 意味                                                                          |
-| -------------------- | -------------- | ----------------------------------------------------------------------------- |
-| `key`                | string         | 進め方内で一意                                                                |
-| `title`              | string         | 工程名                                                                        |
-| `roleLabel`          | string \| null | 役割（例: 編集）                                                              |
-| `defaultAssigneeId`  | string \| null | 既定の担当 UID                                                                |
-| `leadDays`           | number         | 公開予定日の何日前を締切とするか                                              |
-| `dependsOn`          | string[]       | 先行工程の key                                                                |
-| `requiredFields`     | FieldDef[]     | 始めるのに必要な情報                                                          |
-| `reminderDaysBefore` | number         | 締切の何日前にメンションするか（既定 1）                                      |
-| `optional`           | boolean        | 飛ばせる工程か                                                                |
-| `durationDays`       | number \| null | 所要日数。新タスクの生成で子の開始日を決める。1〜365。未設定は 1 として扱う。 |
-| `defaultCategoryId`  | string \| null | 新タスクの生成で子に入れるカテゴリ。                                          |
+| フィールド           | 型                     | 意味                                                                          |
+| -------------------- | ---------------------- | ----------------------------------------------------------------------------- |
+| `key`                | string                 | 進め方内で一意                                                                |
+| `title`              | string                 | 工程名                                                                        |
+| `roleLabel`          | string \| null         | 役割（例: 編集）                                                              |
+| `defaultAssigneeId`  | string \| null         | 既定の担当 UID                                                                |
+| `leadDays`           | number                 | 公開予定日の何日前を締切とするか                                              |
+| `dependsOn`          | string[]               | 先行工程の key                                                                |
+| `requiredFields`     | FieldDef[]             | 始めるのに必要な情報                                                          |
+| `reminderDaysBefore` | number                 | 締切の何日前にメンションするか（既定 1）                                      |
+| `optional`           | boolean                | 飛ばせる工程か                                                                |
+| `durationDays`       | number（任意）         | 所要日数。新タスクの生成で子の開始日を決める。1〜365。未設定は 1 として扱う。 |
+| `defaultCategoryId`  | string \| null（任意） | 新タスクの生成で子に入れるカテゴリ。                                          |
 
 ## Brief（ブリーフ）
 
