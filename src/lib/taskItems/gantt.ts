@@ -28,6 +28,13 @@ export function ganttRangeAround(today: Date): GanttRange {
   return { from: subMonths(day, 1), to: addMonths(day, 1) };
 }
 
+/** 追加読み込み: 過去か未来へ 1 か月広げる */
+export function extendGanttRange(range: GanttRange, direction: 'past' | 'future'): GanttRange {
+  return direction === 'past'
+    ? { from: subMonths(range.from, 1), to: range.to }
+    : { from: range.from, to: addMonths(range.to, 1) };
+}
+
 export function ganttDays(range: GanttRange): Date[] {
   return eachDayOfInterval({ start: range.from, end: range.to });
 }
@@ -64,30 +71,106 @@ export interface GanttRow {
   hasChildren: boolean;
 }
 
-/** 行の並びの条件。PR C で並び替えキーと検索条件をここに足す */
+export type GanttSortKey = 'title' | 'status' | 'startAt' | 'dueAt';
+
+export interface GanttSort {
+  key: GanttSortKey;
+  desc: boolean;
+}
+
+/** 検索条件。空文字は「指定なし」。条件同士は AND */
+export interface GanttSearch {
+  /** タイトルの部分一致（大文字小文字を区別しない） */
+  title: string;
+  assigneeId: string;
+  categoryId: string;
+}
+
+export const EMPTY_GANTT_SEARCH: GanttSearch = { title: '', assigneeId: '', categoryId: '' };
+
+export function isSearching(search: GanttSearch | undefined): search is GanttSearch {
+  return !!search && (search.title.trim() !== '' || !!search.assigneeId || !!search.categoryId);
+}
+
+/** 行の並びの条件 */
 export interface GanttRowsOptions {
   /** 閉じている親の ID */
   collapsedIds?: ReadonlySet<string>;
+  /** 最上位の並び替え。省略時は開始日の早い順（モバイルはこの並びのまま） */
+  sort?: GanttSort;
+  /** 状態で並び替えるときの TaskStatus.id → order */
+  statusOrder?: ReadonlyMap<string, number>;
+  search?: GanttSearch;
 }
 
-/** 最上位の並び: 開始日の早い順。日時がないタスクは末尾 */
-function compareRoots(a: TaskItem, b: TaskItem): number {
-  if (a.startAt && b.startAt) {
-    return a.startAt.getTime() - b.startAt.getTime() || a.id.localeCompare(b.id);
-  }
-  if (a.startAt || b.startAt) return a.startAt ? -1 : 1;
+/** 日時なし同士、同じ値同士の並び: 作成の早い順 */
+function compareCreated(a: TaskItem, b: TaskItem): number {
   return a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+}
+
+/** 最上位の並び。日時がないタスクは、開始日・締切では昇順・降順とも末尾 */
+function rootComparator(
+  sort: GanttSort,
+  statusOrder: ReadonlyMap<string, number> | undefined
+): (a: TaskItem, b: TaskItem) => number {
+  const sign = sort.desc ? -1 : 1;
+  if (sort.key === 'startAt' || sort.key === 'dueAt') {
+    const key = sort.key;
+    return (a, b) => {
+      const x = a[key];
+      const y = b[key];
+      if (x && y) return sign * (x.getTime() - y.getTime()) || compareCreated(a, b);
+      if (x || y) return x ? -1 : 1;
+      return compareCreated(a, b);
+    };
+  }
+  if (sort.key === 'title') {
+    return (a, b) => sign * a.title.localeCompare(b.title, 'ja') || compareCreated(a, b);
+  }
+  // 削除済みなど、見つからない状態は末尾
+  const orderOf = (i: TaskItem) => statusOrder?.get(i.columnId) ?? Number.MAX_SAFE_INTEGER;
+  return (a, b) => sign * (orderOf(a) - orderOf(b)) || compareCreated(a, b);
+}
+
+/**
+ * 検索で残すタスク。一致したタスクと、その配下すべて、その祖先を残す
+ * （子だけ一致したときは、祖先と一致した子だけが残る）。
+ */
+function filterBySearch(items: readonly TaskItem[], search: GanttSearch): TaskItem[] {
+  const title = search.title.trim().toLowerCase();
+  const matched = new Set<string>();
+  for (const i of items) {
+    if (
+      (!title || i.title.toLowerCase().includes(title)) &&
+      (!search.assigneeId || i.assigneeId === search.assigneeId) &&
+      (!search.categoryId || i.categoryId === search.categoryId)
+    ) {
+      matched.add(i.id);
+    }
+  }
+  const kept = new Set(matched);
+  for (const i of items) {
+    if (matched.has(i.id)) for (const id of i.ancestorIds) kept.add(id);
+    else if (i.ancestorIds.some((id) => matched.has(id))) kept.add(i.id);
+  }
+  return items.filter((i) => kept.has(i.id));
 }
 
 /**
  * 読み込み済みのタスクを行に並べる。最上位の下に子を order 順で置く。
  * 親が読み込まれていない子は出さない（日時を持つ子は親の範囲の内側にあるので、
  * 該当するのは、日時を持つ祖先が範囲の外にある日時なしの子だけ）。
+ * モバイルの列もこの並び（親の列の右に子の列）を使う。
  */
 export function buildGanttRows(
-  items: readonly TaskItem[],
+  allItems: readonly TaskItem[],
   options: GanttRowsOptions = {}
 ): GanttRow[] {
+  const items = isSearching(options.search) ? filterBySearch(allItems, options.search) : allItems;
+  const compareRoots = rootComparator(
+    options.sort ?? { key: 'startAt', desc: false },
+    options.statusOrder
+  );
   const childrenOf = new Map<string, TaskItem[]>();
   for (const item of items) {
     if (!item.parentId) continue;

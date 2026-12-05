@@ -5,15 +5,24 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { endOfDay } from 'date-fns';
 import { AddTaskItemModal } from '@/components/gantt/AddTaskItemModal';
 import { GanttChart } from '@/components/gantt/GanttChart';
+import { GanttMobile } from '@/components/gantt/GanttMobile';
 import { TaskItemDrawer } from '@/components/gantt/TaskItemDrawer';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
+import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { useTaskItemContext } from '@/hooks/useTaskItemContext';
-import { barPosition, ganttRangeAround } from '@/lib/taskItems/gantt';
+import {
+  EMPTY_GANTT_SEARCH,
+  barPosition,
+  extendGanttRange,
+  ganttRangeAround,
+  type GanttSearch,
+} from '@/lib/taskItems/gantt';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
 import { useTaskItemsStore } from '@/stores/taskItems';
@@ -47,8 +56,11 @@ function GanttContent() {
 
   const [today] = useState(() => new Date());
   const [adding, setAdding] = useState(false);
-  // 読み込みは当日の前後 1 か月で固定
-  const range = useMemo(() => ganttRangeAround(today), [today]);
+  // 初回は当日の前後 1 か月。時間軸の端まで来たら、その方向に 1 か月広げる
+  const [range, setRange] = useState(() => ganttRangeAround(today));
+  const [search, setSearch] = useState<GanttSearch>(EMPTY_GANTT_SEARCH);
+  const onExtend = (direction: 'past' | 'future') =>
+    setRange((r) => extendGanttRange(r, direction));
 
   useEffect(() => {
     if (!teamId) return;
@@ -65,6 +77,8 @@ function GanttContent() {
     () => [...dated.filter((i) => barPosition(i, range) !== null), ...undated],
     [dated, undated, range]
   );
+
+  const openItem = (id: string) => router.push(`/gantt?item=${encodeURIComponent(id)}`);
 
   if (!teamId) {
     return (
@@ -105,17 +119,69 @@ function GanttContent() {
             <Spinner size="lg" />
           </div>
         ) : (
-          <div className="min-h-0 flex-1">
-            <GanttChart
-              items={items}
-              range={range}
-              today={today}
-              statuses={statuses}
-              categories={categories}
-              members={members}
-              onOpen={(id) => router.push(`/gantt?item=${encodeURIComponent(id)}`)}
-            />
-          </div>
+          <>
+            {/* 検索。読み込み済みのタスクを画面側で絞る（条件同士は AND） */}
+            <div role="search" className="grid shrink-0 grid-cols-2 gap-2 md:flex">
+              <div className="col-span-2 md:w-64">
+                <Input
+                  type="search"
+                  aria-label="タイトルで検索"
+                  placeholder="タイトルで検索"
+                  value={search.title}
+                  onChange={(e) => setSearch((s) => ({ ...s, title: e.target.value }))}
+                />
+              </div>
+              <div className="md:w-48">
+                <Dropdown
+                  aria-label="担当者で絞り込む"
+                  scroll
+                  value={search.assigneeId}
+                  options={[
+                    { value: '', label: '担当者: すべて' },
+                    ...members.map((m) => ({ value: m.userId, label: m.displayName })),
+                  ]}
+                  onChange={(assigneeId) => setSearch((s) => ({ ...s, assigneeId }))}
+                />
+              </div>
+              <div className="md:w-48">
+                <Dropdown
+                  aria-label="カテゴリで絞り込む"
+                  scroll
+                  value={search.categoryId}
+                  options={[
+                    { value: '', label: 'カテゴリ: すべて' },
+                    ...categories.map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                  onChange={(categoryId) => setSearch((s) => ({ ...s, categoryId }))}
+                />
+              </div>
+            </div>
+            {/* md 未満は縦横を入れ替えたモバイル表示 */}
+            <div className="hidden min-h-0 flex-1 md:block">
+              <GanttChart
+                items={items}
+                range={range}
+                today={today}
+                statuses={statuses}
+                categories={categories}
+                members={members}
+                search={search}
+                onOpen={openItem}
+                onExtend={onExtend}
+              />
+            </div>
+            <div className="min-h-0 flex-1 md:hidden">
+              <GanttMobile
+                items={items}
+                range={range}
+                today={today}
+                statuses={statuses}
+                search={search}
+                onOpen={openItem}
+                onExtend={onExtend}
+              />
+            </div>
+          </>
         )}
       </div>
 
@@ -125,7 +191,7 @@ function GanttContent() {
           itemId={itemId}
           items={items}
           onClose={() => router.push('/gantt')}
-          onOpenItem={(id) => router.push(`/gantt?item=${encodeURIComponent(id)}`)}
+          onOpenItem={openItem}
         />
       )}
     </div>

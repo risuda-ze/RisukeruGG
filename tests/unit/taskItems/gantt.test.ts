@@ -5,10 +5,13 @@ import {
   barPosition,
   buildGanttRows,
   dayIndex,
+  extendGanttRange,
   formatDateRange,
   formatItemDates,
   ganttDays,
   ganttRangeAround,
+  isSearching,
+  type GanttSearch,
 } from '@/lib/taskItems/gantt';
 
 /** JST（ローカル時刻）の日時。月は 1 始まり */
@@ -59,6 +62,14 @@ describe('表示範囲', () => {
     expect(days[0]).toEqual(d(11, 5));
     expect(dayIndex(d(12, 5, 9), range)).toBe(30);
     expect(dayIndex(d(11, 4), range)).toBeNull();
+  });
+
+  it('追加読み込みは、その方向にだけ 1 か月広げる（AC-35）', () => {
+    expect(extendGanttRange(range, 'past')).toEqual({ from: d(10, 5), to: range.to });
+    expect(extendGanttRange(range, 'future')).toEqual({
+      from: range.from,
+      to: new Date(2027, 1, 5),
+    });
   });
 });
 
@@ -129,6 +140,128 @@ describe('buildGanttRows', () => {
     const items = [item({ id: 'b' }), allDay('a', d(12, 1), d(12, 2))];
     buildGanttRows(items);
     expect(items.map((i) => i.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('並び替え（最上位だけ。AC-39）', () => {
+  // 開始日の順は b, a, c、締切の順は a, c, b。none は日時なし
+  const items = [
+    allDay('a', d(12, 5), d(12, 6), { title: 'い', columnId: 'done' }),
+    allDay('b', d(12, 1), d(12, 20), { title: 'あ', columnId: 'todo' }),
+    allDay('c', d(12, 10), d(12, 12), { title: 'う', columnId: 'doing' }),
+    item({ id: 'none', title: 'え', columnId: 'doing', createdAt: d(11, 2) }),
+    // 子は order 順のまま（開始日は c2 が先）
+    allDay('c1', d(12, 3), d(12, 4), { parentId: 'b', ancestorIds: ['b'], order: 1000 }),
+    allDay('c2', d(12, 2), d(12, 2), { parentId: 'b', ancestorIds: ['b'], order: 2000 }),
+  ];
+  const statusOrder = new Map([
+    ['todo', 0],
+    ['doing', 1],
+    ['done', 2],
+  ]);
+  const sorted = (key: 'title' | 'status' | 'startAt' | 'dueAt', desc: boolean) =>
+    ids(buildGanttRows(items, { sort: { key, desc }, statusOrder }));
+
+  it('開始日・締切: 日時なしは昇順・降順とも末尾。子の順は変わらない', () => {
+    expect(sorted('startAt', false)).toEqual(['b', 'c1', 'c2', 'a', 'c', 'none']);
+    expect(sorted('startAt', true)).toEqual(['c', 'a', 'b', 'c1', 'c2', 'none']);
+    expect(sorted('dueAt', false)).toEqual(['a', 'c', 'b', 'c1', 'c2', 'none']);
+    expect(sorted('dueAt', true)).toEqual(['b', 'c1', 'c2', 'c', 'a', 'none']);
+  });
+
+  it('並び替えを省くと、開始日の早い順（初期の並び。モバイルの列の並び）', () => {
+    expect(ids(buildGanttRows(items))).toEqual(sorted('startAt', false));
+  });
+
+  it('タイトルの昇順・降順', () => {
+    expect(sorted('title', false)).toEqual(['b', 'c1', 'c2', 'a', 'c', 'none']);
+    expect(sorted('title', true)).toEqual(['none', 'c', 'a', 'b', 'c1', 'c2']);
+  });
+
+  it('状態は TaskStatus.order の順。同じ状態は作成の早い順、見つからない状態は末尾', () => {
+    // doing の c と none は、作成の早い c が先（降順でも同じ）
+    expect(sorted('status', false)).toEqual(['b', 'c1', 'c2', 'c', 'none', 'a']);
+    expect(sorted('status', true)).toEqual(['a', 'c', 'none', 'b', 'c1', 'c2']);
+    const withUnknown = [...items, item({ id: 'x', columnId: 'removed' })];
+    expect(
+      ids(buildGanttRows(withUnknown, { sort: { key: 'status', desc: false }, statusOrder }))
+    ).toEqual(['b', 'c1', 'c2', 'c', 'none', 'a', 'x']);
+  });
+});
+
+describe('検索（AC-40・AC-41）', () => {
+  const items = [
+    item({ id: 'p1', title: '動画A', assigneeId: 'u1', categoryId: 'cat1' }),
+    item({ id: 'p1c1', title: '編集', parentId: 'p1', ancestorIds: ['p1'], order: 1000 }),
+    item({ id: 'p1c2', title: 'サムネ', parentId: 'p1', ancestorIds: ['p1'], order: 2000 }),
+    item({
+      id: 'p1g',
+      title: '書き出し',
+      parentId: 'p1c1',
+      ancestorIds: ['p1', 'p1c1'],
+      order: 1000,
+      assigneeId: 'u1',
+      categoryId: 'cat2',
+    }),
+    item({
+      id: 'p2',
+      title: '編集の勉強',
+      assigneeId: 'u2',
+      categoryId: 'cat1',
+      createdAt: d(11, 2),
+    }),
+    item({ id: 'p3', title: 'Edit Review', createdAt: d(11, 3) }),
+  ];
+  const search = (s: Partial<GanttSearch>) =>
+    ids(buildGanttRows(items, { search: { title: '', assigneeId: '', categoryId: '', ...s } }));
+
+  it('条件がなければ絞らない（空白だけのタイトルも条件なし）', () => {
+    expect(search({})).toHaveLength(items.length);
+    expect(search({ title: '  ' })).toHaveLength(items.length);
+    expect(isSearching(undefined)).toBe(false);
+    expect(isSearching({ title: ' ', assigneeId: '', categoryId: '' })).toBe(false);
+    expect(isSearching({ title: '', assigneeId: 'u1', categoryId: '' })).toBe(true);
+  });
+
+  it('タイトルの部分一致。子だけ一致したら、祖先と一致した子だけ残る', () => {
+    // p1c1「編集」が一致: 親 p1 と、p1c1 の配下 p1g が残り、兄弟 p1c2 は消える
+    expect(search({ title: '編集' })).toEqual(['p1', 'p1c1', 'p1g', 'p2']);
+    // 孫だけ一致: 祖先 2 件と孫だけ
+    expect(search({ title: '書き出し' })).toEqual(['p1', 'p1c1', 'p1g']);
+  });
+
+  it('親が一致したら配下はすべて残る', () => {
+    expect(search({ title: '動画' })).toEqual(['p1', 'p1c1', 'p1g', 'p1c2']);
+  });
+
+  it('大文字小文字を区別しない。一致がなければ空', () => {
+    expect(search({ title: 'edit' })).toEqual(['p3']);
+    expect(search({ title: '該当なし' })).toEqual([]);
+  });
+
+  it('担当者・カテゴリは完全一致で、条件同士は AND', () => {
+    expect(search({ assigneeId: 'u1' })).toEqual(['p1', 'p1c1', 'p1g', 'p1c2']);
+    expect(search({ categoryId: 'cat1' })).toEqual(['p1', 'p1c1', 'p1g', 'p1c2', 'p2']);
+    // u1 かつ cat2 は孫だけ。u1 の p1 は cat1 なので一致せず、祖先として残る
+    expect(search({ assigneeId: 'u1', categoryId: 'cat2' })).toEqual(['p1', 'p1c1', 'p1g']);
+    expect(search({ assigneeId: 'u2', categoryId: 'cat1', title: '編集' })).toEqual(['p2']);
+    expect(search({ assigneeId: 'u2', categoryId: 'cat2' })).toEqual([]);
+  });
+
+  it('検索で子が消えた親は hasChildren が false。並び替え・開閉と併用できる', () => {
+    const rows = buildGanttRows(items, {
+      search: { title: '', assigneeId: 'u2', categoryId: '' },
+    });
+    expect(rows.map((r) => r.hasChildren)).toEqual([false]);
+    expect(
+      ids(
+        buildGanttRows(items, {
+          search: { title: '編集', assigneeId: '', categoryId: '' },
+          sort: { key: 'title', desc: true },
+          collapsedIds: new Set(['p1']),
+        })
+      )
+    ).toEqual(['p2', 'p1']);
   });
 });
 

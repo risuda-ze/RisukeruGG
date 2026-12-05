@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { format, isWeekend } from 'date-fns';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -13,12 +13,17 @@ import {
   dayIndex,
   formatItemDates,
   ganttDays,
+  isSearching,
   type GanttRange,
   type GanttRow,
+  type GanttSearch,
+  type GanttSort,
+  type GanttSortKey,
 } from '@/lib/taskItems/gantt';
 import { cn } from '@/lib/utils/cn';
 import type { Category, TaskStatus, TeamMember } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
+import { useGanttScroll } from './useGanttScroll';
 
 /** 1 日の幅と行の高さ（px） */
 const DAY_WIDTH = 28;
@@ -27,7 +32,15 @@ const ROW_HEIGHT = 36;
 const LEFT_COLUMNS = [220, 108, 112, 112, 44, 72];
 const LEFT_WIDTH = LEFT_COLUMNS.reduce((a, b) => a + b, 0);
 const LEFT_TEMPLATE = LEFT_COLUMNS.map((w) => `${w}px`).join(' ');
-const HEADERS = ['タイトル', '状態', '開始日', '締切', '担当', 'カテゴリ'];
+/** sortKey を持つ列は、見出しで並び替えられる */
+const HEADERS: Array<{ label: string; sortKey?: GanttSortKey }> = [
+  { label: 'タイトル', sortKey: 'title' },
+  { label: '状態', sortKey: 'status' },
+  { label: '開始日', sortKey: 'startAt' },
+  { label: '締切', sortKey: 'dueAt' },
+  { label: '担当' },
+  { label: 'カテゴリ' },
+];
 
 interface Props {
   items: TaskItem[];
@@ -36,30 +49,57 @@ interface Props {
   statuses: TaskStatus[];
   categories: Category[];
   members: TeamMember[];
+  search?: GanttSearch;
   onOpen: (itemId: string) => void;
+  /** 時間軸の端まで来たとき */
+  onExtend: (direction: 'past' | 'future') => void;
 }
 
 /**
  * ガントチャート（PC）。左にタスクの列、右に日単位の時間軸を CSS grid で並べる。
  * 行は roving tabindex で、↑↓ で移動、→← で親の開閉、Enter / Space で詳細を開く。
+ * 列見出しで最上位を並び替える（子は order のまま）。
  */
-export function GanttChart({ items, range, today, statuses, categories, members, onOpen }: Props) {
+export function GanttChart({
+  items,
+  range,
+  today,
+  statuses,
+  categories,
+  members,
+  search,
+  onOpen,
+  onExtend,
+}: Props) {
   // 開閉は保存しない（開き直すと全展開に戻る）
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
   const [activeIndex, setActiveIndex] = useState(0);
+  // 初期は開始日の早い順
+  const [sort, setSort] = useState<GanttSort>({ key: 'startAt', desc: false });
   const scrollRef = useRef<HTMLDivElement>(null);
+  const onScroll = useGanttScroll(scrollRef, {
+    range,
+    today,
+    axis: 'x',
+    daySize: DAY_WIDTH,
+    leadDays: 7,
+    onExtend,
+  });
 
   const days = useMemo(() => ganttDays(range), [range]);
-  const rows = useMemo(() => buildGanttRows(items, { collapsedIds }), [items, collapsedIds]);
+  const rows = useMemo(
+    () =>
+      buildGanttRows(items, {
+        collapsedIds,
+        sort,
+        statusOrder: new Map(statuses.map((s) => [s.id, s.order])),
+        search,
+      }),
+    [items, collapsedIds, sort, statuses, search]
+  );
   const todayIndex = dayIndex(today, range);
   const timelineTemplate = `repeat(${days.length}, ${DAY_WIDTH}px)`;
   const focusable = Math.min(activeIndex, rows.length - 1);
-
-  // 開いた直後は今日が見える位置まで横に送る
-  useEffect(() => {
-    if (todayIndex === null || !scrollRef.current) return;
-    scrollRef.current.scrollLeft = Math.max(0, (todayIndex - 7) * DAY_WIDTH);
-  }, [todayIndex]);
 
   function toggle(id: string) {
     setCollapsedIds((prev) => {
@@ -103,10 +143,11 @@ export function GanttChart({ items, range, today, statuses, categories, members,
     <Card noPadding className="flex max-h-full flex-col">
       <div
         ref={scrollRef}
+        onScroll={onScroll}
         role="treegrid"
         aria-label="ガントチャート"
         data-testid="gantt-chart"
-        className="relative min-h-0 overflow-auto"
+        className="relative min-h-0 overflow-auto [overflow-anchor:none]"
       >
         <div className="relative" style={{ width: LEFT_WIDTH + days.length * DAY_WIDTH }}>
           {/* 見出し */}
@@ -115,15 +156,45 @@ export function GanttChart({ items, range, today, statuses, categories, members,
               className="sticky left-0 z-[1] grid shrink-0 border-r border-border bg-surface"
               style={{ gridTemplateColumns: LEFT_TEMPLATE, height: ROW_HEIGHT }}
             >
-              {HEADERS.map((h) => (
-                <div
-                  key={h}
-                  role="columnheader"
-                  className="flex items-center px-2 text-[11px] font-semibold text-text-muted"
-                >
-                  {h}
-                </div>
-              ))}
+              {HEADERS.map(({ label, sortKey }) => {
+                const active = sortKey === sort.key;
+                return (
+                  <div
+                    key={label}
+                    role="columnheader"
+                    aria-sort={
+                      !sortKey
+                        ? undefined
+                        : !active
+                          ? 'none'
+                          : sort.desc
+                            ? 'descending'
+                            : 'ascending'
+                    }
+                    className="flex items-center text-[11px] font-semibold text-text-muted"
+                  >
+                    {sortKey ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        // 押すと昇順、同じ列をもう一度押すと降順
+                        onClick={() => setSort({ key: sortKey, desc: active && !sort.desc })}
+                        className="h-full w-full justify-start gap-1 rounded-none border-transparent px-2 text-[11px] text-text-muted"
+                      >
+                        {label}
+                        {active && (
+                          <Icon
+                            name={sort.desc ? 'keyboard_arrow_down' : 'keyboard_arrow_up'}
+                            size={13}
+                          />
+                        )}
+                      </Button>
+                    ) : (
+                      <span className="px-2">{label}</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
             <div
               role="columnheader"
@@ -181,7 +252,9 @@ export function GanttChart({ items, range, today, statuses, categories, members,
               className="sticky left-0 px-4 py-10 text-sm text-text-muted"
               style={{ width: LEFT_WIDTH }}
             >
-              この期間のタスクはありません
+              {isSearching(search)
+                ? '条件に一致するタスクはありません'
+                : 'この期間のタスクはありません'}
             </p>
           )}
         </div>

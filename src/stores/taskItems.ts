@@ -10,7 +10,12 @@ interface TaskItemsState {
   /** 2 本の購読の両方が届くまで true */
   loading: boolean;
   error: string | null;
-  /** [from, to] と交わるタスクと、日時がないタスクを購読する */
+  /** 購読中（直前に購読した）チーム */
+  teamId: string | null;
+  /**
+   * [from, to] と交わるタスクと、日時がないタスクを購読する。
+   * 同じチームで範囲だけ変えた張り替えでは、新しい結果が届くまで前の内容を残す
+   */
   subscribe: (teamId: string, from: Date, to: Date) => () => void;
 }
 
@@ -22,9 +27,14 @@ export const useTaskItemsStore = create<TaskItemsState>((set) => ({
   undated: [],
   loading: true,
   error: null,
+  teamId: null,
 
   subscribe: (teamId, from, to) => {
-    set({ dated: [], undated: [], loading: true, error: null });
+    set((s) =>
+      s.teamId === teamId
+        ? { error: null }
+        : { teamId, dated: [], undated: [], loading: true, error: null }
+    );
     const arrived = { dated: false, undated: false };
     const onError = () => set({ error: LOAD_ERROR, loading: false });
     const unsubDated = subscribeTaskItemsInRange(
@@ -33,7 +43,8 @@ export const useTaskItemsStore = create<TaskItemsState>((set) => ({
       to,
       (dated) => {
         arrived.dated = true;
-        set({ dated, loading: !arrived.undated });
+        // 一度読み込んだ後の張り替えでは loading に戻さない
+        set((s) => ({ dated, loading: s.loading && !arrived.undated }));
       },
       onError
     );
@@ -41,7 +52,7 @@ export const useTaskItemsStore = create<TaskItemsState>((set) => ({
       teamId,
       (undated) => {
         arrived.undated = true;
-        set({ undated, loading: !arrived.dated });
+        set((s) => ({ undated, loading: s.loading && !arrived.dated }));
       },
       onError
     );

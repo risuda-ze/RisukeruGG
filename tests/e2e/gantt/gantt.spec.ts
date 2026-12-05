@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const SEED_ITEM_TITLE = 'シードの新タスク';
 
-async function openGanttAs(page: Page, email: string, path = '/gantt') {
+async function openGanttAs(page: Page, email: string, path = '/gantt', chart = 'gantt-chart') {
   await page.goto('/');
   await page.waitForFunction(
     () =>
@@ -20,7 +20,29 @@ async function openGanttAs(page: Page, email: string, path = '/gantt') {
   );
   await signInWithEmulator(page, email, 'password123');
   await page.goto(path);
-  await expect(page.getByTestId('gantt-chart')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId(chart)).toBeVisible({ timeout: 15000 });
+}
+
+/** 単発タスクを作る（日時なし） */
+async function addItem(page: Page, title: string) {
+  await page.getByRole('button', { name: 'タスクを追加' }).click();
+  await page.locator('#task-item-new-title').fill(title);
+  await page.getByRole('button', { name: '追加する' }).click();
+}
+
+/** 開いているドロワーからタスクを削除する（配下も消える） */
+async function deleteOpenItem(page: Page) {
+  await page.getByTestId('task-item-drawer').getByRole('button', { name: 'タスクを削除' }).click();
+  await page.getByRole('button', { name: '削除する' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+}
+
+/** PC の行で、first が second より上にあるか */
+async function isAbove(page: Page, first: string, second: string) {
+  const texts = await page.getByTestId('gantt-row').allTextContents();
+  const a = texts.findIndex((t) => t.includes(first));
+  const b = texts.findIndex((t) => t.includes(second));
+  return a >= 0 && b >= 0 && a < b;
 }
 
 const rowOf = (page: Page, title: string) =>
@@ -114,4 +136,152 @@ test('スタッフ: 閲覧はできるが、追加・編集・削除のボタン
   }
   await expect(drawer.getByRole('combobox')).toHaveCount(0);
   await expect(drawer.getByRole('textbox')).toHaveCount(0);
+});
+
+test('メンバー: 列見出しで並び替え、タイトルと担当者で検索する（AC-39・AC-40・AC-41）', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const undated = `E2E並び A ${stamp}`;
+  const dated = `E2E並び B ${stamp}`;
+  const childTitle = `E2E検索の子 ${stamp}`;
+  await openGanttAs(page, 'taro@example.com');
+  await addItem(page, undated);
+  await expect(rowOf(page, undated)).toBeVisible();
+  await addItem(page, dated);
+  const datedRow = rowOf(page, dated);
+  await expect(datedRow).toBeVisible();
+
+  // dated に日時・担当者・子を付ける
+  await datedRow.click();
+  const drawer = page.getByTestId('task-item-drawer');
+  await drawer.getByRole('switch', { name: '終日' }).click();
+  await drawer.getByText('開始を選択').click();
+  await page.getByTestId('mini-calendar').getByRole('button', { name: '15', exact: true }).click();
+  await drawer.getByText('タスク詳細').click();
+  await drawer.getByRole('button', { name: '日時を保存' }).click();
+  await expect(datedRow.getByTestId('gantt-bar')).toBeVisible();
+  await drawer.getByRole('combobox', { name: '担当者' }).click();
+  await page.getByRole('option', { name: '配信太郎' }).click();
+  await expect(drawer.getByRole('combobox', { name: '担当者' })).toHaveText(/配信太郎/);
+  await drawer.getByRole('button', { name: '子タスクを追加' }).click();
+  await page.locator('#task-item-new-title').fill(childTitle);
+  await page.getByRole('button', { name: '追加する' }).click();
+  await expect(drawer.getByTestId('task-item-children')).toContainText(childTitle);
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+
+  // 初期は開始日の早い順で、日時がないタスクは末尾（AC-34）
+  await expect(page.getByRole('columnheader', { name: '開始日' })).toHaveAttribute(
+    'aria-sort',
+    'ascending'
+  );
+  await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
+
+  // 締切: 昇順でも降順でも、日時がないタスクは末尾（AC-39）
+  const dueHeader = page.getByRole('columnheader', { name: '締切' });
+  await dueHeader.getByRole('button').click();
+  await expect(dueHeader).toHaveAttribute('aria-sort', 'ascending');
+  await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
+  await dueHeader.getByRole('button').click();
+  await expect(dueHeader).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
+
+  // タイトル: キーボードで昇順 → 降順。子は親の下のまま
+  const titleHeader = page.getByRole('columnheader', { name: 'タイトル' });
+  await titleHeader.getByRole('button').focus();
+  await page.keyboard.press('Enter');
+  await expect(titleHeader).toHaveAttribute('aria-sort', 'ascending');
+  await expect(dueHeader).toHaveAttribute('aria-sort', 'none');
+  await expect.poll(() => isAbove(page, undated, dated)).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(titleHeader).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
+  await expect.poll(() => isAbove(page, dated, childTitle)).toBe(true);
+
+  // 子だけ一致: 親と一致した子だけ残る（AC-40）
+  const titleSearch = page.getByRole('searchbox', { name: 'タイトルで検索' });
+  await titleSearch.fill(childTitle);
+  await expect(rowOf(page, childTitle)).toBeVisible();
+  await expect(datedRow).toBeVisible();
+  await expect(rowOf(page, undated)).toHaveCount(0);
+  await expect(rowOf(page, SEED_ITEM_TITLE)).toHaveCount(0);
+
+  // 親が一致: 子も残る
+  await titleSearch.fill(dated);
+  await expect(datedRow).toBeVisible();
+  await expect(rowOf(page, childTitle)).toBeVisible();
+
+  // タイトルと担当者は AND（AC-41）
+  await titleSearch.fill(`E2E並び`);
+  await expect(rowOf(page, undated)).toBeVisible();
+  const assigneeFilter = page.getByRole('combobox', { name: '担当者で絞り込む' });
+  await assigneeFilter.click();
+  await page.getByRole('option', { name: '配信太郎' }).click();
+  await expect(datedRow).toBeVisible();
+  await expect(rowOf(page, undated)).toHaveCount(0);
+  await titleSearch.fill(undated);
+  await expect(page.getByTestId('gantt-chart')).toContainText('条件に一致するタスクはありません');
+
+  // 後片付け
+  await titleSearch.fill('');
+  await assigneeFilter.click();
+  await page.getByRole('option', { name: '担当者: すべて' }).click();
+  await datedRow.click();
+  await deleteOpenItem(page);
+  await rowOf(page, undated).click();
+  await deleteOpenItem(page);
+  await expect(rowOf(page, undated)).toHaveCount(0);
+});
+
+test.describe('モバイル幅', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  const columnOf = (page: Page, title: string) =>
+    page.getByTestId('gantt-mobile-column').filter({ hasText: title });
+
+  test('メンバー: 縦が日付・横がタスクで出て、見出しで詳細と子の列の開閉ができる（AC-45）', async ({
+    page,
+  }) => {
+    const title = `E2Eモバイル親 ${Date.now()}`;
+    const childTitle = `E2Eモバイル子 ${Date.now()}`;
+    await openGanttAs(page, 'taro@example.com', '/gantt', 'gantt-mobile');
+    await expect(page.getByTestId('gantt-chart')).toBeHidden();
+    await expect(page.getByTestId('gantt-mobile-today-line')).toBeAttached();
+
+    // 列の見出しにタイトルと状態名が文字で出る
+    await addItem(page, title);
+    const column = columnOf(page, title);
+    await expect(column).toContainText('未着手');
+
+    // 見出しのタップで詳細が開く
+    await column.getByRole('button').first().click();
+    await expect(page).toHaveURL(/\/gantt\?item=/);
+    const drawer = page.getByTestId('task-item-drawer');
+    await drawer.getByRole('button', { name: '子タスクを追加' }).click();
+    await page.locator('#task-item-new-title').fill(childTitle);
+    await page.getByRole('button', { name: '追加する' }).click();
+    await expect(drawer.getByTestId('task-item-children')).toContainText(childTitle);
+    await drawer.getByRole('button', { name: '閉じる' }).click();
+    await expect(page).toHaveURL(/\/gantt$/);
+
+    // 子の列は親の列の右に並ぶ
+    const childColumn = columnOf(page, childTitle);
+    await childColumn.scrollIntoViewIfNeeded();
+    const parentBox = await column.boundingBox();
+    const childBox = await childColumn.boundingBox();
+    expect(childBox!.x).toBeGreaterThan(parentBox!.x);
+    expect(childBox!.width).toBe(parentBox!.width);
+
+    // 親の見出しで子の列を開閉する
+    await column.getByRole('button', { name: `${title}の子タスクを閉じる` }).click();
+    await expect(childColumn).toHaveCount(0);
+    await column.getByRole('button', { name: `${title}の子タスクを開く` }).click();
+    await expect(childColumn).toBeVisible();
+
+    // 後片付け
+    await column.getByRole('button').first().click();
+    await deleteOpenItem(page);
+    await expect(column).toHaveCount(0);
+  });
 });
