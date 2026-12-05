@@ -1,8 +1,8 @@
 // 使い方: node scripts/agent/check-review.mjs [PR番号]
 // 現在の HEAD に対して、PR 全体を対象にした最終レビューセット（一次・二次とも scope=full で pass）と
-// 人間向けレポートが揃っていれば exit 0。guard hook が gh pr merge の前に呼ぶ。
+// 人間向けレポートが揃い、PR が bug ラベル付き Issue を閉じるなら exit 0。guard hook が gh pr merge の前に呼ぶ。
 // リベースなどで SHA だけが変わり、変更内容（patch-id）が同じコミットへの判定は、現在の HEAD への判定として扱う。
-import { sh, ghJson, args, patchId, MARKER_RE, REPORT_RE } from './lib.mjs';
+import { sh, ghJson, args, patchId, closesBug, MARKER_RE, REPORT_RE } from './lib.mjs';
 
 const { positionals } = args({});
 const pr = ghJson([
@@ -10,7 +10,7 @@ const pr = ghJson([
   'view',
   ...positionals,
   '--json',
-  'number,headRefOid,baseRefName,comments',
+  'number,headRefOid,baseRefName,comments,closingIssuesReferences',
 ]);
 const head = pr.headRefOid;
 const base = `origin/${pr.baseRefName}`;
@@ -48,6 +48,16 @@ if (!report) problems.push('最終レポート（publish-report.mjs）が投稿�
 if (problems.length) {
   console.log(
     `PR #${pr.number} の HEAD ${head.slice(0, 7)}: ${problems.join('。')}。AGENTS.md「レビューセット」の最終セットを行う。`
+  );
+  process.exit(1);
+}
+// closingIssuesReferences はラベルを持たないので Issue ごとに取得する
+const closing = pr.closingIssuesReferences.map((i) =>
+  ghJson(['issue', 'view', String(i.number), '--json', 'labels'])
+);
+if (!closesBug(closing)) {
+  console.log(
+    `PR #${pr.number} は bug ラベル付き Issue を閉じない。エージェントがマージできるのは Bug 対応の PR だけ。人間にマージを依頼して終了する。`
   );
   process.exit(1);
 }
