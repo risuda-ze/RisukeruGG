@@ -99,3 +99,7 @@ export function patchId(base, sha, cwd = process.cwd()) {
   if (diff.status !== 0) return null;
   return git(['patch-id', '--stable'], diff.stdout).stdout.split(' ')[0] || null;
 }
+
+// エージェントがマージできる PR か。PR が閉じる Issue のどれかに bug ラベルがあること。
+// 仕様 PR（Refs だけで Issue を閉じない）と bug 以外の PR は人間がマージする
+export const closesBug = (issues) => issues.some((i) => i.labels.some((l) => l.name === 'bug'));
