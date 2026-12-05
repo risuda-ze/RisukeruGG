@@ -7,9 +7,13 @@ import {
   Unsubscribe,
   Timestamp,
   writeBatch,
+  query,
+  where,
+  getDocs,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { createdFields, updatedFields } from '@/lib/firebase/audit';
+import { commitWithTaskItems } from '@/lib/repositories/taskItemCleanup';
 import type { TaskStatus } from '@/types/entities';
 
 function toColumn(id: string, data: Record<string, unknown>): TaskStatus {
@@ -66,15 +70,23 @@ export async function deleteColumn(
   const fallbackColumn = columns.find((c) => c.id !== columnId);
   if (!fallbackColumn) throw new Error('移行先カラムが見つかりません');
 
-  const batch = writeBatch(db);
+  // 新タスクも同じ移行先へ移す（500 件超は分割 commit）
+  const itemSnap = await getDocs(
+    query(collection(db, 'teams', teamId, 'taskItems'), where('columnId', '==', columnId))
+  );
 
-  // タスクを先頭カラムへ移行
-  for (const taskId of taskIds) {
-    batch.update(doc(db, 'teams', teamId, 'tasks', taskId), { columnId: fallbackColumn.id, ...updatedFields() });
-  }
-
-  batch.delete(doc(db, 'teams', teamId, 'taskStatuses', columnId));
-  await batch.commit();
+  await commitWithTaskItems(
+    itemSnap.docs.map((d) => d.ref),
+    { columnId: fallbackColumn.id, ...updatedFields() },
+    taskIds.length + 1,
+    (batch) => {
+      // タスクを先頭カラムへ移行
+      for (const taskId of taskIds) {
+        batch.update(doc(db, 'teams', teamId, 'tasks', taskId), { columnId: fallbackColumn.id, ...updatedFields() });
+      }
+      batch.delete(doc(db, 'teams', teamId, 'taskStatuses', columnId));
+    }
+  );
 }
 
 export async function reorderColumns(

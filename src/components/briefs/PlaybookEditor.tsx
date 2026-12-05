@@ -7,13 +7,14 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
 import { playbookInputSchema, type PlaybookInput } from '@/lib/validations/briefs';
 import { FIELD_TYPE_LABELS, type FieldDef, type FieldType, type Playbook, type StepDef } from '@/types/briefs';
-import type { TeamMember } from '@/types/entities';
+import type { Category, TeamMember } from '@/types/entities';
 import { badgeVariants } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
 
 interface PlaybookEditorProps {
   initial: Playbook | null;
   members: TeamMember[];
+  categories: Category[];
   onSave: (input: PlaybookInput) => Promise<void>;
   onCancel: () => void;
 }
@@ -56,12 +57,13 @@ function emptyField(index: number): FieldDef {
  * 進め方の編集フォーム。工程の並び・担当・日数・先行工程・必要情報を編集する。
  * 保存時に Zod で検証し、エラーは先頭 1 件を表示する。
  */
-export function PlaybookEditor({ initial, members, onSave, onCancel }: PlaybookEditorProps) {
+export function PlaybookEditor({ initial, members, categories, onSave, onCancel }: PlaybookEditorProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [steps, setSteps] = useState<StepDef[]>(initial?.steps.map((s) => ({ ...s })) ?? []);
   const [headerFields, setHeaderFields] = useState<FieldDef[]>(initial?.headerFields ?? []);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [durationError, setDurationError] = useState<{ index: number; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const takenKeys = () => new Set(steps.map((s) => s.key));
@@ -112,11 +114,22 @@ export function PlaybookEditor({ initial, members, onSave, onCancel }: PlaybookE
       steps: withDeps,
     });
     if (!parsed.success) {
+      // 所要日数の範囲外は該当工程を開いて入力欄に出す
+      const dur = parsed.error.issues.find((is) => is.path[0] === 'steps' && is.path[2] === 'durationDays');
+      if (dur) {
+        const index = Number(dur.path[1]);
+        setDurationError({ index, message: dur.message });
+        setExpanded(index);
+        setError(null);
+        return;
+      }
+      setDurationError(null);
       setError(parsed.error.issues[0]?.message ?? '入力内容を確認してください');
       return;
     }
     setSaving(true);
     setError(null);
+    setDurationError(null);
     try {
       await onSave(parsed.data);
     } catch (err) {
@@ -127,6 +140,7 @@ export function PlaybookEditor({ initial, members, onSave, onCancel }: PlaybookE
   }
 
   const memberOptions = [{ value: '', label: '未定' }, ...members.map((m) => ({ value: m.userId, label: m.displayName }))];
+  const categoryOptions = [{ value: '', label: 'なし' }, ...categories.map((c) => ({ value: c.id, label: c.name }))];
   const typeOptions = (Object.keys(FIELD_TYPE_LABELS) as FieldType[]).map((t) => ({ value: t, label: FIELD_TYPE_LABELS[t] }));
 
   return (
@@ -180,6 +194,37 @@ export function PlaybookEditor({ initial, members, onSave, onCancel }: PlaybookE
                       </div>
                       <Input label="役割（例: 編集）" value={s.roleLabel ?? ''} onChange={(e) => updateStep(i, { roleLabel: e.target.value || null })} maxLength={20} />
                       <Input label="公開の何日前まで" type="number" inputMode="numeric" min={0} max={365} value={String(s.leadDays)} onChange={(e) => updateStep(i, { leadDays: Number(e.target.value) || 0 })} />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Input
+                        label="所要日数"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={365}
+                        hint="未入力は 1 日"
+                        error={durationError?.index === i ? durationError.message : undefined}
+                        value={s.durationDays === undefined ? '' : String(s.durationDays)}
+                        onChange={(e) => {
+                          if (e.target.value === '') {
+                            // undefined キーは Firestore が拒否するため消す
+                            setSteps((prev) =>
+                              prev.map((x, idx) => {
+                                if (idx !== i) return x;
+                                const rest = { ...x };
+                                delete rest.durationDays;
+                                return rest;
+                              }),
+                            );
+                          } else {
+                            updateStep(i, { durationDays: Number(e.target.value) });
+                          }
+                        }}
+                      />
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>既定カテゴリ</span>
+                        <Dropdown options={categoryOptions} value={s.defaultCategoryId ?? ''} onChange={(v) => updateStep(i, { defaultCategoryId: v || null })} size="sm" />
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input label="締切の何日前に知らせる" type="number" inputMode="numeric" min={0} max={30} value={String(s.reminderDaysBefore)} onChange={(e) => updateStep(i, { reminderDaysBefore: Number(e.target.value) || 0 })} />

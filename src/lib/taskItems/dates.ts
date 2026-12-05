@@ -73,15 +73,18 @@ export function contains(outer: DateRange, inner: DateRange): boolean {
 }
 
 /**
- * 範囲が占める最後の日の翌日 00:00:00。最後の日はカレンダーと同じく dueAt の時刻を含まない日
+ * 範囲が占める最後の日（00:00:00）。カレンダーと同じく dueAt の時刻を含まない日
  * （getEventLastDay）。startAt と dueAt が同じ値なら startAt の日だけを占める
  */
+export function lastDayOf(r: Pick<DateRange, 'startAt' | 'dueAt'>): Date {
+  return r.startAt.getTime() === r.dueAt.getTime()
+    ? startOfDay(r.startAt)
+    : getEventLastDay({ startAt: r.startAt, endAt: r.dueAt });
+}
+
+/** 範囲が占める最後の日の翌日 00:00:00 */
 function dayEndOf(r: DateRange): Date {
-  const lastDay =
-    r.startAt.getTime() === r.dueAt.getTime()
-      ? startOfDay(r.startAt)
-      : getEventLastDay({ startAt: r.startAt, endAt: r.dueAt });
-  return addDays(lastDay, 1);
+  return addDays(lastDayOf(r), 1);
 }
 
 /**
