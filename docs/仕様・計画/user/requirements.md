@@ -30,7 +30,7 @@
 - **US-015**: 許可ユーザーは Firestore `beta_allowlist/{email}`（ドキュメント ID = 小文字正規化したメールアドレス）で管理する。メールアドレスはソースコード・リポジトリに記録しない
 - **US-016**: `beta_allowlist` は列挙・推測確認を防ぐため、`firestore.rules` で `list` を全面拒否し、`get` は認証済みユーザーが自分のメール（`request.auth.token.email`）と一致する ID のみ許可する。メール/パスワード認証ユーザーは `email_verified == true` を条件に含める（Google ログインは常に検証済み）
 - **US-017**: 入場制限が有効かつ allowlist 非在籍のユーザーは、主要なチームデータへのアクセスを `firestore.rules` で拒否する（クライアント制御のみに依存しない）
-- **US-018**: allowlist 外のユーザーはログイン後、待機画面（サインアウトと利用申請のみ）を表示する。待機画面の表示判定は `NEXT_PUBLIC_CLOSED_BETA === 'true'` のときだけ行い、自分の allowlist ドキュメントの get で在籍を確認する
+- **US-018**: allowlist 外のユーザーはログイン後、待機画面（ログアウトと利用申請のみ）を表示する。待機画面の表示判定は `NEXT_PUBLIC_CLOSED_BETA === 'true'` のときだけ行い、自分の allowlist ドキュメントの get で在籍を確認する
 - **US-019**: 待機画面からの利用申請は Callable Function が `beta_requests/{uid}` に記録し、既存の問い合わせメール基盤（Gmail SMTP）で管理者へ通知する。ドキュメント ID を uid とすることで多重申請は上書きで抑止する
 - **US-020**: 入場制限は `app_config/beta.enabled = false`（または doc 削除）と `NEXT_PUBLIC_CLOSED_BETA` の解除で全ユーザーに即時開放でき、コード変更・データ移行を必要としない。待機中に作成されたアカウント・ソロチームはそのまま正式利用へ移行する
 

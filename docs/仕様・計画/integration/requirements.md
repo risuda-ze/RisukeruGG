@@ -23,7 +23,7 @@
 - **IN-009**: 招待完了後、Bot トークンで取得したチャンネル一覧を `discord_bot_invite_pending/{nonce}` に一時保存し、設定画面で通知チャンネルを選択・保存させる。保存時に `guildId` / `channelId` / 表示用の `channelName` を `teams/{teamId}/discord/config` へ書き込む
 - **IN-009-1**: 接続済みチームのメンバーは、Bot 招待フローをやり直さずに設定画面から通知チャンネルを変更できる。チャンネル一覧は Bot トークンで都度取得（`GET /api/discord/guild-channels`）し、変更（`POST /api/discord/update-channel`）時は指定 `channelId` が実在するテキストチャンネルであることをサーバーサイドで照合してから `channelId` / `channelName` を更新する。`channelName` が未保存の旧データは接続済み表示で `channelId` にフォールバックする
 - **IN-010**: チャンネル保存時に `/risukerugg` をそのサーバー専用のギルドコマンドとして登録する。グローバルコマンドは使用しない（無関係サーバーへの表示防止）
-- **IN-011**: Bot の kick は自動検知しない。接続解除は設定画面の「登録を解除する」による手動操作のみとし、破壊的操作のため実行前に確認を挟む。解除時は Discord 側も一括クリーンアップする: ギルドコマンド削除 → Bot 退出 → AI セッション（`discord_sessions/{guildId}`）削除 → `teams/{teamId}/discord/config` 削除。Discord API 呼び出しは best-effort とし、失敗しても解除処理本体は完了させる（Bot が手動削除済みのサーバーでも解除できる）
+- **IN-011**: Bot の kick は自動検知しない。接続解除は設定画面の「登録を解除」による手動操作のみとし、破壊的操作のため実行前に確認を挟む。解除時は Discord 側も一括クリーンアップする: ギルドコマンド削除 → Bot 退出 → AI セッション（`discord_sessions/{guildId}`）削除 → `teams/{teamId}/discord/config` 削除。Discord API 呼び出しは best-effort とし、失敗しても解除処理本体は完了させる（Bot が手動削除済みのサーバーでも解除できる）
 
 ## `/risukerugg` AI ボット
 
