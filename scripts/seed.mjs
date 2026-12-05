@@ -614,6 +614,29 @@ async function main() {
   }
   console.log(`  ✓ tasks (${tasks.length}件)`);
 
+  // ── 新タスク（ガント β。スタッフの閲覧確認用の 1 件。日時なし・最上位） ──
+  await setDoc(`teams/${TEAM_ID}/taskItems/item001`, {
+    title: 'シードの新タスク',
+    columnId: 'col001',
+    categoryId: null,
+    description: 'スタッフの閲覧確認用',
+    assigneeId: null,
+    startAt: null,
+    dueAt: null,
+    allDay: false,
+    parentId: null,
+    ancestorIds: [],
+    order: 0,
+    playbookId: null,
+    playbookVersion: null,
+    linkedScheduleId: null,
+    createdBy: UID1,
+    updatedBy: UID1,
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
+  console.log('  ✓ taskItems (1件)');
+
   // ── 動画依頼 (4件) ───────────────────────────────────────
   // Discord連携前後と、納品・修正・完了までの画面表示を確認するためのデータ。
   // テスト用URLは実在するGigaFile便のファイルを指しません。
