@@ -52,6 +52,55 @@ Firestore コレクション配置: `teams/{teamId}/categories/{categoryId}`
 | `order`     | number         | 表示順                                      |
 | `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
 
+## TaskItem（新タスク構造・β）
+
+Firestore コレクション配置: `teams/{teamId}/taskItems/{itemId}`
+
+親子にできるタスク。ガントチャート(β)の画面から作ったタスクだけを持ち、`tasks` とは別のコレクションに置く。
+
+| フィールド                       | 型 / 例                         | 意味                                                                        |
+| -------------------------------- | ------------------------------- | --------------------------------------------------------------------------- |
+| `id`                             | string                          | Firestore ドキュメント ID                                                   |
+| `title`                          | string                          | タスク名（1〜100 文字）                                                     |
+| `columnId`                       | string                          | 状態。`TaskStatus.id`                                                       |
+| `categoryId`                     | string \| null                  | カテゴリ ID                                                                 |
+| `description`                    | string \| null                  | 説明                                                                        |
+| `assigneeId`                     | string \| null                  | 担当者の UID                                                                |
+| `startAt` / `dueAt`              | Date \| null                    | 開始日時・締切日時。両方 null か、両方値を持つ                              |
+| `allDay`                         | boolean                         | 終日か。開始と締切の両方に掛かる。日時がないときは `false`                  |
+| `parentId`                       | string \| null                  | 直近の親。最上位は `null`                                                   |
+| `ancestorIds`                    | string[]                        | 最上位から直近の親までの ID（自分を含めない）。配下の取得と祖先の拡張に使う |
+| `order`                          | number                          | 兄弟の中での並び順。最初の子は 1000、以降は 1000 刻み。最上位は使わない（0） |
+| `playbookId` / `playbookVersion` | string \| null / number \| null | 生成元の進め方と版。進め方から生成した親だけが持つ                          |
+| `linkedScheduleId`               | string \| null                  | 関連するスケジュール ID。画面では扱わない                                   |
+| `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
+
+- 終日は開始日の 00:00:00 〜 締切日の翌日 00:00:00（その時刻を含まない）で持つ。秒未満は 0 に切り捨てる
+- `startAt <= dueAt`（終日は `startAt < dueAt`）
+- 日時を持つタスクの祖先は全員が日時を持ち、日時を持つ子は親の `startAt` 〜 `dueAt` の内側にある。日時を持つ子がいるタスクの日時は空にできない
+- 親に選べるのは、自分と自分の配下以外のタスク
+- 1 つの最上位タスクの配下は 200 件まで
+- 状態の変更は配下全員に及ぶ。削除は配下ごと行う
+
+## TaskItemEvent（新タスクの変更の記録）
+
+Firestore コレクション配置: `teams/{teamId}/taskItemEvents/{eventId}`
+
+追記のみ。タスクを削除しても残す。説明の変更は記録しない。
+
+| フィールド         | 型 / 例                                | 意味                                                                                                                                                                              |
+| ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `itemId`           | string                                 | 対象のタスク                                                                                                                                                                      |
+| `rootId`           | string                                 | 対象の最上位タスク                                                                                                                                                                |
+| `type`             | string                                 | `item.created` / `item.title_changed` / `item.status_changed` / `item.assignee_changed` / `item.dates_changed` / `item.category_changed` / `item.parent_changed` / `item.removed` |
+| `before` / `after` | unknown                                | 変更前後。配下に及ぶ操作（状態の変更・付け替え・削除）は対象の 1 件だけを記録し、`after` に配下の件数を入れる                                                                      |
+| `actorId`          | string \| null                         | 操作者の UID                                                                                                                                                                      |
+| `source`           | `web` \| `discord` \| `system` \| `ai` | 操作の経路。β では `web` のみ                                                                                                                                                     |
+| `createdAt`        | timestamp                              | 記録日時                                                                                                                                                                          |
+
+- 祖先の日時が自動で広がったときは、広がった祖先 1 件ごとに `item.dates_changed` を記録する
+- 進め方からの生成は、親の `item.created` を 1 件だけ記録し、`after` に子の件数を入れる
+
 ## 制約
 
 - タスク状態の正本は `columnId` であり、独立した status フィールドは持たない

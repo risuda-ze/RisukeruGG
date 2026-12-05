@@ -45,6 +45,11 @@ function toStepDefs(v: unknown): StepDef[] {
     requiredFields: toFieldDefs(s.requiredFields),
     reminderDaysBefore: (s.reminderDaysBefore as number | undefined) ?? 1,
     optional: Boolean(s.optional),
+    // 未設定の既存データにキーを足さない（Firestore は undefined を書けないため）
+    ...(typeof s.durationDays === 'number' ? { durationDays: s.durationDays as number } : {}),
+    ...(s.defaultCategoryId !== undefined
+      ? { defaultCategoryId: (s.defaultCategoryId as string | null) ?? null }
+      : {}),
   }));
 }
 

@@ -337,6 +337,23 @@ service cloud.firestore {
         }
       }
 
+      // ── 新タスク構造（親子タスク・ガントチャート β） ────────────
+      // 書き込みはメンバーのみ（スタッフは閲覧のみ。作成者・担当者による例外はない）。
+      // 書き込みは操作層（writeBatch）経由。配下に及ぶ操作は 200 件余りを 1 回で書く
+      match /taskItems/{itemId} {
+        allow read: if isTeamMember(teamId);
+        allow create: if isMemberRole(teamId) && createdByIsMe();
+        allow update: if isMemberRole(teamId) && createdByUnchanged();
+        allow delete: if isMemberRole(teamId);
+      }
+
+      // 新タスクの変更の記録（追記のみ。タスクを削除しても残す）
+      match /taskItemEvents/{eventId} {
+        allow read: if isTeamMember(teamId);
+        allow create: if isMemberRole(teamId);
+        allow update, delete: if false;
+      }
+
       // 動画依頼。作成・更新は Cloud Functions、Bot は Admin SDK で処理する。
       match /videoRequests/{requestId} {
         allow read: if isTeamMember(teamId);

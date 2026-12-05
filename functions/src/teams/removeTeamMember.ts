@@ -1,6 +1,7 @@
 import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { updatedFields } from '../lib/audit';
+import { getAssignedTaskRefs } from '../lib/assignedTasks';
 import { randomBytes } from 'crypto';
 import { db, getAuthContext, requireMemberRole, getUserDoc } from '../lib/validateAuth';
 import { deleteUserUnavailability } from '../unavailability/cleanup';
@@ -41,9 +42,7 @@ export const removeTeamMember = onCall(
       const now = FieldValue.serverTimestamp();
 
       // Firestoreトランザクションの制約: 読み取りは書き込みより前に実行する必要がある
-      const tasksSnap = await tx.get(
-        db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', targetUserId)
-      );
+      const assignedRefs = await getAssignedTaskRefs(tx, teamId, targetUserId);
       const userSnap = await tx.get(db.doc(`users/${targetUserId}`));
       const membersSnap = await tx.get(db.collection(`teams/${teamId}/members`));
       const teamDocSnap = await tx.get(db.doc(`teams/${teamId}`));
@@ -61,8 +60,8 @@ export const removeTeamMember = onCall(
         if (teamCode) tx.delete(db.doc(`teamCodes/${teamCode}`));
       }
 
-      for (const taskDoc of tasksSnap.docs) {
-        tx.update(taskDoc.ref, { assigneeId: null, ...updatedFields(ctx.uid) });
+      for (const ref of assignedRefs) {
+        tx.update(ref, { assigneeId: null, ...updatedFields(ctx.uid) });
       }
 
       tx.set(soloTeamRef, {
