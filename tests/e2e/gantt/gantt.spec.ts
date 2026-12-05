@@ -138,7 +138,7 @@ test('スタッフ: 閲覧はできるが、追加・編集・削除のボタン
   await expect(drawer.getByRole('textbox')).toHaveCount(0);
 });
 
-test('メンバー: 列見出しで並び替え、タイトルと担当者で検索する（AC-39・AC-40・AC-41）', async ({
+test('メンバー: 並び順で並び替え、タイトルと担当者で検索する（AC-39・AC-40・AC-41）', async ({
   page,
 }) => {
   const stamp = Date.now();
@@ -172,35 +172,28 @@ test('メンバー: 列見出しで並び替え、タイトルと担当者で検
   await expect(page).toHaveURL(/\/gantt$/);
 
   // 初期は開始日の早い順で、日時がないタスクは末尾（AC-34）
-  await expect(page.getByRole('columnheader', { name: '開始日' })).toHaveAttribute(
-    'aria-sort',
-    'ascending'
-  );
   await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
 
-  // 締切: 昇順でも降順でも、日時がないタスクは末尾（AC-39）
-  const dueHeader = page.getByRole('columnheader', { name: '締切' });
-  await dueHeader.getByRole('button').click();
-  await expect(dueHeader).toHaveAttribute('aria-sort', 'ascending');
+  // 並び順は検索条件の中。締切は昇順でも降順でも、日時がないタスクは末尾（AC-39）
+  await page.getByRole('button', { name: '検索条件' }).click();
+  const sortBy = async (label: string) => {
+    await page.getByRole('combobox', { name: '並び順' }).click();
+    await page.getByRole('option', { name: label }).click();
+  };
+  await sortBy('締切の早い順');
   await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
-  await dueHeader.getByRole('button').click();
-  await expect(dueHeader).toHaveAttribute('aria-sort', 'descending');
+  await sortBy('締切の遅い順');
   await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
 
-  // タイトル: キーボードで昇順 → 降順。子は親の下のまま
-  const titleHeader = page.getByRole('columnheader', { name: 'タイトル' });
-  await titleHeader.getByRole('button').focus();
-  await page.keyboard.press('Enter');
-  await expect(titleHeader).toHaveAttribute('aria-sort', 'ascending');
-  await expect(dueHeader).toHaveAttribute('aria-sort', 'none');
+  // タイトル: 昇順 → 降順。子は親の下のまま
+  await sortBy('タイトルの昇順');
   await expect.poll(() => isAbove(page, undated, dated)).toBe(true);
-  await page.keyboard.press('Enter');
-  await expect(titleHeader).toHaveAttribute('aria-sort', 'descending');
+  await sortBy('タイトルの降順');
   await expect.poll(() => isAbove(page, dated, undated)).toBe(true);
   await expect.poll(() => isAbove(page, dated, childTitle)).toBe(true);
 
   // 子だけ一致: 親と一致した子だけ残る（AC-40）
-  const titleSearch = page.getByRole('searchbox', { name: 'タイトルで検索' });
+  const titleSearch = page.getByRole('searchbox', { name: 'タイトル' });
   await titleSearch.fill(childTitle);
   await expect(rowOf(page, childTitle)).toBeVisible();
   await expect(datedRow).toBeVisible();
@@ -215,7 +208,7 @@ test('メンバー: 列見出しで並び替え、タイトルと担当者で検
   // タイトルと担当者は AND（AC-41）
   await titleSearch.fill(`E2E並び`);
   await expect(rowOf(page, undated)).toBeVisible();
-  const assigneeFilter = page.getByRole('combobox', { name: '担当者で絞り込む' });
+  const assigneeFilter = page.getByRole('combobox', { name: '担当者' });
   await assigneeFilter.click();
   await page.getByRole('option', { name: '配信太郎' }).click();
   await expect(datedRow).toBeVisible();
@@ -226,7 +219,7 @@ test('メンバー: 列見出しで並び替え、タイトルと担当者で検
   // 後片付け
   await titleSearch.fill('');
   await assigneeFilter.click();
-  await page.getByRole('option', { name: '担当者: すべて' }).click();
+  await page.getByRole('option', { name: 'すべて' }).click();
   await datedRow.click();
   await deleteOpenItem(page);
   await rowOf(page, undated).click();

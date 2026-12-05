@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
-import { Input } from '@/components/ui/Input';
+import { Input, fieldLabelClass } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { useTaskItemContext } from '@/hooks/useTaskItemContext';
 import {
@@ -21,12 +21,26 @@ import {
   barPosition,
   extendGanttRange,
   ganttRangeAround,
+  isSearching,
   type GanttSearch,
+  type GanttSort,
 } from '@/lib/taskItems/gantt';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
 import { useTaskItemsStore } from '@/stores/taskItems';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
+
+/** 並び順の選択肢。値は「キー:向き」 */
+const SORT_OPTIONS = [
+  { value: 'startAt:asc', label: '開始日の早い順' },
+  { value: 'startAt:desc', label: '開始日の遅い順' },
+  { value: 'dueAt:asc', label: '締切の早い順' },
+  { value: 'dueAt:desc', label: '締切の遅い順' },
+  { value: 'status:asc', label: '状態の順' },
+  { value: 'status:desc', label: '状態の逆順' },
+  { value: 'title:asc', label: 'タイトルの昇順' },
+  { value: 'title:desc', label: 'タイトルの降順' },
+];
 
 /** ガントチャート(β)（/gantt）。タスク詳細は /gantt?item={id} のドロワーで開く */
 export default function GanttPage() {
@@ -59,6 +73,10 @@ function GanttContent() {
   // 初回は当日の前後 1 か月。時間軸の端まで来たら、その方向に 1 か月広げる
   const [range, setRange] = useState(() => ganttRangeAround(today));
   const [search, setSearch] = useState<GanttSearch>(EMPTY_GANTT_SEARCH);
+  // 検索条件は閉じておき、チャートを広く出す
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // 初期は開始日の早い順（PC のみ。モバイルは初期の並びのまま）
+  const [sort, setSort] = useState<GanttSort>({ key: 'startAt', desc: false });
   const onExtend = (direction: 'past' | 'future') =>
     setRange((r) => extendGanttRange(r, direction));
 
@@ -105,13 +123,86 @@ function GanttContent() {
           </Button>
         )}
       </TopBar>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-4 md:px-7">
-        <p className="flex shrink-0 items-center gap-1.5 text-[11px] text-text-muted">
-          <Badge variant="info">β</Badge>
-          ここで作ったタスクだけが表示されます。Discord への通知と締切のリマインドは届きません。
-        </p>
+      {/* 検索条件。対応不可時間と同じ作りで、初期は折り畳む */}
+      <div className="shrink-0 border-b border-border bg-surface px-4 md:px-7">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <Button
+            variant="ghost"
+            aria-expanded={filtersOpen}
+            aria-controls="gantt-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="border-transparent bg-transparent px-0 text-text-2 hover:bg-transparent hover:text-text"
+          >
+            <Icon name={filtersOpen ? 'expand_less' : 'expand_more'} size={18} />
+            検索条件
+            {isSearching(search) && <Badge variant="info">指定中</Badge>}
+          </Button>
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 pb-2 text-[11px] text-text-muted sm:pb-0">
+            <Badge variant="info">β</Badge>
+            ここで作ったタスクだけが表示されます。Discord への通知と締切のリマインドは届きません。
+          </p>
+        </div>
+        {filtersOpen && (
+          // 読み込み済みのタスクを画面側で絞る（条件同士は AND）
+          <div
+            id="gantt-filters"
+            role="search"
+            className="flex flex-wrap items-end gap-3 pt-1 pb-4"
+          >
+            <div className="w-full sm:w-64">
+              <Input
+                id="gantt-filter-title"
+                type="search"
+                label="タイトル"
+                value={search.title}
+                onChange={(e) => setSearch((s) => ({ ...s, title: e.target.value }))}
+              />
+            </div>
+            {/* label で包み、ドロップダウンのボタンに名前を付ける */}
+            <label className="flex w-44 flex-col gap-1.5">
+              <span className={fieldLabelClass}>担当者</span>
+              <Dropdown
+                scroll
+                value={search.assigneeId}
+                options={[
+                  { value: '', label: 'すべて' },
+                  ...members.map((m) => ({ value: m.userId, label: m.displayName })),
+                ]}
+                onChange={(assigneeId) => setSearch((s) => ({ ...s, assigneeId }))}
+              />
+            </label>
+            <label className="flex w-44 flex-col gap-1.5">
+              <span className={fieldLabelClass}>カテゴリ</span>
+              <Dropdown
+                scroll
+                value={search.categoryId}
+                options={[
+                  { value: '', label: 'すべて' },
+                  ...categories.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+                onChange={(categoryId) => setSearch((s) => ({ ...s, categoryId }))}
+              />
+            </label>
+            <label className="hidden w-44 flex-col gap-1.5 md:flex">
+              <span className={fieldLabelClass}>並び順</span>
+              <Dropdown
+                value={`${sort.key}:${sort.desc ? 'desc' : 'asc'}`}
+                options={SORT_OPTIONS}
+                onChange={(v) => {
+                  const [key, dir] = v.split(':');
+                  setSort({ key: key as GanttSort['key'], desc: dir === 'desc' });
+                }}
+              />
+            </label>
+            <Button variant="ghost" onClick={() => setSearch(EMPTY_GANTT_SEARCH)}>
+              条件を解除
+            </Button>
+          </div>
+        )}
+      </div>
+      <div className="min-h-0 flex-1">
         {loadError ? (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="px-4 py-4 text-sm text-danger md:px-7">
             {loadError}
           </p>
         ) : loading ? (
@@ -120,44 +211,8 @@ function GanttContent() {
           </div>
         ) : (
           <>
-            {/* 検索。読み込み済みのタスクを画面側で絞る（条件同士は AND） */}
-            <div role="search" className="grid shrink-0 grid-cols-2 gap-2 md:flex">
-              <div className="col-span-2 md:w-64">
-                <Input
-                  type="search"
-                  aria-label="タイトルで検索"
-                  placeholder="タイトルで検索"
-                  value={search.title}
-                  onChange={(e) => setSearch((s) => ({ ...s, title: e.target.value }))}
-                />
-              </div>
-              <div className="md:w-48">
-                <Dropdown
-                  aria-label="担当者で絞り込む"
-                  scroll
-                  value={search.assigneeId}
-                  options={[
-                    { value: '', label: '担当者: すべて' },
-                    ...members.map((m) => ({ value: m.userId, label: m.displayName })),
-                  ]}
-                  onChange={(assigneeId) => setSearch((s) => ({ ...s, assigneeId }))}
-                />
-              </div>
-              <div className="md:w-48">
-                <Dropdown
-                  aria-label="カテゴリで絞り込む"
-                  scroll
-                  value={search.categoryId}
-                  options={[
-                    { value: '', label: 'カテゴリ: すべて' },
-                    ...categories.map((c) => ({ value: c.id, label: c.name })),
-                  ]}
-                  onChange={(categoryId) => setSearch((s) => ({ ...s, categoryId }))}
-                />
-              </div>
-            </div>
             {/* md 未満は縦横を入れ替えたモバイル表示 */}
-            <div className="hidden min-h-0 flex-1 md:block">
+            <div className="hidden h-full md:block">
               <GanttChart
                 items={items}
                 range={range}
@@ -166,11 +221,12 @@ function GanttContent() {
                 categories={categories}
                 members={members}
                 search={search}
+                sort={sort}
                 onOpen={openItem}
                 onExtend={onExtend}
               />
             </div>
-            <div className="min-h-0 flex-1 md:hidden">
+            <div className="h-full md:hidden">
               <GanttMobile
                 items={items}
                 range={range}
