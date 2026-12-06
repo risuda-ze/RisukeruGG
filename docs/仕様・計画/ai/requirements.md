@@ -30,7 +30,7 @@
   - **AI 編集可能フィールド**: `title`（変更のみ） / `description` / `dueDate` / `assigneeName` / `categoryName`（以上 4 つは `null` 指定で「値を外す」操作が可能） / `columnName`（ステータス移動）
   - **AI 編集不可**: タスク削除、作成者・作成日、スケジュールとのリンク。依頼された場合は断ってアプリ画面での操作を案内する
 
-## 能力レジストリとプロンプト管理（C-1。2026-09 追加）
+## 能力レジストリとプロンプト管理（C-1）
 
 - **AI-020**: AI にできることは「能力（capability）」として `src/lib/ai/capabilities/registry.ts` に一か所で定義する。各能力は `id` / 名前 / 説明 / 実行面（`web` / `discord` / `embedded` / `background`）/ 段階（`available` / `planned` / `deferred`）/ 使うプロンプトテンプレート ID を持つ。`/settings/ai` の「AI にできること」一覧はこのレジストリから描画し、コードと表示を一致させる
   - **AI-020-1**: 利用者は能力をプロンプト名で呼ばない。チャット面（`/chat`、`/risukerugg`）は入力欄が 1 つで、どの能力を使うかはモデルが判断する。画面に埋め込む能力はその場面のボタン・パネルから、バックグラウンド能力は Scheduler / トリガーから起動する

@@ -31,23 +31,20 @@
 - **IN-013**: AI 処理は Discord の 3 秒制限を回避するため Deferred Response を即時返却し、バックグラウンドで実行する。応答はすべて通常投稿（チャンネル全員に見える。ephemeral は使用しない）
 - **IN-014**: `/risukerugg` は Discord サーバー内でのみ使用可能とし、DM からの実行には案内メッセージを返す
 - **IN-015**: チームの特定は guildId → `teams/{teamId}/discord/config` の照合（コレクショングループクエリ）で行う。個人 Discord ユーザーの RisukeruGG アカウントへのログイン連携は行わない。未連携サーバーからの実行には連携手順への案内を返す
-  - **IN-015-1**（2026-09 改定）: 担当者へのメンション用に、所属者が登録した Discord ユーザー名（team TE-012 の `discordUsername`）を送信時に Discord ユーザー ID へ解決する。解決は Bot トークンによる Search Guild Members API（`GET /guilds/{guildId}/members/search?query=`。特権 Intent 不要）で行い、ユーザー名が**完全一致**するメンバーのみ採用する（前方一致の候補は使わない）
+  - **IN-015-1**: 担当者へのメンション用に、所属者が登録した Discord ユーザー名（team TE-012 の `discordUsername`）を送信時に Discord ユーザー ID へ解決する。解決は Bot トークンによる Search Guild Members API（`GET /guilds/{guildId}/members/search?query=`。特権 Intent 不要）で行い、ユーザー名が**完全一致**するメンバーのみ採用する（前方一致の候補は使わない）
   - **IN-015-2**: 解決した ID は `teams/{teamId}/members/{uid}.discordUserId` にキャッシュし、以後は検索を省く。キャッシュ済みならそれを使い、解決できなければ表示名の文字列を本文に用いる（通知は飛ばないが送信は成立させる）
-  - **IN-015-3**（2026-12 改定）: 新タスクに対する Discord からの操作は、操作した人を所属者と照合し、画面と同じ権限で判定する（team TE-025）。ログイン連携（OAuth）は足さない
-    - 対象: 完了ボタン、`/risukerugg` と Discord 上の AI 会話からのタスクの登録・更新
-    - 照合: Discord ユーザーの ID が `discordUserId` と一致する所属者。無ければ、ユーザー名が `discordUsername` と一致する所属者。0 人または 2 人以上なら操作を拒否する
+  - **IN-015-3**: 新タスクに対する Discord からの操作（完了ボタン、`/risukerugg` と AI 会話からのタスクの登録・更新）は、操作した人を所属者と照合し、画面と同じ権限で判定する（team TE-025）
+    - 照合: Discord ユーザーの ID が `discordUserId` と一致する所属者。無ければ、ユーザー名が `discordUsername` と一致する所属者。0 人または 2 人以上なら拒否する
     - 権限: 登録・更新はメンバーのみ。完了はメンバーと、自分が担当者で子を持たないタスクのスタッフ
-    - 記録: 作成者・最終更新者・変更の記録の操作者に、照合した所属者の UID を残す
     - 未登録の所属者: 操作を拒否し、Discord ユーザー名の登録を案内する
-    - 対象外: スケジュール・コラボの登録、動画の納品、旧ブリーフの工程ボタンは照合しない。「誰が押したか」を記録せず、サーバーに居ることを信頼境界とする
 - **IN-016**: 会話セッションは Discord サーバー単位（`discord_sessions/{guildId}`）で全メンバー共有とし、30 分無操作で自動リセットする。会話履歴は最大 20 件に制限する。`message` に「リセット」（または `reset`）を送るとセッションを手動リセットできる
 - **IN-017**: プロンプトインジェクション対策として、`%%PROPOSAL%%` マーカーを含むユーザーメッセージは処理を拒否し、メッセージ長は 2,000 文字に制限する
 - **IN-018**: AI が提案（`%%PROPOSAL%%`）を返した場合、Embed とボタン（登録する / 修正する / キャンセル）付きメッセージを表示する。ボタンの `custom_id` は `{action}:{guildId}` 形式とする。`task_update` 提案の Embed には対象タスクの現在値と比較した変更前 → 変更後の差分を表示する
 - **IN-019**: 「登録する」「修正する」は提案を発行させた Discord ユーザー本人のみ操作できる（`initiatorDiscordUserId` と照合）。「キャンセル」は誰でも操作できる
-- **IN-030**（2026-09 追加）: `/risukerugg` は `message`（任意）と `preset`（任意・オートコンプリート）の 2 オプションを持つ。`preset` はチームの定型指示（ai AI-023）を候補として出し、選ばれた本文を `message` の前に置いて AI へ送る。オートコンプリート（Interaction type 4）は guildId からチームを解決して `teams/{teamId}/ai/settings.presets` を最大 25 件返し、失敗時は空配列を返す。両方とも空の実行には使い方を案内する。チームの追加指示（AI-022）は Discord 側でもシステムプロンプトに注入する。コマンド定義の変更は通知チャンネル保存時の再登録（IN-010）で反映されるため、既存サーバーは通知チャンネルの保存し直し、または Bot 再招待で更新する
+- **IN-030**: `/risukerugg` は `message`（任意）と `preset`（任意・オートコンプリート）の 2 オプションを持つ。`preset` はチームの定型指示（ai AI-023）を候補として出し、選ばれた本文を `message` の前に置いて AI へ送る。オートコンプリート（Interaction type 4）は guildId からチームを解決して `teams/{teamId}/ai/settings.presets` を最大 25 件返し、失敗時は空配列を返す。両方とも空の実行には使い方を案内する。チームの追加指示（AI-022）は Discord 側でもシステムプロンプトに注入する。コマンド定義の変更は通知チャンネル保存時の再登録（IN-010）で反映されるため、既存サーバーは通知チャンネルの保存し直し、または Bot 再招待で更新する
 - **IN-020**: 登録確定時は保存済み提案データを Zod スキーマで全件再検証してから（1 件でも無効なら全件拒否）、Admin SDK でスケジュール・タスク・コラボの登録およびタスクの部分更新（`task_update`）を全件実行し、完了後にセッションを削除する。「修正する」は確認待ち提案のみ破棄し、会話履歴は保持する
 
-## タスク管理 v2（ブリーフ）との連携（2026-09 追加）
+## タスク管理 v2（ブリーフ）との連携
 
 - **IN-023**: ブリーフ連携の設定は `teams/{teamId}/discord/config` に `briefThreadsEnabled`（既定 true）/ `briefChannelId` / `briefChannelName`（スレッドの親チャンネル。未設定は `channelId`）/ `digestEnabled`（既定 true）/ `digestChannelId` / `digestChannelName`（未設定は `channelId`）/ `digestTime`（`HH:00`、JST、既定 `09:00`）として保持する。メンバーが `/integrations/discord` の「タスク管理 v2（ブリーフ）」から設定し、更新 API（`POST /api/discord/update-brief-settings`）はチャンネル ID を Bot トークンで取得した実チャンネル一覧と照合する
 - **IN-024**: ブリーフ作成時（Firestore トリガー）に、親チャンネルへ**公開スレッド**（名前 = ブリーフのタイトル、7 日で自動アーカイブ）を作り、先頭に**要約メッセージ**（タイトル・状態・公開予定日・進捗・工程ごとの状態/担当/締切/超過/入力待ち・Web の URL）を投稿して `Brief.discord = { threadId, summaryMessageId, channelId }` に記録する。以後、ブリーフのタイトル・公開予定日・状態、工程の状態・担当・締切・タイトルが変わるたびに Bot が同じメッセージを編集する。Discord はスレッドの入れ子を持たないため、工程ごとのスレッドは作らない
