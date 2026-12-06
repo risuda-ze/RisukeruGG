@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/stores/auth';
 import { useBriefsStore } from '@/stores/briefs';
+import { useCategoryStore } from '@/stores/categories';
 import { useBriefOps } from '@/hooks/useBriefOps';
 import { createPlaybook, deletePlaybook, updatePlaybook } from '@/lib/repositories/playbooks';
 import { TopBar } from '@/components/layout/TopBar';
@@ -34,6 +35,8 @@ export default function PlaybooksPage() {
   const loading = useBriefsStore((s) => s.loading);
   const loadError = useBriefsStore((s) => s.error);
   const subscribe = useBriefsStore((s) => s.subscribe);
+  const categories = useCategoryStore((s) => s.categories);
+  const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const briefOps = useBriefOps();
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' });
   const [error, setError] = useState<string | null>(null);
@@ -41,8 +44,10 @@ export default function PlaybooksPage() {
   const teamId = currentTeam?.id;
   useEffect(() => {
     if (!teamId) return;
-    return subscribe(teamId);
-  }, [teamId, subscribe]);
+    const unsub1 = subscribe(teamId);
+    const unsub2 = subscribeCategories(teamId);
+    return () => { unsub1(); unsub2(); };
+  }, [teamId, subscribe, subscribeCategories]);
 
   async function handleDelete(p: Playbook) {
     if (!teamId || !confirm(`進め方「${p.name}」を削除しますか？作成済みのブリーフには影響しません`)) return;
@@ -78,6 +83,7 @@ export default function PlaybooksPage() {
             <PlaybookEditor
               initial={editor.mode === 'edit' ? editor.playbook : null}
               members={members}
+              categories={categories}
               onCancel={() => setEditor({ mode: 'closed' })}
               onSave={async (input) => {
                 if (editor.mode === 'new') {
