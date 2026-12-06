@@ -39,7 +39,7 @@
   - `docs/仕様・計画/team/model.md` の「権限」の表、`team/requirements.md` の TE-009・TE-018〜TE-025
   - `docs/仕様・計画/production/*`（ブリーフ・工程・進め方）
   - `docs/仕様・計画/task/*`（Task、`TaskStatus`、`Category`）
-  - `docs/仕様・計画/plan/requirements.md`（PL-002: LIGHT のタスク作成は当月 5 件）
+  - `docs/仕様・計画/plan/requirements.md`（PL-002）
 - 仕様変更の有無: あり。実装 PR で次を更新する
   - `team/model.md` / `team/requirements.md`: 「権限」の表に新タスクの行を足す（本書「アクセス制御」の内容）。TE-021・TE-009・TE-018 と「共通フィールド」の対象に新タスクを足す
   - `task/model.md` / `requirements.md` / `flows.md`: 新タスク構造（`taskItems`、`taskItemEvents`）、カテゴリ削除・状態削除の対象拡張

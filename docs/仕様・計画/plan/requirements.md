@@ -15,7 +15,7 @@
 - **PL-005**: 3 名以上のチームへ参加するには、参加者を含む全所属者が PARTY プランである必要がある。条件を満たさない場合は参加をブロックし、参加者へ要件を表示する
 - **PL-006**: LIGHT プランの月次上限に達した場合、該当操作をブロックし、PARTY プランへのアップグレード案内を表示する
 - **PL-007**: LIGHT プランの月次カウント（タスク数・コラボ数）は毎月 1 日 0:00 JST に自動リセットする
-- **PL-008**: PARTY プランの課金は Stripe Checkout + Customer Portal で行う（2026-07-17 決定 / T4）
+- **PL-008**: PARTY プランの課金は Stripe Checkout + Customer Portal で行う
   - 課金単位はユーザー単位・月額500円（税込）。新規契約時は Stripe の `trial_period_days = 14`（14日間無料トライアル）を付与する
   - 「PARTY プランへアップグレード」CTA は Cloud Functions の `createStripeCheckoutSession`（callable）を呼び出し、返却された Checkout URL へ遷移する。契約済み PARTY ユーザーには Customer Portal（`createStripePortalSession`）への「支払い設定」導線を表示する
   - プラン状態の反映は Stripe Webhook（`stripeWebhook`）が担う。`checkout.session.completed` → `plan = party`、`customer.subscription.deleted` → `plan = light`。支払い失敗（`invoice.payment_failed`）時の猶予は Stripe 側に委ね、降格は subscription 削除の受信時のみ行う
