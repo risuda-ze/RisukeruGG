@@ -41,7 +41,7 @@ Firestore コレクション配置: `teams/{teamId}/taskStatuses/{columnId}`
 
 Firestore コレクション配置: `teams/{teamId}/categories/{categoryId}`
 
-タスクとスケジュールの両方が同一のカテゴリセットを参照する統合カテゴリ。旧仕様では `taskCategories` / `scheduleCategories` として個別管理していたが、単一コレクションに統合した。schedule 側の `ScheduleEntry.categoryId` もこの Category を参照する（詳細は [schedule/model.md](../schedule/model.md) を参照）。
+タスクとスケジュールの両方が同一のカテゴリセットを参照する統合カテゴリ。schedule 側の `ScheduleEntry.categoryId` もこの Category を参照する（詳細は [schedule/model.md](../schedule/model.md) を参照）。
 
 | フィールド  | 型 / 例        | 意味                                        |
 | ----------- | -------------- | ------------------------------------------- |
