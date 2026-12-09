@@ -7,7 +7,7 @@
   - 所属者の上限は 2 名（自分を含む）
   - スケジュール登録は無制限
   - 対応不可時間の入力は無制限
-  - タスク作成は当月 5 件まで（β 期間中の新タスク（`taskItems`）は対象外とする。現行のブリーフ・工程と同じ扱い。移行の Issue で決める。仮決定 17）
+  - タスク作成は未検討
   - コラボ調整作成は当月 3 件まで
   - 広告・告知枠（自社コンテンツの告知バナー。将来的に外部広告へ切り替える場合がある）をコンテンツ閲覧を妨げない位置に表示する
 - **PL-003**: PARTY プランは全機能無制限とし、広告・告知枠を表示しない
@@ -15,7 +15,7 @@
 - **PL-005**: 3 名以上のチームへ参加するには、参加者を含む全所属者が PARTY プランである必要がある。条件を満たさない場合は参加をブロックし、参加者へ要件を表示する
 - **PL-006**: LIGHT プランの月次上限に達した場合、該当操作をブロックし、PARTY プランへのアップグレード案内を表示する
 - **PL-007**: LIGHT プランの月次カウント（タスク数・コラボ数）は毎月 1 日 0:00 JST に自動リセットする
-- **PL-008**: PARTY プランの課金は Stripe Checkout + Customer Portal で行う（2026-07-17 決定 / T4）
+- **PL-008**: PARTY プランの課金は Stripe Checkout + Customer Portal で行う
   - 課金単位はユーザー単位・月額500円（税込）。新規契約時は Stripe の `trial_period_days = 14`（14日間無料トライアル）を付与する
   - 「PARTY プランへアップグレード」CTA は Cloud Functions の `createStripeCheckoutSession`（callable）を呼び出し、返却された Checkout URL へ遷移する。契約済み PARTY ユーザーには Customer Portal（`createStripePortalSession`）への「支払い設定」導線を表示する
   - プラン状態の反映は Stripe Webhook（`stripeWebhook`）が担う。`checkout.session.completed` → `plan = party`、`customer.subscription.deleted` → `plan = light`。支払い失敗（`invoice.payment_failed`）時の猶予は Stripe 側に委ね、降格は subscription 削除の受信時のみ行う
