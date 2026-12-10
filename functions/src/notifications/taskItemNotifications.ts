@@ -59,7 +59,12 @@ function dueChanged(e: TaskItemNoticeEvent): boolean {
   return a?.ms !== b?.ms || a?.allDay !== b?.allDay;
 }
 
-const NOTIFIED_CHANGES = ['item.title_changed', 'item.status_changed', 'item.assignee_changed'];
+/** 対象のタスク自身の状態が変わったか。配下だけが変わる操作でも記録は残り、そのとき変更前後の状態は同じ */
+function statusChanged(e: TaskItemNoticeEvent): boolean {
+  return e.before !== (e.after as { columnId: string }).columnId;
+}
+
+const NOTIFIED_CHANGES = ['item.title_changed', 'item.assignee_changed'];
 
 /**
  * 1 操作の記録（同じ opId の記録すべて。先頭が seq 0）から、送る通知を決める。
@@ -75,7 +80,9 @@ export function selectTaskItemNotice(events: TaskItemNoticeEvent[]): TaskItemNot
   const changes = events.filter(
     (e) =>
       e.itemId === head.itemId &&
-      (NOTIFIED_CHANGES.includes(e.type) || (e.type === 'item.dates_changed' && dueChanged(e)))
+      (NOTIFIED_CHANGES.includes(e.type) ||
+        (e.type === 'item.status_changed' && statusChanged(e)) ||
+        (e.type === 'item.dates_changed' && dueChanged(e)))
   );
   return changes.length > 0 ? { kind: 'updated', changes } : null;
 }
