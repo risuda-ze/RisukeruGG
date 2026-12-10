@@ -32,12 +32,12 @@ const SENSITIVE = [
     'プライベート IP',
     /(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?!\d|\.\d)/,
   ],
-  // Windows（`C:\Users`）、Git Bash（`/c/Users`）、WSL（`/mnt/c/Users`）、macOS・Linux の形。大文字小文字を区別しないのはドライブの形だけ（`/users/…` は API のパスに出る）。
+  // Windows（`C:\Users`）、Git Bash（`/c/Users`）、WSL（`/mnt/c/Users`）、macOS・Linux の形。ドライブ・Git Bash・WSL の形は `users` の大文字小文字を区別しない。macOS・Linux の形だけ区別する（`/users/…` は API のパスに出る）。
   // URL やリポジトリ内のパスの途中の /home/ は当てない（直前が語・`.`・`-`・`}` のものを除く）。
   // CI のランナー（/home/runner）と、`<名前>` のような説明用の書き方も当てない
   [
     'ユーザーのホームのパス',
-    /(?:[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss]|(?<![\w.}-])\/(?:(?:mnt\/)?[A-Za-z]\/[Uu]sers|Users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/,
+    /(?:[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss]|(?<![\w.}-])\/(?:(?:mnt\/)?[A-Za-z]\/[Uu][Ss][Ee][Rr][Ss]|Users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/,
   ],
   // シードの example.com、予約済みの .test、`git@github.com`、noreply、`next@16.4.5`、`icon@2x.png` は当てない
   [

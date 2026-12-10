@@ -15,6 +15,7 @@ describe('findSensitive', () => {
     ['ユーザーのホームのパス', 'cwd /c/Users/someone/AppData/Local/Temp'],
     ['ユーザーのホームのパス', '/mnt/c/Users/someone/dev'],
     ['ユーザーのホームのパス', '/C/Users/someone/x と /mnt/C/Users/someone/x'],
+    ['ユーザーのホームのパス', '/c/USERS/someone と /mnt/c/USers/someone'],
     ['ユーザーのホームのパス', 'c:\\users\\someone\\x と C:\\USERS\\someone'],
     ['ユーザーのホームのパス', 'file:///home/someone/x と PATH=/usr/bin:/home/someone/bin'],
     ['プライベート IP', 'Network: http://192.168.0.1.'],
