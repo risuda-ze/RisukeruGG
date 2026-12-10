@@ -11,6 +11,8 @@ interface ButtonClickParams {
   action: 'confirm' | 'revise' | 'cancel';
   guildId: string;
   discordUserId: string;
+  /** ボタンを押した Discord ユーザーのユーザー名。所属者との照合（resolveDiscordActor）に使う */
+  discordUsername?: string;
   appId: string;
   token: string;
 }

@@ -33,6 +33,9 @@ export class MemoryTaskItemsPort implements TaskItemsPort {
       playbookId: null,
       playbookVersion: null,
       linkedScheduleId: null,
+      discord: null,
+      videoRequestId: null,
+      thumbnailRequestId: null,
       createdBy: 'u_other',
       updatedBy: 'u_other',
       createdAt: this.now,
@@ -68,6 +71,9 @@ export class MemoryTaskItemsPort implements TaskItemsPort {
     for (const c of tx.creates) {
       this.items.set(c.id, {
         ...c,
+        discord: null,
+        videoRequestId: null,
+        thumbnailRequestId: null,
         createdBy: tx.actor,
         updatedBy: tx.actor,
         createdAt: this.now,

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  applyTaskItemUpdate,
   changeTaskItemStatus,
   createTaskItem,
   deleteTaskItem,
@@ -495,5 +496,155 @@ describe('入力の検証', () => {
       )
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(port.commits).toHaveLength(0);
+  });
+});
+
+describe('操作層の土台（opId・seq、作成時の状態、まとめて変える操作、操作の文脈）', () => {
+  const allDay = (start: number, due: number) => ({
+    startAt: d(start),
+    dueAt: d(due),
+    allDay: true,
+  });
+  /** 親（12/1〜12/10）と、その子 */
+  const putParentAndChild = (childStart: number, childDue: number) => {
+    port.put({ id: 'p', title: 'A', startAt: d(1), dueAt: d(11), allDay: true });
+    port.put({
+      id: 'c',
+      parentId: 'p',
+      ancestorIds: ['p'],
+      startAt: d(childStart),
+      dueAt: d(childDue + 1),
+      allDay: true,
+    });
+  };
+
+  it('AC-11: 子の日時の変更で親が広がると、子の記録が seq 0、親の記録が seq 1 で、opId が同じになる', async () => {
+    putParentAndChild(1, 1);
+    await updateTaskItemDates(port, ctx, 'c', allDay(5, 15));
+    expect(port.events.map((e) => [e.itemId, e.type, e.seq])).toEqual([
+      ['c', 'item.dates_changed', 0],
+      ['p', 'item.dates_changed', 1],
+    ]);
+    expect(port.events[0]!.opId).toEqual(expect.any(String));
+    expect(port.events[1]!.opId).toBe(port.events[0]!.opId);
+  });
+
+  it('AC-12: 単発タスクを 2 回作ると、どちらの item.created も seq 0 で、opId は異なる', async () => {
+    await create({ title: '1' });
+    await create({ title: '2' });
+    expect(port.events.map((e) => [e.type, e.seq])).toEqual([
+      ['item.created', 0],
+      ['item.created', 0],
+    ]);
+    expect(port.events[0]!.opId).not.toBe(port.events[1]!.opId);
+  });
+
+  it('AC-13: 作成時の状態は、チームにある columnId ならその状態、無い ID・省略なら先頭の状態', async () => {
+    const columnOf = async (columnId?: string) =>
+      port.items.get((await create({ title: 'x', columnId })).id!)!.columnId;
+    expect(await columnOf('col_doing')).toBe('col_doing');
+    expect(await columnOf('col_none')).toBe('col_todo');
+    expect(await columnOf()).toBe('col_todo');
+  });
+
+  it('AC-14: applyTaskItemUpdate は 1 回の commit で 3 項目を変え、同じ opId・seq 0〜2 の記録を 3 件残す', async () => {
+    port.put({ id: 'a', title: 'A' });
+    const r = await applyTaskItemUpdate(port, ctx, 'a', {
+      title: 'B',
+      assigneeId: 'u_x',
+      columnId: 'col_done',
+    });
+    expect(r.committed).toBe(true);
+    expect(port.commits).toHaveLength(1);
+    expect(port.items.get('a')).toMatchObject({
+      title: 'B',
+      assigneeId: 'u_x',
+      columnId: 'col_done',
+    });
+    expect(port.events.map((e) => [e.type, e.seq])).toEqual([
+      ['item.title_changed', 0],
+      ['item.assignee_changed', 1],
+      ['item.status_changed', 2],
+    ]);
+    expect(new Set(port.events.map((e) => e.opId)).size).toBe(1);
+  });
+
+  it('AC-15: applyTaskItemUpdate は日時の検証に失敗したら、タイトルも変えず、記録も残さない', async () => {
+    putParentAndChild(8, 10);
+    await expect(
+      applyTaskItemUpdate(port, ctx, 'p', { title: 'B', dates: allDay(1, 5) })
+    ).rejects.toMatchObject({ code: 'invalid-dates' });
+    expect(port.items.get('p')!.title).toBe('A');
+    expect(port.commits).toHaveLength(0);
+    expect(port.events).toHaveLength(0);
+  });
+
+  it('AC-16: applyTaskItemUpdate に現在と同じ値だけを渡すと commit せず、記録も残さない', async () => {
+    port.put({ id: 'a', title: 'A', startAt: d(1), dueAt: d(3), allDay: true });
+    const r = await applyTaskItemUpdate(port, ctx, 'a', {
+      title: 'A',
+      description: null,
+      categoryId: null,
+      assigneeId: null,
+      dates: allDay(1, 2),
+      columnId: 'col_todo',
+    });
+    expect(r.committed).toBe(false);
+    expect(port.commits).toHaveLength(0);
+    expect(port.events).toHaveLength(0);
+  });
+
+  it('applyTaskItemUpdate: 日時で親が広がるとき、対象の記録を先に、親の記録を最後に積む。キャンセルなら何も保存しない', async () => {
+    putParentAndChild(1, 1);
+    const input = { title: '新', dates: allDay(5, 15), columnId: 'col_doing' };
+    expect((await applyTaskItemUpdate(port, ctx, 'c', input, async () => false)).committed).toBe(
+      false
+    );
+    expect(port.commits).toHaveLength(0);
+
+    await applyTaskItemUpdate(port, ctx, 'c', input, async () => true);
+    expect(port.commits).toHaveLength(1);
+    expect(port.events.map((e) => [e.itemId, e.type, e.seq])).toEqual([
+      ['c', 'item.title_changed', 0],
+      ['c', 'item.status_changed', 1],
+      ['c', 'item.dates_changed', 2],
+      ['p', 'item.dates_changed', 3],
+    ]);
+    expect(port.items.get('p')!.dueAt).toEqual(d(16));
+  });
+
+  it('applyTaskItemUpdate: スタッフは permission-denied、タイトルが空なら invalid-argument', async () => {
+    port.put({ id: 'a', assigneeId: 'u_me' });
+    await expect(
+      applyTaskItemUpdate(port, staff, 'a', { columnId: 'col_done' })
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(applyTaskItemUpdate(port, ctx, 'a', { title: ' ' })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    expect(port.commits).toHaveLength(0);
+  });
+
+  it("AC-17: role 'system'・actorId null・source discord は保存され、最終更新者は 'discord-bot'。role null は拒否", async () => {
+    port.put({ id: 'a' });
+    const system: TaskItemContext = { ...ctx, actorId: null, role: 'system', source: 'discord' };
+    await changeTaskItemStatus(port, system, 'a', 'col_done');
+    expect(port.items.get('a')).toMatchObject({ columnId: 'col_done', updatedBy: 'discord-bot' });
+    expect(port.events[0]).toMatchObject({ actorId: null, source: 'discord' });
+
+    await expect(
+      changeTaskItemStatus(port, { ...system, role: null }, 'a', 'col_todo')
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(port.commits).toHaveLength(1);
+  });
+
+  it("操作者がいない操作の最終更新者は、source が discord 以外なら 'system'", async () => {
+    port.put({ id: 'a' });
+    await changeTaskItemStatus(
+      port,
+      { ...ctx, actorId: null, role: 'system', source: 'system' },
+      'a',
+      'col_done'
+    );
+    expect(port.items.get('a')!.updatedBy).toBe('system');
   });
 });

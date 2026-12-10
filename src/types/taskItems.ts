@@ -30,6 +30,12 @@ export interface TaskItem {
   playbookVersion: number | null;
   /** 関連するスケジュール。β の画面では扱わない */
   linkedScheduleId: string | null;
+  /** Discord スレッド。進め方から生成した最上位タスクだけが持つ。書くのは Functions だけ */
+  discord: { threadId: string; summaryMessageId: string; channelId: string } | null;
+  /** 動画依頼の動画のタスクだけが持つ、依頼の ID。書くのは Functions だけ */
+  videoRequestId: string | null;
+  /** 動画依頼のサムネのタスクだけが持つ、依頼の ID。書くのは Functions だけ */
+  thumbnailRequestId: string | null;
   createdBy: string;
   updatedBy: string;
   createdAt: Date;
@@ -61,5 +67,9 @@ export interface TaskItemEvent {
   after: unknown;
   actorId: string | null;
   source: EventSource;
+  /** 1 回の commit で書いた記録に共通の ID。無い記録は、その 1 件だけの操作 */
+  opId?: string;
+  /** 同じ opId の中での連番。操作の対象の記録が 0、自動で広がった親の記録が 1 以降 */
+  seq: number;
   createdAt: Date;
 }
