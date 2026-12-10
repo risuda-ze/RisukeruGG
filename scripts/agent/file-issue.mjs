@@ -31,7 +31,8 @@ const prUrl = sh('gh', ['pr', 'view', '--json', 'url', '-q', '.url'], {
   allowFail: true,
 }).stdout.trim();
 const body = `${readFileSync(v['body-file'], 'utf8').trim()}\n\n---\n発見元: ブランチ \`${branch}\`${prUrl ? ` / ${prUrl}` : ''}`;
-assertNoSensitive(`${v.title}\n${body}`, 'Issue のタイトルか本文');
+assertNoSensitive(v.title, 'Issue のタイトル');
+assertNoSensitive(body, 'Issue の本文');
 // 本文はファイルで渡す。引数で渡すと Windows のコマンドライン長の上限（約 32,000 文字）を超えて失敗する
 const bodyFile = join(mkdtempSync(join(tmpdir(), 'issue-')), 'body.md');
 writeFileSync(bodyFile, body);

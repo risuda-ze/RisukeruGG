@@ -30,27 +30,31 @@ const SENSITIVE = [
   // 4 つ組だけ。`10.4.1` のようなバージョン番号は当てない
   [
     'プライベート IP',
-    /(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\d.])/,
+    /(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?!\d|\.\d)/,
   ],
-  // URL の中の /home/... は当てない（直前が語・`.`・`:`・`/`・`-` のものを除く）
+  // Windows（`C:\Users`）、Git Bash（`/c/Users`）、WSL（`/mnt/c/Users`）、macOS・Linux の形。大文字小文字は区別しない。
+  // URL やリポジトリ内のパスの途中の /home/ は当てない（直前が語・`.`・`-`・`}` のものを除く）。
+  // CI のランナー（/home/runner）と、`<名前>` のような説明用の書き方も当てない
   [
     'ユーザーのホームのパス',
-    /(?:[A-Za-z]:[\\/]+Users|(?<![\w.:/-])\/(?:Users|home))[\\/]+[^\\/\s"'`)]+/,
+    /(?:[a-z]:[\\/]+users|(?<![\w.}-])\/(?:(?:mnt\/)?[a-z]\/users|users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/i,
   ],
-  // シードの example.com、`git@github.com`、noreply、`next@16.4.5` のようなパッケージの版は当てない
+  // シードの example.com、予約済みの .test、`git@github.com`、noreply、`next@16.4.5`、`icon@2x.png` は当てない
   [
     'メールアドレス',
-    /(?<!\bgit|noreply)(?<=[\w.+-])@(?!example\.(?:com|org|net)\b)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/,
+    /(?<!\bgit|noreply)(?<=[\w.+-])@(?!example\.(?:com|org|net)\b|[\w.-]*\.test\b|\dx\.)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/,
   ],
+  // Firebase の API キー、Stripe、GitHub、Slack、Google OAuth、秘密鍵、JWT（Firebase の ID トークン）、Discord Bot トークン
   [
     '鍵・トークン',
-    /AIza[\w-]{35}|sk_(?:live|test)_\w{10,}|gh[pousr]_\w{36,}|github_pat_\w{20,}|xox[baprs]-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+    /AIza[\w-]{35}|(?:sk|rk)_(?:live|test)_\w{10,}|whsec_\w{10,}|gh[pousr]_\w{36,}|github_pat_\w{20,}|xox[baprs]-[\w-]{10,}|GOCSPX-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]+|(?<![\w.-])[\w-]{24,}\.[\w-]{6}\.[\w-]{27,}/,
   ],
-  ['Discord Webhook の URL', /discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/],
+  ['Discord Webhook の URL', /discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+/],
 ];
 
 // 本文に機密に当たる記述があれば、行番号と種類を返す（値そのものは返さない。エラー出力がログに残るため）
-// ponytail: 正規表現の決め打ち。画像の中身と、上の形に当てはまらない機密は検出できない
+// ponytail: 正規表現の決め打ち。画像の中身と、上の形に当てはまらない機密（形の決まっていないパスワードなど）は検出できない。
+// すり抜けか誤検知が review-finding に 2 回出たら、秘密検査の専用ツール（gitleaks など）に置き換える
 export function findSensitive(text) {
   return text
     .split('\n')

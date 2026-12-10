@@ -11,11 +11,20 @@ describe('findSensitive', () => {
     ['プライベート IP', 'host 10.0.0.5 / 172.20.1.9'],
     ['ユーザーのホームのパス', 'at C:\\Users\\someone\\AppData\\Local\\Temp\\x'],
     ['ユーザーのホームのパス', 'cwd: C:/Users/someone/dev'],
-    ['ユーザーのホームのパス', 'log: /home/runner/work と /Users/someone/x'],
+    ['ユーザーのホームのパス', 'log: /home/someone/work と /Users/someone/x'],
+    ['ユーザーのホームのパス', 'cwd /c/Users/someone/AppData/Local/Temp'],
+    ['ユーザーのホームのパス', '/mnt/c/Users/someone/dev'],
+    ['ユーザーのホームのパス', 'c:\\users\\someone\\x と C:\\USERS\\someone'],
+    ['ユーザーのホームのパス', 'file:///home/someone/x と PATH=/usr/bin:/home/someone/bin'],
+    ['プライベート IP', 'Network: http://192.168.0.1.'],
     ['メールアドレス', '連絡先は someone@gmail.com'],
     ['鍵・トークン', `key=AIza${'a'.repeat(35)}`],
     ['鍵・トークン', `token ghp_${'a'.repeat(36)}`],
+    ['鍵・トークン', `whsec_${'a'.repeat(24)}`],
+    ['鍵・トークン', `Bot ${'M'.repeat(24)}.${'a'.repeat(6)}.${'b'.repeat(38)}`],
+    ['鍵・トークン', `Bearer eyJ${'a'.repeat(20)}.eyJ${'b'.repeat(20)}.sig`],
     ['Discord Webhook の URL', 'https://discord.com/api/webhooks/123456/abc-DEF_1'],
+    ['Discord Webhook の URL', 'https://discord.com/api/v10/webhooks/123456/abc-DEF_1'],
   ])('%s を検出する', (kind, line) => {
     expect(findSensitive(`1 行目\n${line}`)).toEqual([`2 行目: ${kind}`]);
   });
@@ -28,8 +37,26 @@ describe('findSensitive', () => {
       'https://example.test/home/page、teams/{teamId}/users/{uid}、src/app/home/page.tsx',
       'C:\\dev\\RisukeruGG\\review-artifacts\\pr-1\\after.png',
       'Discord の Webhook の URL は連携の設定から読む',
+      'CI のログ /home/runner/work/x、説明の C:\\Users\\<名前> と /home/<名前>',
+      'icon@2x.png、owner@risukeru.test、tests/unit/agent/sensitive.test.ts',
     ].join('\n');
     expect(findSensitive(body)).toEqual([]);
+  });
+
+  it('assertNoSensitive は行番号と種類だけを出して終了コード 1 で終わる', () => {
+    const r = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { assertNoSensitive } from './scripts/agent/lib.mjs';
+         assertNoSensitive('ok\\nhost 192.168.0.1', '本文'); console.log('posted');`,
+      ],
+      { encoding: 'utf8' }
+    );
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('2 行目: プライベート IP');
+    expect(r.stdout + r.stderr).not.toMatch(/192\.168\.0\.1|posted/);
   });
 });
 
@@ -61,6 +88,7 @@ describe('pushDirToBranch の include', () => {
     );
     git(repo, 'config', 'user.name', 't');
     git(repo, 'config', 'user.email', 't@example.com');
+    git(repo, 'config', 'commit.gpgsign', 'false');
     mkdirSync(join(src, 'sub'), { recursive: true });
     for (const f of ['report.md', 'after.png', 'run.log', 'probe.mjs', 'sub/x.png'])
       writeFileSync(join(src, f), f);

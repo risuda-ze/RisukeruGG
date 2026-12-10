@@ -45,8 +45,10 @@ if (!pr.headRefOid.startsWith(v.sha)) {
   process.exit(1);
 }
 
-let report = stripMarkers(readFileSync(join(v.dir, 'report.md'), 'utf8'));
-assertNoSensitive(report, 'レポートの本文');
+// review-reports には report.md をそのまま置くので、マーカーを除く前の文面を検査する
+const raw = readFileSync(join(v.dir, 'report.md'), 'utf8');
+assertNoSensitive(raw, 'レポートの本文');
+let report = stripMarkers(raw);
 const changed = sh('gh', ['pr', 'diff', String(pr.number), '--name-only'])
   .stdout.split('\n')
   .map((s) => s.trim())
