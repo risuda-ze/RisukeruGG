@@ -37,7 +37,7 @@ const SENSITIVE = [
   // CI のランナー（/home/runner）と、`<名前>` のような説明用の書き方も当てない
   [
     'ユーザーのホームのパス',
-    /(?:[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss]|(?<![\w.}-])\/(?:(?:mnt\/)?[a-z]\/[Uu]sers|Users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/,
+    /(?:[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss]|(?<![\w.}-])\/(?:(?:mnt\/)?[A-Za-z]\/[Uu]sers|Users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/,
   ],
   // シードの example.com、予約済みの .test、`git@github.com`、noreply、`next@16.4.5`、`icon@2x.png` は当てない
   [
