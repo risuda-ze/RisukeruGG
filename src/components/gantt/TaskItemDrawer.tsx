@@ -21,6 +21,7 @@ import type { DateRange } from '@/lib/taskItems/dates';
 import { formatDateRange, formatItemDates } from '@/lib/taskItems/gantt';
 import {
   TaskItemOperationError,
+  canStaffChangeStatus,
   changeTaskItemStatus,
   deleteTaskItem,
   moveTaskItem,
@@ -168,7 +169,9 @@ function TaskItemDetail({
   const categories = useCategoryStore((s) => s.categories);
   const { confirmWiden, dialog } = useConfirmWiden();
 
-  const [children, setChildren] = useState<TaskItem[]>([]);
+  /** 直下の子。読み込みが済むまで null（子の有無が分かるまで、スタッフに状態の入力欄を出さない） */
+  const [loadedChildren, setLoadedChildren] = useState<TaskItem[] | null>(null);
+  const children = loadedChildren ?? [];
   const [events, setEvents] = useState<TaskItemEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -180,7 +183,12 @@ function TaskItemDetail({
 
   useEffect(() => {
     const onError = () => setError('子タスクと変更の記録を読み込めませんでした');
-    const unsubChildren = subscribeTaskItemChildren(ctx.teamId, item.id, setChildren, onError);
+    const unsubChildren = subscribeTaskItemChildren(
+      ctx.teamId,
+      item.id,
+      setLoadedChildren,
+      onError
+    );
     const unsubEvents = subscribeTaskItemEvents(ctx.teamId, item.id, setEvents, onError);
     return () => {
       unsubChildren();
@@ -277,7 +285,24 @@ function TaskItemDetail({
     </p>
   );
 
-  // スタッフには内容の表示だけを出す
+  const statusField = (
+    <Field label="状態">
+      <Dropdown
+        aria-label="状態"
+        size="sm"
+        disabled={busy}
+        value={item.columnId}
+        options={statuses.map((s) => ({
+          value: s.id,
+          label: s.name,
+          leading: s.icon ? <MaterialIcon name={s.icon} color={s.color} /> : undefined,
+        }))}
+        onChange={(columnId) => void run(() => changeTaskItemStatus(port, ctx, item.id, columnId))}
+      />
+    </Field>
+  );
+
+  // スタッフには内容の表示だけを出す。自分が担当者で子を持たないタスクでは、状態の入力欄だけを出す
   if (!canWrite) {
     return (
       <div className="flex flex-col gap-4" data-testid="task-item-readonly">
@@ -285,12 +310,16 @@ function TaskItemDetail({
         <Field label="タイトル">
           <p className="text-sm font-semibold text-text">{item.title}</p>
         </Field>
-        <Field label="状態">
-          <p className="flex items-center gap-1.5 text-sm">
-            {status?.icon && <MaterialIcon name={status.icon} color={status.color} />}
-            {status?.name ?? '—'}
-          </p>
-        </Field>
+        {loadedChildren && canStaffChangeStatus(ctx, item, loadedChildren.length > 0) ? (
+          statusField
+        ) : (
+          <Field label="状態">
+            <p className="flex items-center gap-1.5 text-sm">
+              {status?.icon && <MaterialIcon name={status.icon} color={status.color} />}
+              {status?.name ?? '—'}
+            </p>
+          </Field>
+        )}
         <Field label="カテゴリ">
           <p className="flex items-center gap-1.5 text-sm">
             {category?.icon && <MaterialIcon name={category.icon} />}
@@ -332,22 +361,7 @@ function TaskItemDetail({
             void run(() => updateTaskItem(port, ctx, item.id, { title }), setTitleError);
         }}
       />
-      <Field label="状態">
-        <Dropdown
-          aria-label="状態"
-          size="sm"
-          disabled={busy}
-          value={item.columnId}
-          options={statuses.map((s) => ({
-            value: s.id,
-            label: s.name,
-            leading: s.icon ? <MaterialIcon name={s.icon} color={s.color} /> : undefined,
-          }))}
-          onChange={(columnId) =>
-            void run(() => changeTaskItemStatus(port, ctx, item.id, columnId))
-          }
-        />
-      </Field>
+      {statusField}
       <Field label="カテゴリ">
         <Dropdown
           aria-label="カテゴリ"

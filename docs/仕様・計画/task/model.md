@@ -100,6 +100,7 @@ Firestore コレクション配置: `teams/{teamId}/taskItemEvents/{eventId}`
 
 - 祖先の日時が自動で広がったときは、広がった祖先 1 件ごとに `item.dates_changed` を記録する
 - 進め方からの生成は、親の `item.created` を 1 件だけ記録し、`after` に子の件数を入れる
+- 記録を作成できるのは、メンバーと、状態を変更したスタッフ。スタッフが作成できるのは、`actorId` が本人の UID、`type` が `item.status_changed` で、`itemId` が指すタスクが存在し、その `assigneeId` が本人の UID である記録だけ（Firestore Security Rules で確認する）。記録の内容（`before`・`after`）がタスクの変更と一致するかは、メンバーの記録も含めて確認しない
 
 ## 制約
 

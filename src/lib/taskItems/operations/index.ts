@@ -55,13 +55,22 @@ export interface OperationResult {
 
 /* ── 権限 ─────────────────────────────────────────────── */
 
-/** 新タスクの書き込みはメンバーだけ。スタッフは閲覧のみ */
+/** 新タスクの書き込みはメンバーだけ。スタッフができるのは canStaffChangeStatus の状態の変更だけ */
 export function assertCanWriteTaskItems(ctx: TaskItemContext): void {
   if (ctx.role === 'member') return;
   throw new TaskItemOperationError(
     'permission-denied',
     'タスクの作成・編集・削除はメンバーのみ行えます'
   );
+}
+
+/** スタッフが状態を変えられるのは、自分が担当者で子を持たないタスクだけ。画面と操作層が同じ判定を使う */
+export function canStaffChangeStatus(
+  ctx: Pick<TaskItemContext, 'actorId' | 'role'>,
+  item: Pick<TaskItem, 'assigneeId'>,
+  hasChildren: boolean
+): boolean {
+  return ctx.role === 'staff' && item.assigneeId === ctx.actorId && !hasChildren;
 }
 
 /* ── 内部ヘルパー ─────────────────────────────────────── */
@@ -317,16 +326,26 @@ export async function updateTaskItemDates(
   return { committed: true };
 }
 
-/** 状態を変更する。配下全員も同じ状態にする。記録は対象の 1 件だけ */
+/**
+ * 状態を変更する。配下全員も同じ状態にする。記録は対象の 1 件だけ。
+ * スタッフは、自分が担当者で子を持たないタスクだけ変更できる。
+ */
 export async function changeTaskItemStatus(
   port: TaskItemsPort,
   ctx: TaskItemContext,
   id: string,
   columnId: string
 ): Promise<OperationResult> {
-  assertCanWriteTaskItems(ctx);
+  // スタッフの可否はタスクを読んでから決まる
+  if (ctx.role !== 'staff') assertCanWriteTaskItems(ctx);
   const item = await loadOrThrow(port, ctx, id);
   const descendants = await port.listDescendants(ctx.teamId, id);
+  if (ctx.role === 'staff' && !canStaffChangeStatus(ctx, item, descendants.length > 0)) {
+    throw new TaskItemOperationError(
+      'permission-denied',
+      'スタッフが状態を変更できるのは、自分が担当者で子タスクのないタスクだけです'
+    );
+  }
   const targets = [item, ...descendants].filter((t) => t.columnId !== columnId);
   if (targets.length === 0) return { committed: false };
 
