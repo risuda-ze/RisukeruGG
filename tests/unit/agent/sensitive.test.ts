@@ -39,6 +39,7 @@ describe('findSensitive', () => {
       'Discord の Webhook の URL は連携の設定から読む',
       'CI のログ /home/runner/work/x、説明の C:\\Users\\<名前> と /home/<名前>',
       'icon@2x.png、owner@risukeru.test、tests/unit/agent/sensitive.test.ts',
+      'Discord API の /users/@me、gh api /users/octocat',
     ].join('\n');
     expect(findSensitive(body)).toEqual([]);
   });
