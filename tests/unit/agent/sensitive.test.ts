@@ -1,0 +1,81 @@
+import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findSensitive, pushDirToBranch } from '../../../scripts/agent/lib.mjs';
+
+describe('findSensitive', () => {
+  it.each([
+    ['プライベート IP', '- Network: http://192.168.11.14:3000'],
+    ['プライベート IP', 'host 10.0.0.5 / 172.20.1.9'],
+    ['ユーザーのホームのパス', 'at C:\\Users\\someone\\AppData\\Local\\Temp\\x'],
+    ['ユーザーのホームのパス', 'cwd: C:/Users/someone/dev'],
+    ['ユーザーのホームのパス', 'log: /home/runner/work と /Users/someone/x'],
+    ['メールアドレス', '連絡先は someone@gmail.com'],
+    ['鍵・トークン', `key=AIza${'a'.repeat(35)}`],
+    ['鍵・トークン', `token ghp_${'a'.repeat(36)}`],
+    ['Discord Webhook の URL', 'https://discord.com/api/webhooks/123456/abc-DEF_1'],
+  ])('%s を検出する', (kind, line) => {
+    expect(findSensitive(`1 行目\n${line}`)).toEqual([`2 行目: ${kind}`]);
+  });
+
+  it('レビュー報告に普通に出る記述は検出しない', () => {
+    const body = [
+      'taro@example.com でログインし、http://localhost:3000 と 127.0.0.1:8080 を使った',
+      'pnpm 10.4.1 / next@16.4.5 / firebase-functions@7.0.0 / Windows 10.0.26300',
+      'git@github.com:owner/repo.git、noreply@anthropic.com',
+      'https://example.test/home/page、teams/{teamId}/users/{uid}、src/app/home/page.tsx',
+      'C:\\dev\\RisukeruGG\\review-artifacts\\pr-1\\after.png',
+      'Discord の Webhook の URL は連携の設定から読む',
+    ].join('\n');
+    expect(findSensitive(body)).toEqual([]);
+  });
+});
+
+describe('pushDirToBranch の include', () => {
+  it('include に当たるファイルだけをブランチへ置く', () => {
+    const git = (cwd: string, ...a: string[]) => {
+      const r = spawnSync('git', a, { cwd, encoding: 'utf8' });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout;
+    };
+    const root = mkdtempSync(join(tmpdir(), 'push-dir-'));
+    const origin = join(root, 'origin.git');
+    const repo = join(root, 'repo');
+    const src = join(root, 'src');
+    git(root, 'init', '-q', '--bare', origin);
+    git(root, 'init', '-q', repo);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(
+      repo,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'init'
+    );
+    git(repo, 'config', 'user.name', 't');
+    git(repo, 'config', 'user.email', 't@example.com');
+    mkdirSync(join(src, 'sub'), { recursive: true });
+    for (const f of ['report.md', 'after.png', 'run.log', 'probe.mjs', 'sub/x.png'])
+      writeFileSync(join(src, f), f);
+
+    pushDirToBranch({
+      repo,
+      branch: 'review-reports',
+      srcDir: src,
+      destName: 'pr-1',
+      message: 'report',
+      include: (f: string) => f === 'report.md' || f.endsWith('.png'),
+    });
+
+    const out = join(root, 'out');
+    git(root, 'clone', '-q', '--branch', 'review-reports', origin, out);
+    expect(readdirSync(join(out, 'pr-1')).sort()).toEqual(['after.png', 'report.md']);
+  });
+});
