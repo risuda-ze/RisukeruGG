@@ -47,10 +47,10 @@ const InteractionSchema = z.object({
     .optional(),
   member: z
     .object({
-      user: z.object({ id: z.string() }).optional(),
+      user: z.object({ id: z.string(), username: z.string().optional() }).optional(),
     })
     .optional(),
-  user: z.object({ id: z.string() }).optional(),
+  user: z.object({ id: z.string(), username: z.string().optional() }).optional(),
 });
 
 /**
@@ -230,6 +230,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           action,
           guildId,
           discordUserId: buttonDiscordUserId,
+          discordUsername: interaction.member?.user?.username ?? interaction.user?.username,
           appId,
           token,
         })

@@ -4,10 +4,12 @@ import type { Playbook } from '@/types/briefs';
 import type { TaskItem } from '@/types/taskItems';
 import type { z } from 'zod';
 import {
+  applyTaskItemUpdateInputSchema,
   createTaskItemInputSchema,
   generateTaskItemsInputSchema,
   taskItemDatesInputSchema,
   updateTaskItemInputSchema,
+  type ApplyTaskItemUpdateInput,
   type CreateTaskItemInput,
   type GenerateTaskItemsInput,
   type TaskItemDatesInput,
@@ -34,7 +36,8 @@ import {
 
 /**
  * 新タスクの操作層。画面からの書き込みはすべてここを通す。
- * 各操作は「権限判定 → 読み込み → 計画 → 変更の記録 → commit」の順で、1 回の writeBatch にまとめる。
+ * 各操作は「権限判定 → 読み込み → 計画 → 変更の記録 → commit」の順で、1 回の commit にまとめる。
+ * 1 回の commit で書く記録には、同じ opId と 0 からの連番 seq を付ける。
  * 値が変わらない操作は commit しない。
  */
 
@@ -55,9 +58,12 @@ export interface OperationResult {
 
 /* ── 権限 ─────────────────────────────────────────────── */
 
-/** 新タスクの書き込みはメンバーだけ。スタッフができるのは canStaffChangeStatus の状態の変更だけ */
+/**
+ * 新タスクの書き込みはメンバーと、操作者がいない操作（'system'）だけ。
+ * スタッフができるのは canStaffChangeStatus の状態の変更だけ
+ */
 export function assertCanWriteTaskItems(ctx: TaskItemContext): void {
-  if (ctx.role === 'member') return;
+  if (ctx.role === 'member' || ctx.role === 'system') return;
   throw new TaskItemOperationError(
     'permission-denied',
     'タスクの作成・編集・削除はメンバーのみ行えます'
@@ -70,13 +76,31 @@ export function canStaffChangeStatus(
   item: Pick<TaskItem, 'assigneeId'>,
   hasChildren: boolean
 ): boolean {
-  return ctx.role === 'staff' && item.assigneeId === ctx.actorId && !hasChildren;
+  // 操作者がいない文脈（actorId が null）は、担当者なしのタスクと一致させない
+  return (
+    ctx.role === 'staff' && ctx.actorId !== null && item.assigneeId === ctx.actorId && !hasChildren
+  );
 }
 
 /* ── 内部ヘルパー ─────────────────────────────────────── */
 
-function newTx(ctx: TaskItemContext): TaskItemsTransaction {
-  return { actor: ctx.actorId, creates: [], patches: [], deletes: [], events: [] };
+/** commit 前の 1 操作分の変更。記録の opId・seq は commitPlan が付ける */
+type PlannedEvent = Omit<TaskItemEventDraft, 'opId' | 'seq'>;
+type Plan = Omit<TaskItemsTransaction, 'events'> & { events: PlannedEvent[] };
+
+function newTx(ctx: TaskItemContext): Plan {
+  // 操作者がいない操作の最終更新者は、Discord 由来なら 'discord-bot'、それ以外は 'system'
+  const actor = ctx.actorId ?? (ctx.source === 'discord' ? 'discord-bot' : 'system');
+  return { actor, creates: [], patches: [], deletes: [], events: [] };
+}
+
+/** 記録に同じ opId と、積んだ順の seq を付けて commit する。操作の対象の記録を最初に積むこと */
+async function commitPlan(port: TaskItemsPort, ctx: TaskItemContext, plan: Plan): Promise<void> {
+  const opId = port.newId();
+  await port.commit(ctx.teamId, {
+    ...plan,
+    events: plan.events.map((e, seq) => ({ ...e, opId, seq })),
+  });
 }
 
 function rootIdOf(item: Pick<TaskItem, 'id' | 'ancestorIds'>): string {
@@ -89,7 +113,7 @@ function event(
   type: TaskItemEventDraft['type'],
   before: unknown,
   after: unknown
-): TaskItemEventDraft {
+): PlannedEvent {
   return {
     itemId: item.id,
     rootId: rootIdOf(item),
@@ -173,7 +197,7 @@ async function assertWithinLimit(
  * ancestors は直近の親から最上位の順。
  */
 async function applyWiden(
-  tx: TaskItemsTransaction,
+  tx: Plan,
   ctx: TaskItemContext,
   ancestors: TaskItem[],
   range: DateRange,
@@ -201,7 +225,8 @@ function firstStatusId(statuses: readonly TaskStatus[]): string {
 }
 
 /**
- * タスクを作成する。状態は先頭の状態。親を指定すると、その子の末尾に入る。
+ * タスクを作成する。状態は input.columnId（チームの状態にあるとき）か、先頭の状態。
+ * 親を指定すると、その子の末尾に入る。
  * 日時が親からはみ出す場合は祖先を広げる（confirm がキャンセルなら作らない）。
  */
 export async function createTaskItem(
@@ -228,7 +253,7 @@ export async function createTaskItem(
   const draft: TaskItemDraft = {
     id,
     title: input.title,
-    columnId: firstStatusId(statuses),
+    columnId: statuses.find((s) => s.id === input.columnId)?.id ?? firstStatusId(statuses),
     categoryId: input.categoryId,
     description: input.description,
     assigneeId: input.assigneeId,
@@ -248,7 +273,7 @@ export async function createTaskItem(
     if (!(await applyWiden(tx, ctx, ancestors, range, confirm)))
       return { committed: false, id: null };
   }
-  await port.commit(ctx.teamId, tx);
+  await commitPlan(port, ctx, tx);
   return { committed: true, id };
 }
 
@@ -265,6 +290,19 @@ export async function updateTaskItem(
   input = validate(updateTaskItemInputSchema, input);
   const item = await loadOrThrow(port, ctx, id);
   const tx = newTx(ctx);
+  planFields(tx, ctx, item, input);
+  if (tx.patches.length === 0) return { committed: false };
+  await commitPlan(port, ctx, tx);
+  return { committed: true };
+}
+
+/** タイトル・カテゴリ・担当者・説明のうち、値が変わる項目の更新と記録を積む */
+function planFields(
+  tx: Plan,
+  ctx: TaskItemContext,
+  item: TaskItem,
+  input: UpdateTaskItemInput
+): void {
   const patch: TaskItemPatch = {};
   const fields = [
     ['title', 'item.title_changed'],
@@ -278,10 +316,7 @@ export async function updateTaskItem(
     Object.assign(patch, { [key]: next });
     if (type) tx.events.push(event(ctx, item, type, item[key], next));
   }
-  if (Object.keys(patch).length === 0) return { committed: false };
-  tx.patches.push({ id, patch });
-  await port.commit(ctx.teamId, tx);
-  return { committed: true };
+  if (Object.keys(patch).length > 0) tx.patches.push({ id: item.id, patch });
 }
 
 /**
@@ -297,8 +332,27 @@ export async function updateTaskItemDates(
 ): Promise<OperationResult> {
   assertCanWriteTaskItems(ctx);
   const item = await loadOrThrow(port, ctx, id);
-  const range = toRange(input);
-  if (sameRange(rangeOf(item), range)) return { committed: false };
+  const tx = newTx(ctx);
+  if (!(await planDates(port, tx, ctx, item, toRange(input), confirm))) return { committed: false };
+  if (tx.patches.length === 0) return { committed: false };
+  await commitPlan(port, ctx, tx);
+  return { committed: true };
+}
+
+/**
+ * 日時の変更と、広げる祖先の更新・記録を積む。値が変わらなければ何も積まない。
+ * 祖先を広げる確認がキャンセルなら false。
+ */
+async function planDates(
+  port: TaskItemsPort,
+  tx: Plan,
+  ctx: TaskItemContext,
+  item: TaskItem,
+  range: DateRange | null,
+  confirm: ConfirmWiden | undefined
+): Promise<boolean> {
+  const id = item.id;
+  if (sameRange(rangeOf(item), range)) return true;
 
   const datedChildren = (await port.listChildren(ctx.teamId, id))
     .map(rangeOf)
@@ -315,15 +369,13 @@ export async function updateTaskItemDates(
     }
   }
 
-  const tx = newTx(ctx);
   tx.patches.push({ id, patch: datesFields(range) });
   tx.events.push(event(ctx, item, 'item.dates_changed', rangeOf(item), range));
   if (range && item.ancestorIds.length > 0) {
     const ancestors = await loadAncestors(port, ctx, item.ancestorIds);
-    if (!(await applyWiden(tx, ctx, ancestors, range, confirm))) return { committed: false };
+    return applyWiden(tx, ctx, ancestors, range, confirm);
   }
-  await port.commit(ctx.teamId, tx);
-  return { committed: true };
+  return true;
 }
 
 /**
@@ -339,17 +391,33 @@ export async function changeTaskItemStatus(
   // スタッフの可否はタスクを読んでから決まる
   if (ctx.role !== 'staff') assertCanWriteTaskItems(ctx);
   const item = await loadOrThrow(port, ctx, id);
-  const descendants = await port.listDescendants(ctx.teamId, id);
-  if (ctx.role === 'staff' && !canStaffChangeStatus(ctx, item, descendants.length > 0)) {
-    throw new TaskItemOperationError(
-      'permission-denied',
-      'スタッフが状態を変更できるのは、自分が担当者で子タスクのないタスクだけです'
-    );
+  if (ctx.role === 'staff') {
+    const hasChildren = (await port.countDescendants(ctx.teamId, id)) > 0;
+    if (!canStaffChangeStatus(ctx, item, hasChildren)) {
+      throw new TaskItemOperationError(
+        'permission-denied',
+        'スタッフが状態を変更できるのは、自分が担当者で子タスクのないタスクだけです'
+      );
+    }
   }
-  const targets = [item, ...descendants].filter((t) => t.columnId !== columnId);
-  if (targets.length === 0) return { committed: false };
-
   const tx = newTx(ctx);
+  await planStatus(port, tx, ctx, item, columnId);
+  if (tx.patches.length === 0) return { committed: false };
+  await commitPlan(port, ctx, tx);
+  return { committed: true };
+}
+
+/** 対象と配下のうち、状態が変わるタスクの更新と、対象の記録 1 件を積む。全員が同じ状態なら何も積まない */
+async function planStatus(
+  port: TaskItemsPort,
+  tx: Plan,
+  ctx: TaskItemContext,
+  item: TaskItem,
+  columnId: string
+): Promise<void> {
+  const descendants = await port.listDescendants(ctx.teamId, item.id);
+  const targets = [item, ...descendants].filter((t) => t.columnId !== columnId);
+  if (targets.length === 0) return;
   for (const t of targets) tx.patches.push({ id: t.id, patch: { columnId } });
   tx.events.push(
     event(ctx, item, 'item.status_changed', item.columnId, {
@@ -357,7 +425,32 @@ export async function changeTaskItemStatus(
       descendantCount: descendants.length,
     })
   );
-  await port.commit(ctx.teamId, tx);
+}
+
+/**
+ * タイトル・説明・カテゴリ・担当者・日時・状態を 1 回の commit でまとめて変える。
+ * 検証・権限・計画は updateTaskItem・updateTaskItemDates・changeTaskItemStatus と同じ。
+ * どれか 1 つでも検証に失敗するか、祖先を広げる確認がキャンセルなら、何も保存しない。
+ * 記録は項目ごとに 1 件で、対象の記録を先に、広がった祖先の記録を最後に積む。
+ */
+export async function applyTaskItemUpdate(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  id: string,
+  input: ApplyTaskItemUpdateInput,
+  confirm?: ConfirmWiden
+): Promise<OperationResult> {
+  assertCanWriteTaskItems(ctx);
+  input = validate(applyTaskItemUpdateInputSchema, input);
+  const range = input.dates === undefined ? undefined : toRange(input.dates);
+  const item = await loadOrThrow(port, ctx, id);
+  const tx = newTx(ctx);
+  planFields(tx, ctx, item, input);
+  if (input.columnId !== undefined) await planStatus(port, tx, ctx, item, input.columnId);
+  if (range !== undefined && !(await planDates(port, tx, ctx, item, range, confirm)))
+    return { committed: false };
+  if (tx.patches.length === 0) return { committed: false };
+  await commitPlan(port, ctx, tx);
   return { committed: true };
 }
 
@@ -413,7 +506,7 @@ export async function moveTaskItem(
     const ancestors = [parent, ...(await loadAncestors(port, ctx, parent.ancestorIds))];
     if (!(await applyWiden(tx, ctx, ancestors, range, confirm))) return { committed: false };
   }
-  await port.commit(ctx.teamId, tx);
+  await commitPlan(port, ctx, tx);
   return { committed: true };
 }
 
@@ -431,7 +524,7 @@ export async function deleteTaskItem(
   tx.events.push(
     event(ctx, item, 'item.removed', { title: item.title }, { descendantCount: descendants.length })
   );
-  await port.commit(ctx.teamId, tx);
+  await commitPlan(port, ctx, tx);
   return { committed: true };
 }
 
@@ -512,7 +605,7 @@ export async function generateTaskItemsFromPlaybook(
       childCount: children.length,
     })
   );
-  await port.commit(ctx.teamId, tx);
+  await commitPlan(port, ctx, tx);
   return { parentId, childIds: children.map((c) => c.id) };
 }
 
