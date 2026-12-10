@@ -27,6 +27,8 @@ export const createTaskItemInputSchema = z.object({
   assigneeId: z.string().nullable().default(null),
   description: z.string().max(2000).nullable().default(null),
   dates: taskItemDatesInputSchema.default({ startAt: null, dueAt: null, allDay: false }),
+  /** 作成時の状態。省略するか、チームの状態に無い ID なら先頭の状態で作る */
+  columnId: z.string().optional(),
 });
 
 /** 日時・状態・親以外の項目の更新。省略した項目は変えない */
@@ -35,6 +37,12 @@ export const updateTaskItemInputSchema = z.object({
   categoryId: z.string().nullable().optional(),
   assigneeId: z.string().nullable().optional(),
   description: z.string().max(2000).nullable().optional(),
+});
+
+/** タイトル・説明・カテゴリ・担当者・日時・状態をまとめて変える。省略した項目は変えない */
+export const applyTaskItemUpdateInputSchema = updateTaskItemInputSchema.extend({
+  dates: taskItemDatesInputSchema.optional(),
+  columnId: z.string().optional(),
 });
 
 /** 進め方からの生成。締切は親の締切日（終日） */
@@ -47,4 +55,5 @@ export const generateTaskItemsInputSchema = z.object({
 export type TaskItemDatesInput = z.infer<typeof taskItemDatesInputSchema>;
 export type CreateTaskItemInput = z.infer<typeof createTaskItemInputSchema>;
 export type UpdateTaskItemInput = z.infer<typeof updateTaskItemInputSchema>;
+export type ApplyTaskItemUpdateInput = z.infer<typeof applyTaskItemUpdateInputSchema>;
 export type GenerateTaskItemsInput = z.infer<typeof generateTaskItemsInputSchema>;

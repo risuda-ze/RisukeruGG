@@ -73,8 +73,12 @@ Firestore コレクション配置: `teams/{teamId}/taskItems/{itemId}`
 | `order`                          | number                          | 兄弟の中での並び順。最初の子は 1000、以降は 1000 刻み。最上位は使わない（0） |
 | `playbookId` / `playbookVersion` | string \| null / number \| null | 生成元の進め方と版。進め方から生成した親だけが持つ                          |
 | `linkedScheduleId`               | string \| null                  | 関連するスケジュール ID。画面では扱わない                                   |
+| `discord`                        | `{ threadId, summaryMessageId, channelId }` \| null | Discord スレッド。進め方から生成した最上位タスクだけが持つ。それ以外は `null` |
+| `videoRequestId`                 | string \| null                  | 動画依頼の動画のタスクだけが持つ、依頼の ID                                 |
+| `thumbnailRequestId`             | string \| null                  | 動画依頼のサムネのタスクだけが持つ、依頼の ID                               |
 | `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
 
+- `discord` / `videoRequestId` / `thumbnailRequestId` を書くのは Functions（Admin SDK）だけで、操作層は書かない。項目が無いドキュメントは `null` として読む。`discord` の記録は最終更新に数えず、`updatedBy` / `updatedAt` を進めない
 - 終日は開始日の 00:00:00 〜 締切日の翌日 00:00:00（その時刻を含まない）で持つ。秒未満は 0 に切り捨てる
 - `startAt <= dueAt`（終日は `startAt < dueAt`）
 - 日時を持つタスクの祖先は全員が日時を持ち、日時を持つ子は親の `startAt` 〜 `dueAt` の内側にある。日時を持つ子がいるタスクの日時は空にできない
@@ -94,10 +98,13 @@ Firestore コレクション配置: `teams/{teamId}/taskItemEvents/{eventId}`
 | `rootId`           | string                                 | 対象の最上位タスク                                                                                                                                                                |
 | `type`             | string                                 | `item.created` / `item.title_changed` / `item.status_changed` / `item.assignee_changed` / `item.dates_changed` / `item.category_changed` / `item.parent_changed` / `item.removed` |
 | `before` / `after` | unknown                                | 変更前後。配下に及ぶ操作（状態の変更・付け替え・削除）は対象の 1 件だけを記録し、`after` に配下の件数を入れる                                                                      |
-| `actorId`          | string \| null                         | 操作者の UID                                                                                                                                                                      |
-| `source`           | `web` \| `discord` \| `system` \| `ai` | 操作の経路。β では `web` のみ                                                                                                                                                     |
+| `actorId`          | string \| null                         | 操作者の UID。操作者がいない操作は `null`                                                                                                                                         |
+| `source`           | `web` \| `discord` \| `system` \| `ai` | 操作の経路。`web` は画面、`discord` は Discord 上の操作、`ai` は AI 相談からの登録・更新、`system` は自動の変更                                                                   |
+| `opId`             | string                                 | 1 回の commit で書いた記録に共通の ID。操作層が発行する                                                                                                                           |
+| `seq`              | number                                 | 同じ `opId` の中での連番。0 から。操作の対象のタスクの記録が 0、自動で広がった祖先の記録が 1 以降                                                                                 |
 | `createdAt`        | timestamp                              | 記録日時                                                                                                                                                                          |
 
+- `opId` の無い記録は、その 1 件だけの操作（`seq` が 0）として扱う
 - 祖先の日時が自動で広がったときは、広がった祖先 1 件ごとに `item.dates_changed` を記録する
 - 進め方からの生成は、親の `item.created` を 1 件だけ記録し、`after` に子の件数を入れる
 
