@@ -187,6 +187,25 @@ describe('新タスクの作成・変更の通知（操作層が書いた記録�
     ]);
   });
 
+  it('対象の状態が変わらず配下だけが変わる状態の変更は送らない。同じ操作のタイトルの変更は、それだけで送る', async () => {
+    const parent = await create({ title: '動画A', columnId: 'done' });
+    const child = await create({ title: '台本', parentId: parent });
+    expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('todo');
+    await notices();
+
+    await changeTaskItemStatus(port, ctx, parent, 'done');
+    expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('done');
+    expect(await notices()).toEqual([]);
+
+    await changeTaskItemStatus(port, ctx, child, 'todo');
+    await notices();
+    await applyTaskItemUpdate(port, ctx, parent, { title: '動画B', columnId: 'done' });
+    expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('done');
+    expect(await notices()).toEqual([
+      ['✏️ タスクが更新されました', 'タスク: 動画B', 'タイトル: 動画A → 動画B'],
+    ]);
+  });
+
   it('AC-57: AI からタイトル・担当者・状態を同時に変えると 1 通', async () => {
     const id = await create({ title: '備品購入', assigneeId: 'u1' });
     await notices();

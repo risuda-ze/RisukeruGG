@@ -177,6 +177,31 @@ describe('変更の通知', () => {
     ]);
   });
 
+  it('対象の状態が変わらず配下だけが変わる状態の変更は送らない。同じ操作のタイトルの変更は、それだけで送る', async () => {
+    item('p', { title: '動画B', columnId: 'done' });
+    const below = {
+      itemId: 'p',
+      type: 'item.status_changed',
+      before: 'done',
+      after: { columnId: 'done', descendantCount: 3 },
+    };
+    await notifyTaskItemOperation('t1', record({ ...below, opId: 'op1' }));
+    expect(send).not.toHaveBeenCalled();
+
+    const head = record({
+      itemId: 'p',
+      type: 'item.title_changed',
+      before: '動画A',
+      after: '動画B',
+      opId: 'op2',
+    });
+    record({ ...below, opId: 'op2', seq: 1 });
+    await notifyTaskItemOperation('t1', head);
+    expect(sent()).toEqual([
+      ['✏️ タスクが更新されました', 'タスク: 動画B', 'タイトル: 動画A → 動画B'],
+    ]);
+  });
+
   it('AC-56: 子の締切の変更で親が広がっても 1 通で、子の締切だけを出す', async () => {
     item('p', { title: '動画A' });
     item('c', { title: '台本' });
