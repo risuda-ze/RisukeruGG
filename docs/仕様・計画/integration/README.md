@@ -40,8 +40,3 @@
 2. [requirements.md](./requirements.md): Discord 連携の規範要件を確認する
 3. [model.md](./model.md): 連携設定・セッションデータの保持方針を確認する
 4. [flows.md](./flows.md): Bot 招待、通知配送、AI ボット会話の流れを確認する
-
-## 採用する後続仕様
-
-- 現時点で integration カテゴリ固有の後続仕様分割はない
-- 後続仕様が追加されるまでは、このディレクトリ内の最新記述を正とする
