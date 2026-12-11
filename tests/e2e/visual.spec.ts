@@ -60,7 +60,8 @@ test.describe('各ページ表示確認 (シードデータ)', () => {
     await expect(page.getByText('今月の配信数')).toBeVisible({ timeout: 25000 });
     await expect(page.getByText('チームメンバー')).toBeVisible();
     await expect(page.getByText('配信太郎').first()).toBeVisible();
-    await expect(page.getByText('運営花子').first()).toBeVisible();
+    // タスクのプレビューは新タスクだけを出す（旧 tasks の担当者は出ない）
+    await expect(page.getByRole('heading', { name: '締切が近いタスク' })).toBeVisible();
     await expect(page.getByText('サポート里奈').first()).toBeVisible();
     await page.screenshot({ path: 'screenshots/dashboard.png', fullPage: true });
   });
