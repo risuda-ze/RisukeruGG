@@ -45,6 +45,7 @@ export default defineConfig({
         '**/e2e/schedule/schedule-duplicate.spec.ts',
         '**/e2e/settings/delete-account-assignment.spec.ts',
         '**/e2e/gantt/gantt.spec.ts',
+        '**/e2e/gantt/list.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、
