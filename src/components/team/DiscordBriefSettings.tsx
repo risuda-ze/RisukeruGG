@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import type { DiscordTeamConfig } from '@/types/entities';
+import { TASK_REMINDER_DAYS, type DiscordTeamConfig, type TaskReminderDay } from '@/types/entities';
 
 interface DiscordBriefSettingsProps {
   teamId: string;
@@ -13,9 +13,11 @@ interface DiscordBriefSettingsProps {
 
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
 
+const REMINDER_DAY_LABELS: Record<TaskReminderDay, string> = { 0: '当日', 1: '1 日前', 3: '3 日前' };
+
 /**
- * タスクのスレッドとダイジェストの Discord 連携設定（IN-023 / IN-027）。
- * 進め方から作った親タスクのスレッドの親チャンネル、朝ダイジェストの送信先と時刻を設定する。
+ * タスクのスレッドとダイジェストの Discord 連携設定（IN-023 / IN-027 / IN-028）。
+ * 進め方から作った親タスクのスレッドの親チャンネル、朝ダイジェストの送信先と時刻、締切前リマインドを送る日を設定する。
  */
 export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: DiscordBriefSettingsProps) {
   const [channels, setChannels] = useState<Array<{ id: string; name: string }>>([]);
@@ -26,6 +28,7 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
   const [digestEnabled, setDigestEnabled] = useState(config.digestEnabled ?? true);
   const [digestChannelId, setDigestChannelId] = useState(config.digestChannelId ?? '');
   const [digestTime, setDigestTime] = useState(config.digestTime ?? '09:00');
+  const [reminderDays, setReminderDays] = useState<TaskReminderDay[]>(config.taskReminderDays ?? [1]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -61,6 +64,7 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
           digestEnabled,
           digestChannelId: digestChannelId || null,
           digestTime,
+          taskReminderDays: reminderDays,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -125,6 +129,28 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
           </select>
         </div>
       </div>
+
+      <fieldset className="space-y-1">
+        <legend className="text-[12px] text-text-muted">締切前リマインドを送る日</legend>
+        <div className="flex flex-wrap gap-4">
+          {TASK_REMINDER_DAYS.map((d) => (
+            <label key={d} className="flex items-center gap-1.5 text-[13px] text-text cursor-pointer">
+              <input
+                type="checkbox"
+                checked={reminderDays.includes(d)}
+                onChange={(e) =>
+                  setReminderDays(
+                    e.target.checked
+                      ? TASK_REMINDER_DAYS.filter((x) => x === d || reminderDays.includes(x))
+                      : reminderDays.filter((x) => x !== d)
+                  )
+                }
+              />
+              {REMINDER_DAY_LABELS[d]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {message && (
         <p className="text-[12px]" style={{ color: message.type === 'success' ? 'var(--success)' : 'var(--live)' }}>

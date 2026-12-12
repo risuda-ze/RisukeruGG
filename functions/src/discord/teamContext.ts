@@ -20,6 +20,8 @@ export interface DiscordConfig {
   digestChannelId?: string;
   digestEnabled?: boolean;
   digestTime?: string;
+  /** 締切前リマインドを送る日（締切の何日前か。0・1・3）。未設定は [1] */
+  taskReminderDays?: number[];
 }
 
 export async function loadDiscordConfig(teamId: string): Promise<DiscordConfig | null> {

@@ -43,7 +43,7 @@ export * from './notifications/taskItemNotifications';
 
 // タスク × Discord: スレッド同期・朝ダイジェスト
 export * from './taskItems/discordTriggers';
-export * from './briefs/briefDigest';
+export * from './taskItems/taskItemDigest';
 export * from './videoRequests/videoRequests';
 
 // お問い合わせフォーム

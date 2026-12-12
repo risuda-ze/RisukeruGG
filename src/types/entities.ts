@@ -242,7 +242,12 @@ export interface DiscordTeamConfig {
   digestChannelId?: string;       // ダイジェスト送信先。未設定は channelId
   digestChannelName?: string;
   digestTime?: string;            // 'HH:00'（JST）。既定 '09:00'
+  taskReminderDays?: TaskReminderDay[]; // 締切前リマインドを送る日（締切の何日前か）。既定 [1]
 }
+
+/** 締切前リマインドを送る日の選択肢（当日・1 日前・3 日前） */
+export const TASK_REMINDER_DAYS = [0, 1, 3] as const;
+export type TaskReminderDay = (typeof TASK_REMINDER_DAYS)[number];
 
 /** チームの定型指示（AI 設定。AI-023）。Web ではチップ、Discord では /risukerugg の preset 候補になる */
 export interface AiPreset {

@@ -61,6 +61,51 @@ it('AC-97: 設定の保存は、従来と同じ API へ同じ項目を送る', a
     digestEnabled: true,
     digestChannelId: null,
     digestTime: '09:00',
+    taskReminderDays: [1],
   });
   expect(container.textContent).toContain('保存しました');
+});
+
+/** 「締切前リマインドを送る日」のチェックボックス（ラベル → チェックの有無） */
+const reminderChecks = () =>
+  Object.fromEntries(
+    [...container.querySelectorAll('fieldset label')].map((l) => [
+      l.textContent,
+      l.querySelector('input')!.checked,
+    ])
+  );
+
+it('AC-113: 設定の無いチームでは「1 日前」だけにチェックが入っている', () => {
+  expect(container.textContent).toContain('締切前リマインドを送る日');
+  expect(reminderChecks()).toEqual({ 当日: false, '1 日前': true, '3 日前': false });
+});
+
+it('AC-112: 「当日」と「3 日前」にチェックを入れ「1 日前」を外して保存すると、[0, 3] を送る', async () => {
+  const box = (label: string) =>
+    [...container.querySelectorAll('fieldset label')]
+      .find((l) => l.textContent === label)!
+      .querySelector('input')!;
+  await act(async () => box('3 日前').click());
+  await act(async () => box('1 日前').click());
+  await act(async () => box('当日').click());
+  expect(reminderChecks()).toEqual({ 当日: true, '1 日前': false, '3 日前': true });
+  const save = [...container.querySelectorAll('button')].find((b) => b.textContent === '保存する')!;
+  await act(async () => save.click());
+  const [, init] = fetchMock.mock.calls.at(-1)!;
+  expect(JSON.parse(init!.body as string).taskReminderDays).toEqual([0, 3]);
+});
+
+it('AC-112: 保存済みの [0, 3] で開き直すと、同じチェックが入っている', async () => {
+  await act(async () =>
+    root.render(
+      <DiscordBriefSettings
+        key="reopen"
+        teamId="t1"
+        idToken="token"
+        config={{ taskReminderDays: [0, 3] } as DiscordTeamConfig}
+        onSaved={() => {}}
+      />
+    )
+  );
+  expect(reminderChecks()).toEqual({ 当日: true, '1 日前': false, '3 日前': true });
 });
