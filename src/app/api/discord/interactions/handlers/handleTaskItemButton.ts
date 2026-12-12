@@ -37,44 +37,45 @@ export async function handleTaskItemButton({
   const db = getAdminFirestore();
   const reply = (message: string) => sendFollowUp(appId, token, `❌ ${message}`);
 
-  const configSnap = await db.doc(`teams/${teamId}/discord/config`).get();
-  if (!configSnap.exists || configSnap.data()?.guildId !== guildId) {
-    await reply('このサーバーはチームに連携されていません。');
-    return;
-  }
-
-  const port = new AdminTaskItemsPort(db);
-  const item = await port.getItem(teamId, itemId);
-  if (!item) {
-    await reply('タスクが見つかりません。');
-    return;
-  }
-
-  const statusesSnap = await db.collection(`teams/${teamId}/taskStatuses`).get();
-  const doneStatuses = statusesSnap.docs
-    .filter((d) => d.get('role') === 'done')
-    .sort((a, b) => (a.get('order') as number) - (b.get('order') as number));
-  // Web などで完了にした後のボタンには反応しない
-  if (doneStatuses.some((d) => d.id === item.columnId)) return;
-
-  const actor = await resolveDiscordActor(db, teamId, discordUserId, discordUsername);
-  if (!actor.ok) {
-    await reply(
-      actor.reason === 'ambiguous'
-        ? '同じ Discord ユーザー名が複数の所属者に登録されているため、操作できません。'
-        : 'Discord ユーザー名が登録されていないため、操作できません。RisukeruGG の個人設定で登録してください。'
-    );
-    return;
-  }
-
-  // 完了の状態が複数あるときは order が最小のもの
-  const doneStatus = doneStatuses[0];
-  if (!doneStatus) {
-    await reply('完了の状態が設定されていません。');
-    return;
-  }
-
+  let title: string;
   try {
+    const configSnap = await db.doc(`teams/${teamId}/discord/config`).get();
+    if (!configSnap.exists || configSnap.data()?.guildId !== guildId) {
+      await reply('このサーバーはチームに連携されていません。');
+      return;
+    }
+
+    const port = new AdminTaskItemsPort(db);
+    const item = await port.getItem(teamId, itemId);
+    if (!item) {
+      await reply('タスクが見つかりません。');
+      return;
+    }
+
+    const statusesSnap = await db.collection(`teams/${teamId}/taskStatuses`).get();
+    const doneStatuses = statusesSnap.docs
+      .filter((d) => d.get('role') === 'done')
+      .sort((a, b) => (a.get('order') as number) - (b.get('order') as number));
+    // Web などで完了にした後のボタンには反応しない
+    if (doneStatuses.some((d) => d.id === item.columnId)) return;
+
+    const actor = await resolveDiscordActor(db, teamId, discordUserId, discordUsername);
+    if (!actor.ok) {
+      await reply(
+        actor.reason === 'ambiguous'
+          ? '同じ Discord ユーザー名が複数の所属者に登録されているため、操作できません。'
+          : 'Discord ユーザー名が登録されていないため、操作できません。RisukeruGG の個人設定で登録してください。'
+      );
+      return;
+    }
+
+    // 完了の状態が複数あるときは order が最小のもの
+    const doneStatus = doneStatuses[0];
+    if (!doneStatus) {
+      await reply('完了の状態が設定されていません。');
+      return;
+    }
+
     const result = await changeTaskItemStatus(
       port,
       { teamId, actorId: actor.uid, role: actor.role, source: 'discord' },
@@ -83,6 +84,7 @@ export async function handleTaskItemButton({
     );
     // 同時に押されて、すでに完了になっていたときは何もしない
     if (!result.committed) return;
+    title = item.title;
   } catch (err) {
     if (!(err instanceof TaskItemOperationError)) {
       console.error('完了ボタンの処理に失敗しました:', err);
@@ -98,7 +100,7 @@ export async function handleTaskItemButton({
   }
 
   await editOriginalMessage(appId, token, {
-    content: `✅ **【${item.title}】** 完了しました`,
+    content: `✅ **【${title}】** 完了しました`,
     components: [],
   });
 }

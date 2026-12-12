@@ -41,7 +41,7 @@ export * from './collab/expireCollabSessions';
 export * from './notifications/scheduleReminders';
 export * from './notifications/taskItemNotifications';
 
-// タスク管理 v2（ブリーフ）× Discord: スレッド同期・朝ダイジェスト
+// タスク × Discord: スレッド同期・朝ダイジェスト
 export * from './taskItems/discordTriggers';
 export * from './briefs/briefDigest';
 export * from './videoRequests/videoRequests';

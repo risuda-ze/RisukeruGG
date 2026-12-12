@@ -49,8 +49,8 @@
 
 1. 新タスクの変更の記録（`taskItemEvents`）が作成される。Firestore トリガーは、`seq` が 0 の記録だけで動く（`opId` の無い記録は 0 として扱う）
 2. 記録の `rootId` の最上位タスクを読む。存在しなければ何もしない（スレッドは Discord に残す）
-3. 記録が、進め方から生成した最上位タスク自身の `item.created` で、`TaskItem.discord` が `null` のとき: 連携の設定を読み、Bot 連携済みで `briefThreadsEnabled` が `false` でなく、親チャンネル（`briefChannelId`、無ければ `channelId`）があれば、公開スレッドを作り、要約メッセージを投稿して `TaskItem.discord` に記録し、直下の子を `order` 順に 1 件ずつ、子タスクの通知として投稿する
-4. 最上位タスクが `discord` を持つとき: 要約メッセージを現在の内容で書き換える。記録が `item.parent_changed` のときは、付け替え前の親の最上位についても同じ処理を行う
+3. 記録が、進め方から生成した最上位タスク自身の `item.created` で、`TaskItem.discord` が `null` のとき: 連携の設定を読み、Bot 連携済みで `briefThreadsEnabled` が `false` でなく、親チャンネル（`briefChannelId`、無ければ `channelId`）があれば、公開スレッドを作り、要約メッセージを投稿して `TaskItem.discord` に記録し、直下の子を `order` 順に 1 件ずつ、子タスクの通知として投稿する。要約メッセージの投稿に失敗したときは、`summaryMessageId` を `null` にして記録し、失敗をログに残す
+4. 最上位タスクが `discord` を持つとき: 要約メッセージを現在の内容で書き換える。`summaryMessageId` が `null` のときは、要約メッセージをスレッドへ投稿し、成功したら `summaryMessageId` を記録する（失敗したらログに残し、次の同期でまた試す）。記録が `item.parent_changed` のときは、付け替え前の親の最上位についても同じ処理を行う
 5. 記録が `item.created` で、対象が `discord` を持つ最上位の直下の子のとき: その子の通知を投稿する
 6. Discord への送信の失敗はログに記録するのみで、タスクの処理は成功させる
 

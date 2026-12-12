@@ -24,6 +24,7 @@ import {
  * - 進め方から生成した最上位タスク 1 件につき公開スレッドを 1 本作り、先頭に要約メッセージを置く
  * - 最上位の直下の子 1 件ごとに、完了ボタン付きの通知を投稿する
  * - 操作のたびに（変更の記録の seq が 0 のものをきっかけに）要約を書き換える
+ * - 要約の投稿に失敗したスレッドには、次の同期で要約を投稿し直す
  */
 
 /** 変更の記録（teams/{teamId}/taskItemEvents/{eventId}）のうち、同期に使う項目 */
@@ -37,7 +38,8 @@ interface SyncEvent {
 
 interface DiscordLink {
   threadId: string;
-  summaryMessageId: string;
+  /** 要約の投稿に失敗している間は null。次の同期で投稿し直す */
+  summaryMessageId: string | null;
   channelId: string;
 }
 
@@ -156,7 +158,14 @@ async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null)
     const threadId = await createPublicThread(threadChannelId, root.title);
     if (!threadId) return;
     const summaryMessageId = await sendMessage(threadId, summary);
-    link = { threadId, summaryMessageId: summaryMessageId ?? '', channelId: threadChannelId };
+    if (!summaryMessageId) {
+      logger.warn('要約の投稿に失敗しました。次の同期で投稿し直します', {
+        teamId,
+        rootId,
+        threadId,
+      });
+    }
+    link = { threadId, summaryMessageId, channelId: threadChannelId };
     // discord の記録は最終更新に数えない（updatedAt / updatedBy を進めない）
     await rootRef.update({ discord: link });
     logger.info('タスクのスレッドを作成しました', { teamId, rootId, threadId });
@@ -165,7 +174,21 @@ async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null)
   }
   if (!link) return;
 
-  if (link.summaryMessageId) await editMessage(link.threadId, link.summaryMessageId, summary);
+  if (link.summaryMessageId) {
+    await editMessage(link.threadId, link.summaryMessageId, summary);
+  } else {
+    // 要約の投稿に失敗したままの親は、投稿し直す
+    const summaryMessageId = await sendMessage(link.threadId, summary);
+    if (summaryMessageId) {
+      await rootRef.update({ discord: { ...link, summaryMessageId } });
+    } else {
+      logger.warn('要約の投稿に失敗しました。次の同期で投稿し直します', {
+        teamId,
+        rootId,
+        threadId: link.threadId,
+      });
+    }
+  }
   // 通知を投稿するのは直下の子だけ。孫以下には投稿しない
   const added = created ? children.find((c) => c.id === created) : undefined;
   if (added) await postNotice(link.threadId, added);

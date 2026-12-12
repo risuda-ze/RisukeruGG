@@ -242,4 +242,18 @@ describe('完了ボタン', () => {
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });
+
+  it('タスクの読み込みが失敗したら、ログに残して失敗を返し、何も変えない', async () => {
+    actor('u_member', 'member');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(port, 'getItem').mockRejectedValue(new Error('unavailable'));
+    await press();
+    expect(port.commits).toEqual([]);
+    expect(discordCalls()).toEqual({
+      replies: ['❌ 操作に失敗しました。時間をおいて再度お試しください。'],
+      edits: [],
+    });
+    expect(error).toHaveBeenCalledWith('完了ボタンの処理に失敗しました:', expect.any(Error));
+    error.mockRestore();
+  });
 });

@@ -433,6 +433,69 @@ describe('AC-94: Discord への送信が失敗する', () => {
   });
 });
 
+describe('AC-124: 要約の投稿だけが失敗する', () => {
+  const RETRY_LOG = '要約の投稿に失敗しました。次の同期で投稿し直します';
+  const titleChanged = { type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 };
+
+  it('スレッドの作成時に要約の投稿が失敗したら、summaryMessageId を null で記録してログに残し、子タスクの通知は投稿する', async () => {
+    generated();
+    rest.sendMessage.mockResolvedValueOnce(null);
+    await sync(created('root'));
+
+    expect(stored('root').discord).toEqual({
+      threadId: 'thread1',
+      summaryMessageId: null,
+      channelId: 'ch_brief',
+    });
+    expect(warn).toHaveBeenCalledWith(
+      RETRY_LOG,
+      expect.objectContaining({ teamId: 't1', rootId: 'root', threadId: 'thread1' })
+    );
+    expect(sent().slice(1)).toEqual([
+      ['thread1', '**【撮影】** <@111> 開始 12/12 〜 締切 12/13'],
+      ['thread1', '**【編集】** 佐藤'],
+      ['thread1', '**【公開】** 担当未定'],
+    ]);
+  });
+
+  it('summaryMessageId が null の親は、次の同期で要約をスレッドへ投稿し直して ID を記録する。その次からは書き換える', async () => {
+    generated();
+    item('root', { ...stored('root'), discord: { ...LINK, summaryMessageId: null } });
+    await sync(titleChanged);
+
+    expect(rest.editMessage).not.toHaveBeenCalled();
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]![0]).toBe('thread1');
+    expect(sent()[0]![1]).toContain('📋 **動画A**（未着手）');
+    expect(rest.sendMessage.mock.calls[0]![1]).toMatchObject({ allowed_mentions: { parse: [] } });
+    expect(stored('root').discord).toEqual({ ...LINK, summaryMessageId: 'msg1' });
+    expect(stored('root').updatedAt).toBe(UPDATED_AT);
+    expect(warn).not.toHaveBeenCalled();
+
+    await sync(titleChanged);
+    expect(rest.sendMessage).toHaveBeenCalledTimes(1);
+    expect(rest.editMessage.mock.calls[0]!.slice(0, 2)).toEqual(['thread1', 'msg1']);
+  });
+
+  it('投稿し直しも失敗したら、null のままログに残し、次の同期でまた試す', async () => {
+    generated();
+    const link = { ...LINK, summaryMessageId: null };
+    item('root', { ...stored('root'), discord: link });
+    rest.sendMessage.mockResolvedValue(null);
+    await sync(titleChanged);
+    await sync(titleChanged);
+
+    expect(rest.sendMessage).toHaveBeenCalledTimes(2);
+    expect(rest.editMessage).not.toHaveBeenCalled();
+    expect(stored('root').discord).toEqual(link);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(
+      RETRY_LOG,
+      expect.objectContaining({ teamId: 't1', rootId: 'root', threadId: 'thread1' })
+    );
+  });
+});
+
 describe('AC-95: 旧ブリーフのトリガーの停止', () => {
   it('functions/src/index.ts は旧ブリーフのトリガーを export せず、新タスクのトリガーを export する', () => {
     const index = readFileSync(resolve(__dirname, '../../../functions/src/index.ts'), 'utf8');
