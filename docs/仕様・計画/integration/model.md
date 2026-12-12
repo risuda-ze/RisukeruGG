@@ -65,7 +65,7 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 
 ### schedule / task / collab 側で管理するもの
 
-- Discord から登録される ScheduleEntry / Task / CollabSession の定義
+- Discord から登録される ScheduleEntry / TaskItem / CollabSession の定義
 - 通知トリガーとなるスケジュールの開始日時
 
 ### ai 側で管理するもの
