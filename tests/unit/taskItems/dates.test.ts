@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeDates, planWiden, widenToFit, InvalidDatesError } from '@/lib/taskItems/dates';
 
-/** 2026 年 12 月の JST（実行環境のローカル時刻）の日時 */
-const d = (day: number, h = 0, m = 0, s = 0, ms = 0) => new Date(2026, 11, day, h, m, s, ms);
+/** 2026 年 12 月 day 日の JST の日時（実行環境の時刻帯に依らない） */
+const d = (day: number, h = 0, m = 0, s = 0, ms = 0) =>
+  new Date(Date.UTC(2026, 11, day, h - 9, m, s, ms));
 
 describe('normalizeDates', () => {
+  it('締切 12/20 の終日は、実行環境の時刻帯に依らず JST の日の境界で保存する', () => {
+    const r = normalizeDates({ startAt: null, dueAt: d(20, 23), allDay: true })!;
+    expect(r.startAt.toISOString()).toBe('2026-12-19T15:00:00.000Z');
+    expect(r.dueAt.toISOString()).toBe('2026-12-20T15:00:00.000Z');
+  });
+
   it('AC-3: 終日 12/10〜12/12 は 12/10 00:00 〜 12/13 00:00', () => {
     expect(normalizeDates({ startAt: d(10, 9), dueAt: d(12, 18), allDay: true })).toEqual({
       startAt: d(10),
@@ -129,7 +136,6 @@ describe('widenToFit / planWiden', () => {
 });
 
 describe('時刻ありの子の最後の日', () => {
-  const d = (day: number, h = 0) => new Date(2026, 11, day, h);
   it('締切ちょうど 00:00 の日は含めない（カレンダーと同じ）', () => {
     expect(
       widenToFit(
