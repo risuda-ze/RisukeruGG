@@ -25,9 +25,59 @@ export function saveReportFromStdin(dir) {
   writeFileSync(join(dir, 'report.md'), body);
 }
 
+// 公開の場（PR コメント・Issue・review-reports ブランチ）に出してはいけない記述。リポジトリは公開
+const SENSITIVE = [
+  // 4 つ組だけ。`10.4.1` のようなバージョン番号は当てない
+  [
+    'プライベート IP',
+    /(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?!\d|\.\d)/,
+  ],
+  // Windows（`C:\Users`）、Git Bash（`/c/Users`）、WSL（`/mnt/c/Users`）、macOS・Linux の形。ドライブ・Git Bash・WSL の形は `users` の大文字小文字を区別しない。macOS・Linux の形だけ区別する（`/users/…` は API のパスに出る）。
+  // URL やリポジトリ内のパスの途中の /home/ は当てない（直前が語・`.`・`-`・`}` のものを除く）。
+  // CI のランナー（/home/runner）と、`<名前>` のような説明用の書き方も当てない
+  [
+    'ユーザーのホームのパス',
+    /(?:[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss]|(?<![\w.}-])\/(?:(?:mnt\/)?[A-Za-z]\/[Uu][Ss][Ee][Rr][Ss]|Users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/,
+  ],
+  // シードの example.com、予約済みの .test、`git@github.com`、noreply、`next@16.4.5`、`icon@2x.png` は当てない
+  [
+    'メールアドレス',
+    /(?<!\bgit|noreply)(?<=[\w.+-])@(?!example\.(?:com|org|net)\b|[\w.-]*\.test\b|\dx\.)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/,
+  ],
+  // Firebase の API キー、Stripe、GitHub、Slack、Google OAuth、秘密鍵、JWT（Firebase の ID トークン）、Discord Bot トークン
+  [
+    '鍵・トークン',
+    /AIza[\w-]{35}|(?:sk|rk)_(?:live|test)_\w{10,}|whsec_\w{10,}|gh[pousr]_\w{36,}|github_pat_\w{20,}|xox[baprs]-[\w-]{10,}|GOCSPX-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]+|(?<![\w.-])[\w-]{24,}\.[\w-]{6}\.[\w-]{27,}/,
+  ],
+  ['Discord Webhook の URL', /discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+/],
+];
+
+// 本文に機密に当たる記述があれば、行番号と種類を返す（値そのものは返さない。エラー出力がログに残るため）
+// ponytail: 正規表現の決め打ち。画像の中身と、上の形に当てはまらない機密（形の決まっていないパスワードなど）は検出できない。
+// すり抜けか誤検知が review-finding に 2 回出たら、秘密検査の専用ツール（gitleaks など）に置き換える
+export function findSensitive(text) {
+  return text
+    .split('\n')
+    .flatMap((line, i) =>
+      SENSITIVE.filter(([, re]) => re.test(line)).map(([kind]) => `${i + 1} 行目: ${kind}`)
+    );
+}
+
+// 投稿する本文を検査し、機密に当たる記述があれば投稿せずに終了する
+export function assertNoSensitive(text, what) {
+  const found = findSensitive(text);
+  if (!found.length) return;
+  console.error(
+    `${what}に、公開できない記述がある。該当の記述を外すか言い換えてから再実行する。\n${found.join('\n')}`
+  );
+  process.exit(1);
+}
+
 // srcDir の中身を、ブランチ branch の destName/ に置いて origin へ push する。
-// branch がリモートに無ければ、履歴を共有しない orphan ブランチとして作る。repo は作業するリポジトリ
-export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message }) {
+// branch がリモートに無ければ、履歴を共有しない orphan ブランチとして作る。repo は作業するリポジトリ。
+// include（ファイル名 → 真偽）を渡すと、srcDir 直下の該当するファイルだけを置く
+/** @param {{ repo?: string, branch: string, srcDir: string, destName: string, message: string, include?: (name: string) => boolean }} opts */
+export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message, include }) {
   const git = (a, opts) => sh('git', ['-C', repo, ...a], opts);
   const wt = mkdtempSync(join(tmpdir(), `${branch}-`));
   try {
@@ -58,7 +108,10 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message 
     }
     const dest = join(wt, destName);
     rmSync(dest, { recursive: true, force: true });
-    cpSync(srcDir, dest, { recursive: true });
+    cpSync(srcDir, dest, {
+      recursive: true,
+      filter: (src) => resolve(src) === resolve(srcDir) || !include || include(basename(src)),
+    });
     sh('git', ['-C', wt, 'add', '-A']);
     // 同じ内容の再投稿では差分が無い。そのときだけ commit を省く（commit の失敗は握りつぶさない）
     if (sh('git', ['-C', wt, 'status', '--porcelain']).stdout.trim()) {
