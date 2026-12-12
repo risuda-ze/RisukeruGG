@@ -114,11 +114,6 @@
       "count": 1
     }
   },
-  "src/components/dashboard/TaskBoardPreview.tsx": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
-  },
   "src/components/layout/AccountMenu.tsx": {
     "no-restricted-syntax": {
       "count": 4

@@ -6,6 +6,8 @@ import { endOfDay } from 'date-fns';
 import { AddTaskItemModal } from '@/components/gantt/AddTaskItemModal';
 import { GanttChart } from '@/components/gantt/GanttChart';
 import { GanttMobile } from '@/components/gantt/GanttMobile';
+import { GanttSearchFields } from '@/components/gantt/GanttSearchFields';
+import { GanttViewTabs } from '@/components/gantt/GanttViewTabs';
 import { TaskItemDrawer } from '@/components/gantt/TaskItemDrawer';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
@@ -13,7 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
-import { Input, fieldLabelClass } from '@/components/ui/Input';
+import { fieldLabelClass } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { useTaskItemContext } from '@/hooks/useTaskItemContext';
 import {
@@ -126,6 +128,7 @@ function GanttContent() {
       {/* 検索条件。対応不可時間と同じ作りで、初期は折り畳む */}
       <div className="shrink-0 border-b border-border bg-surface px-4 md:px-7">
         <div className="flex flex-wrap items-center gap-x-3">
+          <GanttViewTabs current="gantt" />
           <Button
             variant="ghost"
             aria-expanded={filtersOpen}
@@ -137,7 +140,8 @@ function GanttContent() {
             検索条件
             {isSearching(search) && <Badge variant="info">指定中</Badge>}
           </Button>
-          <p className="flex min-w-0 flex-1 items-center gap-1.5 pb-2 text-[11px] text-text-muted sm:pb-0">
+          {/* sm 未満は幅いっぱいの行に落とす（切り替え・検索条件と同じ行だと細い列に折り返す） */}
+          <p className="flex w-full min-w-0 items-center gap-1.5 pb-2 text-[11px] text-text-muted sm:w-auto sm:flex-1 sm:pb-0">
             <Badge variant="info">β</Badge>
             ここで作ったタスクだけが表示されます。Discord への通知と締切のリマインドは届きません。
           </p>
@@ -149,40 +153,12 @@ function GanttContent() {
             role="search"
             className="flex flex-wrap items-end gap-3 pt-1 pb-4"
           >
-            <div className="w-full sm:w-64">
-              <Input
-                id="gantt-filter-title"
-                type="search"
-                label="タイトル"
-                value={search.title}
-                onChange={(e) => setSearch((s) => ({ ...s, title: e.target.value }))}
-              />
-            </div>
-            {/* label で包み、ドロップダウンのボタンに名前を付ける */}
-            <label className="flex w-44 flex-col gap-1.5">
-              <span className={fieldLabelClass}>担当者</span>
-              <Dropdown
-                scroll
-                value={search.assigneeId}
-                options={[
-                  { value: '', label: 'すべて' },
-                  ...members.map((m) => ({ value: m.userId, label: m.displayName })),
-                ]}
-                onChange={(assigneeId) => setSearch((s) => ({ ...s, assigneeId }))}
-              />
-            </label>
-            <label className="flex w-44 flex-col gap-1.5">
-              <span className={fieldLabelClass}>カテゴリ</span>
-              <Dropdown
-                scroll
-                value={search.categoryId}
-                options={[
-                  { value: '', label: 'すべて' },
-                  ...categories.map((c) => ({ value: c.id, label: c.name })),
-                ]}
-                onChange={(categoryId) => setSearch((s) => ({ ...s, categoryId }))}
-              />
-            </label>
+            <GanttSearchFields
+              search={search}
+              onChange={setSearch}
+              members={members}
+              categories={categories}
+            />
             <label className="hidden w-44 flex-col gap-1.5 md:flex">
               <span className={fieldLabelClass}>並び順</span>
               <Dropdown

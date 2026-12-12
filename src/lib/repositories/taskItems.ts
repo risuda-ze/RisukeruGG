@@ -86,6 +86,44 @@ export function subscribeTaskItemChildren(
   );
 }
 
+/**
+ * 一覧用。statusIds（完了でない状態の ID。状態は最大 10 個）のどれかにあるタスク。
+ * includeAll なら全件を購読する。statusIds が空なら何も出さない
+ */
+export function subscribeTaskItemsForList(
+  teamId: string,
+  statusIds: readonly string[],
+  includeAll: boolean,
+  callback: (items: TaskItem[]) => void,
+  onError?: (err: FirestoreError) => void
+): Unsubscribe {
+  if (includeAll) return subscribeItems(itemsCol(teamId), callback, onError);
+  if (statusIds.length === 0) {
+    callback([]);
+    return () => {};
+  }
+  return subscribeItems(
+    query(itemsCol(teamId), where('columnId', 'in', statusIds)),
+    callback,
+    onError
+  );
+}
+
+/** 担当者が uid のタスク全件 */
+export function subscribeTaskItemsByAssignee(
+  teamId: string,
+  uid: string,
+  callback: (items: TaskItem[]) => void,
+  onError?: (err: FirestoreError) => void
+): Unsubscribe {
+  return subscribeItems(query(itemsCol(teamId), where('assigneeId', '==', uid)), callback, onError);
+}
+
+/** チームの全タスクを 1 回読む（ダッシュボード用） */
+export function fetchAllTaskItems(teamId: string): Promise<TaskItem[]> {
+  return fetchItems(itemsCol(teamId));
+}
+
 /** タスクの変更の記録。新しい順 */
 export function subscribeTaskItemEvents(
   teamId: string,

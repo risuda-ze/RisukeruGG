@@ -1,11 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/stores/auth';
-import { useTasksStore } from '@/stores/tasks';
+import { useCategoryStore } from '@/stores/categories';
+import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useScheduleStore } from '@/stores/schedule';
 import { subscribeCollabSessions } from '@/lib/repositories/collabs';
+import { fetchAllTaskItems } from '@/lib/repositories/taskItems';
+import { completionStats, upcomingItems } from '@/lib/taskItems/list';
 import { createTeam } from '@/lib/repositories/teams';
 import { trackEvent } from '@/lib/analytics';
 import { StatCard } from '@/components/ui/StatCard';
@@ -24,18 +27,24 @@ import { TeamJoinForm } from '@/components/team/TeamJoinForm';
 import { TopBar } from '@/components/layout/TopBar';
 import { ROLE_BADGE, ROLE_LABELS } from '@/lib/utils/teamRoles';
 import type { CollabSession } from '@/types/entities';
+import type { TaskItem } from '@/types/taskItems';
 
 export default function DashboardPage() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
   const loading = useAuthStore((s) => s.loading);
-  const tasks = useTasksStore((s) => s.tasks);
-  const columns = useTasksStore((s) => s.columns);
-  const subscribeTasks = useTasksStore((s) => s.subscribe);
+  const statuses = useTaskStatusesStore((s) => s.statuses);
+  const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
+  const categories = useCategoryStore((s) => s.categories);
+  const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const schedules = useScheduleStore((s) => s.schedules);
   const subscribeSchedules = useScheduleStore((s) => s.subscribe);
   const [collabSessions, setCollabSessions] = useState<CollabSession[]>([]);
+  /** 新タスク全件。読み込みが済むまで null */
+  const [taskItems, setTaskItems] = useState<TaskItem[] | null>(null);
+  const [taskItemsError, setTaskItemsError] = useState(false);
   const [showCreateTeam, setShowCreateTeam] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -48,15 +57,34 @@ export default function DashboardPage() {
   /* データ購読 */
   useEffect(() => {
     if (!teamId) return;
-    const u1 = subscribeTasks(teamId);
+    const u1 = subscribeStatuses(teamId);
     const u2 = subscribeSchedules(teamId);
     const u3 = subscribeCollabSessions(teamId, setCollabSessions);
+    const u4 = subscribeCategories(teamId);
     return () => {
       u1?.();
       u2?.();
       u3?.();
+      u4?.();
     };
-  }, [teamId, subscribeTasks, subscribeSchedules]);
+  }, [teamId, subscribeStatuses, subscribeSchedules, subscribeCategories]);
+
+  /* 新タスクは開いたときに全件を 1 回読む（購読しない） */
+  useEffect(() => {
+    if (!teamId) return;
+    let cancelled = false;
+    fetchAllTaskItems(teamId).then(
+      (items) => {
+        if (!cancelled) setTaskItems(items);
+      },
+      () => {
+        if (!cancelled) setTaskItemsError(true);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId]);
 
   /* 統計算出 */
   const now = new Date();
@@ -64,10 +92,15 @@ export default function DashboardPage() {
     (s) => s.startAt.getMonth() === now.getMonth() && s.startAt.getFullYear() === now.getFullYear()
   );
   const pendingCollabs = collabSessions.filter((s) => s.status === 'open');
-  const doneCol = columns.find((c) => c.role === 'done');
-  const doneTasks = tasks.filter((t) => doneCol && t.columnId === doneCol.id);
-  const taskCompletionRate =
-    tasks.length > 0 ? Math.round((doneTasks.length / tasks.length) * 100) : 0;
+  // 完了率・統計カード・プレビューは、同じ読み込み結果から出す。読み込み中は null
+  const taskSummary = useMemo(() => {
+    if (!taskItems || statusesLoading) return null;
+    return {
+      stats: completionStats(taskItems, statuses),
+      upcoming: upcomingItems(taskItems, statuses),
+      rootTitles: new Map(taskItems.map((i) => [i.id, i.title])),
+    };
+  }, [taskItems, statuses, statusesLoading]);
 
   /* チーム作成ハンドラ */
   const handleCreateTeam = async (e: React.FormEvent) => {
@@ -190,15 +223,28 @@ export default function DashboardPage() {
         {/* ── 統計カード（5枚グリッド） ──────────────────────── */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
           <StatCard label="今月の配信数" value={thisMonthSchedules.length} color="purple" />
-          <StatCard label="完了タスク数" value={doneTasks.length} color="amber" />
-          <StatCard label="今月のタスク数" value={tasks.length} color="green" />
+          {/* 読み込みに失敗したら、タスクの数字は出さない（0 件や 0% で代えない） */}
+          {!taskItemsError && (
+            <>
+              <StatCard label="完了タスク数" value={taskSummary?.stats.done ?? '—'} color="amber" />
+              <StatCard
+                label="今月のタスク数"
+                value={taskSummary?.stats.total ?? '—'}
+                color="green"
+              />
+            </>
+          )}
           <StatCard label="コラボ調整中" value={pendingCollabs.length} color="live" />
-          <StatCard
-            label="タスク完了率"
-            value={`${taskCompletionRate}%`}
-            color="green"
-            sub={`${doneTasks.length}/${tasks.length}件`}
-          />
+          {!taskItemsError && (
+            <StatCard
+              label="タスク完了率"
+              value={taskSummary ? `${taskSummary.stats.rate}%` : '—'}
+              color="green"
+              sub={
+                taskSummary ? `${taskSummary.stats.done}/${taskSummary.stats.total}件` : undefined
+              }
+            />
+          )}
         </div>
 
         {/* ── 2カラムレイアウト ───────────────────────────────── */}
@@ -206,15 +252,33 @@ export default function DashboardPage() {
           {/* ── 左カラム: タスクカードグリッド ─────────────── */}
           <Card noPadding>
             <CardHeader
-              title="タスクボード"
+              title="締切が近いタスク"
               action={
-                <Link href="/tasks" className="text-brand-2 hover:text-primary transition-colors">
+                <Link
+                  href="/gantt/list"
+                  className="text-brand-2 hover:text-primary transition-colors"
+                >
                   すべて見る →
                 </Link>
               }
             />
             <div className="px-[18px] py-[14px]">
-              <TaskBoardPreview tasks={tasks} columns={columns} members={members} />
+              {taskItemsError ? (
+                <p role="alert" className="py-4 text-center text-[12px] text-danger">
+                  タスクを読み込めませんでした
+                </p>
+              ) : taskSummary ? (
+                <TaskBoardPreview
+                  items={taskSummary.upcoming}
+                  rootTitles={taskSummary.rootTitles}
+                  categories={categories}
+                  members={members}
+                />
+              ) : (
+                <div className="flex justify-center py-4">
+                  <Spinner />
+                </div>
+              )}
             </div>
           </Card>
 

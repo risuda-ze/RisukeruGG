@@ -59,9 +59,8 @@ test.describe('各ページ表示確認 (シードデータ)', () => {
     /* StatCard はチームデータ読み込み後に描画されるため、タイムアウトを長めに設定 */
     await expect(page.getByText('今月の配信数')).toBeVisible({ timeout: 25000 });
     await expect(page.getByText('チームメンバー')).toBeVisible();
-    await expect(page.getByText('配信太郎').first()).toBeVisible();
-    await expect(page.getByText('運営花子').first()).toBeVisible();
-    await expect(page.getByText('サポート里奈').first()).toBeVisible();
+    // チームメンバー欄は 6 人中の先頭 5 人で、並びは uid 順（シードのたびに変わる）。特定の名前は確かめない
+    await expect(page.getByRole('heading', { name: '締切が近いタスク' })).toBeVisible();
     await page.screenshot({ path: 'screenshots/dashboard.png', fullPage: true });
   });
 

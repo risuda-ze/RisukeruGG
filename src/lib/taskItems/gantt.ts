@@ -92,6 +92,19 @@ export function isSearching(search: GanttSearch | undefined): search is GanttSea
   return !!search && (search.title.trim() !== '' || !!search.assigneeId || !!search.categoryId);
 }
 
+/** タスク 1 件が検索条件に一致するか（一覧の絞り込みと共用） */
+export function matchesGanttSearch(
+  item: Pick<TaskItem, 'title' | 'assigneeId' | 'categoryId'>,
+  search: GanttSearch
+): boolean {
+  const title = search.title.trim().toLowerCase();
+  return (
+    (!title || item.title.toLowerCase().includes(title)) &&
+    (!search.assigneeId || item.assigneeId === search.assigneeId) &&
+    (!search.categoryId || item.categoryId === search.categoryId)
+  );
+}
+
 /** 行の並びの条件 */
 export interface GanttRowsOptions {
   /** 閉じている親の ID */
@@ -137,16 +150,9 @@ function rootComparator(
  * （子だけ一致したときは、祖先と一致した子だけが残る）。
  */
 function filterBySearch(items: readonly TaskItem[], search: GanttSearch): TaskItem[] {
-  const title = search.title.trim().toLowerCase();
   const matched = new Set<string>();
   for (const i of items) {
-    if (
-      (!title || i.title.toLowerCase().includes(title)) &&
-      (!search.assigneeId || i.assigneeId === search.assigneeId) &&
-      (!search.categoryId || i.categoryId === search.categoryId)
-    ) {
-      matched.add(i.id);
-    }
+    if (matchesGanttSearch(i, search)) matched.add(i.id);
   }
   const kept = new Set(matched);
   for (const i of items) {
