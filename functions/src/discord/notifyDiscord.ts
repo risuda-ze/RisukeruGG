@@ -19,11 +19,12 @@ export type DiscordNotifyFlag =
  * - Embed は「送信すると確定した後」に生成する（buildEmbed の遅延評価）。これにより
  *   Discord 未連携・通知 OFF のチームでは、Embed 構築に伴う追加の Firestore 読み取り
  *   （担当者名・カラム名の解決など）を一切行わずに早期 return できる。
+ * - buildEmbed が null を返したら送信しない（送るかどうかが、読み取りの後に決まる通知のため）。
  */
 export async function notifyDiscord(
   teamId: string,
   flag: DiscordNotifyFlag,
-  buildEmbed: () => DiscordEmbed | Promise<DiscordEmbed>
+  buildEmbed: () => DiscordEmbed | null | Promise<DiscordEmbed | null>
 ): Promise<void> {
   const snap = await db.doc(`teams/${teamId}/discord/config`).get();
   if (!snap.exists) return;
@@ -35,6 +36,7 @@ export async function notifyDiscord(
   if (config[flag] === false) return;
 
   const embed = await buildEmbed();
+  if (!embed) return;
 
   if (config.channelId) {
     await sendBotChannelMessage(config.channelId as string, embed);

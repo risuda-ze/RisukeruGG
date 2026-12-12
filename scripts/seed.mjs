@@ -614,28 +614,45 @@ async function main() {
   }
   console.log(`  ✓ tasks (${tasks.length}件)`);
 
-  // ── 新タスク（ガント β。スタッフの閲覧確認用の 1 件。日時なし・最上位） ──
-  await setDoc(`teams/${TEAM_ID}/taskItems/item001`, {
-    title: 'シードの新タスク',
-    columnId: 'col001',
-    categoryId: null,
-    description: 'スタッフの閲覧確認用',
-    assigneeId: null,
-    startAt: null,
-    dueAt: null,
-    allDay: false,
-    parentId: null,
-    ancestorIds: [],
-    order: 0,
-    playbookId: null,
-    playbookVersion: null,
-    linkedScheduleId: null,
-    createdBy: UID1,
-    updatedBy: UID1,
-    createdAt: NOW,
-    updatedAt: NOW,
-  });
-  console.log('  ✓ taskItems (1件)');
+  // ── 新タスク（ガント β。日時なし） ──
+  //   item001: 担当者なし（スタッフの閲覧確認用）
+  //   item002: スタッフ（UID3）が担当、子なし（スタッフによる状態の変更の確認用）
+  //   item003: スタッフ（UID3）が担当、子 item004 を持つ（スタッフに状態の入力欄が出ないことの確認用）
+  const taskItems = [
+    { id: 'item001', title: 'シードの新タスク', description: 'スタッフの閲覧確認用' },
+    { id: 'item002', title: 'シードのスタッフ担当タスク', assigneeId: UID3 },
+    { id: 'item003', title: 'シードのスタッフ担当の親タスク', assigneeId: UID3 },
+    {
+      id: 'item004',
+      title: 'シードの子タスク',
+      parentId: 'item003',
+      ancestorIds: ['item003'],
+      order: 1000,
+    },
+  ];
+  for (const { id, ...t } of taskItems) {
+    await setDoc(`teams/${TEAM_ID}/taskItems/${id}`, {
+      columnId: 'col001',
+      categoryId: null,
+      description: null,
+      assigneeId: null,
+      startAt: null,
+      dueAt: null,
+      allDay: false,
+      parentId: null,
+      ancestorIds: [],
+      order: 0,
+      playbookId: null,
+      playbookVersion: null,
+      linkedScheduleId: null,
+      createdBy: UID1,
+      updatedBy: UID1,
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...t,
+    });
+  }
+  console.log(`  ✓ taskItems (${taskItems.length}件)`);
 
   // ── 動画依頼 (4件) ───────────────────────────────────────
   // Discord連携前後と、納品・修正・完了までの画面表示を確認するためのデータ。

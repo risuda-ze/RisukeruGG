@@ -138,6 +138,51 @@ test('スタッフ: 閲覧はできるが、追加・編集・削除のボタン
   await expect(drawer.getByRole('textbox')).toHaveCount(0);
 });
 
+test('スタッフ: 自分が担当者で子を持たないタスクは、状態だけ変えられる（briefs-to-task-items AC-1・AC-3）', async ({
+  page,
+}) => {
+  await openGanttAs(page, 'kenta@example.com');
+  const drawer = page.getByTestId('task-item-drawer');
+
+  // 担当していても、子を持つタスクには状態の入力欄が出ない（AC-3）
+  await rowOf(page, 'シードのスタッフ担当の親タスク').click();
+  await expect(drawer.getByTestId('task-item-children')).toContainText('シードの子タスク');
+  await expect(drawer.getByRole('combobox')).toHaveCount(0);
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+
+  // 子を持たない担当タスクは、状態の入力欄だけが出る（AC-1）
+  await rowOf(page, 'シードのスタッフ担当タスク').click();
+  await expect(drawer.getByTestId('task-item-readonly')).toContainText(
+    'シードのスタッフ担当タスク'
+  );
+  const status = drawer.getByRole('combobox');
+  await expect(status).toHaveCount(1);
+  await expect(status).toHaveAccessibleName('状態');
+  await expect(status).toHaveText(/未着手/);
+  await expect(drawer.getByRole('textbox')).toHaveCount(0);
+  for (const name of ['日時を保存', '子タスクを追加', 'タスクを削除']) {
+    await expect(drawer.getByRole('button', { name })).toHaveCount(0);
+  }
+
+  // 状態を変えると保存され、本人の操作として記録される
+  await status.click();
+  await page.getByRole('option', { name: '進行中' }).click();
+  await expect(status).toHaveText(/進行中/);
+  await expect(drawer.getByTestId('task-item-events').locator('li').first()).toHaveText(
+    /マネージャー健太: 状態を「進行中」に変更/
+  );
+  await expect(drawer.getByRole('alert')).toHaveCount(0);
+
+  // 後片付け（シードの状態に戻す）
+  await status.click();
+  await page.getByRole('option', { name: '未着手' }).click();
+  await expect(status).toHaveText(/未着手/);
+  await expect(drawer.getByTestId('task-item-events').locator('li').first()).toHaveText(
+    /状態を「未着手」に変更/
+  );
+});
+
 test('メンバー: 並び順で並び替え、タイトルと担当者で検索する（AC-39・AC-40・AC-41）', async ({
   page,
 }) => {
