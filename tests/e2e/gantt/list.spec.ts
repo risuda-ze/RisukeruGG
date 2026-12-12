@@ -26,6 +26,15 @@ async function signIn(page: Page, email: string) {
 const drawerOf = (page: Page) => page.getByTestId('task-item-drawer');
 const rowOf = (page: Page, title: string) =>
   page.getByTestId('task-item-row').filter({ hasText: title });
+/** 検索条件は初期は閉じている。キーボードで開く */
+async function openFilters(page: Page) {
+  const toggle = page.getByRole('button', { name: /検索条件/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 const assigneeFilter = (page: Page) =>
   page.getByRole('search').getByRole('combobox', { name: '担当者' });
 
@@ -114,14 +123,24 @@ test('メンバー: キーボードで一覧へ切り替え、担当者で絞り
   await expect(childRow).toHaveAttribute('aria-label', `${child}、未着手、締切なし`);
   await expect(childRow.getByRole('cell').first()).toHaveText('未着手');
 
-  // 担当者の絞り込みをキーボードで選ぶ
-  await assigneeFilter(page).focus();
+  // 担当者の絞り込みをキーボードで選ぶ。選択肢が開いて先頭が選ばれるのを待ってから、
+  // 矢印キーを 1 回押すごとに 1 つ進むことを確かめる（所属者の並びはシードごとに変わるので、表示順から数える）
+  await openFilters(page);
+  const filter = assigneeFilter(page);
+  await filter.focus();
   await page.keyboard.press('Enter');
-  const highlighted = page.locator('[role="option"][data-highlighted]');
-  await expect(async () => {
+  await expect(filter).toHaveAttribute('aria-expanded', 'true');
+  await expect(filter).toHaveAttribute('aria-controls', /.+/);
+  const listbox = page.locator(`[id="${await filter.getAttribute('aria-controls')}"]`);
+  const highlighted = listbox.locator('[role="option"][data-highlighted]');
+  await expect(highlighted).toHaveText('すべて');
+  const labels = await listbox.getByRole('option').allTextContents();
+  const target = labels.indexOf('配信太郎');
+  expect(target).toBeGreaterThan(0);
+  for (const label of labels.slice(1, target + 1)) {
     await page.keyboard.press('ArrowDown');
-    await expect(highlighted).toContainText('配信太郎', { timeout: 500 });
-  }).toPass();
+    await expect(highlighted).toHaveText(label);
+  }
   await page.keyboard.press('Enter');
   await expect(assigneeFilter(page)).toHaveText(/配信太郎/);
   await expect(rowOf(page, SEED_ITEM_TITLE)).toHaveCount(0);
@@ -197,7 +216,7 @@ test('所属者詳細の「担当中のタスク」と、担当者を指定し�
   await expect(page).toHaveURL(/\/gantt\/list\?item=/);
   await expect(drawerOf(page).locator('#task-item-title')).toHaveValue(child);
 
-  // 担当者を指定して開くと、絞り込みにその所属者が入っている
+  // 担当者を指定して開くと、検索条件が開いていて、その所属者が入っている
   await page.goto(`/gantt/list?assignee=${uid}`);
   await expect(assigneeFilter(page)).toHaveText(/運営花子/);
   await expect(rowOf(page, child)).toBeVisible();
@@ -233,7 +252,7 @@ test('ダッシュボードの「締切が近いタスク」から一覧へ移�
 test.describe('画面幅 767px', () => {
   test.use({ viewport: { width: 767, height: 900 } });
 
-  test('表ではなく 1 タスク 1 行のリストで出る。0 件なら「タスクはありません」（AC-29）', async ({
+  test('表ではなく 1 タスク 1 行のリストで出る。絞り込んで 0 件なら「該当のタスクはありません。」（AC-29）', async ({
     page,
   }) => {
     await signIn(page, 'taro@example.com');
@@ -251,8 +270,9 @@ test.describe('画面幅 767px', () => {
     await expect(page).toHaveURL(/\/gantt\/list\?item=item001$/);
     await closeDrawer(page, /\/gantt\/list$/);
 
+    await openFilters(page);
     await page.getByRole('searchbox', { name: 'タイトル' }).fill(`該当なし ${Date.now()}`);
-    await expect(page.getByText('タスクはありません')).toBeVisible();
+    await expect(page.getByText('該当のタスクはありません。')).toBeVisible();
     await expect(list).toHaveCount(0);
   });
 });

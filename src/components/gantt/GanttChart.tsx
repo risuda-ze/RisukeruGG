@@ -211,7 +211,7 @@ export function GanttChart({
             style={{ width: LEFT_WIDTH }}
           >
             {isSearching(search)
-              ? '条件に一致するタスクはありません'
+              ? '該当のタスクはありません。'
               : 'この期間のタスクはありません'}
           </p>
         )}

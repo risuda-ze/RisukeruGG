@@ -259,7 +259,7 @@ test('メンバー: 並び順で並び替え、タイトルと担当者で検索
   await expect(datedRow).toBeVisible();
   await expect(rowOf(page, undated)).toHaveCount(0);
   await titleSearch.fill(undated);
-  await expect(page.getByTestId('gantt-chart')).toContainText('条件に一致するタスクはありません');
+  await expect(page.getByTestId('gantt-chart')).toContainText('該当のタスクはありません。');
 
   // 後片付け
   await titleSearch.fill('');
@@ -277,6 +277,15 @@ test.describe('モバイル幅', () => {
 
   const columnOf = (page: Page, title: string) =>
     page.getByTestId('gantt-mobile-column').filter({ hasText: title });
+
+  test('β の説明文は「ガント」「一覧」の切り替えの下の行に、幅いっぱいで出る', async ({ page }) => {
+    await openGanttAs(page, 'taro@example.com', '/gantt', 'gantt-mobile');
+    const tabs = await page.getByRole('navigation', { name: '表示の切り替え' }).boundingBox();
+    const note = await page.getByText('ここで作ったタスクだけが表示されます').boundingBox();
+    // 切り替え・検索条件と同じ行に並ぶと、細い列に折り返して帯が高くなる
+    expect(note!.y).toBeGreaterThanOrEqual(tabs!.y + tabs!.height);
+    expect(note!.width).toBeGreaterThan(300);
+  });
 
   test('メンバー: 縦が日付・横がタスクで出て、見出しで詳細と子の列の開閉ができる（AC-45）', async ({
     page,

@@ -8,6 +8,7 @@ import { GanttViewTabs } from '@/components/gantt/GanttViewTabs';
 import { TaskItemDrawer } from '@/components/gantt/TaskItemDrawer';
 import { TaskItemList } from '@/components/gantt/TaskItemList';
 import { TopBar } from '@/components/layout/TopBar';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -16,7 +17,7 @@ import { Switch } from '@/components/ui/Switch';
 import { useTaskItemContext } from '@/hooks/useTaskItemContext';
 import { useTaskItemRootTitles } from '@/hooks/useTaskItemRootTitles';
 import { subscribeTaskItemsForList } from '@/lib/repositories/taskItems';
-import { EMPTY_GANTT_SEARCH, type GanttSearch } from '@/lib/taskItems/gantt';
+import { EMPTY_GANTT_SEARCH, isSearching, type GanttSearch } from '@/lib/taskItems/gantt';
 import { doneStatusIds, filterTaskItems, sortByDue } from '@/lib/taskItems/list';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
@@ -54,6 +55,8 @@ function ListContent() {
     assigneeId: params.get('assignee') ?? '',
   }));
   const [includeDone, setIncludeDone] = useState(false);
+  // 検索条件は閉じておく（ガントと同じ）。担当者を指定して開いたときは、条件が見えるよう開いておく
+  const [filtersOpen, setFiltersOpen] = useState(() => params.has('assignee'));
   const [adding, setAdding] = useState(false);
   /** 購読が届くまで null */
   const [loaded, setLoaded] = useState<TaskItem[] | null>(null);
@@ -101,6 +104,9 @@ function ListContent() {
     [items, includeDone, doneIds, search]
   );
 
+  // 「完了を含める」も、閉じたままで指定が分かるようにする
+  const filtering = isSearching(search) || includeDone;
+
   const openItem = (id: string) => router.push(`/gantt/list?item=${encodeURIComponent(id)}`);
 
   if (!teamId) {
@@ -128,12 +134,29 @@ function ListContent() {
           </Button>
         )}
       </TopBar>
-      {/* 絞り込みは一覧と一緒にスクロールさせる（モバイルで一覧の領域を狭めない） */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="border-b border-border bg-surface px-4 py-3 md:px-7">
+      {/* 検索条件。ガントと同じ作りで、初期は折り畳む */}
+      <div className="shrink-0 border-b border-border bg-surface px-4 md:px-7">
+        <div className="flex flex-wrap items-center gap-x-3">
           <GanttViewTabs current="list" />
-          {/* 読み込み済みのタスクを画面側で絞る（条件同士は AND） */}
-          <div role="search" className="flex flex-wrap items-end gap-3 pt-3">
+          <Button
+            variant="ghost"
+            aria-expanded={filtersOpen}
+            aria-controls="task-list-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+            className="border-transparent bg-transparent px-0 text-text-2 hover:bg-transparent hover:text-text"
+          >
+            <Icon name={filtersOpen ? 'expand_less' : 'expand_more'} size={18} />
+            検索条件
+            {filtering && <Badge variant="info">指定中</Badge>}
+          </Button>
+        </div>
+        {filtersOpen && (
+          // 読み込み済みのタスクを画面側で絞る（条件同士は AND）
+          <div
+            id="task-list-filters"
+            role="search"
+            className="flex flex-wrap items-end gap-3 pt-1 pb-4"
+          >
             <GanttSearchFields
               search={search}
               onChange={setSearch}
@@ -150,7 +173,9 @@ function ListContent() {
               条件を解除
             </Button>
           </div>
-        </div>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {rootTitleError && (
           <p role="alert" className="px-4 pt-4 text-sm text-danger md:px-7">
             最上位タスクのタイトルを読み込めませんでした
@@ -165,7 +190,9 @@ function ListContent() {
             <Spinner size="lg" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-10 text-sm text-text-muted md:px-7">タスクはありません</p>
+          <p className="px-4 py-10 text-sm text-text-muted md:px-7">
+            {isSearching(search) ? '該当のタスクはありません。' : 'タスクはありません'}
+          </p>
         ) : (
           <TaskItemList
             items={rows}
