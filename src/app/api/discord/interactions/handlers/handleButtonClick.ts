@@ -9,7 +9,7 @@ import { ProposalDataSchema } from '@/lib/ai/parseProposal';
 import { resolveDiscordActor } from '@/lib/discord/resolveActor';
 import { AdminTaskItemsPort } from '@/lib/repositories/taskItemsAdmin';
 import { TaskItemOperationError, type TaskItemContext } from '@/lib/taskItems/operations';
-import { loadTaskLookups } from '../taskLookups';
+import { loadTaskLookups, type DiscordTaskLookups } from '../taskLookups';
 
 interface ButtonClickParams {
   action: 'confirm' | 'revise' | 'cancel';
@@ -95,12 +95,11 @@ export async function handleButtonClick({
   const db = getAdminFirestore();
   const teamId = session.teamId;
 
-  // チームのメンバー・状態・カテゴリを取得（名前→ID 解決のため）
-  const lookups = await loadTaskLookups(db, teamId);
-
   // タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。
-  // 拒否したら、同じ確定に含まれるスケジュール・コラボも登録せず、セッションは残す
+  // 拒否したら、同じ確定に含まれるスケジュール・コラボも登録せず、セッションは残す。
+  // 状態・カテゴリはタスクの提案があるときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）
   let taskCtx: TaskItemContext | null = null;
+  let lookups: DiscordTaskLookups | null = null;
   if (proposals.some((p) => p.type === 'task' || p.type === 'task_update')) {
     const actor = await resolveDiscordActor(db, teamId, discordUserId, discordUsername);
     if (!actor.ok) {
@@ -118,7 +117,15 @@ export async function handleButtonClick({
       return;
     }
     taskCtx = { teamId, actorId: actor.uid, role: 'member', source: 'discord' };
+    lookups = await loadTaskLookups(db, teamId);
   }
+  // スケジュールの参加者の名前→ID 解決用
+  const members = lookups
+    ? lookups.members
+    : (await db.collection(`teams/${teamId}/members`).get()).docs.map((d) => ({
+        userId: d.id,
+        displayName: d.data().displayName as string,
+      }));
   const port = new AdminTaskItemsPort(db);
 
   try {
@@ -126,13 +133,13 @@ export async function handleButtonClick({
     const completionLines: string[] = [];
     for (const proposal of proposals) {
       if (proposal.type === 'schedule') {
-        const id = await registerSchedule(teamId, proposal, lookups.members);
+        const id = await registerSchedule(teamId, proposal, members);
         completionLines.push(`✅ スケジュール「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task') {
-        const id = await registerTask(port, taskCtx!, proposal, lookups);
+        const id = await registerTask(port, taskCtx!, proposal, lookups!);
         completionLines.push(`✅ タスク「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task_update') {
-        const title = await registerTaskUpdate(port, taskCtx!, proposal, lookups);
+        const title = await registerTaskUpdate(port, taskCtx!, proposal, lookups!);
         completionLines.push(`✏️ タスク「${title}」を更新したよ！`);
       } else {
         const id = await registerCollab(session.teamId, proposal);

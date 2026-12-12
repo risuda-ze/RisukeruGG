@@ -6,7 +6,7 @@ import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 /**
  * `/risukerugg` の提案の「登録する」（handlers/handleButtonClick.ts の confirm）。
  * タスクの登録・更新は実物の操作層をメモリのポートで通し、照合・セッション・スケジュールの登録は代役に差し替える。
- * Firestore は代役を空にしておき、旧 `tasks` を含め、ポート以外から書き込まないことを確かめる。
+ * Firestore の代役は所属者の読み込みだけに答え、旧 `tasks` を含め、ポート以外から書き込まないことを確かめる。
  */
 
 const status = (id: string, name: string, order: number): TaskStatus => ({
@@ -26,8 +26,19 @@ const state = vi.hoisted(() => ({
 const resolveDiscordActor = vi.hoisted(() => vi.fn());
 const registerSchedule = vi.hoisted(() => vi.fn(async () => 'sch_1'));
 const deleteSession = vi.hoisted(() => vi.fn(async () => {}));
+/** Firestore で読んだコレクションのパス */
+const readPaths = vi.hoisted(() => [] as string[]);
 
-vi.mock('@/lib/firebase/admin', () => ({ getAdminFirestore: () => ({}) }));
+vi.mock('@/lib/firebase/admin', () => ({
+  getAdminFirestore: () => ({
+    collection: (path: string) => ({
+      get: async () => {
+        readPaths.push(path);
+        return { docs: [{ id: 'u_member', data: () => ({ displayName: 'メンバー' }) }] };
+      },
+    }),
+  }),
+}));
 vi.mock('@/lib/repositories/taskItemsAdmin', () => ({
   AdminTaskItemsPort: class {
     constructor() {
@@ -45,16 +56,17 @@ vi.mock('@/app/api/discord/interactions/register/registerSchedule', () => ({ reg
 vi.mock('@/app/api/discord/interactions/register/registerCollab', () => ({
   registerCollab: async () => 'collab_1',
 }));
-vi.mock('@/app/api/discord/interactions/taskLookups', () => ({
-  loadTaskLookups: async () => ({
+const loadTaskLookups = vi.hoisted(() =>
+  vi.fn(async () => ({
     statuses: [status('col_todo', '未着手', 0), status('col_doing', '作業中', 1)],
     members: [
       { userId: 'u_member', displayName: 'メンバー', role: 'member' },
       { userId: 'u_tanaka', displayName: '田中', role: 'member' },
     ],
     categories: [],
-  }),
-}));
+  }))
+);
+vi.mock('@/app/api/discord/interactions/taskLookups', () => ({ loadTaskLookups }));
 
 import { handleButtonClick } from '@/app/api/discord/interactions/handlers/handleButtonClick';
 
@@ -100,6 +112,8 @@ beforeEach(() => {
   resolveDiscordActor.mockReset();
   registerSchedule.mockClear();
   deleteSession.mockClear();
+  loadTaskLookups.mockClear();
+  readPaths.length = 0;
   fetchMock.mockClear();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -198,11 +212,14 @@ describe('/risukerugg の登録', () => {
     expect(deleteSession).not.toHaveBeenCalled();
   });
 
-  it('AC-50: 未登録の所属者でも、スケジュールだけの提案は照合せずに登録される', async () => {
+  it('AC-50: 未登録の所属者でも、スケジュールだけの提案は照合せずに登録される。状態・カテゴリ・タスクは読まない', async () => {
     resolveDiscordActor.mockResolvedValue({ ok: false, reason: 'unregistered' });
     propose(SCHEDULE);
     await confirm();
     expect(resolveDiscordActor).not.toHaveBeenCalled();
+    expect(loadTaskLookups).not.toHaveBeenCalled();
+    expect(readPaths).toEqual(['teams/t1/members']);
+    expect(port.commits).toEqual([]);
     expect(registerSchedule).toHaveBeenCalledTimes(1);
     expect(replies()).toEqual(['✅ スケジュール「配信」を登録したよ！（ID: sch_1）']);
   });
