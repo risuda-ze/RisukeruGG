@@ -47,14 +47,13 @@ beforeEach(() => {
 });
 
 describe('権限', () => {
-  it('AC-28: スタッフは作成・更新・状態の変更・付け替え・削除ができない（担当者でも）', async () => {
+  it('AC-28: スタッフは作成・更新・付け替え・削除ができない（担当者でも）', async () => {
     port.put({ id: 'a', assigneeId: 'u_me' });
     const denied = { code: 'permission-denied' };
     await expect(
       createTaskItem(port, staff, createTaskItemInputSchema.parse({ title: 'x' }), statuses)
     ).rejects.toMatchObject(denied);
     await expect(updateTaskItem(port, staff, 'a', { title: 'y' })).rejects.toMatchObject(denied);
-    await expect(changeTaskItemStatus(port, staff, 'a', 'col_done')).rejects.toMatchObject(denied);
     await expect(moveTaskItem(port, staff, 'a', null)).rejects.toMatchObject(denied);
     await expect(deleteTaskItem(port, staff, 'a')).rejects.toMatchObject(denied);
     expect(port.commits).toHaveLength(0);
@@ -287,6 +286,66 @@ describe('状態の変更', () => {
         after: { columnId: 'col_done', descendantCount: 3 },
       }),
     ]);
+  });
+
+  // 以下は変更仕様 briefs-to-task-items の「スタッフの権限」
+  const denied = { code: 'permission-denied' };
+
+  it('スタッフ AC-1: 担当スタッフは、子を持たないタスクの状態を変えられる', async () => {
+    port.put({ id: 'a', assigneeId: 'u_me' });
+    await expect(changeTaskItemStatus(port, staff, 'a', 'col_doing')).resolves.toEqual({
+      committed: true,
+    });
+    expect(port.items.get('a')).toMatchObject({ columnId: 'col_doing', updatedBy: 'u_me' });
+    expect(port.events).toEqual([
+      expect.objectContaining({
+        itemId: 'a',
+        type: 'item.status_changed',
+        actorId: 'u_me',
+        source: 'web',
+      }),
+    ]);
+  });
+
+  it('スタッフ AC-2: 担当者でないスタッフは状態を変えられない（担当者なしを含む）', async () => {
+    port.put({ id: 'other', assigneeId: 'u_other' });
+    port.put({ id: 'none' });
+    for (const id of ['other', 'none']) {
+      await expect(changeTaskItemStatus(port, staff, id, 'col_doing')).rejects.toMatchObject(
+        denied
+      );
+    }
+    expect(port.commits).toHaveLength(0);
+  });
+
+  it('スタッフ AC-3: 担当スタッフでも、子を 1 件持つタスクの状態は変えられない', async () => {
+    port.put({ id: 'p', assigneeId: 'u_me' });
+    port.put({ id: 'c', parentId: 'p', ancestorIds: ['p'], order: 1000 });
+    await expect(changeTaskItemStatus(port, staff, 'p', 'col_doing')).rejects.toMatchObject(denied);
+    expect(port.commits).toHaveLength(0);
+    expect(port.items.get('p')!.columnId).toBe('col_todo');
+  });
+
+  it('スタッフ AC-8: メンバーが担当者を変えた後、元の担当スタッフは状態を変えられない', async () => {
+    port.put({ id: 'a', assigneeId: 'u_me' });
+    await updateTaskItem(port, { ...ctx, actorId: 'u_member' }, 'a', { assigneeId: 'u_other' });
+    await expect(changeTaskItemStatus(port, staff, 'a', 'col_doing')).rejects.toMatchObject(denied);
+    expect(port.items.get('a')!.columnId).toBe('col_todo');
+  });
+
+  it('ロールが無い操作者は、担当者でも状態を変えられない', async () => {
+    port.put({ id: 'a', assigneeId: 'u_me' });
+    await expect(
+      changeTaskItemStatus(port, { ...ctx, role: null }, 'a', 'col_doing')
+    ).rejects.toMatchObject(denied);
+  });
+
+  it('操作者がいないスタッフの文脈は、担当者なしのタスクの状態を変えられない', async () => {
+    port.put({ id: 'none' });
+    await expect(
+      changeTaskItemStatus(port, { ...staff, actorId: null }, 'none', 'col_doing')
+    ).rejects.toMatchObject(denied);
+    expect(port.commits).toHaveLength(0);
   });
 });
 
