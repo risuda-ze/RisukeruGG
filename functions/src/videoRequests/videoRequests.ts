@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { onCall, type CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
-import { createdFields, updatedFields } from '../lib/audit';
 import { db, getAuthContext, requireMemberRole } from '../lib/validateAuth';
+import {
+  createVideoTaskItem,
+  planTaskItemStatusChange,
+  planVideoTaskItemEdit,
+  videoTaskDates,
+  type TaskItemActor,
+} from '../taskItems/write';
 
 import { videoRequestColumns } from './columns';
 
@@ -63,14 +69,6 @@ function dateLabel(value: Date | null): string {
   return value ? value.toLocaleDateString('ja-JP') : '未設定';
 }
 
-async function findTaskStatusId(
-  teamId: string,
-  predicate: (status: FirebaseFirestore.DocumentData) => boolean
-): Promise<string | null> {
-  const statuses = await db.collection(`teams/${teamId}/taskStatuses`).get();
-  return statuses.docs.find((status) => predicate(status.data()))?.id ?? null;
-}
-
 async function getProgressColumnId(teamId: string, request: FirebaseFirestore.DocumentData) {
   const config = request.progressTaskColumnId
     ? null
@@ -84,8 +82,18 @@ async function getProgressColumnId(teamId: string, request: FirebaseFirestore.Do
   return id as string;
 }
 
+/** 完了の状態（role: 'done'）のうち order が最小のもの */
 async function findDoneTaskStatusId(teamId: string): Promise<string | null> {
-  return findTaskStatusId(teamId, (status) => status.role === 'done');
+  const statuses = await db.collection(`teams/${teamId}/taskStatuses`).get();
+  const done = statuses.docs
+    .filter((status) => status.get('role') === 'done')
+    .sort((a, b) => (a.get('order') ?? 0) - (b.get('order') ?? 0));
+  return done[0]?.id ?? null;
+}
+
+/** Callable の操作者による変更 */
+function webActor(uid: string): TaskItemActor {
+  return { actorId: uid, source: 'web' };
 }
 
 function validateInput(input: CreateVideoRequestData) {
@@ -178,8 +186,9 @@ export const createVideoRequest = onCall(
     const ctx = await getAuthContext(request, input.teamId);
     requireMemberRole(ctx);
     const videoRequestRef = db.collection(`teams/${input.teamId}/videoRequests`).doc();
-    const taskRef = db.collection(`teams/${input.teamId}/tasks`).doc();
-    const thumbnailTask = taskRef.parent.doc();
+    const taskItems = db.collection(`teams/${input.teamId}/taskItems`);
+    const taskRef = taskItems.doc();
+    const thumbnailTask = taskItems.doc();
     const now = FieldValue.serverTimestamp();
     await db.runTransaction(async (tx) => {
       const config = (await tx.get(db.doc(`teams/${input.teamId}/settings/videoRequests`))).data();
@@ -211,25 +220,23 @@ export const createVideoRequest = onCall(
       const editorDiscordIds = input.editorDiscordIds
         ? [...new Set(input.editorDiscordIds)]
         : await getEditorsInTransaction(tx, input.teamId, editorMemberIds);
-      tx.set(taskRef, {
+      const dates = videoTaskDates(parseDate(input.startAt), parseDate(input.finalPackageDueAt)!);
+      createVideoTaskItem(tx, input.teamId, taskRef.id, ctx.uid, {
         title: `動画依頼: ${input.title.trim()}`,
         columnId: pendingColumnId,
-        categoryId: null,
         description: input.summary.trim(),
-        assigneeId: null,
-        dueDate: parseDate(input.finalPackageDueAt),
-        dueDateAllDay: true,
-        linkedScheduleId: null,
+        dates,
         videoRequestId: videoRequestRef.id,
-        ...createdFields(ctx.uid),
+        thumbnailRequestId: null,
       });
       if (config.createThumbnailTask)
-        tx.set(thumbnailTask, {
-          thumbnailRequestId: videoRequestRef.id,
+        createVideoTaskItem(tx, input.teamId, thumbnailTask.id, ctx.uid, {
           title: `サムネイル制作: ${input.title.trim()}`,
           columnId: pendingColumnId,
-          dueDate: parseDate(input.finalPackageDueAt),
-          ...createdFields(ctx.uid),
+          description: null,
+          dates,
+          videoRequestId: null,
+          thumbnailRequestId: videoRequestRef.id,
         });
       tx.set(videoRequestRef, {
         discordTransport: 'integrated',
@@ -347,23 +354,29 @@ export const updateVideoRequest = onCall(
         addChange('editor', '初稿納期', dateLabel(next.firstDraftDueAt));
       if (!sameDate(currentData.finalPackageDueAt, next.finalPackageDueAt))
         addChange('both', '完パケ納期', dateLabel(next.finalPackageDueAt));
+      // タスクの読み込みを、依頼への書き込みより先に済ませる
+      const dates = videoTaskDates(next.startAt, next.finalPackageDueAt!);
+      const applyThumbnailTask = currentData.thumbnailTaskId
+        ? await planVideoTaskItemEdit(
+            tx,
+            input.teamId,
+            currentData.thumbnailTaskId,
+            { title: `サムネイル制作: ${next.title}`, dates },
+            webActor(ctx.uid)
+          )
+        : null;
+      const applyTask = currentData.taskId
+        ? await planVideoTaskItemEdit(
+            tx,
+            input.teamId,
+            currentData.taskId,
+            { title: `動画依頼: ${next.title}`, description: next.summary, dates },
+            webActor(ctx.uid)
+          )
+        : null;
       tx.update(requestRef, next);
-      if (currentData.thumbnailTaskId) {
-        tx.update(db.doc(`teams/${input.teamId}/tasks/${currentData.thumbnailTaskId}`), {
-          title: `サムネイル制作: ${next.title}`,
-          dueDate: next.finalPackageDueAt,
-          ...updatedFields(ctx.uid),
-        });
-      }
-      if (currentData.taskId) {
-        const taskUpdate: Record<string, unknown> = {
-          title: `動画依頼: ${next.title}`,
-          description: next.summary,
-          dueDate: next.finalPackageDueAt,
-          ...updatedFields(ctx.uid),
-        };
-        tx.update(db.doc(`teams/${input.teamId}/tasks/${currentData.taskId}`), taskUpdate);
-      }
+      applyThumbnailTask?.();
+      applyTask?.();
       if (discord?.status === 'created' && changes.length > 0) {
         tx.set(requestRef.collection('discordEvents').doc(), {
           type: 'request_updated',
@@ -441,14 +454,18 @@ export const reviewThumbnail = onCall(
           ? await findDoneTaskStatusId(teamId)
           : await getProgressColumnId(teamId, data);
       if (!columnId) throw new HttpsError('failed-precondition', '移動先の列を設定してください');
+      const applyTask = await planTaskItemStatusChange(
+        tx,
+        teamId,
+        data.thumbnailTaskId,
+        columnId,
+        webActor(request.auth!.uid)
+      );
       tx.update(ref, {
         thumbnailStatus: action === 'approve' ? 'completed' : 'in_progress',
         updatedAt: now,
       });
-      tx.update(db.doc(`teams/${teamId}/tasks/${data.thumbnailTaskId}`), {
-        columnId,
-        ...updatedFields(request.auth!.uid),
-      });
+      applyTask();
       tx.set(ref.collection('discordEvents').doc(), {
         type: action === 'approve' ? 'thumbnail_approved' : 'thumbnail_revision',
         message: message ?? '',
@@ -479,14 +496,13 @@ export const requestVideoRevision = onCall(
       const latest = (await tx.get(ref)).data();
       if (latest?.status !== 'review_requested' || latest.discord?.status !== 'created')
         throw new HttpsError('failed-precondition', '納品確認待ちの依頼だけ修正できます');
-      tx.update(ref, { status: 'in_progress', updatedAt: now });
       const taskId = latest.taskId as string | undefined;
-      if (taskId && progressColumnId) {
-        tx.update(db.doc(`teams/${teamId}/tasks/${taskId}`), {
-          columnId: progressColumnId,
-          ...updatedFields(ctx.uid),
-        });
-      }
+      const applyTask =
+        taskId && progressColumnId
+          ? await planTaskItemStatusChange(tx, teamId, taskId, progressColumnId, webActor(ctx.uid))
+          : null;
+      tx.update(ref, { status: 'in_progress', updatedAt: now });
+      applyTask?.();
       tx.set(event, {
         type: 'revision_requested',
         message: message.trim(),
@@ -517,14 +533,12 @@ export const approveVideoRequest = onCall(
       const latest = (await tx.get(ref)).data();
       if (latest?.status !== 'review_requested' || latest.discord?.status !== 'created')
         throw new HttpsError('failed-precondition', '納品確認待ちの依頼だけ承認できます');
-      tx.update(ref, { status: 'completed', updatedAt: now });
       const latestTaskId = latest.taskId as string | undefined;
-      if (latestTaskId) {
-        tx.update(db.doc(`teams/${teamId}/tasks/${latestTaskId}`), {
-          columnId: doneColumnId,
-          ...updatedFields(ctx.uid),
-        });
-      }
+      const applyTask = latestTaskId
+        ? await planTaskItemStatusChange(tx, teamId, latestTaskId, doneColumnId, webActor(ctx.uid))
+        : null;
+      tx.update(ref, { status: 'completed', updatedAt: now });
+      applyTask?.();
       tx.set(event, {
         type: 'approved',
         status: 'bot_queued',

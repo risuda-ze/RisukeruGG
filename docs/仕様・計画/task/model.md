@@ -85,6 +85,7 @@ Firestore コレクション配置: `teams/{teamId}/taskItems/{itemId}`
 - 親に選べるのは、自分と自分の配下以外のタスク
 - 1 つの最上位タスクの配下は 200 件まで
 - 状態の変更は配下全員に及ぶ。削除は配下ごと行う
+- 動画依頼のタスク（`videoRequestId` か `thumbnailRequestId` を持つ）は、Functions が単発タスクとして作り、依頼に合わせて状態・タイトル・説明・日時を変える。日時を変えるのは、そのタスクが親も子も持たないときだけ。削除したときの依頼の片付けは [video-request/flows.md](../video-request/flows.md)
 
 ## TaskItemEvent（新タスクの変更の記録）
 
