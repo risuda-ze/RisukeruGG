@@ -433,7 +433,7 @@ describe('AC-94: Discord への送信が失敗する', () => {
   });
 });
 
-describe('AC-134: 要約の投稿だけが失敗する', () => {
+describe('AC-136: 要約の投稿だけが失敗する', () => {
   const RETRY_LOG = '要約の投稿に失敗しました。次の同期で投稿し直します';
   const titleChanged = { type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 };
 
