@@ -14,6 +14,7 @@ import {
   stripMarkers,
   saveReportFromStdin,
   pushDirToBranch,
+  assertNoSensitive,
 } from './lib.mjs';
 
 const BRANCH = 'review-reports';
@@ -44,12 +45,16 @@ if (!pr.headRefOid.startsWith(v.sha)) {
   process.exit(1);
 }
 
-let report = stripMarkers(readFileSync(join(v.dir, 'report.md'), 'utf8'));
+// review-reports には report.md をそのまま置くので、マーカーを除く前の文面を検査する
+const raw = readFileSync(join(v.dir, 'report.md'), 'utf8');
+assertNoSensitive(raw, 'レポートの本文');
+let report = stripMarkers(raw);
 const changed = sh('gh', ['pr', 'diff', String(pr.number), '--name-only'])
   .stdout.split('\n')
   .map((s) => s.trim())
   .filter(Boolean);
-const images = readdirSync(v.dir).filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f));
+const isImage = (f) => /\.(png|jpe?g|gif|webp)$/i.test(f);
+const images = readdirSync(v.dir).filter(isImage);
 const missing = [];
 if (changed.some((f) => UI_RE.test(f))) {
   if (!report.includes(SECTIONS.ui))
@@ -67,13 +72,15 @@ if (missing.length) {
   process.exit(1);
 }
 
-// review-reports ブランチ（main/develop と履歴を共有しない専用ブランチ）の pr-<番号>/ に置く
+// review-reports ブランチ（main/develop と履歴を共有しない専用ブランチ）の pr-<番号>/ に置く。
+// 置くのは本文と画像だけ。ログや確認用スクリプトは、端末の IP やユーザー名を含むことがあるので公開しない
 const repo = ghJson(['repo', 'view', '--json', 'nameWithOwner']).nameWithOwner;
 pushDirToBranch({
   branch: BRANCH,
   srcDir: v.dir,
   destName: `pr-${pr.number}`,
   message: `report: PR #${pr.number} @ ${pr.headRefOid.slice(0, 7)}`,
+  include: (f) => f === 'report.md' || isImage(f),
 });
 
 // 画像の相対パスを review-reports ブランチ上の URL に置き換えて PR コメントに載せる
