@@ -119,6 +119,15 @@ export function subscribeTaskItemsByAssignee(
   return subscribeItems(query(itemsCol(teamId), where('assigneeId', '==', uid)), callback, onError);
 }
 
+/** statusIds（状態は最大 10 個）のどれかにあるタスクを 1 回読む（AI 相談用）。空なら読まない */
+export function fetchTaskItemsInStatuses(
+  teamId: string,
+  statusIds: readonly string[]
+): Promise<TaskItem[]> {
+  if (statusIds.length === 0) return Promise.resolve([]);
+  return fetchItems(query(itemsCol(teamId), where('columnId', 'in', statusIds)));
+}
+
 /** チームの全タスクを 1 回読む（ダッシュボード用） */
 export function fetchAllTaskItems(teamId: string): Promise<TaskItem[]> {
   return fetchItems(itemsCol(teamId));
