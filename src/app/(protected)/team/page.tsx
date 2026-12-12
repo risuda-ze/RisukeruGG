@@ -334,7 +334,7 @@ function TeamPageInner() {
           <div className="@container flex-1 overflow-y-auto">
             {filteredMembers.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-text-2 md:px-7">
-                該当のメンバー・スタッフはいません。
+                条件に合うメンバー・スタッフはいません
               </p>
             ) : (
               <>
