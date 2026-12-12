@@ -259,7 +259,7 @@ test('メンバー: 並び順で並び替え、タイトルと担当者で検索
   await expect(datedRow).toBeVisible();
   await expect(rowOf(page, undated)).toHaveCount(0);
   await titleSearch.fill(undated);
-  await expect(page.getByTestId('gantt-chart')).toContainText('該当のタスクはありません。');
+  await expect(page.getByTestId('gantt-chart')).toContainText('該当のタスクはありません');
 
   // 後片付け
   await titleSearch.fill('');

@@ -191,7 +191,7 @@ function ListContent() {
           </div>
         ) : rows.length === 0 ? (
           <p className="px-4 py-10 text-sm text-text-muted md:px-7">
-            {isSearching(search) ? '該当のタスクはありません。' : 'タスクはありません'}
+            {isSearching(search) ? '該当のタスクはありません' : 'タスクはありません'}
           </p>
         ) : (
           <TaskItemList

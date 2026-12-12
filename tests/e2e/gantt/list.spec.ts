@@ -252,7 +252,7 @@ test('ダッシュボードの「締切が近いタスク」から一覧へ移�
 test.describe('画面幅 767px', () => {
   test.use({ viewport: { width: 767, height: 900 } });
 
-  test('表ではなく 1 タスク 1 行のリストで出る。絞り込んで 0 件なら「該当のタスクはありません。」（AC-29）', async ({
+  test('表ではなく 1 タスク 1 行のリストで出る。絞り込んで 0 件なら「該当のタスクはありません」（AC-29）', async ({
     page,
   }) => {
     await signIn(page, 'taro@example.com');
@@ -272,7 +272,7 @@ test.describe('画面幅 767px', () => {
 
     await openFilters(page);
     await page.getByRole('searchbox', { name: 'タイトル' }).fill(`該当なし ${Date.now()}`);
-    await expect(page.getByText('該当のタスクはありません。')).toBeVisible();
+    await expect(page.getByText('該当のタスクはありません')).toBeVisible();
     await expect(list).toHaveCount(0);
   });
 });

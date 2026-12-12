@@ -155,7 +155,7 @@ export function GanttMobile({ items, range, today, statuses, search, onOpen, onE
           {columns.length === 0 && (
             <p className="flex items-center px-3 text-[12px] text-text-muted">
               {isSearching(search)
-                ? '該当のタスクはありません。'
+                ? '該当のタスクはありません'
                 : 'この期間のタスクはありません'}
             </p>
           )}
