@@ -101,6 +101,17 @@ describe('extractProposals - タスク更新（task_update）', () => {
     ).toHaveLength(0);
   });
 
+  it('タスクのタイトルは 100 文字まで（task の title と task_update の changes.title）', () => {
+    const ok = 'あ'.repeat(100);
+    const ng = 'あ'.repeat(101);
+    expect(extractProposals(wrap(`{"type":"task","title":"${ok}"}`))).toHaveLength(1);
+    expect(extractProposals(wrap(`{"type":"task","title":"${ng}"}`))).toHaveLength(0);
+    const update = (t: string) =>
+      wrap(`{"type":"task_update","taskId":"abc123","changes":{"title":"${t}"}}`);
+    expect(extractProposals(update(ok))).toHaveLength(1);
+    expect(extractProposals(update(ng))).toHaveLength(0);
+  });
+
   it('changes が空の場合は検証失敗としてスキップする', () => {
     expect(
       extractProposals(wrap('{"type":"task_update","taskId":"abc123","changes":{}}'))

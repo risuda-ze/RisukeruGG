@@ -124,7 +124,7 @@
   - PR A: `task/requirements.md`（TA-049 にスタッフのドロワー）、`task/model.md`（TaskItemEvent の作成の条件）
   - PR B: `task/model.md`（`TaskItem.discord`・`videoRequestId`・`thumbnailRequestId`、`TaskItemEvent.opId`・`seq`、`source` の「β では `web` のみ」）、`task/flows.md`（まとめて更新する操作）
   - PR C: `task/requirements.md`（一覧画面を追加、TA-024）、`task/flows.md`（ダッシュボード完了率反映フロー）、`team/requirements.md`（TE-017-2）、`画面遷移.md`（`/gantt/list`、ダッシュボードと `/team/{uid}` からの遷移先）
-  - PR D: `ai/requirements.md`（AI-009・AI-013・AI-017・AI-018・AI-019）、`ai/model.md`・`flows.md` のタスクの記述
+  - PR D: `ai/requirements.md`（AI-009・AI-013・AI-014・AI-017・AI-018・AI-019）、`ai/model.md`・`flows.md` のタスクの記述、`task/requirements.md`（TA-049 のドロワーの「AIに相談」）、`画面遷移.md`（「AIに相談」の導線を旧タスク詳細モーダルから新タスクの詳細ドロワーへ、「確認する →」の遷移先を `/gantt/list` へ）
   - PR E: `integration/requirements.md`（IN-018〜IN-020）、`integration/flows.md`
   - PR F: `integration/requirements.md`（IN-003-1・IN-003-2）
   - PR G: `video-request/*`（タスク連携の対象を新タスクにする）、`task/model.md`
