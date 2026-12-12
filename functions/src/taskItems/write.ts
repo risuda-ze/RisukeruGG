@@ -66,7 +66,7 @@ function rootIdOf(id: string, item: Row): string {
 }
 
 /** 1 つのタスクへの 1 回の変更の記録を、同じ opId と積んだ順の seq で書く */
-function writeEvents(
+export function writeEvents(
   tx: Tx,
   teamId: string,
   itemId: string,
