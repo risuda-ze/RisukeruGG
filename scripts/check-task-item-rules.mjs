@@ -142,17 +142,127 @@ ng(
   'AC-28: スタッフは作成できない'
 );
 ng(
-  await commit([patch(`${T}/taskItems/assigned`, { columnId: 'col2', updatedBy: 'stf' })], stf),
-  'AC-28: 担当者のスタッフでも状態を変えられない'
-);
-ng(
   await commit([patch(`${T}/taskItems/other`, { title: 'y' })], stf),
   'AC-28: スタッフは更新できない'
 );
 ng(await commit([remove(`${T}/taskItems/assigned`)], stf), 'AC-28: スタッフは削除できない');
 ng(
   await commit([set(`${T}/taskItemEvents/e2`, ev('assigned'))], stf),
-  'AC-29: スタッフは記録を追記できない'
+  'AC-29: スタッフは、状態の変更以外の記録・他人名義の記録を追記できない'
+);
+
+// ── スタッフによる状態の変更（変更仕様 briefs-to-task-items の「スタッフの権限」。以下の AC はその番号） ──
+const statusEv = (itemId, extra = {}) => ({
+  ...ev(itemId),
+  type: 'item.status_changed',
+  actorId: 'stf',
+  ...extra,
+});
+const columnOf = async (id) => {
+  const res = await fetch(`${BASE}/${T}/taskItems/${id}`, {
+    headers: { Authorization: `Bearer ${OWNER}` },
+  });
+  return (await res.json()).fields.columnId.stringValue;
+};
+const status = (columnId) => ({ columnId, updatedAt: new Date(), updatedBy: 'stf' });
+
+ok(
+  await commit(
+    [
+      set(`${T}/taskItems/parent`, item('parent', { assigneeId: 'stf' })),
+      ...['pc1', 'pc2'].map((id) =>
+        set(`${T}/taskItems/${id}`, item(id, { parentId: 'parent', ancestorIds: ['parent'] }))
+      ),
+      set(`${T}/taskItems/reassign`, item('reassign', { assigneeId: 'stf' })),
+    ],
+    mem
+  ),
+  'スタッフが担当するタスクを置く'
+);
+
+ok(
+  await commit([patch(`${T}/taskItems/assigned`, status('col2'))], stf),
+  'AC-4: 担当スタッフは columnId・updatedAt・updatedBy だけの更新ができる'
+);
+// 操作層（クライアント SDK の writeBatch）と同じ形: updatedAt・createdAt はサーバー時刻の変換、記録は同じ commit
+ok(
+  await commit(
+    [
+      {
+        ...patch(`${T}/taskItems/assigned`, { columnId: 'col1', updatedBy: 'stf' }),
+        updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+      },
+      {
+        ...set(`${T}/taskItemEvents/eStf1`, statusEv('assigned')),
+        updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      },
+    ],
+    stf
+  ),
+  'AC-1: 操作層と同じ書き込み（サーバー時刻の updatedAt と、同じ commit の記録）が通る'
+);
+for (const [key, value] of [
+  ['title', 'x'],
+  ['assigneeId', 'mem'],
+  ['dueAt', d(1)],
+  ['parentId', 'other'],
+  ['createdBy', 'stf'],
+]) {
+  ng(
+    await commit([patch(`${T}/taskItems/assigned`, { ...status('col2'), [key]: value })], stf),
+    `AC-5: 担当スタッフでも ${key} を含む更新はできない`
+  );
+}
+ng(
+  await commit([patch(`${T}/taskItems/other`, status('col2'))], stf),
+  'AC-6: 担当者でないスタッフは columnId だけの更新もできない'
+);
+
+ok(
+  await commit([set(`${T}/taskItemEvents/eStf2`, statusEv('assigned'))], stf),
+  'AC-7: 担当スタッフは、本人名義の状態の変更の記録を追記できる'
+);
+ng(
+  await commit([set(`${T}/taskItemEvents/eStf3`, statusEv('assigned', { actorId: 'mem' }))], stf),
+  'AC-7: actorId が他人の記録は追記できない'
+);
+ng(
+  await commit(
+    [set(`${T}/taskItemEvents/eStf3`, statusEv('assigned', { type: 'item.title_changed' }))],
+    stf
+  ),
+  'AC-7: 状態の変更以外の記録は追記できない'
+);
+ng(
+  await commit([set(`${T}/taskItemEvents/eStf3`, statusEv('other'))], stf),
+  'AC-120: 担当者でないタスクの記録は追記できない'
+);
+ng(
+  await commit([set(`${T}/taskItemEvents/eStf3`, statusEv('no-such-item'))], stf),
+  'AC-120: 存在しないタスクの記録は追記できない'
+);
+
+ok(
+  await commit([patch(`${T}/taskItems/parent`, status('col2'))], stf),
+  'AC-119: 担当スタッフは、子を持つタスクの状態を直接の書き込みで変えられる（rules は子の有無を見ない）'
+);
+assert.deepEqual(
+  await Promise.all(['parent', 'pc1', 'pc2'].map(columnOf)),
+  ['col2', 'col1', 'col1'],
+  'AC-119: 変わるのはそのタスクの状態だけで、子の状態は変わらない'
+);
+
+ok(
+  await commit([patch(`${T}/taskItems/reassign`, { assigneeId: 'mem2', updatedBy: 'mem' })], mem),
+  'AC-8: メンバーが担当者を別の所属者に変える'
+);
+ng(
+  await commit([patch(`${T}/taskItems/reassign`, status('col2'))], stf),
+  'AC-8: 元の担当スタッフは状態を変えられない'
+);
+ng(
+  await commit([set(`${T}/taskItemEvents/eStf3`, statusEv('reassign'))], stf),
+  'AC-8: 元の担当スタッフは記録を追記できない'
 );
 
 ng(

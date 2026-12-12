@@ -33,7 +33,7 @@
 
 ### integration との境界（通知）
 
-- task は通知対象イベント（作成・主要フィールドの変更）を持ち、Discord への配送と通知設定は integration を参照する
+- タスクの作成・変更の通知の対象と内容、Discord への配送、通知設定は integration を参照する
 
 ### user / plan との境界
 
