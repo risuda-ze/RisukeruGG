@@ -44,6 +44,7 @@ export default defineConfig({
         '**/e2e/unavailability/unavailability-edit.spec.ts',
         '**/e2e/schedule/schedule-duplicate.spec.ts',
         '**/e2e/settings/delete-account-assignment.spec.ts',
+        '**/e2e/settings/discord-thread-settings.spec.ts',
         '**/e2e/gantt/gantt.spec.ts',
         '**/e2e/gantt/list.spec.ts',
       ],

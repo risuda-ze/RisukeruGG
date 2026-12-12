@@ -31,7 +31,7 @@ export interface TaskItem {
   /** 関連するスケジュール。β の画面では扱わない */
   linkedScheduleId: string | null;
   /** Discord スレッド。進め方から生成した最上位タスクだけが持つ。書くのは Functions だけ */
-  discord: { threadId: string; summaryMessageId: string; channelId: string } | null;
+  discord: { threadId: string; summaryMessageId: string | null; channelId: string } | null;
   /** 動画依頼の動画のタスクだけが持つ、依頼の ID。書くのは Functions だけ */
   videoRequestId: string | null;
   /** 動画依頼のサムネのタスクだけが持つ、依頼の ID。書くのは Functions だけ */

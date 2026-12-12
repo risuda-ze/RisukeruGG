@@ -6,7 +6,7 @@ import { handleAiConversation } from './handlers/handleRisukerugg';
 import { handleButtonClick } from './handlers/handleButtonClick';
 import { buildPresetChoices } from './handlers/handlePresetAutocomplete';
 import { deliveryModal, handleDelivery } from './handlers/handleVideoDelivery';
-import { handleStepButton } from './handlers/handleStepButton';
+import { handleTaskItemButton } from './handlers/handleTaskItemButton';
 
 /** Discord Interaction タイプ定数 */
 const InteractionType = {
@@ -203,15 +203,33 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (interaction.type === InteractionType.MESSAGE_COMPONENT) {
     const customId = interaction.data?.custom_id ?? '';
 
-    // ブリーフ工程のボタン: "step_done|step_start:{teamId}:{briefId}:{stepId}"（IN-025）
-    if (customId.startsWith('step_done:') || customId.startsWith('step_start:')) {
-      const [stepAction, teamId, briefId, stepId] = customId.split(':');
+    // 新タスクの完了ボタン: "item_done:{teamId}:{itemId}"（IN-025）
+    if (customId.startsWith('item_done:')) {
+      const [, teamId, itemId] = customId.split(':');
       const guildId = interaction.guild_id;
-      if (guildId && teamId && briefId && stepId && (stepAction === 'step_done' || stepAction === 'step_start')) {
-        waitUntil(handleStepButton({ action: stepAction, teamId, briefId, stepId, guildId, appId, token }));
-        return Response.json({ type: 6 }); // DEFERRED_UPDATE_MESSAGE
+      const presser = interaction.member?.user ?? interaction.user;
+      if (guildId && teamId && itemId && presser) {
+        waitUntil(
+          handleTaskItemButton({
+            teamId,
+            itemId,
+            guildId,
+            discordUserId: presser.id,
+            discordUsername: presser.username,
+            appId,
+            token,
+          })
+        );
+        return Response.json({ type: 6 }); // DEFERRED_UPDATE_MESSAGE（無言の受け取り応答）
       }
       return Response.json({ type: 4, data: { content: '❌ このボタンはサーバー内でのみ使えます。' } });
+    }
+    // 投稿済みの旧工程ボタン: 工程は変えず、連携の終了を案内する
+    if (customId.startsWith('step_done:') || customId.startsWith('step_start:')) {
+      return Response.json({
+        type: 4,
+        data: { content: 'ブリーフの Discord 連携は終了しました。Web で操作してください' },
+      });
     }
     // custom_id は "{action}:{guildId}" 形式
     const colonIdx = customId.indexOf(':');

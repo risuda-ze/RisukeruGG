@@ -79,6 +79,7 @@ Firestore コレクション配置: `teams/{teamId}/taskItems/{itemId}`
 | `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
 
 - `discord` / `videoRequestId` / `thumbnailRequestId` を書くのは Functions（Admin SDK）だけで、操作層は書かない。項目が無いドキュメントは `null` として読む。`discord` の記録は最終更新に数えず、`updatedBy` / `updatedAt` を進めない
+- `discord.summaryMessageId` は string \| null。スレッドは作れたが要約メッセージの投稿に失敗している間は `null` で、次の同期で投稿し直して記録する（integration IN-024-5）
 - 終日は開始日の 00:00:00 〜 締切日の翌日 00:00:00（その時刻を含まない）で持つ。秒未満は 0 に切り捨てる
 - `startAt <= dueAt`（終日は `startAt < dueAt`）
 - 日時を持つタスクの祖先は全員が日時を持ち、日時を持つ子は親の `startAt` 〜 `dueAt` の内側にある。日時を持つ子がいるタスクの日時は空にできない

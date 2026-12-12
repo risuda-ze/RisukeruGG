@@ -6,7 +6,8 @@ import { discordBotToken } from '../discord/botToken';
 import { sendMessage } from '../discord/rest';
 import { resolveMemberMention } from '../discord/resolveMention';
 import { buildDigestMessage, buildReminderMessage, selectReminderTargets, type DigestEvent } from './digest';
-import { briefUrl, loadDiscordConfig, loadMembers, memberLabelFn, toSummaryBrief, toSummaryStep } from './discordSync';
+import { loadDiscordConfig, loadMembers, memberLabelFn } from '../discord/teamContext';
+import { briefUrl, toSummaryBrief, toSummaryStep } from './discordSync';
 
 /** JST の現在時（0〜23） */
 function jstHour(d: Date): number {

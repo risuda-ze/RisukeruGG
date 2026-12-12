@@ -5,6 +5,8 @@
  * - 着手可能通知: 工程が ready になったときに担当者へメンション付きで投稿し、ボタンで完了できる
  */
 
+import { diffCalendarDaysJst, formatDateJst } from '../discord/dates';
+
 export type StepStatus = 'waiting' | 'ready' | 'in_progress' | 'done' | 'skipped';
 
 /** 要約・通知の生成に必要な工程情報（Firestore の Step から必要分だけ） */
@@ -59,25 +61,6 @@ const BRIEF_STATUS_LABEL = {
   published: '公開済み',
   archived: 'アーカイブ',
 } as const;
-
-/** JST の日付表示（M/D（曜）） */
-export function formatDateJst(d: Date | null): string {
-  if (!d) return '未設定';
-  const parts = new Intl.DateTimeFormat('ja-JP', {
-    timeZone: 'Asia/Tokyo',
-    month: 'numeric',
-    day: 'numeric',
-    weekday: 'short',
-  }).formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  return `${get('month')}/${get('day')}（${get('weekday')}）`;
-}
-
-/** JST の暦日で日数差（b − a） */
-export function diffCalendarDaysJst(a: Date, b: Date): number {
-  const toJstDay = (d: Date) => Math.floor((d.getTime() + 9 * 60 * 60 * 1000) / 86_400_000);
-  return toJstDay(b) - toJstDay(a);
-}
 
 function dueNote(step: SummaryStep, now: Date): string {
   if (!step.dueDate || step.status === 'done' || step.status === 'skipped') return '';

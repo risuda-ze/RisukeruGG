@@ -1,4 +1,5 @@
-import { diffCalendarDaysJst, formatDateJst, type SummaryBrief, type SummaryStep } from './summary';
+import { diffCalendarDaysJst, formatDateJst } from '../discord/dates';
+import type { SummaryBrief, SummaryStep } from './summary';
 
 /**
  * 朝ダイジェストとリマインドの本文生成（純粋関数。I/O なし・ユニットテスト対象）。
