@@ -169,7 +169,13 @@ function ListContent() {
               onCheckedChange={setIncludeDone}
               className="h-11"
             />
-            <Button variant="ghost" onClick={() => setSearch(EMPTY_GANTT_SEARCH)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSearch(EMPTY_GANTT_SEARCH);
+                setIncludeDone(false);
+              }}
+            >
               条件を解除
             </Button>
           </div>
