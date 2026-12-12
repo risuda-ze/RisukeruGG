@@ -1,0 +1,203 @@
+import { logger } from 'firebase-functions/v2';
+import { db } from '../lib/admin';
+import { createPublicThread, editMessage, sendMessage } from '../discord/rest';
+import { formatMemberMention } from '../discord/mentionFormat';
+import { resolveMemberMention, type MentionableMember } from '../discord/resolveMention';
+import {
+  appBaseUrl,
+  loadDiscordConfig,
+  loadMembers,
+  threadChannelOf,
+} from '../discord/teamContext';
+import {
+  buildChildNotice,
+  buildTaskItemSummary,
+  doneStatusIdOf,
+  taskItemUrl,
+  type SummaryItem,
+  type SummaryStatus,
+} from './summary';
+
+/**
+ * 新タスクと Discord スレッドの同期（I/O。IN-024 / IN-025）。
+ *
+ * - 進め方から生成した最上位タスク 1 件につき公開スレッドを 1 本作り、先頭に要約メッセージを置く
+ * - 最上位の直下の子 1 件ごとに、完了ボタン付きの通知を投稿する
+ * - 操作のたびに（変更の記録の seq が 0 のものをきっかけに）要約を書き換える
+ */
+
+/** 変更の記録（teams/{teamId}/taskItemEvents/{eventId}）のうち、同期に使う項目 */
+interface SyncEvent {
+  itemId: string;
+  rootId: string;
+  type: string;
+  before?: unknown;
+  seq?: number;
+}
+
+interface DiscordLink {
+  threadId: string;
+  summaryMessageId: string;
+  channelId: string;
+}
+
+function toDate(v: unknown): Date | null {
+  const t = v as { toDate?: () => Date } | null | undefined;
+  return t && typeof t.toDate === 'function' ? t.toDate() : null;
+}
+
+function toSummaryItem(id: string, data: FirebaseFirestore.DocumentData): SummaryItem {
+  return {
+    id,
+    title: (data.title as string | undefined) ?? '',
+    columnId: data.columnId as string,
+    assigneeId: (data.assigneeId as string | null | undefined) ?? null,
+    startAt: toDate(data.startAt),
+    dueAt: toDate(data.dueAt),
+    allDay: data.allDay === true,
+    parentId: (data.parentId as string | null | undefined) ?? null,
+    order: (data.order as number | undefined) ?? 0,
+  };
+}
+
+function itemsOf(teamId: string) {
+  return db.collection(`teams/${teamId}/taskItems`);
+}
+
+async function loadStatuses(teamId: string): Promise<SummaryStatus[]> {
+  const snap = await db.collection(`teams/${teamId}/taskStatuses`).get();
+  return snap.docs.map((d) => ({
+    id: d.id,
+    name: (d.get('name') as string | undefined) ?? '',
+    order: (d.get('order') as number | undefined) ?? 0,
+    done: d.get('role') === 'done',
+  }));
+}
+
+/**
+ * 担当者の表記を決める。Discord ユーザー名が登録済みでサーバー内で解決できた所属者はメンション、
+ * 解決できない所属者は表示名、担当者なしは「担当未定」、所属者でなくなっていれば「元メンバー」。
+ */
+async function assigneeLabels(
+  teamId: string,
+  guildId: string | undefined,
+  members: Map<string, MentionableMember>,
+  items: readonly SummaryItem[]
+): Promise<(uid: string | null) => string> {
+  const labels = new Map<string, string>();
+  for (const uid of new Set(items.map((i) => i.assigneeId))) {
+    const member = uid ? members.get(uid) : undefined;
+    if (!uid || !member) continue;
+    labels.set(
+      uid,
+      guildId ? await resolveMemberMention(teamId, guildId, member) : formatMemberMention(member)
+    );
+  }
+  return (uid) => (uid ? (labels.get(uid) ?? '元メンバー') : '担当未定');
+}
+
+/** 最上位 1 件について、スレッドの作成・要約の更新・追加された子の通知を行う */
+async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null): Promise<void> {
+  const rootRef = itemsOf(teamId).doc(rootId);
+  const rootSnap = await rootRef.get();
+  const rootData = rootSnap.data();
+  // 最上位が削除済みなら何もしない（スレッドは Discord に残す）
+  if (!rootData) return;
+
+  const created = event?.type === 'item.created' ? event.itemId : null;
+  let link = (rootData.discord as DiscordLink | null | undefined) ?? null;
+  // スレッドを作るのは、進め方から生成した最上位の作成のときだけ
+  const createsThread = !link && created === rootId && Boolean(rootData.playbookId);
+  if (!link && !createsThread) return;
+
+  const config = await loadDiscordConfig(teamId);
+  const threadChannelId = createsThread ? threadChannelOf(config) : null;
+  if (createsThread && !threadChannelId) return;
+
+  const [descendantsSnap, statuses, members] = await Promise.all([
+    itemsOf(teamId).where('ancestorIds', 'array-contains', rootId).get(),
+    loadStatuses(teamId),
+    loadMembers(teamId),
+  ]);
+  const root = toSummaryItem(rootId, rootData);
+  const descendants = descendantsSnap.docs.map((d) => toSummaryItem(d.id, d.data()));
+  const children = descendants
+    .filter((d) => d.parentId === rootId)
+    .sort((a, b) => a.order - b.order);
+  const memberLabel = await assigneeLabels(teamId, config?.guildId, members, children);
+  const baseUrl = appBaseUrl();
+  const summary = {
+    content: buildTaskItemSummary({
+      root,
+      descendants,
+      statuses,
+      memberLabel,
+      url: taskItemUrl(baseUrl, rootId),
+      now: new Date(),
+    }),
+    // 要約ではメンションの通知を飛ばさない
+    allowed_mentions: { parse: [] },
+  };
+  const withDoneButton = doneStatusIdOf(statuses) !== null;
+  const postNotice = async (threadId: string, item: SummaryItem) => {
+    await sendMessage(threadId, {
+      ...buildChildNotice({
+        teamId,
+        item,
+        assigneeLabel: memberLabel(item.assigneeId),
+        url: taskItemUrl(baseUrl, item.id),
+        withDoneButton,
+      }),
+      allowed_mentions: { parse: ['users'] },
+    });
+  };
+
+  if (threadChannelId) {
+    const threadId = await createPublicThread(threadChannelId, root.title);
+    if (!threadId) return;
+    const summaryMessageId = await sendMessage(threadId, summary);
+    link = { threadId, summaryMessageId: summaryMessageId ?? '', channelId: threadChannelId };
+    // discord の記録は最終更新に数えない（updatedAt / updatedBy を進めない）
+    await rootRef.update({ discord: link });
+    logger.info('タスクのスレッドを作成しました', { teamId, rootId, threadId });
+    for (const child of children) await postNotice(threadId, child);
+    return;
+  }
+  if (!link) return;
+
+  if (link.summaryMessageId) await editMessage(link.threadId, link.summaryMessageId, summary);
+  // 通知を投稿するのは直下の子だけ。孫以下には投稿しない
+  const added = created ? children.find((c) => c.id === created) : undefined;
+  if (added) await postNotice(link.threadId, added);
+}
+
+/**
+ * 変更の記録 1 件の作成を受け、その操作のスレッド・要約・子タスクの通知を同期する。
+ * seq が 0 の記録だけで動く（1 操作で 1 回）。opId・seq の無い記録は、その 1 件だけの操作。
+ * Discord への送信の失敗はログに残すだけで、例外を投げない（IN-029）。
+ */
+export async function syncTaskItemEvent(
+  teamId: string,
+  record: FirebaseFirestore.DocumentData
+): Promise<void> {
+  if ((record.seq ?? 0) !== 0) return;
+  const event = record as SyncEvent;
+  try {
+    await syncRoot(teamId, event.rootId, event);
+    if (event.type !== 'item.parent_changed') return;
+    // 付け替え前の親の最上位の要約からも、その子の行を外す
+    const beforeParentId = (event.before as { parentId?: unknown } | null)?.parentId;
+    if (typeof beforeParentId !== 'string') return;
+    const parent = (await itemsOf(teamId).doc(beforeParentId).get()).data();
+    if (!parent) return;
+    const oldRootId = (parent.ancestorIds as string[] | undefined)?.[0] ?? beforeParentId;
+    if (oldRootId !== event.rootId) await syncRoot(teamId, oldRootId, null);
+  } catch (err) {
+    logger.warn('新タスクの Discord 同期に失敗しました', {
+      teamId,
+      itemId: event.itemId,
+      rootId: event.rootId,
+      err,
+    });
+  }
+}
