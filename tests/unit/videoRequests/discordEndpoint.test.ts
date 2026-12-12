@@ -7,8 +7,8 @@ vi.mock('@vercel/functions', () => ({ waitUntil: vi.fn() }));
 vi.mock('@/app/api/discord/interactions/handlers/handleRisukerugg', () => ({
   handleAiConversation: vi.fn(),
 }));
-vi.mock('@/app/api/discord/interactions/handlers/handleStepButton', () => ({
-  handleStepButton: vi.fn(),
+vi.mock('@/app/api/discord/interactions/handlers/handleTaskItemButton', () => ({
+  handleTaskItemButton: vi.fn(),
 }));
 vi.mock('@/app/api/discord/interactions/handlers/handleButtonClick', () => ({
   handleButtonClick: vi.fn(),

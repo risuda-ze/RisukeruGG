@@ -591,7 +591,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
           </div>
         )}
 
-        {/* ── タスク管理 v2（ブリーフ）連携: スレッド・ダイジェスト（IN-023 / IN-027） ── */}
+        {/* ── タスクのスレッドとダイジェスト（IN-023 / IN-027） ── */}
         {isConnected && idToken && config && (
           <DiscordBriefSettings
             key={`${config.briefChannelId ?? ''}:${config.digestChannelId ?? ''}:${config.digestTime ?? ''}`}

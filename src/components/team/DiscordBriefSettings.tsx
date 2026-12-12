@@ -14,8 +14,8 @@ interface DiscordBriefSettingsProps {
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
 
 /**
- * タスク管理 v2（ブリーフ）の Discord 連携設定（IN-023 / IN-027）。
- * ブリーフ別スレッドの親チャンネル、朝ダイジェストの送信先と時刻を設定する。
+ * タスクのスレッドとダイジェストの Discord 連携設定（IN-023 / IN-027）。
+ * 進め方から作った親タスクのスレッドの親チャンネル、朝ダイジェストの送信先と時刻を設定する。
  */
 export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: DiscordBriefSettingsProps) {
   const [channels, setChannels] = useState<Array<{ id: string; name: string }>>([]);
@@ -92,13 +92,13 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
 
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <p className="text-[12px] font-semibold text-text">タスク管理 v2（ブリーフ）</p>
+      <p className="text-[12px] font-semibold text-text">タスクのスレッドとダイジェスト</p>
       <p className="text-[11px] text-text-muted">
-        ブリーフごとにスレッドを立て、工程の着手・完了をボタンで報告できます。毎朝、締切・遅延・入力待ちのダイジェストを送ります。
+        進め方から作った親タスクごとにスレッドを立て、子タスクの完了をボタンで報告できます。毎朝、締切・遅延のダイジェストを送ります。
         スレッド作成には Bot の権限更新が必要な場合があります。うまく動かないときは「Botをサーバーに追加」を再実行してください。
       </p>
 
-      <Toggle label="ブリーフごとにスレッドを立てる" checked={threadsEnabled} onChange={setThreadsEnabled} />
+      <Toggle label="進め方から作ったタスクにスレッドを立てる" checked={threadsEnabled} onChange={setThreadsEnabled} />
       <div className="space-y-1">
         <span className="text-[12px] text-text-muted">スレッドを立てるチャンネル</span>
         {channelSelect(briefChannelId, setBriefChannelId)}

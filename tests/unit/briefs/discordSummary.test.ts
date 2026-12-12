@@ -3,9 +3,9 @@ import {
   buildBriefSummary,
   buildStepClosedMessage,
   buildStepReadyMessage,
-  diffCalendarDaysJst,
   type SummaryStep,
 } from '../../../functions/src/briefs/summary';
+import { diffCalendarDaysJst } from '../../../functions/src/discord/dates';
 import {
   buildDigestMessage,
   buildDigestSections,
