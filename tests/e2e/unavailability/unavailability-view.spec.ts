@@ -15,12 +15,27 @@ import { selectDropdownOption } from '../../helpers/dropdown';
 
 const TEST_USER = { email: 'taro@example.com', password: 'password123', displayName: '配信太郎' };
 
-/** JST の当日（`yyyy-mm-dd`）。シードと画面が同じ基準で使う */
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+/** シードが基準にした JST の日付（`yyyy-mm-dd`）。ブラウザの時計も同じ時刻に固定する */
+let today: string;
+/** `today` の翌日 */
+let tomorrow: string;
+const jstDate = (time: number) => new Date(time + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, request }) => {
+  const res = await request.get(
+    'http://localhost:8080/v1/projects/demo-risukeru/databases/(default)/documents/e2eSeed/meta',
+    { headers: { Authorization: 'Bearer owner' } }
+  );
+  expect(res.ok(), 'シードの基準時刻が無い。node scripts/seed.mjs を実行する').toBe(true);
+  const meta = (await res.json()) as { fields: { seededAt: { timestampValue: string } } };
+  const seededAt = new Date(meta.fields.seededAt.timestampValue);
+  today = jstDate(seededAt.getTime());
+  tomorrow = jstDate(seededAt.getTime() + 24 * 60 * 60 * 1000);
+  // 実行が日本時間 0 時をまたいでも、画面の「今日」をシードと一致させる
+  await page.clock.setFixedTime(seededAt);
+
   await page.goto('/');
   await page.waitForFunction(
     () =>
@@ -104,12 +119,6 @@ test('時間帯を指定すると、表示中のメンバー全員が対応で�
   page,
 }) => {
   await expect(page.getByTestId('un-member-row').first()).toBeVisible({ timeout: 15000 });
-  const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  const tomorrow = new Date(
-    Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate() + 1)
-  )
-    .toISOString()
-    .slice(0, 10);
   const dayHead = (date: string) => page.locator(`[data-testid="un-day"][data-date="${date}"]`);
 
   // 指定前は印が無い
