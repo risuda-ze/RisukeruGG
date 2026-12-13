@@ -20,6 +20,7 @@ const BRIEF_STATUS_LABELS = {
   published: '公開済み',
   archived: 'アーカイブ',
 };
+const STEP_STATUSES = new Set(['waiting', 'ready', 'in_progress', 'done', 'skipped']);
 const DONE_STEP_STATUSES = new Set(['done', 'skipped']);
 
 export function isTimestamp(v) {
@@ -155,6 +156,15 @@ export function planTeam(input) {
         `工程が ${MAX_DESCENDANTS} 件を超える: ${base}/briefs/${b.id}（${b.steps.length} 件）`
       );
   }
+  // タイトルは新タスクの必須項目で、対応表に代わりの値が無い。書き込みで落ちる前に、dry-run で止める
+  const noTitle = (doc, path) => {
+    if (typeof doc.data.title !== 'string' || doc.data.title === '')
+      skipReasons.push(`タイトルが無い: ${path}`);
+  };
+  for (const t of tasks) noTitle(t, `${base}/tasks/${t.id}`);
+  for (const b of briefs) noTitle(b, `${base}/briefs/${b.id}`);
+  for (const b of briefs)
+    for (const s of b.steps) noTitle(s, `${base}/briefs/${b.id}/steps/${s.id}`);
   const { firstId, doneId } = pickStatuses(statuses);
   if (!firstId && (tasks.length > 0 || briefs.length > 0)) skipReasons.push('状態が 0 個');
   if (skipReasons.length > 0) return { skipReasons, items: [], review: [] };
@@ -268,6 +278,11 @@ export function planTeam(input) {
       }
       lines.push(...fieldLines(sd.requiredFields, sd.fields));
       const finished = DONE_STEP_STATUSES.has(sd.status);
+      if (!STEP_STATUSES.has(sd.status))
+        review.push({
+          path: spath,
+          reason: `状態 ${JSON.stringify(sd.status ?? null)} が工程の状態でない。完了でないものとして移す`,
+        });
       if (sd.status === 'skipped') lines.push('旧状態: スキップ');
       else if (sd.status === 'done' && !doneId) lines.push('旧状態: 完了');
       if (finished && !doneId)
@@ -311,7 +326,15 @@ export function planTeam(input) {
 
     const lines = [];
     if (publishAt) lines.push(`公開予定日: ${formatJst(publishAt, false)}`);
-    lines.push(`ブリーフの状態: ${BRIEF_STATUS_LABELS[d.status] ?? String(d.status)}`);
+    const statusLabel = Object.hasOwn(BRIEF_STATUS_LABELS, d.status)
+      ? BRIEF_STATUS_LABELS[d.status]
+      : null;
+    if (!statusLabel)
+      review.push({
+        path,
+        reason: `状態 ${JSON.stringify(d.status ?? null)} がブリーフの状態でない。説明に「不明」と書く`,
+      });
+    lines.push(`ブリーフの状態: ${statusLabel ?? '不明'}`);
     const performerIds = Array.isArray(d.performerIds) ? d.performerIds : [];
     if (performerIds.length > 0)
       lines.push(
@@ -323,14 +346,19 @@ export function planTeam(input) {
       steps.length > 0 &&
       doneId !== null &&
       steps.every((s) => DONE_STEP_STATUSES.has(s.data.status));
-    const discord =
-      d.discord && typeof d.discord === 'object'
-        ? {
-            threadId: d.discord.threadId,
-            summaryMessageId: d.discord.summaryMessageId || null,
-            channelId: d.discord.channelId,
-          }
-        : null;
+    let discord = null;
+    if (d.discord && typeof d.discord === 'object') {
+      const { threadId, summaryMessageId, channelId } = d.discord;
+      if (typeof threadId === 'string' && threadId && typeof channelId === 'string' && channelId)
+        discord = {
+          threadId,
+          summaryMessageId:
+            typeof summaryMessageId === 'string' && summaryMessageId ? summaryMessageId : null,
+          channelId,
+        };
+      // スレッドを特定できない値は引き継がない（仮決定 13 の代替案と同じ null）
+      else review.push({ path, reason: 'discord に threadId か channelId が無い。引き継がない' });
+    }
     const data = {
       ...common(
         typeof d.createdBy === 'string' ? d.createdBy : 'system',

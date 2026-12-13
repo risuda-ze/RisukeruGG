@@ -359,6 +359,79 @@ describe('ブリーフ → 親タスク、工程 → 子タスク', () => {
     ]);
     expect(plan({ tasks: [task('x', {})], statuses: [] }).skipReasons).toEqual(['状態が 0 個']);
   });
+
+  it('工程 200 件ちょうどのブリーフは移す', () => {
+    const many = Array.from({ length: 200 }, (_, i) => step(`s${i}`, {}));
+    const r = plan({ briefs: [brief('b1', {}, many)] });
+    expect(r.skipReasons).toEqual([]);
+    expect(r.items).toHaveLength(201);
+  });
+
+  it('タイトルの無い旧タスク・ブリーフ・工程があるチームは移さない', () => {
+    const r = plan({
+      tasks: [task('t1', { title: undefined })],
+      briefs: [brief('b1', { title: '' }, [step('s1', { title: null })])],
+    });
+    expect(r.skipReasons).toEqual([
+      'タイトルが無い: teams/t1/tasks/t1',
+      'タイトルが無い: teams/t1/briefs/b1',
+      'タイトルが無い: teams/t1/briefs/b1/steps/s1',
+    ]);
+    expect(r.items).toEqual([]);
+  });
+
+  it('公開予定日の無い親は、日時を持つ子の範囲を合わせたものになる', () => {
+    const r = plan({
+      briefs: [
+        brief('b1', {}, [
+          step('s1', { order: 1, dueDate: ts('2026-12-18T00:00:00+09:00') }),
+          step('s2', { order: 2, dueDate: ts('2026-12-05T12:00:00+09:00') }),
+          step('s3', { order: 3 }),
+        ]),
+      ],
+    });
+    expect(item(r, 'b1')).toMatchObject({
+      startAt: jst('2026-12-05T00:00:00'),
+      dueAt: jst('2026-12-19T00:00:00'),
+      allDay: true,
+    });
+  });
+
+  it('5 つの値以外の状態の工程は完了でないものとして移し、「要確認」に出す', () => {
+    const r = plan({
+      briefs: [
+        brief('b1', {}, [
+          step('s1', { status: 'done' }),
+          step('s2', { status: 'blocked' }),
+          step('s3', { status: undefined }),
+        ]),
+      ],
+    });
+    expect(item(r, 's2').columnId).toBe('todo');
+    expect(item(r, 's3').columnId).toBe('todo');
+    expect(item(r, 'b1').columnId).toBe('todo');
+    expect(r.review).toEqual([
+      { path: 'teams/t1/briefs/b1/steps/s2', reason: expect.stringContaining('"blocked"') },
+      { path: 'teams/t1/briefs/b1/steps/s3', reason: expect.stringContaining('null') },
+    ]);
+  });
+
+  it('4 つの値以外の状態のブリーフは、説明に「不明」と書き、「要確認」に出す', () => {
+    const r = plan({ briefs: [brief('b1', { status: undefined }), brief('b2', { status: 'x' })] });
+    for (const id of ['b1', 'b2'])
+      expect(item(r, id).description).toBe('【移行前の項目】\nブリーフの状態: 不明');
+    expect(r.review.map((x) => x.path)).toEqual(['teams/t1/briefs/b1', 'teams/t1/briefs/b2']);
+  });
+
+  it('threadId か channelId の無い discord は引き継がず、「要確認」に出す', () => {
+    const r = plan({
+      briefs: [brief('b1', { discord: { summaryMessageId: 'sm', channelId: 'ch' } })],
+    });
+    expect(item(r, 'b1').discord).toBeNull();
+    expect(r.review).toEqual([
+      { path: 'teams/t1/briefs/b1', reason: expect.stringContaining('threadId') },
+    ]);
+  });
 });
 
 describe('戻しの処理の計画', () => {

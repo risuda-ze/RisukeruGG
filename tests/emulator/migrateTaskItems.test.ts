@@ -175,6 +175,9 @@ describe('移行', () => {
       env: { ...process.env, GCLOUD_PROJECT: PROJECT },
     });
     expect(r.status).toBe(0);
+    expect(r.stdout).toContain(
+      `接続先: Emulator（FIRESTORE_EMULATOR_HOST=${process.env.FIRESTORE_EMULATOR_HOST}、プロジェクト ${PROJECT}）`
+    );
     expect(r.stdout).toContain('dry-run');
     expect(r.stdout).toContain('単発: 作る 2 件');
     expect(r.stdout).toContain('親: 作る 2 件');
@@ -289,6 +292,29 @@ describe('移行', () => {
     expect(await tree(team())).toEqual(before);
   });
 
+  it('書き込みに失敗したら記録を書かずに止まり、流し直すと続きから処理する', async () => {
+    // 2 回目の書き込み（旧タスクの次の、ブリーフ b1 の親と子）で失敗させる
+    const commit = WriteBatch.prototype.commit;
+    let calls = 0;
+    const spy = vi.spyOn(WriteBatch.prototype, 'commit').mockImplementation(async function (
+      this: WriteBatch
+    ) {
+      calls += 1;
+      if (calls === 2) throw new Error('書き込みの失敗');
+      return commit.call(this);
+    });
+    await expect(migrate({ apply: true })).rejects.toThrow('書き込みの失敗');
+    expect(await ids()).toEqual(['t1', 'thM']);
+    expect((await record().get()).exists).toBe(false);
+
+    spy.mockRestore();
+    expect(await migrate({ apply: true })).toBe(0);
+    expect(output()).toContain('単発: 作る 0 件 / すでにある 2 件');
+    expect(output()).toContain('親: 作る 2 件 / すでにある 0 件');
+    expect(await ids()).toEqual(MIGRATED);
+    expect((await record().get()).exists).toBe(true);
+  });
+
   it('AC-16・AC-18: 先にある新タスクは変えず、無い分だけ作って記録を書く', async () => {
     const pre = { title: '先にあった', columnId: 'done', note: 'そのまま' };
     await items().doc('b1s1').set(pre);
@@ -401,26 +427,22 @@ describe('戻しの処理', () => {
         videoRequestId: 'vrA',
         thumbnailRequestId: null,
       });
-    await items()
-      .doc('thA')
-      .set({
-        title: 'A サムネ',
-        columnId: 'todo',
-        parentId: null,
-        ancestorIds: [],
-        videoRequestId: null,
-        thumbnailRequestId: 'vrA',
-      });
-    await items()
-      .doc('vB')
-      .set({
-        title: 'B',
-        columnId: 'todo',
-        parentId: null,
-        ancestorIds: [],
-        videoRequestId: 'vrB',
-        thumbnailRequestId: null,
-      });
+    await items().doc('thA').set({
+      title: 'A サムネ',
+      columnId: 'todo',
+      parentId: null,
+      ancestorIds: [],
+      videoRequestId: null,
+      thumbnailRequestId: 'vrA',
+    });
+    await items().doc('vB').set({
+      title: 'B',
+      columnId: 'todo',
+      parentId: null,
+      ancestorIds: [],
+      videoRequestId: 'vrB',
+      thumbnailRequestId: null,
+    });
     await items()
       .doc('thB')
       .set({

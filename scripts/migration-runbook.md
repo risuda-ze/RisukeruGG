@@ -33,7 +33,8 @@
 - 既定は dry-run。`--apply` を付けたときだけ書き込む。**同時に 2 つ流さない**
 - チームごとに移し、済んだら `teams/{teamId}/migrations/taskItems` に記録を書く。記録のあるチームは「移行済み」として飛ばす。記録の無いチームは、まだ無い新タスクだけを作る（途中で失敗したら、原因を直して流し直すと続きから処理する）
 - 旧データは変えない。`taskItemEvents` は書かない（Discord への投稿・通知は起きない）
-- 終了コード 1: 「移さない」チームがある（ID の重なり、工程 200 件超、状態が 0 個）、書き込みに失敗した、戻しの処理で「戻さない」チームがある
+- 終了コード 1: 「移さない」チームがある（ID の重なり、工程 200 件超、状態が 0 個、タイトルの無い旧データ）、書き込みに失敗した、戻しの処理で「戻さない」チームがある
+- 鍵の設定と `project_id` の確認は「前提条件」の節のとおり。出力の 1 行目の「接続先」が本番のプロジェクトであることを確かめる（`接続先: Emulator` と出たら、`FIRESTORE_EMULATOR_HOST` を消してから流し直す）
 
 #### 1. 前日まで: 本番で dry-run（読み取りだけ）
 
@@ -50,7 +51,7 @@ node scripts/migrate-task-items/index.mjs
 リリース PR をマージする直前に、Firestore 全体をエクスポートし、完了を確かめてから次へ進む。エクスポートは旧データを削除するリリースの後、さらに 30 日保管してから消す。
 
 ```powershell
-gcloud firestore export gs://{バケット}/{日付}-before-v0.2.4
+gcloud firestore export gs://{バケット}/{日付}-before-v0.2.4 --project {本番のプロジェクト ID}
 ```
 
 #### 3. 当日: マージ → Firebase へのデプロイ → 移行
@@ -65,6 +66,8 @@ node scripts/migrate-task-items/index.mjs            # dry-run
 node scripts/migrate-task-items/index.mjs --apply    # 移行
 node scripts/migrate-task-items/index.mjs            # 全チームが「移行済み」か、前日に確かめた「移さない」だけであること
 ```
+
+最初の dry-run で、前日に無かった「移さない」チームが出たら、`--apply` を流さずに止めて人が判断する。
 
 3. 代表のチームで、ガントと一覧に旧タスク・ブリーフが出ること、進行中の動画依頼の納品ができることを確かめる
 

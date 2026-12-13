@@ -35,7 +35,12 @@ import { planMigratedCheck, planRollback, planTeam, WRITE_CHUNK } from './plan.m
 function getAdminDb() {
   if (getApps().length === 0) {
     if (process.env.FIRESTORE_EMULATOR_HOST) {
-      initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'demo-risukeru' });
+      const projectId = process.env.GCLOUD_PROJECT ?? 'demo-risukeru';
+      // 本番の鍵を入れたシェルに Emulator の設定が残っていても気づけるよう、目立たせる
+      console.log(
+        `!!!!! 接続先: Emulator（FIRESTORE_EMULATOR_HOST=${process.env.FIRESTORE_EMULATOR_HOST}、プロジェクト ${projectId}）。本番には書き込まない !!!!!`
+      );
+      initializeApp({ projectId });
     } else {
       const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
       if (!serviceAccountKey) {
@@ -44,7 +49,9 @@ function getAdminDb() {
             ' サービスアカウント JSON を文字列で設定してください。'
         );
       }
-      initializeApp({ credential: cert(JSON.parse(serviceAccountKey)) });
+      const serviceAccount = JSON.parse(serviceAccountKey);
+      console.log(`接続先: 本番（プロジェクト ${serviceAccount.project_id}）`);
+      initializeApp({ credential: cert(serviceAccount) });
     }
   }
   return getFirestore();
