@@ -83,6 +83,15 @@ async function clearAuthUsers() {
   }
 }
 
+// 消去で動く削除トリガー（動画依頼のタスクの片付け）が、続けて書くシードの動画依頼・サムネのタスクを後から消さないよう止める
+async function setBackgroundTriggers(enabled) {
+  const action = enabled ? 'enableBackgroundTriggers' : 'disableBackgroundTriggers';
+  const res = await fetch(`http://localhost:4400/functions/${action}`, { method: 'PUT' });
+  if (!res.ok) {
+    console.warn(`  ${action} warning:`, res.status);
+  }
+}
+
 async function clearFirestore() {
   const res = await fetch(
     `http://localhost:8080/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
@@ -182,7 +191,9 @@ async function main() {
   // ── Step 1: 既存データをクリア ───────────────────────────
   console.log('Step 1: 既存データをクリア中...');
   await clearAuthUsers();
+  await setBackgroundTriggers(false);
   await clearFirestore();
+  await setBackgroundTriggers(true);
   console.log('  ✓ クリア完了\n');
 
   // ── Step 2: Auth ユーザーを作成 (6人) ────────────────────
@@ -1333,7 +1344,7 @@ async function main() {
   console.log('    6/24 (水) — 複数日バー 3件（+1件 表示）');
   console.log('    6/25 (木) — 複数日バー 4件（+2件 表示）');
   console.log(
-    `  タスク       : ${tasks.length + videoRequests.length * 2}件 (通常${tasks.length}件 + 動画${videoRequests.length}件 + サムネ${videoRequests.length}件)`
+    `  タスク       : ${taskItems.length + videoRequests.length * 2}件 (通常${taskItems.length}件 + 動画${videoRequests.length}件 + サムネ${videoRequests.length}件)`
   );
   console.log('  動画依頼     : 4件 (Discord送信待ち / 作業中 / 確認待ち / 完了)');
   console.log('  コラボ       : 5件 (open/confirmed/expired/cancelled を含む)');
