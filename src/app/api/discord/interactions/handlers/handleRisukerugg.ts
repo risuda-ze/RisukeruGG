@@ -6,6 +6,7 @@ import { hasProposal, extractProposals, stripProposalBlocks } from '@/lib/ai/par
 import { sendFollowUp, sendProposalMessage } from '../discordFollowUp';
 import { getSession, upsertSession, deleteSession, isSessionExpired } from '../sessionManager';
 import { getEventLastDay } from '@/lib/utils/eventDays';
+import { loadAiTaskContext, loadTaskLookups } from '../taskLookups';
 
 /**
  * Discord の Deferred Response 後に呼び出すバックグラウンド処理。
@@ -137,21 +138,13 @@ async function runAiConversation(
   ];
 
   // ─── チームデータ取得（AI コンテキスト生成用） ───────────────
-  const [membersSnap, schedulesSnap, tasksSnap, collabsSnap, columnsSnap, categoriesSnap] =
-    await Promise.all([
-      db.collection(`teams/${teamId}/members`).get(),
-      db.collection(`teams/${teamId}/schedules`).orderBy('startAt').limit(50).get(),
-      db.collection(`teams/${teamId}/tasks`).limit(50).get(),
-      db.collection(`teams/${teamId}/collabSessions`).limit(20).get(),
-      db.collection(`teams/${teamId}/taskStatuses`).orderBy('order').get(),
-      db.collection(`teams/${teamId}/categories`).get(),
-    ]);
-
-  const members = membersSnap.docs.map((d) => ({
-    userId: d.id,
-    displayName: d.data().displayName as string,
-    role: d.data().role as string,
-  }));
+  const [lookups, schedulesSnap, collabsSnap] = await Promise.all([
+    loadTaskLookups(db, teamId),
+    db.collection(`teams/${teamId}/schedules`).orderBy('startAt').limit(50).get(),
+    db.collection(`teams/${teamId}/collabSessions`).limit(20).get(),
+  ]);
+  const { members, statuses, categories: categoriesList } = lookups;
+  const tasksList = await loadAiTaskContext(db, teamId, lookups);
 
   const schedules = schedulesSnap.docs.map((d) => {
     const data = d.data();
@@ -168,38 +161,13 @@ async function runAiConversation(
     };
   });
 
-  const categoriesList = categoriesSnap.docs.map((d) => ({
-    id: d.id,
-    name: d.data().name as string,
-  }));
-
-  const tasksList = tasksSnap.docs.map((d) => {
-    const data = d.data();
-    const col = columnsSnap.docs.find((c) => c.id === data.columnId);
-    const assignee = members.find((m) => m.userId === data.assigneeId);
-    return {
-      id: d.id,
-      title: data.title as string,
-      columnName: col?.data().name as string | undefined,
-      assigneeName: assignee?.displayName,
-      dueDate: data.dueDate
-        ? (data.dueDate as { toDate: () => Date }).toDate().toISOString().split('T')[0]
-        : undefined,
-      description: (data.description as string | null | undefined) ?? undefined,
-      categoryName: categoriesList.find((c) => c.id === data.categoryId)?.name,
-    };
-  });
-
   const collabs = collabsSnap.docs.map((d) => ({
     title: d.data().title as string,
     partnerName: d.data().partnerName as string,
     status: d.data().status as string,
   }));
 
-  const columns = columnsSnap.docs.map((d) => ({
-    id: d.id,
-    name: d.data().name as string,
-  }));
+  const columns = statuses.map((s) => ({ id: s.id, name: s.name }));
 
   const todayDate = new Date();
   const today = todayDate.toLocaleDateString('ja-JP', {
@@ -212,7 +180,8 @@ async function runAiConversation(
 
   const systemPrompt = generateSystemPrompt(
     {
-      tasks: tasksList,
+      // interface のままでは Record<string, unknown> に代入できないため、平たいオブジェクトにする
+      tasks: tasksList.map((t) => ({ ...t })),
       schedules,
       collabs,
       members,
@@ -258,8 +227,12 @@ async function runAiConversation(
     if (replyText) {
       await sendFollowUp(appId, token, replyText);
     }
-    // task_update の差分表示用に現在のタスク一覧を渡す
-    await sendProposalMessage(appId, token, proposals, guildId, tasksList);
+    // task_update の差分表示用に現在のタスク一覧を渡す。締切は提案の dueDate（YYYY-MM-DD）と同じ書式にする
+    const tasksForDiff = tasksList.map((t) => ({
+      ...t,
+      dueDate: t.dueDate?.replaceAll('/', '-') ?? null,
+    }));
+    await sendProposalMessage(appId, token, proposals, guildId, tasksForDiff);
   } else {
     // 通常の会話: セッション更新してテキスト返信
     await upsertSession(guildId, {

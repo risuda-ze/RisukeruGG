@@ -125,7 +125,7 @@
   - PR B: `task/model.md`（`TaskItem.discord`・`videoRequestId`・`thumbnailRequestId`、`TaskItemEvent.opId`・`seq`、`source` の「β では `web` のみ」）、`task/flows.md`（まとめて更新する操作）
   - PR C: `task/requirements.md`（一覧画面を追加、TA-024）、`task/flows.md`（ダッシュボード完了率反映フロー）、`team/requirements.md`（TE-017-2）、`画面遷移.md`（`/gantt/list`、ダッシュボードと `/team/{uid}` からの遷移先）
   - PR D: `ai/requirements.md`（AI-009・AI-013・AI-014・AI-017・AI-018・AI-019）、`ai/model.md`・`flows.md` のタスクの記述、`task/requirements.md`（TA-049 のドロワーの「AIに相談」）、`画面遷移.md`（「AIに相談」の導線を旧タスク詳細モーダルから新タスクの詳細ドロワーへ、「確認する →」の遷移先を `/gantt/list` へ）
-  - PR E: `integration/requirements.md`（IN-018〜IN-020）、`integration/flows.md`
+  - PR E: `integration/requirements.md`（IN-018、IN-020 に IN-020-1〜IN-020-3 を追加）、`integration/flows.md`（`/risukerugg` AI 会話フロー、提案確定・修正・キャンセルフロー）、`integration/model.md`（Discord から登録するタスクを TaskItem に）
   - PR F: `integration/requirements.md`（IN-003-1・IN-003-2）
   - PR G: `video-request/*`（タスク連携の対象を新タスクにする）、`task/model.md`
   - PR H: `integration/requirements.md`・`flows.md`・`model.md`（新タスクのスレッド・要約・子タスクの通知・完了ボタン。IN-023〜IN-026・IN-029）、`task/requirements.md` の TA-032（Discord に連携しない、の記述）、`task/model.md`（`discord.summaryMessageId` が null になる場合。IN-024-5）、`team/requirements.md` の TE-025 と `team/model.md`（「権限」の表の下の注記、`updatedBy` の表の `'discord-bot'` の行）から旧ブリーフの工程ボタンを外す（PR H で旧工程ボタンは工程を変えなくなるため。IN-025-4。人の決定）
