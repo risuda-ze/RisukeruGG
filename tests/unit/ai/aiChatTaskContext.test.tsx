@@ -94,8 +94,9 @@ function item(partial: Partial<TaskItem> & { id: string }): TaskItem {
 const dueOn = (id: string, day: number, rest: Partial<TaskItem> = {}) =>
   item({
     id,
-    startAt: new Date(2026, 11, day),
-    dueAt: new Date(2026, 11, day + 1),
+    // JST の日の境界（実行環境の時刻帯に依らない）
+    startAt: new Date(Date.UTC(2026, 11, day, -9)),
+    dueAt: new Date(Date.UTC(2026, 11, day + 1, -9)),
     allDay: true,
     ...rest,
   });
@@ -182,7 +183,9 @@ describe('AI 相談のコンテキスト（新タスク）', () => {
       setValue.call(textarea, 'こんにちは');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
+      true
+    );
     await act(async () => container.querySelector('form')!.requestSubmit());
     expect(fetchMock).not.toHaveBeenCalled();
     expect(textarea.value).toBe('こんにちは');

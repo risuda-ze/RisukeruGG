@@ -13,9 +13,15 @@ import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
 /* AI 相談（Web）のコンテキストと、提案 task / task_update の新タスクへの登録 */
 
-const d = (month: number, day: number) => new Date(2026, month - 1, day);
+/** 2026 年 month 月 day 日の JST の日時（実行環境の時刻帯に依らない） */
+const d = (month: number, day: number, h = 0) => new Date(Date.UTC(2026, month - 1, day, h - 9));
 
-const status = (id: string, name: string, order: number, role: 'done' | null = null): TaskStatus => ({
+const status = (
+  id: string,
+  name: string,
+  order: number,
+  role: 'done' | null = null
+): TaskStatus => ({
   id,
   name,
   order,
@@ -49,9 +55,7 @@ describe('コンテキスト', () => {
     const items = [];
     // 未完了 35 件（締切 1/1〜1/35 を逆順に置く）
     for (let i = 35; i >= 1; i--) {
-      items.push(
-        port.put({ id: `open_${i}`, startAt: d(1, i), dueAt: d(1, i + 1), allDay: true })
-      );
+      items.push(port.put({ id: `open_${i}`, startAt: d(1, i), dueAt: d(1, i + 1), allDay: true }));
     }
     // 完了 3 件（締切は最も早い）
     for (let i = 1; i <= 3; i++) {
@@ -72,9 +76,7 @@ describe('コンテキスト', () => {
     const tasks = buildAiTaskContext(items, lookups, new Map([['root', '動画A']]));
 
     expect(tasks).toHaveLength(AI_TASK_CONTEXT_LIMIT);
-    expect(tasks.map((t) => t.id)).toEqual(
-      Array.from({ length: 30 }, (_, i) => `open_${i + 1}`)
-    );
+    expect(tasks.map((t) => t.id)).toEqual(Array.from({ length: 30 }, (_, i) => `open_${i + 1}`));
     expect(tasks[0]).toMatchObject({
       parentTitle: '動画A',
       columnName: '未着手',
@@ -156,23 +158,42 @@ describe('提案 task_update の登録', () => {
   it('締切の日だけを変えると、開始は変えない。日時がなかったタスクは、その日の終日になる', async () => {
     port.put({ id: 'a', startAt: d(12, 10), dueAt: d(12, 16), allDay: true });
     port.put({ id: 'b' });
-    await registerTaskUpdateProposal(port, ctx, { taskId: 'a', changes: { dueDate: '2026-12-20' } }, lookups);
-    await registerTaskUpdateProposal(port, ctx, { taskId: 'b', changes: { dueDate: '2026-12-20' } }, lookups);
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { dueDate: '2026-12-20' } },
+      lookups
+    );
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'b', changes: { dueDate: '2026-12-20' } },
+      lookups
+    );
     expect(port.items.get('a')).toMatchObject({ startAt: d(12, 10), dueAt: d(12, 21) });
-    expect(port.items.get('b')).toMatchObject({ startAt: d(12, 20), dueAt: d(12, 21), allDay: true });
+    expect(port.items.get('b')).toMatchObject({
+      startAt: d(12, 20),
+      dueAt: d(12, 21),
+      allDay: true,
+    });
   });
 
   it('時刻ありのタスクは、締切の時刻を保って日を変える。開始が後になるなら開始もその日にする', async () => {
     port.put({
       id: 'a',
-      startAt: new Date(2026, 11, 10, 9),
-      dueAt: new Date(2026, 11, 12, 18),
+      startAt: d(12, 10, 9),
+      dueAt: d(12, 12, 18),
       allDay: false,
     });
-    await registerTaskUpdateProposal(port, ctx, { taskId: 'a', changes: { dueDate: '2026-12-08' } }, lookups);
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { dueDate: '2026-12-08' } },
+      lookups
+    );
     expect(port.items.get('a')).toMatchObject({
       startAt: d(12, 8),
-      dueAt: new Date(2026, 11, 8, 18),
+      dueAt: d(12, 8, 18),
       allDay: false,
     });
   });
@@ -187,13 +208,23 @@ describe('提案 task_update の登録', () => {
       dueAt: d(12, 6),
       allDay: true,
     });
-    await registerTaskUpdateProposal(port, ctx, { taskId: 'c', changes: { dueDate: '2026-12-20' } }, lookups);
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'c', changes: { dueDate: '2026-12-20' } },
+      lookups
+    );
     expect(port.items.get('p')).toMatchObject({ dueAt: d(12, 21) });
   });
 
   it('AC-40: dueDate null は日時を外す。日時を持つ子がいるタスクでは何も保存せず失敗する', async () => {
     port.put({ id: 'a', startAt: d(12, 10), dueAt: d(12, 11), allDay: true });
-    await registerTaskUpdateProposal(port, ctx, { taskId: 'a', changes: { dueDate: null } }, lookups);
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { dueDate: null } },
+      lookups
+    );
     expect(port.items.get('a')).toMatchObject({ startAt: null, dueAt: null });
 
     port.put({ id: 'p', startAt: d(12, 1), dueAt: d(12, 11), allDay: true });
@@ -237,7 +268,12 @@ describe('提案 task_update の登録', () => {
     ).rejects.toMatchObject({ code: 'not-found' });
     port.put({ id: 'a' });
     await expect(
-      registerTaskUpdateProposal(port, ctx, { taskId: 'a', changes: { assigneeName: '誰か' } }, lookups)
+      registerTaskUpdateProposal(
+        port,
+        ctx,
+        { taskId: 'a', changes: { assigneeName: '誰か' } },
+        lookups
+      )
     ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect(port.commits).toHaveLength(0);
   });
