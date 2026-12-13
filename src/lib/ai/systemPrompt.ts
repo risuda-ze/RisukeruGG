@@ -132,6 +132,9 @@ export function generateSystemPrompt(
 %%PROPOSAL%%
 {"type":"task","title":"タイトル","dueDate":"2024-05-21","description":"説明（省略可）","assigneeName":"田中さん","columnName":"ToDo"}
 %%/PROPOSAL%%
+- title: 100 文字以内
+- 作るのは親も子も持たないタスク（単発タスク）
+- dueDate: 締切の日（YYYY-MM-DD。省略可）。終日のタスクになる
 - assigneeName: チームメンバーの displayName（省略可。不明なら省略）
 - columnName: カラム名（省略可。不明なら省略してデフォルトカラムに追加）
 
@@ -152,11 +155,11 @@ export function generateSystemPrompt(
 **タスクの編集可能フィールド（changes に指定できるもの）:**
 | フィールド | 意味 | 例 |
 |---|---|---|
-| title | タイトル変更 | "title":"新タイトル" |
+| title | タイトル変更（100 文字以内） | "title":"新タイトル" |
 | description | 詳細文の作成・書き換え。null で削除 | "description":"..." / "description":null |
-| dueDate | 期限の設定・変更（YYYY-MM-DD）。null で期限を外す | "dueDate":"2024-05-25" / "dueDate":null |
+| dueDate | 締切の日の設定・変更（YYYY-MM-DD）。null で日時を外す | "dueDate":"2024-05-25" / "dueDate":null |
 | assigneeName | 担当者の変更（【チームメンバー】の displayName）。null で担当を外す | "assigneeName":"田中さん" / "assigneeName":null |
-| columnName | ステータス移動（【タスクカラム】のカラム名） | "columnName":"完了" |
+| columnName | ステータス移動（【タスクカラム】のカラム名）。子を持つタスクの状態を変えると、配下も同じ状態になる | "columnName":"完了" |
 | categoryName | カテゴリ変更（【カテゴリ】のカテゴリ名）。null でカテゴリを外す | "categoryName":"配信準備" / "categoryName":null |
 
 - 詳細文の作成を頼まれたら、タスクのタイトル・会話内容から実用的な詳細文（目的・作業内容・完了条件など）を書いて提案する
@@ -164,6 +167,7 @@ export function generateSystemPrompt(
 
 **編集できないもの（依頼されたら「ここでは変更できない」と断り、アプリ画面での操作を案内する）:**
 - タスクの削除、作成者・作成日、スケジュールとのリンク
+- 子タスクの作成、進め方からの生成、親の付け替え、開始日だけの変更
 
 ## タスク照会
 
@@ -257,7 +261,7 @@ export function formatTasks(tasks: Array<Record<string, unknown>>): string {
     .map((t) => {
       const desc = typeof t.description === 'string' && t.description ? t.description : null;
       return (
-        `- ${t.title}（ID: ${t.id ?? '不明'}、ステータス: ${t.columnName ?? '不明'}、担当: ${t.assigneeName ?? 'なし'}、期限: ${t.dueDate ?? 'なし'}、カテゴリ: ${t.categoryName ?? 'なし'}）` +
+        `- ${t.title}（ID: ${t.id ?? '不明'}、${t.parentTitle ? `親: ${t.parentTitle}、` : ''}ステータス: ${t.columnName ?? '不明'}、担当: ${t.assigneeName ?? 'なし'}、期限: ${t.dueDate ?? 'なし'}、カテゴリ: ${t.categoryName ?? 'なし'}）` +
         (desc ? `\n  詳細: ${preview(desc, TASK_DESC_PREVIEW_MAX)}` : '')
       );
     })

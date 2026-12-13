@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -9,15 +9,29 @@ import { ja } from 'date-fns/locale';
 import { useAIChatStore } from '@/stores/aiChat';
 import type { ChatMessage, Proposal, ProposalStatus } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
-import { useTasksStore } from '@/stores/tasks';
 import { useCategoryStore } from '@/stores/categories';
 import { useScheduleStore } from '@/stores/schedule';
+import { useTaskStatusesStore } from '@/stores/taskStatuses';
+import { useTaskItemRootTitles } from '@/hooks/useTaskItemRootTitles';
 import { subscribeTeamAiSettings, EMPTY_AI_SETTINGS } from '@/lib/repositories/aiSettings';
 import { createSchedule } from '@/lib/repositories/schedules';
-import { createTask, updateTask } from '@/lib/repositories/tasks';
+import {
+  fetchTaskItemsInStatuses,
+  firestoreTaskItemsPort,
+} from '@/lib/repositories/taskItems';
 import { createCollabSession } from '@/lib/repositories/collabs';
 import { canRegisterProposals } from '@/lib/ai/proposalPermission';
-import type { Task, TeamAiSettings } from '@/types/entities';
+import {
+  AI_TASK_CONTEXT_LIMIT,
+  buildAiTaskContext,
+  registerTaskProposal,
+  registerTaskUpdateProposal,
+  toAiTaskSummary,
+  type AiTaskLookups,
+} from '@/lib/ai/taskItemProposals';
+import { doneStatusIds, dueDayOf, sortByDue } from '@/lib/taskItems/list';
+import type { TeamAiSettings } from '@/types/entities';
+import type { TaskItem } from '@/types/taskItems';
 import { Icon } from '@/components/ui/Icon';
 
 // ── 定数 ───────────────────────────────────────────────────────
@@ -42,9 +56,9 @@ const TYPE_ICONS: Record<string, string> = {
 };
 const TYPE_ROUTES: Record<string, string> = {
   schedule: '/schedule',
-  task: '/tasks',
+  task: '/gantt/list',
   collab: '/collabs',
-  task_update: '/tasks',
+  task_update: '/gantt/list',
 };
 
 /** task_update の changes フィールドの表示ラベル */
@@ -306,10 +320,75 @@ export function AIChatPage() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const myRole = members.find((m) => m.userId === currentUser?.uid)?.role ?? null;
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
-  const tasks = useTasksStore((s) => s.tasks);
-  const columns = useTasksStore((s) => s.columns);
+  const statuses = useTaskStatusesStore((s) => s.statuses);
+  const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const schedules = useScheduleStore((s) => s.schedules);
+  const lookups: AiTaskLookups = useMemo(
+    () => ({ statuses, members, categories }),
+    [statuses, members, categories]
+  );
+
+  useEffect(() => {
+    if (!currentTeamId) return;
+    const unsubs = [subscribeStatuses(currentTeamId), subscribeCategories(currentTeamId)];
+    return () => unsubs.forEach((unsub) => unsub());
+  }, [currentTeamId, subscribeStatuses, subscribeCategories]);
+
+  // 新タスク: 未完了を締切の早い順に上限まで（コンテキスト・差分表示用）と、ピン留めしたタスク（完了でも読む）
+  const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
+  const [pinnedItem, setPinnedItem] = useState<TaskItem | null>(null);
+  const [taskLoadError, setTaskLoadError] = useState(false);
+  /** 読み込みが済んだ条件。今の条件と同じになるまで、新しいメッセージを送らない */
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  /** 提案の登録が成功したら増やして読み直す */
+  const [reloadKey, setReloadKey] = useState(0);
+  // 配列のままだと状態の購読が届くたびに読み直すので、文字列にして比べる
+  const openStatusKey = useMemo(() => {
+    const doneIds = doneStatusIds(statuses);
+    return statuses
+      .filter((s) => !doneIds.has(s.id))
+      .map((s) => s.id)
+      .join('\n');
+  }, [statuses]);
+
+  const loadKey = `${currentTeamId}|${openStatusKey}|${pinnedTaskId}|${reloadKey}`;
+  // 読み込む前に送ると、タスクの無いコンテキストで答えてしまう。失敗はエラーを出したうえで送れるようにする
+  const tasksReady = !currentTeamId || loadedKey === loadKey || taskLoadError;
+
+  useEffect(() => {
+    if (!currentTeamId || statusesLoading) return;
+    let cancelled = false;
+    Promise.all([
+      fetchTaskItemsInStatuses(currentTeamId, openStatusKey ? openStatusKey.split('\n') : []),
+      pinnedTaskId ? firestoreTaskItemsPort.getItem(currentTeamId, pinnedTaskId) : null,
+    ]).then(
+      ([items, pinned]) => {
+        if (cancelled) return;
+        setTaskItems(sortByDue(items).slice(0, AI_TASK_CONTEXT_LIMIT));
+        setPinnedItem(pinned);
+        setTaskLoadError(false);
+        setLoadedKey(loadKey);
+      },
+      () => {
+        if (!cancelled) setTaskLoadError(true);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTeamId, statusesLoading, openStatusKey, pinnedTaskId, reloadKey, loadKey]);
+
+  const contextItems = useMemo(
+    () => (pinnedItem ? [...taskItems, pinnedItem] : taskItems),
+    [taskItems, pinnedItem]
+  );
+  const { rootTitles, error: rootTitleError } = useTaskItemRootTitles(
+    currentTeamId ?? undefined,
+    contextItems
+  );
   // チームの AI 設定（追加指示・定型指示。AI-022 / AI-023）
   const [aiSettings, setAiSettings] = useState<TeamAiSettings>(EMPTY_AI_SETTINGS);
 
@@ -332,24 +411,22 @@ export function AIChatPage() {
     proposalMessageIdRef.current = proposalMessageId;
   }, [proposalMessageId]);
 
-  // ピン留めタスク（タスク詳細画面から「AIに相談」で遷移した場合）
-  const pinnedTask = pinnedTaskId ? (tasks.find((t) => t.id === pinnedTaskId) ?? null) : null;
+  // ピン留めタスク（タスク詳細ドロワーから「AIに相談」で遷移した場合）
+  const pinnedTask = pinnedItem?.id === pinnedTaskId ? pinnedItem : null;
 
-  // task_update の差分表示・更新実行用: taskId から現在値を解決する
+  // task_update の差分表示用: taskId から現在値を解決する
   const resolveTaskSummary = useCallback(
     (taskId: string): TaskCurrentSummary | null => {
-      const task = tasks.find((t) => t.id === taskId);
-      if (!task) return null;
+      const item = contextItems.find((i) => i.id === taskId);
+      if (!item) return null;
+      const dueDay = dueDayOf(item);
       return {
-        title: task.title,
-        description: task.description,
-        dueDate: task.dueDate ? format(task.dueDate, 'yyyy-MM-dd') : null,
-        assigneeName: members.find((m) => m.userId === task.assigneeId)?.displayName ?? null,
-        columnName: columns.find((c) => c.id === task.columnId)?.name ?? null,
-        categoryName: categories.find((c) => c.id === task.categoryId)?.name ?? null,
+        ...toAiTaskSummary(item, lookups, rootTitles),
+        // 提案の dueDate（YYYY-MM-DD）と並べるので同じ書式にする
+        dueDate: dueDay ? format(dueDay, 'yyyy-MM-dd') : null,
       };
     },
-    [tasks, members, columns, categories]
+    [contextItems, lookups, rootTitles]
   );
 
   // メッセージ一覧の末尾に自動スクロール
@@ -374,15 +451,7 @@ export function AIChatPage() {
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
     return {
-      tasks: tasks.map((t) => ({
-        id: t.id,
-        title: t.title,
-        columnName: columns.find((c) => c.id === t.columnId)?.name ?? null,
-        assigneeName: members.find((m) => m.userId === t.assigneeId)?.displayName ?? null,
-        dueDate: t.dueDate ? format(t.dueDate, 'yyyy/MM/dd') : null,
-        description: t.description,
-        categoryName: categories.find((c) => c.id === t.categoryId)?.name ?? null,
-      })),
+      tasks: buildAiTaskContext(taskItems, lookups, rootTitles),
       schedules: schedules
         .filter((s) => s.startAt >= sevenDaysAgo)
         .sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
@@ -396,27 +465,26 @@ export function AIChatPage() {
         })),
       collabs: [],
       members: members.map((m) => ({ displayName: m.displayName, role: m.role })),
-      // タスクのカラム一覧（AIがステータスを指定するために使う）
-      columns: columns.map((c) => ({ name: c.name })),
+      // タスクの状態一覧（AIがステータスを指定するために使う）
+      columns: statuses.map((c) => ({ name: c.name })),
       // カテゴリ一覧（task_update の categoryName 解決用）
       categories: categories.map((c) => ({ name: c.name })),
       // チームからの追加指示（空なら渡さない）
       teamInstructions: aiSettings.teamInstructions || undefined,
       // ピン留めタスクは description を切り詰めず全文渡す
-      pinnedTask: pinnedTask
-        ? {
-            id: pinnedTask.id,
-            title: pinnedTask.title,
-            columnName: columns.find((c) => c.id === pinnedTask.columnId)?.name ?? null,
-            assigneeName:
-              members.find((m) => m.userId === pinnedTask.assigneeId)?.displayName ?? null,
-            dueDate: pinnedTask.dueDate ? format(pinnedTask.dueDate, 'yyyy-MM-dd') : null,
-            description: pinnedTask.description,
-            categoryName: categories.find((c) => c.id === pinnedTask.categoryId)?.name ?? null,
-          }
-        : undefined,
+      pinnedTask: pinnedTask ? toAiTaskSummary(pinnedTask, lookups, rootTitles) : undefined,
     };
-  }, [tasks, columns, categories, schedules, members, pinnedTask, aiSettings.teamInstructions]);
+  }, [
+    taskItems,
+    lookups,
+    rootTitles,
+    statuses,
+    categories,
+    schedules,
+    members,
+    pinnedTask,
+    aiSettings.teamInstructions,
+  ]);
 
   // ── ストリーミング完了後: アシスタントメッセージから提案を解析 ───────
   useEffect(() => {
@@ -434,7 +502,7 @@ export function AIChatPage() {
 
   // ── APIへのメッセージ送信（ストリーミング）─────────────────────
   async function sendMessage(text: string) {
-    if (!text.trim() || isLoading) return;
+    if (!text.trim() || isLoading || !tasksReady) return;
 
     const userMsg: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text };
     const assistantMsg: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', content: '' };
@@ -481,6 +549,12 @@ export function AIChatPage() {
     // 権限のない提案は登録しない（カードに案内を出す）。確認の返信文からの登録も同じ判定を通す
     if (!canRegisterProposals(myRole, pendingProposals)) return;
     setProposalStatus('loading');
+    const taskCtx = {
+      teamId: currentTeamId,
+      actorId: currentUser.uid,
+      role: myRole,
+      source: 'ai' as const,
+    };
 
     try {
       await Promise.all(
@@ -503,25 +577,7 @@ export function AIChatPage() {
               allDay: false,
             });
           } else if (p.type === 'task') {
-            const targetColumn =
-              columns.find(
-                (c) => c.name === p.columnName || c.name.includes(p.columnName ?? '')
-              ) ?? columns[0];
-            if (!targetColumn) throw new Error('カラムが見つかりません');
-
-            const assigneeId =
-              members.find((m) => m.displayName === p.assigneeName)?.userId ?? null;
-
-            await createTask({
-              teamId: currentTeamId,
-              title: p.title ?? '',
-              columnId: targetColumn.id,
-              categoryId: null,
-              description: p.description ?? null,
-              assigneeId,
-              dueDate: p.dueDate ? new Date(p.dueDate).toISOString() : null,
-              linkedScheduleId: null,
-            });
+            await registerTaskProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
           } else if (p.type === 'collab') {
             await createCollabSession({
               teamId: currentTeamId,
@@ -531,48 +587,12 @@ export function AIChatPage() {
               expiresInDays: 7,
             });
           } else if (p.type === 'task_update') {
-            // 既存タスクの部分更新。changes に含まれるフィールドのみ書き換える
-            if (!p.taskId || !tasks.some((t) => t.id === p.taskId)) {
-              throw new Error('更新対象のタスクが見つかりません');
-            }
-            const c = p.changes ?? {};
-            const data: Partial<Task> = {};
-            if (c.title !== undefined) data.title = c.title;
-            // null は「値を外す」操作（詳細削除・期限解除・担当解除・カテゴリ解除）
-            if (c.description !== undefined) data.description = c.description;
-            if (c.dueDate !== undefined) {
-              data.dueDate = c.dueDate === null ? null : new Date(c.dueDate);
-            }
-            if (c.assigneeName !== undefined) {
-              if (c.assigneeName === null) {
-                data.assigneeId = null;
-              } else {
-                // 表示名 → UID 解決。見つからなければそのフィールドは変更しない
-                const assigneeId = members.find((m) => m.displayName === c.assigneeName)?.userId;
-                if (assigneeId) data.assigneeId = assigneeId;
-              }
-            }
-            if (c.columnName !== undefined) {
-              const column = columns.find(
-                (col) => col.name === c.columnName || col.name.includes(c.columnName ?? '')
-              );
-              if (column) data.columnId = column.id;
-            }
-            if (c.categoryName !== undefined) {
-              if (c.categoryName === null) {
-                data.categoryId = null;
-              } else {
-                const category = categories.find((cat) => cat.name === c.categoryName);
-                if (category) data.categoryId = category.id;
-              }
-            }
-            if (Object.keys(data).length === 0) {
-              throw new Error('更新できる変更内容がありません');
-            }
-            await updateTask(currentTeamId, p.taskId, data);
+            // 既存タスクの部分更新。changes に含まれる項目だけを 1 回の保存で変える
+            await registerTaskUpdateProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
           }
         })
       );
+      setReloadKey((k) => k + 1);
 
       // 全件のタイトル・種別を列挙して完了メッセージにする
       const summary = pendingProposals
@@ -623,6 +643,7 @@ export function AIChatPage() {
       return;
     }
 
+    if (!tasksReady) return;
     setInput('');
     sendMessage(trimmed);
   }
@@ -680,6 +701,14 @@ export function AIChatPage() {
       </button>
     </div>
   ) : null;
+
+  // タスクを読めないときは、タスクの無いコンテキストで相談していることを隠さない
+  const taskErrorLine =
+    taskLoadError || rootTitleError ? (
+      <p role="alert" className="text-[12px] text-live">
+        タスクを読み込めませんでした。AI にタスクの情報を渡せていません
+      </p>
+    ) : null;
 
   // ── レンダリング ──────────────────────────────────────────────
   return (
@@ -764,6 +793,7 @@ export function AIChatPage() {
           {/* 下部固定入力欄 */}
           <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex flex-col gap-2">
             {pinnedChip}
+            {taskErrorLine}
             {/* 定型指示（会話中はコンパクトに表示。AI-023） */}
             {aiSettings.presets.length > 0 && (
               <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -797,7 +827,7 @@ export function AIChatPage() {
               />
               <button
                 type="submit"
-                disabled={!input.trim() || isLoading || proposalStatus === 'loading'}
+                disabled={!input.trim() || isLoading || proposalStatus === 'loading' || !tasksReady}
                 className="w-10 h-10 shrink-0 rounded-full bg-primary text-white flex items-center justify-center transition-all disabled:opacity-40 hover:bg-brand-2"
               >
                 <Icon name="send" size={20} />
@@ -825,6 +855,7 @@ export function AIChatPage() {
           {/* 入力エリア */}
           <div className="w-full max-w-[600px] flex flex-col gap-3">
             {pinnedChip}
+            {taskErrorLine}
             <form onSubmit={handleSubmit} className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}
@@ -838,7 +869,7 @@ export function AIChatPage() {
               />
               <button
                 type="submit"
-                disabled={!input.trim() || isLoading}
+                disabled={!input.trim() || isLoading || !tasksReady}
                 className="w-11 h-11 shrink-0 rounded-full bg-primary text-white flex items-center justify-center transition-all disabled:opacity-40 hover:bg-brand-2 shadow-sm"
               >
                 <Icon name="send" size={20} />
