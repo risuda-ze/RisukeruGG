@@ -41,6 +41,6 @@
 
 ## 進め方の作成・更新フロー
 
-1. `/briefs/playbooks` の「進め方を作る」で名前・工程・見出し項目を入力し保存する（`version = 1`、`origin = manual`）
+1. `/settings/playbooks` の「進め方を作る」で名前・工程を入力し保存する（`version = 1`、`origin = manual`）
 2. 編集して保存すると `version` が +1 される。既存ブリーフは生成時の版を保持したまま影響を受けない
 3. 1枚紙の「この流れを進め方にする」→ 現在の工程から `origin = derived` の進め方を作る
