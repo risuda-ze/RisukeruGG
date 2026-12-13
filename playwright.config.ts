@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
+    // アプリは JST 基準（NFR-010）。CI の UTC に依らず JST のブラウザで動かす
+    timezoneId: 'Asia/Tokyo',
   },
   projects: [
     // CIで実行するスモークテスト（Firebase Emulator不要）
