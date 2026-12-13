@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { format } from 'date-fns';
+import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/Drawer';
@@ -30,6 +31,7 @@ import {
   type TaskItemContext,
 } from '@/lib/taskItems/operations';
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
+import { useAIChatStore } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
@@ -164,6 +166,7 @@ function TaskItemDetail({
   onOpenItem,
 }: DetailProps) {
   const port = firestoreTaskItemsPort;
+  const router = useRouter();
   const members = useAuthStore((s) => s.members);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const categories = useCategoryStore((s) => s.categories);
@@ -452,7 +455,19 @@ function TaskItemDetail({
         子タスクを追加
       </Button>
       {eventList}
-      <div className="border-t border-border pt-4">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+        {/* このタスクをピン留めして AI 相談へ移る（メンバーだけ） */}
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            useAIChatStore.getState().setPinnedTaskId(item.id);
+            router.push('/chat');
+          }}
+        >
+          <Icon name="auto_awesome" size={14} />
+          AIに相談
+        </Button>
         <Button variant="danger" size="sm" onClick={openDelete} disabled={busy}>
           <Icon name="delete_outline" size={14} />
           タスクを削除

@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
-import { useAIChatStore } from '@/stores/aiChat';
 import { format } from 'date-fns';
 import { ja } from 'date-fns/locale';
 import { updateTask, deleteTask, createTask } from '@/lib/repositories/tasks';
@@ -49,14 +47,6 @@ export function TaskDetailModal({
   onDeleted,
 }: TaskDetailModalProps) {
   const isNew = task === null;
-  const router = useRouter();
-
-  /* 「AIに相談」: このタスクをピン留めして AI チャットへ遷移する */
-  function handleConsultAI() {
-    if (!task) return;
-    useAIChatStore.getState().setPinnedTaskId(task.id);
-    router.push('/chat');
-  }
 
   /* ドラフト（編集モードのみ） */
   const draftKey = isNew ? null : DRAFT_KEYS.taskEdit(task.id);
@@ -429,14 +419,6 @@ export function TaskDetailModal({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2 4h12M5 4V2.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5V4m2 0-1 9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1L3 4" />
               </svg>
               削除
-            </Button>
-          )}
-          {/* AIに相談（編集モード・canEdit のみ）: タスクをピン留めして AI チャットへ */}
-          {!isNew && canEdit && (
-            <Button variant="ghost" size="sm" onClick={handleConsultAI}
-              className="mr-auto gap-1.5 border-primary/20 bg-primary/5 px-3.5 text-primary hover:bg-primary/10 max-md:h-11">
-              <Icon name="auto_awesome" size={14} />
-              AIに相談
             </Button>
           )}
           {/* キャンセル + 保存 */}

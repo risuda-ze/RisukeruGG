@@ -9,6 +9,8 @@ import { z } from 'zod';
 const STR_MAX = 500;
 const LONG_STR_MAX = 2000;
 const ARRAY_MAX = 10;
+/** タスクのタイトルの上限（新タスクのタイトルと同じ） */
+const TASK_TITLE_MAX = 100;
 
 // ─── Zod スキーマ ────────────────────────────────────────────
 
@@ -32,7 +34,7 @@ const ScheduleProposalSchema = z.object({
 
 const TaskProposalSchema = z.object({
   type: z.literal('task'),
-  title: z.string().min(1).max(STR_MAX),
+  title: z.string().min(1).max(TASK_TITLE_MAX),
   dueDate: z.string().date().optional(),
   description: z.string().max(LONG_STR_MAX).optional(),
   assigneeName: z.string().max(100).optional(),
@@ -47,7 +49,7 @@ const TaskUpdateProposalSchema = z.object({
   taskId: z.string().min(1).max(100),
   changes: z
     .object({
-      title: z.string().min(1).max(STR_MAX).optional(),
+      title: z.string().min(1).max(TASK_TITLE_MAX).optional(),
       description: z.string().max(LONG_STR_MAX).nullable().optional(),
       dueDate: z.string().date().nullable().optional(),
       assigneeName: z.string().max(100).nullable().optional(),
