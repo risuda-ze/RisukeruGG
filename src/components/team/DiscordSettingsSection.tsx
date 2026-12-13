@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { Switch } from '@/components/ui/Switch';
 import { Input } from '@/components/ui/Input';
 import { updateDiscordSettings } from '@/lib/repositories/teams';
 import { DiscordBriefSettings } from '@/components/team/DiscordBriefSettings';
@@ -421,12 +423,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   {config.channelName ? `#${config.channelName}` : `ID: ${config.channelId}`}
                 </p>
               </div>
-              <span
-                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                style={{ background: 'var(--success-tint)', color: 'var(--success)' }}
-              >
+              <Badge variant="success">
                 接続済み
-              </span>
+              </Badge>
             </div>
 
             {/* ── 通知チャンネル変更フォーム ── */}
@@ -453,29 +452,33 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   >
                     保存する
                   </Button>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setChannelEditOpen(false)}
-                    className="text-[12px] text-text-muted hover:text-text transition-colors"
                   >
                     キャンセル
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-4">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={handleOpenChannelEdit}
                   disabled={loadingGuildChannels}
-                  className="text-[12px] text-text-muted hover:text-text transition-colors disabled:opacity-50"
                 >
                   {loadingGuildChannels ? 'チャンネル取得中...' : '通知チャンネルを変更する'}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="hover:bg-danger-tint hover:text-danger"
                   onClick={handleDisconnect}
-                  className="text-[12px] text-text-muted hover:text-live transition-colors"
                 >
                   登録を解除する
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -718,21 +721,6 @@ function ToggleRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between cursor-pointer">
-      <span className="text-[13px] text-text">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className="relative shrink-0 w-10 h-6 rounded-full transition-colors focus:outline-none p-0 overflow-hidden"
-        style={{ background: checked ? 'var(--primary)' : 'var(--border)' }}
-      >
-        <span
-          className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-          style={{ transform: checked ? 'translateX(16px)' : 'translateX(0px)' }}
-        />
-      </button>
-    </label>
+    <Switch label={label} checked={checked} onCheckedChange={onChange} className="flex justify-between" />
   );
 }

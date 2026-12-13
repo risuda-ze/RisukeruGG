@@ -15,6 +15,8 @@ import { TopBar } from '@/components/layout/TopBar';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { Pressable } from '@/components/ui/Pressable';
 import { Modal } from '@/components/ui/Modal';
 import { Icon } from '@/components/ui/Icon';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -245,7 +247,7 @@ export default function ProfileSettingsPage() {
         {/* ── タブナビゲーション ─────────────────────────────── */}
         <div className="flex gap-1 border-b border-border mb-6">
           {(Object.keys(TAB_LABELS) as Tab[]).map((tab) => (
-            <button
+            <Pressable
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
@@ -256,7 +258,7 @@ export default function ProfileSettingsPage() {
               aria-current={activeTab === tab ? 'page' : undefined}
             >
               {TAB_LABELS[tab]}
-            </button>
+            </Pressable>
           ))}
         </div>
 
@@ -390,16 +392,9 @@ export default function ProfileSettingsPage() {
                         </p>
                       </div>
                       {isCurrent && (
-                        <span
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                          style={{
-                            background: 'color-mix(in oklab, var(--primary) 15%, transparent)',
-                            color: 'var(--brand-2)',
-                            border: '1px solid var(--primary)',
-                          }}
-                        >
+                        <Badge variant="primary">
                           現在のプラン
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
@@ -510,12 +505,9 @@ export default function ProfileSettingsPage() {
                         : 'アカウント・チームデータ・スケジュールがすべて削除されます。'}
                     </p>
                   </div>
-                  <button
-                    onClick={openDeleteDialog}
-                    className="shrink-0 px-3 py-1.5 rounded-[8px] text-[12px] font-semibold border border-live/40 text-live hover:bg-live/10 transition-colors"
-                  >
+                  <Button variant="danger" size="sm" onClick={openDeleteDialog}>
                     削除する
-                  </button>
+                  </Button>
                 </div>
               </Card>
             </div>

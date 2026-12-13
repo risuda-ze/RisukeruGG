@@ -11,6 +11,7 @@
  */
 
 import Link from 'next/link';
+import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { trackEvent } from '@/lib/analytics';
 import { isPartyPlan } from '@/lib/plan';
@@ -31,29 +32,31 @@ export function BannerAd({ plan }: BannerAdProps) {
       href="/settings/profile"
       onClick={() => trackEvent('upgrade_cta_click', { source: 'banner_ad' })}
       aria-label="PARTYプランのお知らせ: 広告なし・無制限で使えます"
-      className="flex h-16 w-full items-center gap-3 rounded-lg border border-border bg-card px-4 no-underline transition-colors duration-(--duration-fast) ease-out hover:border-border-strong"
+      className="block w-full rounded-lg no-underline"
     >
-      <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-        style={{ background: 'var(--surface-2)', color: 'var(--brand-2)' }}
-      >
-        <Icon name="auto_awesome" size={20} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-text">
-          PARTYプランで広告も上限もゼロに
+      <Card noPadding interactive className="flex h-16 items-center gap-3 px-4">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{ background: 'var(--surface-2)', color: 'var(--brand-2)' }}
+        >
+          <Icon name="auto_awesome" size={20} />
         </span>
-        <span className="block truncate text-[12px] text-text-muted">
-          チーム機能・全通知・無制限のフル機能を開放
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-text">
+            PARTYプランで広告も上限もゼロに
+          </span>
+          <span className="block truncate text-[12px] text-text-muted">
+            チーム機能・全通知・無制限のフル機能を開放
+          </span>
         </span>
-      </span>
-      <span
-        className={cn(badgeVariants({ variant: 'primary' }), 'shrink-0 max-[400px]:hidden')}
-        aria-hidden="true"
-      >
-        詳しく見る
-        <Icon name="chevron_right" size={14} />
-      </span>
+        <span
+          className={cn(badgeVariants({ variant: 'primary' }), 'shrink-0 max-[400px]:hidden')}
+          aria-hidden="true"
+        >
+          詳しく見る
+          <Icon name="chevron_right" size={14} />
+        </span>
+      </Card>
     </Link>
   );
 }

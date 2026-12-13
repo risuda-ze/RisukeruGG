@@ -33,6 +33,8 @@ import { doneStatusIds, dueDayOf, sortByDue } from '@/lib/taskItems/list';
 import type { TeamAiSettings } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
+import { Pressable } from '@/components/ui/Pressable';
 
 // ── 定数 ───────────────────────────────────────────────────────
 
@@ -265,27 +267,17 @@ function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, res
         </p>
       ) : (
         <div className="flex gap-2 pt-1">
-          <button
-            onClick={onConfirm}
-            disabled={status === 'loading'}
-            className="flex-1 h-9 rounded-full bg-primary text-white text-[13px] font-semibold transition-all hover:bg-brand-2 disabled:opacity-60 flex items-center justify-center gap-1.5"
-          >
-            {status === 'loading' ? (
-              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
+          <Button size="sm" className="flex-1" onClick={onConfirm} loading={status === 'loading'}>
+            {status !== 'loading' && (
               <>
                 <Icon name="check" size={15} />
                 {confirmLabel}
               </>
             )}
-          </button>
-          <button
-            onClick={onReject}
-            disabled={status === 'loading'}
-            className="px-4 h-9 rounded-full border border-border text-[13px] text-text-muted transition-all hover:border-brand-2 hover:text-brand-2 disabled:opacity-60"
-          >
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onReject} disabled={status === 'loading'}>
             修正する
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -692,13 +684,13 @@ export function AIChatPage() {
       <span className="text-[12px] text-primary font-medium max-w-[240px] truncate">
         {pinnedTask.title}
       </span>
-      <button
+      <Pressable
         onClick={() => setPinnedTaskId(null)}
         className="w-5 h-5 rounded-full flex items-center justify-center text-primary/60 hover:text-primary hover:bg-primary/10 transition-colors"
         aria-label="タスクのピン留めを解除"
       >
         <Icon name="close" size={13} />
-      </button>
+      </Pressable>
     </div>
   ) : null;
 
@@ -716,13 +708,15 @@ export function AIChatPage() {
       {/* ── TopBar ──────────────────────────────────────────── */}
       <header className="h-14 shrink-0 bg-surface border-b border-border flex items-center px-4 gap-3">
         {/* 戻るボタン（モバイルのみ） */}
-        <button
+        <Button
+          variant="subtle"
+          size="icon-sm"
           onClick={() => router.back()}
-          className="md:hidden w-9 h-9 flex items-center justify-center rounded-full text-text-muted hover:text-text hover:bg-canvas transition-colors"
+          className="md:hidden"
           aria-label="戻る"
         >
           <Icon name="chevron_right" size={22} className="rotate-180" />
-        </button>
+        </Button>
 
         {/* アイコン + タイトル */}
         <div className="flex items-center gap-2 flex-1">
@@ -734,13 +728,9 @@ export function AIChatPage() {
 
         {/* 会話リセットボタン（メッセージがあるときのみ表示） */}
         {hasMessages && (
-          <button
-            onClick={clearMessages}
-            aria-label="会話をリセット"
-            className="w-9 h-9 flex items-center justify-center rounded-full text-text-muted hover:text-text hover:bg-canvas transition-colors"
-          >
+          <Button variant="subtle" size="icon-sm" onClick={clearMessages} aria-label="会話をリセット">
             <Icon name="delete_outline" size={20} />
-          </button>
+          </Button>
         )}
       </header>
 
@@ -798,15 +788,17 @@ export function AIChatPage() {
             {aiSettings.presets.length > 0 && (
               <div className="flex gap-1.5 overflow-x-auto pb-0.5">
                 {aiSettings.presets.map((p) => (
-                  <button
+                  <Button
+                    variant="subtle"
+                    size="sm"
                     key={p.id}
                     type="button"
                     onClick={() => { setInput(p.body); textareaRef.current?.focus(); }}
                     disabled={isLoading}
-                    className="shrink-0 text-[11px] text-brand-2 bg-primary/5 hover:bg-primary/10 px-2.5 py-1 rounded-full transition-colors border border-primary/10 disabled:opacity-50"
+                    className="shrink-0"
                   >
                     ★ {p.name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -825,13 +817,13 @@ export function AIChatPage() {
                 disabled={isLoading || proposalStatus === 'loading'}
                 className="flex-1 bg-canvas border border-border text-text text-[14px] px-4 py-2.5 rounded-[14px] outline-none transition-colors focus:border-primary placeholder:text-text-muted/50 disabled:opacity-50 resize-none overflow-y-auto max-h-[40vh]"
               />
-              <button
+              <Button
                 type="submit"
+                size="icon"
                 disabled={!input.trim() || isLoading || proposalStatus === 'loading' || !tasksReady}
-                className="w-10 h-10 shrink-0 rounded-full bg-primary text-white flex items-center justify-center transition-all disabled:opacity-40 hover:bg-brand-2"
               >
                 <Icon name="send" size={20} />
-              </button>
+              </Button>
             </form>
             <p className="text-[11px] text-text-muted/50 text-center mt-1.5">
               Enter で送信 · Shift+Enter で改行
@@ -867,26 +859,26 @@ export function AIChatPage() {
                 disabled={isLoading}
                 className="flex-1 bg-surface border border-border text-text text-[14px] px-4 py-3 rounded-[14px] outline-none transition-colors focus:border-primary placeholder:text-text-muted/50 disabled:opacity-50 resize-none overflow-y-auto max-h-[40vh] shadow-sm"
               />
-              <button
+              <Button
                 type="submit"
+                size="icon"
                 disabled={!input.trim() || isLoading || !tasksReady}
-                className="w-11 h-11 shrink-0 rounded-full bg-primary text-white flex items-center justify-center transition-all disabled:opacity-40 hover:bg-brand-2 shadow-sm"
               >
                 <Icon name="send" size={20} />
-              </button>
+              </Button>
             </form>
 
             {/* 定型指示（チーム設定）+ 例示チップ */}
             <div className="flex flex-wrap gap-2 justify-center">
               {[...aiSettings.presets.map((p) => ({ label: `★ ${p.name}`, text: p.body })), ...EXAMPLE_CHIPS].map((chip) => (
-                <button
+                <Pressable
                   key={chip.label}
                   onClick={() => { setInput(chip.text); textareaRef.current?.focus(); }}
                   disabled={isLoading}
                   className="text-[12px] text-brand-2 bg-primary/5 hover:bg-primary/10 px-3 py-1.5 rounded-full transition-colors border border-primary/10 disabled:opacity-50"
                 >
                   {chip.label}
-                </button>
+                </Pressable>
               ))}
             </div>
           </div>

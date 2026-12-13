@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Switch } from '@/components/ui/Switch';
 import { TASK_REMINDER_DAYS, type DiscordTeamConfig, type TaskReminderDay } from '@/types/entities';
 
 interface DiscordBriefSettingsProps {
@@ -166,21 +167,6 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between cursor-pointer">
-      <span className="text-[13px] text-text">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className="relative shrink-0 w-10 h-6 rounded-full transition-colors focus:outline-none p-0 overflow-hidden"
-        style={{ background: checked ? 'var(--primary)' : 'var(--border)' }}
-      >
-        <span
-          className="absolute top-1 w-4 h-4 rounded-full bg-white transition-all"
-          style={{ left: checked ? '22px' : '4px' }}
-        />
-      </button>
-    </label>
+    <Switch label={label} checked={checked} onCheckedChange={onChange} className="flex justify-between" />
   );
 }

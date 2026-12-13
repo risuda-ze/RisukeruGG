@@ -1,6 +1,7 @@
 'use client';
 
 import { Icon } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { cn } from '@/lib/utils/cn';
 import type { ExportNotice } from '@/lib/googleCalendar/run';
 
@@ -87,19 +88,19 @@ export function GoogleCalendarExportNotice({
       <Icon name={icon} size={16} />
       <span className="flex-1 py-1.5">{message}</span>
       {retry && (
-        <button onClick={onRetry} className="flex h-11 shrink-0 cursor-pointer items-center">
+        <Pressable onClick={onRetry} className="flex h-11 shrink-0 items-center">
           <span className="rounded-lg border-[1.5px] border-current px-3 py-1 text-[0.75rem] font-semibold">
             再実行
           </span>
-        </button>
+        </Pressable>
       )}
-      <button
+      <Pressable
         onClick={onDismiss}
         aria-label="通知を閉じる"
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center"
+        className="flex size-11 shrink-0 items-center justify-center"
       >
         <Icon name="close" size={15} />
-      </button>
+      </Pressable>
     </div>
   );
 }
