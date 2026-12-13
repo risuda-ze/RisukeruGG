@@ -28,6 +28,7 @@ Firestore コレクション配置: `teams/{teamId}/discord/config`（サブコ�
 | `digestEnabled` | boolean（任意） | 朝ダイジェストを送るか（既定 true） |
 | `digestChannelId` / `digestChannelName` | string（任意） | ダイジェストの送信先。未設定は `channelId` |
 | `digestTime` | string（任意） | `HH:00`（JST）。既定 `09:00` |
+| `taskReminderDays` | number[]（任意） | 締切前リマインドを送る日（締切の何日前か。`0`・`1`・`3`）。未設定は `[1]`、空配列は送らない（IN-028） |
 
 トグルはいずれも未設定時デフォルト有効（opt-out）。明示的に `false` の場合のみ送信しない（IN-003）。
 

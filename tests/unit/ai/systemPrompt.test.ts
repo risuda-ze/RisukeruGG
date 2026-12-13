@@ -19,6 +19,7 @@ const fixedContext: AiChatContext = {
     {
       id: 'task_1',
       title: 'サムネ作成',
+      parentTitle: '第10回 動画',
       columnName: '進行中',
       assigneeName: 'さとう',
       dueDate: '2026/09/12',
@@ -26,6 +27,17 @@ const fixedContext: AiChatContext = {
       categoryName: 'サムネ',
       /* 既存のタスク文書に残る comments。コンテキストに載せないことを確かめるために渡す */
       comments: [{ authorName: 'りす', text: '明るめの色で' }],
+    },
+    /* 単発タスク（親も子も持たない）には「親:」を付けない */
+    {
+      id: 'task_2',
+      title: '備品購入',
+      parentTitle: null,
+      columnName: 'TODO',
+      assigneeName: null,
+      dueDate: null,
+      description: null,
+      categoryName: null,
     },
   ],
   schedules: [

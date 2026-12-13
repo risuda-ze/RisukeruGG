@@ -131,11 +131,43 @@ test('スタッフ: 閲覧はできるが、追加・編集・削除のボタン
   const drawer = page.getByTestId('task-item-drawer');
   await expect(drawer.getByTestId('task-item-readonly')).toContainText(SEED_ITEM_TITLE);
   await expect(drawer.getByText('変更の記録')).toBeVisible();
-  for (const name of ['日時を保存', '子タスクを追加', 'タスクを削除']) {
+  // スタッフのドロワーには「AIに相談」も出ない（briefs-to-task-items AC-42）
+  for (const name of ['日時を保存', '子タスクを追加', 'タスクを削除', 'AIに相談']) {
     await expect(drawer.getByRole('button', { name })).toHaveCount(0);
   }
   await expect(drawer.getByRole('combobox')).toHaveCount(0);
   await expect(drawer.getByRole('textbox')).toHaveCount(0);
+});
+
+test('メンバー: 詳細の「AIに相談」で、タスクをピン留めした /chat へ移る。旧タスク詳細には出ない（briefs-to-task-items AC-42）', async ({
+  page,
+}) => {
+  await openGanttAs(page, 'taro@example.com');
+  await rowOf(page, SEED_ITEM_TITLE).click();
+  await page.getByTestId('task-item-drawer').getByRole('button', { name: 'AIに相談' }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(page.getByRole('button', { name: 'タスクのピン留めを解除' })).toBeVisible();
+  await expect(page.getByText(SEED_ITEM_TITLE)).toBeVisible();
+
+  // API へ渡すコンテキストの「対象タスク」を確かめる（AI は呼ばない）
+  let context: { pinnedTask?: { title: string } } | null = null;
+  await page.route('**/api/ai/chat', async (route) => {
+    context = route.request().postDataJSON().context;
+    await route.fulfill({ status: 200, contentType: 'text/plain', body: 'わかったよ' });
+  });
+  await page.locator('textarea').fill('このタスクの詳細を書いて');
+  // タスクを読み終えるまで送信ボタンは押せない
+  await expect(page.locator('button[type="submit"]')).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('わかったよ')).toBeVisible();
+  expect(context!.pinnedTask?.title).toBe(SEED_ITEM_TITLE);
+
+  // 旧タスク詳細モーダルには「AIに相談」が出ない
+  await page.goto('/tasks');
+  await page.getByTestId('task-card').first().click();
+  const modal = page.getByRole('dialog');
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('button', { name: 'AIに相談' })).toHaveCount(0);
 });
 
 test('スタッフ: 自分が担当者で子を持たないタスクは、状態だけ変えられる（briefs-to-task-items AC-1・AC-3）', async ({

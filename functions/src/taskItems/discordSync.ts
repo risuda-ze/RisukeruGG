@@ -48,7 +48,7 @@ function toDate(v: unknown): Date | null {
   return t && typeof t.toDate === 'function' ? t.toDate() : null;
 }
 
-function toSummaryItem(id: string, data: FirebaseFirestore.DocumentData): SummaryItem {
+export function toSummaryItem(id: string, data: FirebaseFirestore.DocumentData): SummaryItem {
   return {
     id,
     title: (data.title as string | undefined) ?? '',
@@ -66,7 +66,7 @@ function itemsOf(teamId: string) {
   return db.collection(`teams/${teamId}/taskItems`);
 }
 
-async function loadStatuses(teamId: string): Promise<SummaryStatus[]> {
+export async function loadStatuses(teamId: string): Promise<SummaryStatus[]> {
   const snap = await db.collection(`teams/${teamId}/taskStatuses`).get();
   return snap.docs.map((d) => ({
     id: d.id,
@@ -80,7 +80,7 @@ async function loadStatuses(teamId: string): Promise<SummaryStatus[]> {
  * 担当者の表記を決める。Discord ユーザー名が登録済みでサーバー内で解決できた所属者はメンション、
  * 解決できない所属者は表示名、担当者なしは「担当未定」、所属者でなくなっていれば「元メンバー」。
  */
-async function assigneeLabels(
+export async function assigneeLabels(
   teamId: string,
   guildId: string | undefined,
   members: Map<string, MentionableMember>,
