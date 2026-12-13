@@ -1379,7 +1379,10 @@ async function main() {
 
   // ── 対応不可時間 ──────────────────────────────────────────
   // 画面は実行時点の JST 当日を基準に前月〜翌月を表示するため、ここだけ固定の基準日ではなく実行日からの相対で作る
-  const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  // E2E がブラウザの時計を合わせるため、基準にした時刻を残す（日付をまたいで実行しても当日がずれない）
+  const seededAt = new Date();
+  await setDoc('e2eSeed/meta', { seededAt });
+  const jstNow = new Date(seededAt.getTime() + 9 * 60 * 60 * 1000);
   /** JST の当日から offset 日後の `yyyy-mm-dd` */
   const day = (offset) =>
     new Date(Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate() + offset))
@@ -1396,7 +1399,7 @@ async function main() {
         month,
         days: Object.fromEntries(Object.entries(days).filter(([date]) => date.startsWith(month))),
         notes: notes.filter((n) => n.date.startsWith(month)),
-        updatedAt: new Date(Date.now() - updatedDaysAgo * 24 * 60 * 60 * 1000),
+        updatedAt: new Date(seededAt.getTime() - updatedDaysAgo * 24 * 60 * 60 * 1000),
       });
     }
     return months.size;

@@ -123,6 +123,23 @@
 2. 対象と配下を同じ `writeBatch` で削除する
 3. `taskItemEvents` に対象の `item.removed` を 1 件追記する。削除したタスクの過去の記録は残す
 
+### 完了した新タスクの自動削除
+
+定期実行 `deleteCompletedTaskItems`（毎日 0:30 JST）が、チームごとに次を行う（TA-051）。基準時刻は実行の時刻の 7 日前。
+
+1. チームの完了の状態（`role: 'done'` のすべて）の ID を集める。0 個なら、そのチームでは何もしない
+2. `taskItems` を `columnId in`（完了の状態の ID）で読み、最上位（`parentId` が null）で、`updatedAt` が基準時刻より前のものを候補にする
+3. 候補の最上位 1 件ごとに、1 つのトランザクションで次を行う
+   1. 最上位と配下（`ancestorIds array-contains`）を読み直す。最上位が無ければ終わる
+   2. 最上位と配下の全員が完了の状態にあり、全員の `updatedAt` が基準時刻より前のときだけ進む。満たさなければ何も書かない
+   3. 最上位と配下の中に動画依頼のタスク（`videoRequestId` か `thumbnailRequestId` を持つ）があれば、その依頼を読む。依頼がサムネのタスク（`thumbnailTaskId`）を持ち、`status` と `thumbnailStatus` のどちらかが `completed` でなければ、何も書かない。依頼が無ければ進む
+   4. 最上位と配下を削除し、最上位の `item.removed` を 1 件追記する（`before` にタイトル、`after` に配下の件数、操作者なし、`source` は `system`）。配下の記録は書かない
+4. 削除した最上位の件数とタスクの件数をログに出す
+
+- 削除に失敗したら、エラーとして実行を終える（成功扱いにしない）。それまでに削除した最上位は取り消さず、残りは次の日の実行で削除する
+- 依頼は定期実行では消さない。依頼の片付けは、タスクの削除のトリガーが行う（[video-request/flows.md](../video-request/flows.md)）
+- 追記した `item.removed` では、作成・変更の通知は送らず、Discord の要約も更新しない（最上位が無いため）
+
 ## ダッシュボード完了率反映フロー
 
 1. ダッシュボードを開いたときに、新タスク（`taskItems`）を全件 1 回読み、columns を購読する。`tasks` は読まない

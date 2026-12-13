@@ -67,7 +67,7 @@ function docRef(path: string) {
 
 function query(path: string, filters: Filter[] = [], max = Infinity) {
   return {
-    where: (field: string, op: '==' | 'array-contains', value: unknown) =>
+    where: (field: string, op: '==' | 'in' | 'array-contains', value: unknown) =>
       query(
         path,
         [
@@ -75,7 +75,9 @@ function query(path: string, filters: Filter[] = [], max = Infinity) {
           (d) =>
             op === '=='
               ? d[field] === value
-              : Array.isArray(d[field]) && (d[field] as unknown[]).includes(value),
+              : op === 'in'
+                ? (value as unknown[]).includes(d[field])
+                : Array.isArray(d[field]) && (d[field] as unknown[]).includes(value),
         ],
         max
       ),
