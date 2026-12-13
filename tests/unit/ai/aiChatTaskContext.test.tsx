@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 
-/* /chat が API へ渡すコンテキストのタスクは、新タスクだけから作る（旧 tasks は読まない） */
+/* /chat が API へ渡すコンテキストのタスクは、新タスクから作る */
 
 const { mocks, select, noop } = vi.hoisted(() => ({
   mocks: {
@@ -33,12 +33,6 @@ vi.mock('@/stores/categories', () => ({
 vi.mock('@/stores/taskStatuses', () => ({
   useTaskStatusesStore: (selector: (s: unknown) => unknown) =>
     selector({ statuses: mocks.statuses, loading: false, subscribe: noop }),
-}));
-// 旧タスクのストアを読んだら失敗させる
-vi.mock('@/stores/tasks', () => ({
-  useTasksStore: () => {
-    throw new Error('旧 tasks を読んだ');
-  },
 }));
 vi.mock('@/lib/repositories/aiSettings', () => ({
   subscribeTeamAiSettings: noop,

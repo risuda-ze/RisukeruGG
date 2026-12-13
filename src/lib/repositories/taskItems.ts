@@ -86,6 +86,20 @@ export function subscribeTaskItemChildren(
   );
 }
 
+/** 状態ごとのタスクの件数（状態の設定画面用。集計クエリで 1 回数え、購読しない） */
+export async function countTaskItemsByStatus(
+  teamId: string,
+  statusIds: readonly string[]
+): Promise<Record<string, number>> {
+  const counts = await Promise.all(
+    statusIds.map(async (id) => {
+      const snap = await getCountFromServer(query(itemsCol(teamId), where('columnId', '==', id)));
+      return [id, snap.data().count] as const;
+    })
+  );
+  return Object.fromEntries(counts);
+}
+
 /**
  * 一覧用。statusIds（完了でない状態の ID。状態は最大 10 個）のどれかにあるタスク。
  * includeAll なら全件を購読する。statusIds が空なら何も出さない

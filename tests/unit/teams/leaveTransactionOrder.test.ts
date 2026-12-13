@@ -58,7 +58,7 @@ vi.mock('../../../functions/src/lib/validateAuth', () => {
             );
           }
           if (ref.path === `users/${UID}`) return { data: () => state.userInTx ?? state.user };
-          return { docs: [{ ref: { path: `teams/${TEAM}/tasks/task1` } }] };
+          return { docs: [{ ref: { path: `teams/${TEAM}/taskItems/task1` } }] };
         },
         set: write,
         delete: write,
@@ -82,7 +82,7 @@ import { leaveSpecificTeam } from '../../../functions/src/teams/leaveSpecificTea
 
 // 担当外しは退出した本人による最終更新として記録する（TE-018）
 const TASK_UNASSIGNED = {
-  path: `teams/${TEAM}/tasks/task1`,
+  path: `teams/${TEAM}/taskItems/task1`,
   data: { assigneeId: null, updatedBy: UID, updatedAt: expect.anything() },
 };
 // onCall の run は CallableRequest 全体を要求するが、関数が読むのは data だけ（認証はモック済み）

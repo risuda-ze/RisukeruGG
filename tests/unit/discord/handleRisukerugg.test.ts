@@ -121,7 +121,6 @@ beforeEach(() => {
     'teams/t1/categories': [],
     'teams/t1/schedules': [],
     'teams/t1/collabSessions': [],
-    'teams/t1/tasks': [{ id: 'legacy', data: { title: '旧タスクA', columnId: 'col_todo' } }],
     'teams/t1/taskItems': [
       item('open_task', {
         title: '動画編集',
@@ -149,7 +148,7 @@ afterEach(() => {
 const run = (message: string) => handleAiConversation('g1', message, '42', 'app', 'tok');
 
 describe('/risukerugg のコンテキスト', () => {
-  it('AC-51: AI に渡すタスク一覧に、未完了の新タスクだけが入り、子には最上位タスクのタイトルが添えられる。旧 tasks は入らない', async () => {
+  it('AC-51: AI に渡すタスク一覧に、未完了の新タスクだけが入り、子には最上位タスクのタイトルが添えられる', async () => {
     await run('今のタスクを教えて');
     const system = generateText.mock.calls[0]![0].system;
     expect(system).toContain(
@@ -157,7 +156,6 @@ describe('/risukerugg のコンテキスト', () => {
     );
     expect(system).toContain('- 素材集め（ID: kid、親: 企画A、ステータス: 未着手');
     expect(system).not.toContain('完了したタスク');
-    expect(system).not.toContain('旧タスクA');
   });
 
   it('AC-45: task_update の提案メッセージに、変更前 → 変更後が新タスクの値で出る', async () => {

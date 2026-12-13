@@ -16,14 +16,14 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Spinner } from '@/components/ui/Spinner';
 import { PlaybookEditor } from '@/components/playbooks/PlaybookEditor';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 
 type EditorState = { mode: 'closed' } | { mode: 'new' } | { mode: 'edit'; playbook: Playbook };
 
 const ORIGIN_LABELS: Record<Playbook['origin'], string> = {
   dialogue: '対話で作成',
   manual: '手で作成',
-  derived: 'ブリーフから作成',
+  derived: '既存の流れから作成',
 };
 
 /**

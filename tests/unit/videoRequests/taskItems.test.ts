@@ -165,7 +165,6 @@ describe('依頼の作成', () => {
       videoRequestId: null,
       thumbnailRequestId: videoRequestId,
     });
-    expect(docsIn(`teams/${TEAM}/tasks`)).toEqual([]);
     expect(request(videoRequestId)).toMatchObject({ taskId, thumbnailTaskId });
 
     // 記録は各 1 件の item.created。タスクごとに別の opId

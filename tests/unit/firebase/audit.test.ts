@@ -97,16 +97,17 @@ describe('付随する更新にも最終更新者を付ける', () => {
 
   it('deleteColumn: 移行したタスクに updatedBy / updatedAt が入る', async () => {
     const columns = [{ id: 'c1' }, { id: 'c2' }] as TaskStatus[];
-    await deleteColumn('t1', 'c1', columns, ['task1']);
-    expect(fs.updates).toEqual([{ path: 'teams/t1/tasks/task1', data: { columnId: 'c2', ...UPDATED } }]);
+    fs.found = ['teams/t1/taskItems/item1'];
+    await deleteColumn('t1', 'c1', columns);
+    expect(fs.updates).toEqual([{ path: 'teams/t1/taskItems/item1', data: { columnId: 'c2', ...UPDATED } }]);
     expect(fs.deletes).toEqual(['teams/t1/taskStatuses/c1']);
   });
 
   it('deleteCategory: カテゴリを外したタスクとスケジュールに updatedBy / updatedAt が入る', async () => {
-    fs.found = ['teams/t1/tasks/task1', 'teams/t1/schedules/s1'];
+    fs.found = ['teams/t1/taskItems/item1', 'teams/t1/schedules/s1'];
     await deleteCategory('t1', 'cat1');
     expect(fs.updates).toEqual([
-      { path: 'teams/t1/tasks/task1', data: { categoryId: null, ...UPDATED } },
+      { path: 'teams/t1/taskItems/item1', data: { categoryId: null, ...UPDATED } },
       { path: 'teams/t1/schedules/s1', data: { categoryId: null, ...UPDATED } },
     ]);
   });

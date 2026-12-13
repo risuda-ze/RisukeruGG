@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/auth';
-import { useTasksStore } from '@/stores/tasks';
+import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useCategoryStore } from '@/stores/categories';
 import type { TaskStatus, Category } from '@/types/entities';
 import {
@@ -16,6 +16,7 @@ import {
   updateCategory,
   deleteCategory,
 } from '@/lib/repositories/categories';
+import { countTaskItemsByStatus } from '@/lib/repositories/taskItems';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -75,9 +76,8 @@ function KanbanStatusSettings() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
-  const tasks = useTasksStore((s) => s.tasks);
-  const columns = useTasksStore((s) => s.columns);
-  const subscribe = useTasksStore((s) => s.subscribe);
+  const columns = useTaskStatusesStore((s) => s.statuses);
+  const subscribe = useTaskStatusesStore((s) => s.subscribe);
   const teamId = currentTeam?.id;
 
   const myMember = members.find((m) => m.userId === currentUser?.uid);
@@ -87,6 +87,29 @@ function KanbanStatusSettings() {
     if (!teamId) return;
     return subscribe(teamId);
   }, [teamId, subscribe]);
+
+  // 状態ごとのタスク件数。開いたときと状態の増減のときに数える（購読しない）。失敗は 0 件で代えずエラーを出す
+  const [taskCounts, setTaskCounts] = useState<Record<string, number> | null>(null);
+  const [countError, setCountError] = useState(false);
+  const columnIdsKey = columns.map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!teamId || !columnIdsKey) return;
+    let cancelled = false;
+    countTaskItemsByStatus(teamId, columnIdsKey.split(','))
+      .then((counts) => {
+        if (cancelled) return;
+        setTaskCounts(counts);
+        setCountError(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTaskCounts(null);
+        setCountError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId, columnIdsKey]);
 
   const [newColName, setNewColName] = useState('');
   const [newColColor, setNewColColor] = useState(DEFAULT_COLORS[0]);
@@ -155,10 +178,9 @@ function KanbanStatusSettings() {
 
   async function handleDeleteColumn() {
     if (!deleteConfirmColumn || !teamId) return;
-    const taskIds = tasks.filter((t) => t.columnId === deleteConfirmColumn.id).map((t) => t.id);
     setDeleting(true);
     try {
-      await deleteColumn(teamId, deleteConfirmColumn.id, columns, taskIds);
+      await deleteColumn(teamId, deleteConfirmColumn.id, columns);
       setDeleteConfirmColumn(null);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'カラムの削除に失敗しました');
@@ -184,9 +206,7 @@ function KanbanStatusSettings() {
   const fallbackColumn = deleteConfirmColumn
     ? columns.find((c) => c.id !== deleteConfirmColumn.id)
     : null;
-  const affectedTaskCount = deleteConfirmColumn
-    ? tasks.filter((t) => t.columnId === deleteConfirmColumn.id).length
-    : 0;
+  const affectedTaskCount = deleteConfirmColumn ? taskCounts?.[deleteConfirmColumn.id] : undefined;
 
   return (
     <div className="space-y-5">
@@ -195,6 +215,11 @@ function KanbanStatusSettings() {
         <p className="text-[12px] text-text-muted mt-0.5">
           「完了」とみなす列をひとつ選択してください。ダッシュボードの達成率計算に使用されます。
         </p>
+        {countError && (
+          <p role="alert" className="text-[12px] text-live mt-1">
+            タスクの件数を読み込めませんでした。再読み込みしてください。
+          </p>
+        )}
       </div>
 
       {isMember && <VideoRequestSettings key={teamId} teamId={teamId} columns={columns} />}
@@ -226,9 +251,11 @@ function KanbanStatusSettings() {
                   完了列
                 </span>
               )}
-              <span className="text-[11px] text-text-muted font-num shrink-0">
-                {tasks.filter((t) => t.columnId === col.id).length}件
-              </span>
+              {taskCounts?.[col.id] !== undefined && (
+                <span className="text-[11px] text-text-muted font-num shrink-0">
+                  {taskCounts[col.id]}件
+                </span>
+              )}
               {isMember && (
                 <div className="flex items-center gap-1">
                   <button
@@ -488,10 +515,16 @@ function KanbanStatusSettings() {
         >
           <div className="space-y-3 text-sm">
             <p className="text-text">「{deleteConfirmColumn.name}」を削除します。</p>
-            {affectedTaskCount > 0 && (
+            {affectedTaskCount !== undefined && affectedTaskCount > 0 && (
               <p className="text-orange-text bg-warning/10 border border-warning/30 rounded-[8px] p-3">
-                このカラムには {affectedTaskCount} 件のタスクがあります。削除すると「
+                このステータスには {affectedTaskCount}件のタスクがあります。削除すると「
                 {fallbackColumn?.name}」へ移動されます。
+              </p>
+            )}
+            {countError && (
+              <p role="alert" className="text-live">
+                タスクの件数を読み込めませんでした。削除すると、このステータスのタスクは「{fallbackColumn?.name}
+                」へ移動されます。
               </p>
             )}
           </div>

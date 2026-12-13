@@ -9,7 +9,7 @@ interface TaskStatusesState {
   subscribe: (teamId: string) => () => void;
 }
 
-/** 状態（TaskStatus）の購読。旧カンバンの useTasksStore は旧 tasks も購読するので、新タスクはこちらを使う */
+/** 状態（TaskStatus）の購読 */
 export const useTaskStatusesStore = create<TaskStatusesState>((set) => ({
   statuses: [],
   loading: true,

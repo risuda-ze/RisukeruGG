@@ -83,13 +83,6 @@ describe('ui 部品を使うルール', () => {
     expect(await countUiPartsErrors(code, 'src/lib/sample.ts')).toBe(1);
   });
 
-  it('TaskCard.tsx はカードの手書きだけ認める（UI-022 の例外）', async () => {
-    const path = 'src/components/kanban/TaskCard.tsx';
-    const card = jsx('<div className="rounded-lg border bg-card p-4" />');
-    expect(await countUiPartsErrors(card, path)).toBe(0);
-    expect(await countUiPartsErrors(jsx('<button type="button">x</button>'), path)).toBe(1);
-  });
-
   it('src/components/ui の中は対象外', async () => {
     const code = `import { Dialog } from '@base-ui/react/dialog';\nexport const D = Dialog;\n${jsx('<button type="button" className="fixed inset-0">x</button>')}`;
     expect(await countUiPartsErrors(code, 'src/components/ui/Sample.tsx')).toBe(0);

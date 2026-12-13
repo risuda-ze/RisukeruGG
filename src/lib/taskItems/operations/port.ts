@@ -1,6 +1,5 @@
 import type { TeamRole } from '@/types/entities';
-import type { EventSource } from '@/types/briefs';
-import type { TaskItem, TaskItemEventType } from '@/types/taskItems';
+import type { EventSource, TaskItem, TaskItemEventType } from '@/types/taskItems';
 
 /**
  * 新タスクの操作層が依存する永続化ポート。

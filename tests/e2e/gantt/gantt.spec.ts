@@ -139,7 +139,7 @@ test('スタッフ: 閲覧はできるが、追加・編集・削除のボタン
   await expect(drawer.getByRole('textbox')).toHaveCount(0);
 });
 
-test('メンバー: 詳細の「AIに相談」で、タスクをピン留めした /chat へ移る。旧タスク詳細には出ない（briefs-to-task-items AC-42）', async ({
+test('メンバー: 詳細の「AIに相談」で、タスクをピン留めした /chat へ移る（briefs-to-task-items AC-42）', async ({
   page,
 }) => {
   await openGanttAs(page, 'taro@example.com');
@@ -161,13 +161,6 @@ test('メンバー: 詳細の「AIに相談」で、タスクをピン留めし�
   await page.keyboard.press('Enter');
   await expect(page.getByText('わかったよ')).toBeVisible();
   expect(context!.pinnedTask?.title).toBe(SEED_ITEM_TITLE);
-
-  // 旧タスク詳細モーダルには「AIに相談」が出ない
-  await page.goto('/tasks');
-  await page.getByTestId('task-card').first().click();
-  const modal = page.getByRole('dialog');
-  await expect(modal).toBeVisible();
-  await expect(modal.getByRole('button', { name: 'AIに相談' })).toHaveCount(0);
 });
 
 test('スタッフ: 自分が担当者で子を持たないタスクは、状態だけ変えられる（briefs-to-task-items AC-1・AC-3）', async ({

@@ -86,14 +86,6 @@ test.describe('各ページ表示確認 (シードデータ)', () => {
     await expect(page.getByText(/Googleカレンダーに接続|認証が切れています/)).toHaveCount(0);
   });
 
-  // ── タスク (カンバン) ──────────────────────────────────────
-  test('タスクボードが表示される', async ({ page }) => {
-    await page.goto('/tasks');
-    expect(page.url()).not.toContain('/login');
-    await expect(page.getByText('タスク管理').first()).toBeVisible({ timeout: 15000 });
-    await page.screenshot({ path: 'screenshots/tasks.png', fullPage: true });
-  });
-
   // ── チーム管理 ─────────────────────────────────────────────
   test('チーム管理が表示される', async ({ page }) => {
     await page.goto('/team');

@@ -1,14 +1,4 @@
 {
-  "src/app/(protected)/briefs/[id]/page.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/app/(protected)/briefs/page.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/app/(protected)/collabs/page.tsx": {
     "no-restricted-syntax": {
       "count": 4
@@ -42,31 +32,6 @@
   "src/components/ai/AIChatPage.tsx": {
     "no-restricted-syntax": {
       "count": 10
-    }
-  },
-  "src/components/briefs/AddStepModal.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/briefs/BriefHeader.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/briefs/NewBriefModal.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/components/briefs/StepPanel.tsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
-  "src/components/briefs/StepRow.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "src/components/calendar/GoogleCalendarExportNotice.tsx": {

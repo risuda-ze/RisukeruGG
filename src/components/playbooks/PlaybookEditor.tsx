@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
-import { playbookInputSchema, type PlaybookInput } from '@/lib/validations/briefs';
-import type { Playbook, StepDef } from '@/types/briefs';
+import { playbookInputSchema, type PlaybookInput } from '@/lib/validations/playbooks';
+import type { Playbook, StepDef } from '@/types/playbooks';
 import type { Category, TeamMember } from '@/types/entities';
 
 interface PlaybookEditorProps {
@@ -37,26 +37,18 @@ function emptyStep(index: number, taken: Set<string>): StepDef {
   return {
     key: makeKey('', index, taken),
     title: '',
-    roleLabel: null,
     defaultAssigneeId: null,
     leadDays: 0,
-    dependsOn: [],
-    requiredFields: [],
-    reminderDaysBefore: 1,
-    optional: false,
   };
 }
 
 /**
  * 進め方の編集フォーム。工程の並び・既定の担当・既定のカテゴリ・親の締切からの日数・所要日数を編集する。
- * 画面に出さない項目（見出し項目・役割・先行工程・必要情報・リマインド日数・任意工程）は、
- * 読み込んだ値をそのまま保って保存する（新しく足す工程は既定値）。
  * 保存時に Zod で検証し、エラーは先頭 1 件を表示する。
  */
 export function PlaybookEditor({ initial, members, categories, onSave, onCancel }: PlaybookEditorProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [steps, setSteps] = useState<StepDef[]>(initial?.steps.map((s) => ({ ...s })) ?? []);
-  const headerFields = initial?.headerFields ?? [];
   const [expanded, setExpanded] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [durationError, setDurationError] = useState<{ index: number; message: string } | null>(null);
@@ -77,10 +69,7 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
     });
   }
   function removeStep(i: number) {
-    setSteps((prev) => {
-      const removed = prev[i]!;
-      return prev.filter((_, idx) => idx !== i).map((s) => ({ ...s, dependsOn: s.dependsOn.filter((k) => k !== removed.key) }));
-    });
+    setSteps((prev) => prev.filter((_, idx) => idx !== i));
     setExpanded(null);
   }
   function addStep() {
@@ -96,15 +85,10 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
       taken.add(key);
       return { ...s, key, title: s.title.trim() };
     });
-    // キーが付け替わった場合、依存参照も追従させる
-    const keyMap = new Map(steps.map((s, i) => [s.key, normalized[i]!.key]));
-    const withDeps = normalized.map((s) => ({ ...s, dependsOn: s.dependsOn.map((k) => keyMap.get(k) ?? k) }));
-
     const parsed = playbookInputSchema.safeParse({
       name: name.trim(),
       origin: initial?.origin ?? 'manual',
-      headerFields,
-      steps: withDeps,
+      steps: normalized,
     });
     if (!parsed.success) {
       // 所要日数の範囲外は該当工程を開いて入力欄に出す

@@ -24,7 +24,7 @@ import {
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 import type { TaskItem } from '@/types/taskItems';
 import { EMPTY_DATES, TaskItemDatesFields } from './TaskItemDatesFields';
 import { useConfirmWiden } from './useConfirmWiden';

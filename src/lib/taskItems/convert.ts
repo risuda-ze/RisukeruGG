@@ -1,5 +1,4 @@
-import type { EventSource } from '@/types/briefs';
-import type { TaskItem, TaskItemEvent, TaskItemEventType } from '@/types/taskItems';
+import type { EventSource, TaskItem, TaskItemEvent, TaskItemEventType } from '@/types/taskItems';
 
 /**
  * Firestore のドキュメント → 新タスクの型への変換。
