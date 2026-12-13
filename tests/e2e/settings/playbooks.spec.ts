@@ -34,6 +34,8 @@ async function createPlaybook(page: Page, name: string) {
   await page.getByRole('button', { name: '工程を追加' }).click();
   await page.getByPlaceholder('工程名（例: サムネ作成）').fill('サムネ作成');
   await page.getByRole('button', { name: '作成する' }).click();
+  // 一覧は書き込みの確定前に出るため、保存が終わってフォームが閉じるまで待つ
+  await expect(page.getByRole('heading', { name: '新しい進め方' })).toHaveCount(0);
 }
 
 const cardOf = (page: Page, name: string) =>
@@ -49,6 +51,16 @@ test('AC-32: 工程のある進め方が無いと、「タスクを追加」の�
   page,
 }) => {
   await signIn(page, 'taro@example.com');
+  // 途中で落ちた回のテストが残した進め方を消す（シードのチームに進め方は無い）
+  await openPlaybooks(page);
+  await expect(
+    page.getByText('進め方がまだありません').or(page.getByRole('button', { name: '編集' }).first())
+  ).toBeVisible();
+  const leftover = page.getByRole('heading', { name: /^E2E/ });
+  while ((await leftover.count()) > 0) {
+    await deletePlaybook(page, (await leftover.first().textContent())!);
+  }
+
   await page.goto('/gantt');
   await expect(page.getByTestId('gantt-chart')).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'タスクを追加' }).click();
@@ -96,6 +108,7 @@ test('AC-27・AC-29: メンバーが進め方を作り、編集で版が上が�
   const renamed = `${name} 改`;
   await page.getByLabel('進め方の名前').fill(renamed);
   await page.getByRole('button', { name: '保存する（版を上げる）' }).click();
+  await expect(page.getByRole('heading', { name: /を編集$/ })).toHaveCount(0);
   await expect(cardOf(page, renamed)).toContainText('v2');
 
   await deletePlaybook(page, renamed);
