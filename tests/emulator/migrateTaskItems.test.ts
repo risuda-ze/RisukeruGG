@@ -371,8 +371,11 @@ describe('戻しの処理', () => {
     const strip = (t: Record<string, unknown>) =>
       Object.fromEntries(
         Object.entries(t).map(([p, d]) => {
-          const { updatedAt: _u, appliedAt: _a, ...rest } = d as Record<string, unknown>;
-          return [p, /taskItems|migrations/.test(p) ? rest : d];
+          if (!/taskItems|migrations/.test(p)) return [p, d];
+          const rest = Object.entries(d as Record<string, unknown>).filter(
+            ([k]) => k !== 'updatedAt' && k !== 'appliedAt'
+          );
+          return [p, Object.fromEntries(rest)];
         })
       );
     expect(strip(again)).toEqual(strip(first));
