@@ -37,14 +37,6 @@
       ]
     },
     {
-      "collectionGroup": "steps",
-      "fieldPath": "teamId",
-      "indexes": [
-        { "order": "ASCENDING", "queryScope": "COLLECTION" },
-        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
-      ]
-    },
-    {
       "collectionGroup": "unavailability",
       "fieldPath": "month",
       "indexes": [

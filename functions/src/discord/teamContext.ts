@@ -1,5 +1,4 @@
 import { db } from '../lib/admin';
-import { formatMemberMention } from './mentionFormat';
 import type { MentionableMember } from './resolveMention';
 
 /**
@@ -50,13 +49,4 @@ export async function loadMembers(teamId: string): Promise<Map<string, Mentionab
     });
   }
   return map;
-}
-
-/** 要約用ラベル: 解決済み ID があればメンション、なければ表示名（検索はしない） */
-export function memberLabelFn(members: Map<string, MentionableMember>) {
-  return (uid: string | null): string => {
-    if (!uid) return '担当未定';
-    const m = members.get(uid);
-    return m ? formatMemberMention(m) : '元メンバー';
-  };
 }
