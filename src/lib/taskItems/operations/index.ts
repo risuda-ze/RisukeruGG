@@ -1,4 +1,3 @@
-import { addDays, startOfDay, subDays } from 'date-fns';
 import type { TaskStatus } from '@/types/entities';
 import type { Playbook } from '@/types/briefs';
 import type { TaskItem } from '@/types/taskItems';
@@ -16,12 +15,14 @@ import {
   type UpdateTaskItemInput,
 } from '@/lib/validations/taskItems';
 import {
+  addDaysJst,
   contains,
   InvalidDatesError,
   normalizeDates,
   planWiden,
   rangeOf,
   sameRange,
+  startOfDayJst,
   type DateRange,
 } from '../dates';
 import {
@@ -550,7 +551,7 @@ export async function generateTaskItemsFromPlaybook(
     throw new TaskItemOperationError('invalid-argument', '工程のない進め方からは生成できません');
   }
   const columnId = firstStatusId(statuses);
-  const dueDay = startOfDay(input.dueDate);
+  const dueDay = startOfDayJst(input.dueDate);
   const minLead = Math.min(...playbook.steps.map((s) => s.leadDays));
   const parentId = port.newId();
   const base = {
@@ -561,7 +562,7 @@ export async function generateTaskItemsFromPlaybook(
   };
 
   const children: TaskItemDraft[] = playbook.steps.map((s, i) => {
-    const childDueDay = subDays(dueDay, s.leadDays - minLead);
+    const childDueDay = addDaysJst(dueDay, -(s.leadDays - minLead));
     return {
       ...base,
       id: port.newId(),
@@ -572,8 +573,8 @@ export async function generateTaskItemsFromPlaybook(
           : null,
       assigneeId:
         s.defaultAssigneeId && memberIds.includes(s.defaultAssigneeId) ? s.defaultAssigneeId : null,
-      startAt: subDays(childDueDay, (s.durationDays ?? 1) - 1),
-      dueAt: addDays(childDueDay, 1),
+      startAt: addDaysJst(childDueDay, -((s.durationDays ?? 1) - 1)),
+      dueAt: addDaysJst(childDueDay, 1),
       parentId,
       ancestorIds: [parentId],
       order: (i + 1) * ORDER_STEP,
@@ -588,7 +589,7 @@ export async function generateTaskItemsFromPlaybook(
     categoryId: null,
     assigneeId: null,
     startAt: new Date(Math.min(...children.map((c) => c.startAt!.getTime()))),
-    dueAt: addDays(dueDay, 1),
+    dueAt: addDaysJst(dueDay, 1),
     parentId: null,
     ancestorIds: [],
     order: 0,

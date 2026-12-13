@@ -109,7 +109,7 @@
   - `docs/仕様・計画/production/*`（ブリーフ・工程。#267 まで現行のまま残す）
   - `docs/仕様・計画/plan/requirements.md` の PL-002
 - 仕様変更の有無: あり
-- 仕様の PR で更新した正本（決定済みの分だけ。仮決定 32）。正本を実装より先に更新しているため、該当の実装 PR がマージされるまで実装と食い違う（スタッフの状態の変更は PR A、Discord からの操作の照合は PR E・H、完了した新タスクの自動削除は PR J）
+- 仕様の PR で更新した正本（決定済みの分だけ。仮決定 32）。正本を実装より先に更新しているため、該当の実装 PR がマージされるまで実装と食い違う（スタッフの状態の変更は PR A、Discord からの操作の照合は PR E・H）
   - `team/requirements.md`: TE-005・TE-021（スタッフは、自分が担当者で子を持たない新タスクの状態を変更できる）、TE-025（Discord からの新タスクの操作は、所属者と照合して画面と同じ権限で判定する。「それ以外の Discord 由来の操作」に残していた旧ブリーフの工程ボタンは、PR H で外した）
   - `team/model.md`: 「ロール定義」のスタッフの行、「権限」の表の新タスク・新タスクの変更の記録の行と、その下の注記（Discord 由来の操作、スタッフの状態の変更を確認する場所）、「共通フィールド」の `createdBy` の行、`updatedBy` の表の `'discord-bot'` の行
   - `team/README.md`: 用語のスタッフの説明
@@ -130,7 +130,7 @@
   - PR G: `video-request/*`（タスク連携の対象を新タスクにする）、`task/model.md`
   - PR H: `integration/requirements.md`・`flows.md`・`model.md`（新タスクのスレッド・要約・子タスクの通知・完了ボタン。IN-023〜IN-026・IN-029）、`task/requirements.md` の TA-032（Discord に連携しない、の記述）、`task/model.md`（`discord.summaryMessageId` が null になる場合。IN-024-5）、`team/requirements.md` の TE-025 と `team/model.md`（「権限」の表の下の注記、`updatedBy` の表の `'discord-bot'` の行）から旧ブリーフの工程ボタンを外す（PR H で旧工程ボタンは工程を変えなくなるため。IN-025-4。人の決定）
   - PR I: `integration/requirements.md`（IN-023・IN-027・IN-028）、`integration/model.md`（`taskReminderDays` の行）、`task/requirements.md` の TA-032（リマインドを送らない、の記述）、`production/README.md`（置き換えが済み、残るのは #267 の削除だけであること）、`docs/共通用語/共通用語.md`（「ブリーフ」「工程」「差分」「入力待ち」「操作層」に旧機能の用語である注記。仮決定 33。用語追加候補の追加）
-  - PR J: `task/requirements.md`（TA-051 に、削除の単位と条件）、`task/flows.md`（自動削除のフロー）、`task/model.md`（自動削除でも `item.removed` を記録すること）、`video-request/flows.md`（完了した依頼の削除）
+  - PR J: `task/requirements.md`（TA-051-1〜TA-051-3 に、削除の単位と条件）、`task/flows.md`（「完了した新タスクの自動削除」）、`task/model.md`（TaskItemEvent の注記に、自動削除でも `item.removed` を記録すること）、`video-request/flows.md`（「完了した依頼の削除」）
 - #267 で更新する正本: `production/*` の削除、TE-005・TE-019・TE-022〜TE-024 と「権限」の表のブリーフ・工程・工程コメントの行の削除、共通用語から「ブリーフ」「工程」ほかを外す
 
 ### 決定済み

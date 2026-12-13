@@ -1,12 +1,25 @@
-import { addDays, max, min, startOfDay } from 'date-fns';
+import { max, min, startOfDay } from 'date-fns';
+import { startOfTodayJst } from '@/lib/googleCalendar/export';
 import { getEventLastDay } from '@/lib/utils/eventDays';
 import type { TaskItem } from '@/types/taskItems';
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
 
 /**
- * 新タスクの日時の計算（JST。実行環境のローカル時刻で計算する）。
+ * 新タスクの日時の計算。保存する値の日の境界は、実行環境の時刻帯に依らず JST で決める（サーバーは UTC で動くため）。
  * 終日はカレンダーと同じく「開始日の 00:00:00 〜 最終日の翌日 00:00:00（その時刻を含まない）」で持つ。
  */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** その日時を含む JST の日の 00:00:00 */
+export function startOfDayJst(d: Date): Date {
+  return startOfTodayJst(d);
+}
+
+/** JST の日を days 日ずらす（JST は夏時間が無いため 1 日 = 24 時間） */
+export function addDaysJst(d: Date, days: number): Date {
+  return new Date(d.getTime() + days * DAY_MS);
+}
 
 /** 日時を持つタスクの範囲 */
 export interface DateRange {
@@ -37,12 +50,12 @@ export function normalizeDates(input: TaskItemDatesInput): DateRange | null {
   if (!startAt && !dueAt) return null;
   let range: DateRange;
   if (allDay) {
-    const startDay = startOfDay((startAt ?? dueAt)!);
-    const dueDay = startOfDay((dueAt ?? startAt)!);
-    range = { startAt: startDay, dueAt: addDays(dueDay, 1), allDay: true };
+    const startDay = startOfDayJst((startAt ?? dueAt)!);
+    const dueDay = startOfDayJst((dueAt ?? startAt)!);
+    range = { startAt: startDay, dueAt: addDaysJst(dueDay, 1), allDay: true };
   } else {
     const due = truncateMs((dueAt ?? startAt)!);
-    const start = startAt ? truncateMs(startAt) : startOfDay(due);
+    const start = startAt ? truncateMs(startAt) : startOfDayJst(due);
     range = { startAt: start, dueAt: due, allDay: false };
   }
   if (range.startAt > range.dueAt || (range.allDay && range.startAt >= range.dueAt)) {
@@ -74,7 +87,8 @@ export function contains(outer: DateRange, inner: DateRange): boolean {
 
 /**
  * 範囲が占める最後の日（00:00:00）。カレンダーと同じく dueAt の時刻を含まない日
- * （getEventLastDay）。startAt と dueAt が同じ値なら startAt の日だけを占める
+ * （getEventLastDay）。startAt と dueAt が同じ値なら startAt の日だけを占める。
+ * 一覧・ガントの表示用で、実行環境のローカル時刻で計算する
  */
 export function lastDayOf(r: Pick<DateRange, 'startAt' | 'dueAt'>): Date {
   return r.startAt.getTime() === r.dueAt.getTime()
@@ -82,9 +96,11 @@ export function lastDayOf(r: Pick<DateRange, 'startAt' | 'dueAt'>): Date {
     : getEventLastDay({ startAt: r.startAt, endAt: r.dueAt });
 }
 
-/** 範囲が占める最後の日の翌日 00:00:00 */
+/** 範囲が占める最後の日の翌日（JST の 00:00:00）。lastDayOf と同じ日を JST で数える */
 function dayEndOf(r: DateRange): Date {
-  return addDays(lastDayOf(r), 1);
+  const last =
+    r.startAt.getTime() === r.dueAt.getTime() ? r.startAt : new Date(r.dueAt.getTime() - 1);
+  return addDaysJst(startOfDayJst(last), 1);
 }
 
 /**
@@ -97,7 +113,7 @@ export function widenToFit(parent: DateRange | null, child: DateRange): DateRang
   if (contains(parent, child)) return null;
   if (parent.allDay || child.allDay) {
     return {
-      startAt: min([startOfDay(parent.startAt), startOfDay(child.startAt)]),
+      startAt: min([startOfDayJst(parent.startAt), startOfDayJst(child.startAt)]),
       dueAt: max([dayEndOf(parent), dayEndOf(child)]),
       allDay: true,
     };

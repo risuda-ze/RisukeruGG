@@ -21,7 +21,8 @@ import type { TaskStatus } from '@/types/entities';
 import type { Playbook, StepDef } from '@/types/briefs';
 import { MemoryTaskItemsPort } from './memoryPort';
 
-const d = (day: number, h = 0) => new Date(2026, 11, day, h);
+/** 2026 年 12 月 day 日の JST の日時（実行環境の時刻帯に依らない） */
+const d = (day: number, h = 0) => new Date(Date.UTC(2026, 11, day, h - 9));
 const ctx: TaskItemContext = { teamId: 't_1', actorId: 'u_me', role: 'member', source: 'web' };
 const staff: TaskItemContext = { ...ctx, role: 'staff' };
 
