@@ -139,4 +139,3 @@ Firestore コレクション配置: `teams/{teamId}/taskItemEvents/{eventId}`
 
 - 列削除時のタスク再配置ルール
 - タスク履歴の保持方針
-- CSV エクスポートの列定義詳細

@@ -8,18 +8,7 @@ import { resolveMemberMention } from '../discord/resolveMention';
 import { buildDigestMessage, buildReminderMessage, selectReminderTargets, type DigestEvent } from './digest';
 import { loadDiscordConfig, loadMembers, memberLabelFn } from '../discord/teamContext';
 import { briefUrl, toSummaryBrief, toSummaryStep } from './discordSync';
-
-/** JST の現在時（0〜23） */
-function jstHour(d: Date): number {
-  return Number(new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: 'numeric', hour12: false }).format(d));
-}
-
-/** 'HH:mm' の時（不正・未設定は 9） */
-function digestHourOf(time: string | undefined): number {
-  const m = /^(\d{1,2}):/.exec(time ?? '');
-  const h = m ? Number(m[1]) : 9;
-  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : 9;
-}
+import { digestHourOf, jstHour } from '../discord/dates';
 
 /**
  * 朝ダイジェストと締切前リマインド（IN-027 / IN-028）。

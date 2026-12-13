@@ -30,6 +30,19 @@ export function formatTimeJst(d: Date): string {
   return `${get('hour')}:${get('minute')}`;
 }
 
+/** JST の現在時（0〜23） */
+export function jstHour(d: Date): number {
+  // format() は ja-JP で「9時」を返すため、時の部分だけを取り出す
+  return Number(jstParts(d, { hour: '2-digit', hourCycle: 'h23' })('hour'));
+}
+
+/** ダイジェストの時刻 'HH:mm' の時（不正・未設定は既定の 9。IN-023） */
+export function digestHourOf(time: string | undefined): number {
+  const m = /^(\d{1,2}):/.exec(time ?? '');
+  const h = m ? Number(m[1]) : 9;
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : 9;
+}
+
 /** JST の暦日で日数差（b − a） */
 export function diffCalendarDaysJst(a: Date, b: Date): number {
   const toJstDay = (d: Date) => Math.floor((d.getTime() + 9 * 60 * 60 * 1000) / 86_400_000);
