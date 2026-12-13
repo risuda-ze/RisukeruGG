@@ -79,7 +79,7 @@ export default function BriefsPage() {
             <Icon name="task_alt" size={14} />
             自分の工程
           </Link>
-          <Link href="/briefs/playbooks" className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'hidden sm:inline-flex')}>
+          <Link href="/settings/playbooks" className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'hidden sm:inline-flex')}>
             <Icon name="settings" size={14} />
             進め方
           </Link>
@@ -114,7 +114,7 @@ export default function BriefsPage() {
           ))}
           <div className="sm:hidden ml-auto flex gap-2">
             <Link href="/briefs/mine" className="text-[12px] text-brand-2">自分の工程</Link>
-            <Link href="/briefs/playbooks" className="text-[12px] text-brand-2">進め方</Link>
+            <Link href="/settings/playbooks" className="text-[12px] text-brand-2">進め方</Link>
           </div>
         </div>
 
@@ -139,7 +139,7 @@ export default function BriefsPage() {
                   新しいブリーフ
                 </Button>
                 {playbooks.length === 0 && (
-                  <Link href="/briefs/playbooks" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+                  <Link href="/settings/playbooks" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
                     進め方を作る
                   </Link>
                 )}

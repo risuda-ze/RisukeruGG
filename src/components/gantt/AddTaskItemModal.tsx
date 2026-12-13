@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { parse } from 'date-fns';
 import { Button } from '@/components/ui/Button';
 import { DateInput } from '@/components/ui/DateInput';
@@ -219,7 +220,11 @@ export function AddTaskItemModal({ onClose, parent }: Props) {
               {errors.playbookId && <p className="text-caption text-danger">{errors.playbookId}</p>}
               {playbooks !== null && usable.length === 0 && (
                 <p className="text-caption text-text-muted">
-                  工程のある進め方がありません。「進め方」の画面で工程を追加してください
+                  工程のある進め方がありません。
+                  <Link href="/settings/playbooks" className="text-brand-2 hover:underline">
+                    進め方設定
+                  </Link>
+                  で工程を追加してください
                 </p>
               )}
             </div>

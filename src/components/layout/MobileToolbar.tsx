@@ -37,6 +37,7 @@ const DRAWER_ITEMS: DrawerItem[] = [
   { label: '動画依頼',        icon: 'event_available', href: '/video-requests' },
   { label: 'チーム管理',      icon: 'groups',          href: '/team' },
   { label: 'カテゴリ設定', icon: 'task_alt',        href: '/settings/categories' },
+  { label: '進め方設定',   icon: 'list_bullet',     href: '/settings/playbooks' },
   { label: 'AI設定',       icon: 'auto_awesome',    href: '/settings/ai' },
   { label: '個人設定',        icon: 'manage_accounts', href: '/settings/profile' },
   { label: 'Discord連携',   icon: 'discord',         href: '/integrations/discord' },
