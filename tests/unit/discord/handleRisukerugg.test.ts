@@ -126,8 +126,9 @@ beforeEach(() => {
       item('open_task', {
         title: '動画編集',
         assigneeId: 'u_tanaka',
-        startAt: new Date(2026, 11, 10),
-        dueAt: new Date(2026, 11, 16),
+        // JST の日の境界（実行環境の時刻帯に依らない）
+        startAt: new Date(Date.UTC(2026, 11, 10, -9)),
+        dueAt: new Date(Date.UTC(2026, 11, 16, -9)),
         allDay: true,
       }),
       item('kid', { title: '素材集め', parentId: 'root_done', ancestorIds: ['root_done'] }),

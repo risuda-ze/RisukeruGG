@@ -9,6 +9,9 @@ import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
  * Firestore の代役は所属者の読み込みだけに答え、旧 `tasks` を含め、ポート以外から書き込まないことを確かめる。
  */
 
+/** 2026 年 12 月 day 日の JST の 00:00（実行環境の時刻帯に依らない） */
+const jst = (day: number) => new Date(Date.UTC(2026, 11, day, -9));
+
 const status = (id: string, name: string, order: number): TaskStatus => ({
   id,
   name,
@@ -142,12 +145,22 @@ describe('/risukerugg の登録', () => {
     expect(deleteSession).toHaveBeenCalledWith('g1');
   });
 
+  it('締切 12/20 の task は、実行環境の時刻帯に依らず JST の日の境界の終日で保存される', async () => {
+    actor('u_member', 'member');
+    propose({ ...TASK, dueDate: '2026-12-20' });
+    await confirm();
+    const [item] = [...port.items.values()];
+    expect(item!.allDay).toBe(true);
+    expect(item!.startAt!.toISOString()).toBe('2026-12-19T15:00:00.000Z');
+    expect(item!.dueAt!.toISOString()).toBe('2026-12-20T15:00:00.000Z');
+  });
+
   it('AC-45: task_update で締切と担当者を変えると、1 回の保存で両方が変わり、記録 2 件の opId が同じ', async () => {
     port.put({
       id: 'task',
       title: '編集',
-      startAt: new Date(2026, 11, 10),
-      dueAt: new Date(2026, 11, 16),
+      startAt: jst(10),
+      dueAt: jst(16),
       allDay: true,
     });
     actor('u_member', 'member');
@@ -161,7 +174,7 @@ describe('/risukerugg の登録', () => {
     expect(port.commits).toHaveLength(1);
     expect(port.items.get('task')).toMatchObject({
       assigneeId: 'u_tanaka',
-      dueAt: new Date(2026, 11, 21),
+      dueAt: jst(21),
       updatedBy: 'u_member',
     });
     expect(port.events.map((e) => e.type).sort()).toEqual([

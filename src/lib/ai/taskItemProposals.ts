@@ -1,8 +1,8 @@
-import { format, parseISO, set } from 'date-fns';
 import type { Category, TaskStatus, TeamMember } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
-import { rangeOf } from '@/lib/taskItems/dates';
-import { doneStatusIds, dueDayOf, sortByDue } from '@/lib/taskItems/list';
+import { toJstDateString } from '@/lib/googleCalendar/export';
+import { rangeOf, startOfDayJst } from '@/lib/taskItems/dates';
+import { doneStatusIds, sortByDue } from '@/lib/taskItems/list';
 import {
   applyTaskItemUpdate,
   createTaskItem,
@@ -15,6 +15,7 @@ import type { ApplyTaskItemUpdateInput, TaskItemDatesInput } from '@/lib/validat
 /**
  * AI 相談と新タスクの対応。コンテキストに入れるタスクの選び方と、提案 task / task_update の登録。
  * 登録は操作層を通すので、権限・検証・変更の記録は画面と同じになる。
+ * サーバー（Discord）でも使うため、日付の解釈と締切の日は実行環境の時刻帯に依らず JST で決める。
  */
 
 /** コンテキストに入れるタスクの上限 */
@@ -45,14 +46,20 @@ export function toAiTaskSummary(
   rootTitles: ReadonlyMap<string, string>
 ): AiTaskSummary {
   const rootId = item.ancestorIds[0];
-  const dueDay = dueDayOf(item);
+  // 締切の日は dueAt の時刻を含まない日（lastDayOf と同じ規則）を JST で数える
+  const r = rangeOf(item);
+  const last = !r
+    ? null
+    : r.startAt.getTime() === r.dueAt.getTime()
+      ? r.startAt
+      : new Date(r.dueAt.getTime() - 1);
   return {
     id: item.id,
     title: item.title,
     parentTitle: rootId ? (rootTitles.get(rootId) ?? null) : null,
     columnName: lookups.statuses.find((s) => s.id === item.columnId)?.name ?? null,
     assigneeName: lookups.members.find((m) => m.userId === item.assigneeId)?.displayName ?? null,
-    dueDate: dueDay ? format(dueDay, 'yyyy/MM/dd') : null,
+    dueDate: last ? toJstDateString(last).replaceAll('-', '/') : null,
     description: item.description,
     categoryName: lookups.categories.find((c) => c.id === item.categoryId)?.name ?? null,
   };
@@ -118,12 +125,17 @@ export function datesForDueDay(
     // 終日の入力は日付で渡す（startAt は開始日の 00:00）
     return { startAt: r.startAt > day ? day : r.startAt, dueAt: day, allDay: true };
   }
-  const due = set(day, {
-    hours: r.dueAt.getHours(),
-    minutes: r.dueAt.getMinutes(),
-    seconds: r.dueAt.getSeconds(),
-  });
+  // 締切の JST の時刻を保つ
+  const due = new Date(day.getTime() + (r.dueAt.getTime() - startOfDayJst(r.dueAt).getTime()));
   return { startAt: r.startAt > due ? day : r.startAt, dueAt: due, allDay: false };
+}
+
+/**
+ * 提案の日付（YYYY-MM-DD）を、その日の JST の 00:00 にする。
+ * 日付だけの文字列は UTC の 00:00（JST の同じ日の 09:00）として読まれるため、実行環境の時刻帯に依らない
+ */
+function parseDueDay(value: string): Date {
+  return startOfDayJst(new Date(value));
 }
 
 /** 提案 task を単発タスクとして作る。担当・状態は名前で解決し、見つからなければ担当なし・先頭の状態 */
@@ -133,7 +145,7 @@ export function registerTaskProposal(
   p: TaskProposalInput,
   lookups: AiTaskLookups
 ) {
-  const day = p.dueDate ? parseISO(p.dueDate) : null;
+  const day = p.dueDate ? parseDueDay(p.dueDate) : null;
   return createTaskItem(
     port,
     ctx,
@@ -183,7 +195,7 @@ export async function registerTaskUpdateProposal(
   const columnId = resolveStatusId(lookups.statuses, c.columnName);
   if (columnId) input.columnId = columnId;
   if (c.dueDate !== undefined) {
-    input.dates = datesForDueDay(item, c.dueDate === null ? null : parseISO(c.dueDate));
+    input.dates = datesForDueDay(item, c.dueDate === null ? null : parseDueDay(c.dueDate));
   }
   if (Object.keys(input).length === 0) {
     throw new TaskItemOperationError('invalid-argument', '更新できる変更内容がありません');
