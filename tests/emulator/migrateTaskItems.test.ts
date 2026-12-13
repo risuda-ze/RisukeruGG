@@ -168,24 +168,31 @@ afterEach(() => vi.restoreAllMocks());
 
 const MIGRATED = ['b1', 'b1s1', 'b2', 'b2s1', 't1', 'thM'];
 
+// CLI を子プロセスで起動するテストは、起動と firebase-admin の読み込みだけで約 2 秒かかり、本体が 4〜5 秒になる
+const CLI_TIMEOUT_MS = 30_000;
+
 describe('移行', () => {
-  it('AC-1: 引数なしの CLI は書き込まず、チームごとの作る件数と要確認を出す', async () => {
-    const r = spawnSync(process.execPath, ['scripts/migrate-task-items/index.mjs'], {
-      encoding: 'utf8',
-      env: { ...process.env, GCLOUD_PROJECT: PROJECT },
-    });
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain(
-      `接続先: Emulator（FIRESTORE_EMULATOR_HOST=${process.env.FIRESTORE_EMULATOR_HOST}、プロジェクト ${PROJECT}）`
-    );
-    expect(r.stdout).toContain('dry-run');
-    expect(r.stdout).toContain('単発: 作る 2 件');
-    expect(r.stdout).toContain('親: 作る 2 件');
-    expect(r.stdout).toContain('子: 作る 2 件');
-    expect(r.stdout).toContain('要確認: 0 件');
-    expect(await count('taskItems')).toBe(0);
-    expect(await count('migrations')).toBe(0);
-  });
+  it(
+    'AC-1: 引数なしの CLI は書き込まず、チームごとの作る件数と要確認を出す',
+    { timeout: CLI_TIMEOUT_MS },
+    async () => {
+      const r = spawnSync(process.execPath, ['scripts/migrate-task-items/index.mjs'], {
+        encoding: 'utf8',
+        env: { ...process.env, GCLOUD_PROJECT: PROJECT },
+      });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain(
+        `接続先: Emulator（FIRESTORE_EMULATOR_HOST=${process.env.FIRESTORE_EMULATOR_HOST}、プロジェクト ${PROJECT}）`
+      );
+      expect(r.stdout).toContain('dry-run');
+      expect(r.stdout).toContain('単発: 作る 2 件');
+      expect(r.stdout).toContain('親: 作る 2 件');
+      expect(r.stdout).toContain('子: 作る 2 件');
+      expect(r.stdout).toContain('要確認: 0 件');
+      expect(await count('taskItems')).toBe(0);
+      expect(await count('migrations')).toBe(0);
+    }
+  );
 
   it('AC-2・AC-19: 旧タスクを同じ ID で写し、taskItemEvents を書かない', async () => {
     const started = Date.now();
@@ -217,40 +224,44 @@ describe('移行', () => {
     expect((await record().get()).get('counts')).toEqual({ tasks: 2, briefs: 2, steps: 2 });
   });
 
-  it('AC-14・AC-21: 工程 201 件・ID の重なりのチームは移さず終了コード 1、解散したチームは件数だけ出す', async () => {
-    await setupTeam('big');
-    const big = team('big').collection('briefs').doc('bb');
-    await big.set({ title: 'bb', status: 'planning', createdAt: CREATED });
-    const batch = db.batch();
-    for (let i = 0; i < 201; i++)
-      batch.set(big.collection('steps').doc(`st${i}`), {
-        title: `${i}`,
-        status: 'waiting',
-        order: i,
-      });
-    await batch.commit();
-    await setupTeam('dup');
-    await team('dup').collection('tasks').doc('x').set({ title: 'x', columnId: 'todo' });
-    await team('dup').collection('briefs').doc('x').set({ title: 'x', status: 'planning' });
-    await db.doc('teams/gone/tasks/g1').set({ title: 'g', columnId: 'todo' });
+  it(
+    'AC-14・AC-21: 工程 201 件・ID の重なりのチームは移さず終了コード 1、解散したチームは件数だけ出す',
+    { timeout: CLI_TIMEOUT_MS },
+    async () => {
+      await setupTeam('big');
+      const big = team('big').collection('briefs').doc('bb');
+      await big.set({ title: 'bb', status: 'planning', createdAt: CREATED });
+      const batch = db.batch();
+      for (let i = 0; i < 201; i++)
+        batch.set(big.collection('steps').doc(`st${i}`), {
+          title: `${i}`,
+          status: 'waiting',
+          order: i,
+        });
+      await batch.commit();
+      await setupTeam('dup');
+      await team('dup').collection('tasks').doc('x').set({ title: 'x', columnId: 'todo' });
+      await team('dup').collection('briefs').doc('x').set({ title: 'x', status: 'planning' });
+      await db.doc('teams/gone/tasks/g1').set({ title: 'g', columnId: 'todo' });
 
-    const r = spawnSync(process.execPath, ['scripts/migrate-task-items/index.mjs', '--apply'], {
-      encoding: 'utf8',
-      env: { ...process.env, GCLOUD_PROJECT: PROJECT },
-    });
-    expect(r.status).toBe(1);
-    expect(r.stdout).toMatch(/\[teams\/big\] 移さない\n {2}- 工程が 200 件を超える/);
-    expect(r.stdout).toMatch(/\[teams\/dup\] 移さない\n {2}- ID の重なり/);
-    expect(r.stdout).toContain(
-      '[teams/gone] チームのドキュメントが無いため移さない（旧タスク 1 件'
-    );
-    for (const t of ['big', 'dup', 'gone']) {
-      expect(await ids(t)).toEqual([]);
-      expect((await record(t).get()).exists).toBe(false);
+      const r = spawnSync(process.execPath, ['scripts/migrate-task-items/index.mjs', '--apply'], {
+        encoding: 'utf8',
+        env: { ...process.env, GCLOUD_PROJECT: PROJECT },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stdout).toMatch(/\[teams\/big\] 移さない\n {2}- 工程が 200 件を超える/);
+      expect(r.stdout).toMatch(/\[teams\/dup\] 移さない\n {2}- ID の重なり/);
+      expect(r.stdout).toContain(
+        '[teams/gone] チームのドキュメントが無いため移さない（旧タスク 1 件'
+      );
+      for (const t of ['big', 'dup', 'gone']) {
+        expect(await ids(t)).toEqual([]);
+        expect((await record(t).get()).exists).toBe(false);
+      }
+      expect(await ids()).toEqual(MIGRATED);
+      expect((await record().get()).exists).toBe(true);
     }
-    expect(await ids()).toEqual(MIGRATED);
-    expect((await record().get()).exists).toBe(true);
-  });
+  );
 
   it('AC-15・AC-17: 2 回目は何も書かず、消した・変えた新タスクを戻さない', async () => {
     await migrate({ apply: true });
