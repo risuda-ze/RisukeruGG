@@ -23,7 +23,7 @@ type EditorState = { mode: 'closed' } | { mode: 'new' } | { mode: 'edit'; playbo
 const ORIGIN_LABELS: Record<Playbook['origin'], string> = {
   dialogue: '対話で作成',
   manual: '手で作成',
-  derived: 'ブリーフから作成',
+  derived: '既存の流れから作成',
 };
 
 /**
