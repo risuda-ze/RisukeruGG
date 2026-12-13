@@ -36,16 +36,25 @@ export default function PlaybooksPage() {
   const categories = useCategoryStore((s) => s.categories);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const { canWrite: isMember } = useTaskItemContext();
-  const [playbooks, setPlaybooks] = useState<Playbook[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // 読み込み結果はチームごとに持ち、チームを切り替えたら前のチームの一覧とエラーを出さない
+  const [loaded, setLoaded] = useState<{
+    teamId: string;
+    playbooks: Playbook[] | null;
+    error: string | null;
+  } | null>(null);
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' });
   const [error, setError] = useState<string | null>(null);
 
   const teamId = currentTeam?.id;
+  const current = loaded && loaded.teamId === teamId ? loaded : null;
+  const playbooks = current?.playbooks ?? null;
+  const loadError = current?.error ?? null;
   useEffect(() => {
     if (!teamId) return;
-    const unsub1 = subscribePlaybooks(teamId, setPlaybooks, () =>
-      setLoadError('進め方を読み込めませんでした')
+    const unsub1 = subscribePlaybooks(
+      teamId,
+      (p) => setLoaded({ teamId, playbooks: p, error: null }),
+      () => setLoaded({ teamId, playbooks: null, error: '進め方を読み込めませんでした' })
     );
     const unsub2 = subscribeCategories(teamId);
     return () => { unsub1(); unsub2(); };
@@ -77,6 +86,7 @@ export default function PlaybooksPage() {
           <Card>
             <CardHeader title={editor.mode === 'new' ? '新しい進め方' : `「${editor.playbook.name}」を編集`} />
             <PlaybookEditor
+              key={editor.mode === 'edit' ? editor.playbook.id : 'new'}
               initial={editor.mode === 'edit' ? editor.playbook : null}
               members={members}
               categories={categories}
