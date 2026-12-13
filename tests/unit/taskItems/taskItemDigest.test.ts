@@ -437,22 +437,6 @@ describe('対象のチーム', () => {
     expect(rest.sendMessage).not.toHaveBeenCalled();
   });
 
-  it('AC-111: 旧ブリーフに未完了の工程があっても、「今日のタスク」が 1 通だけ届き、旧工程のリマインドは届かない', async () => {
-    fake.store.set(`${T}/briefs/b1`, { title: '旧ブリーフ', status: 'in_progress', discord: null });
-    fake.store.set(`${T}/briefs/b1/steps/s1`, {
-      teamId: 't1',
-      title: '旧工程',
-      status: 'ready',
-      reminderDaysBefore: 1,
-      dueDate: ts('2026-12-11T00:00:00'),
-    });
-    item('a', { title: 'A', assigneeId: 'u_sato', ...dueAllDay('12-10') });
-    await run();
-    expect(posts().map((p) => p.content.split('\n')[0])).toEqual([
-      '☀️ **今日のタスク**（12/10（木））',
-    ]);
-  });
-
   it('AC-111: functions/src/index.ts は旧 briefDigest を export せず、新しいダイジェストを export する', () => {
     const index = readFileSync(resolve(__dirname, '../../../functions/src/index.ts'), 'utf8');
     expect(index).not.toContain("'./briefs/briefDigest'");

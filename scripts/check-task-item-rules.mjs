@@ -1,4 +1,5 @@
 // teams/{teamId}/taskItems・taskItemEvents の Security Rules とクエリの自己チェック（変更仕様 task-items-gantt）。
+// 旧コレクション（tasks・briefs・steps）がクライアントから読めないことも確かめる（変更仕様 task-items-migration）。
 // 実行: firebase emulators:exec --only firestore --project demo-risukeru "node scripts/check-task-item-rules.mjs"
 import assert from 'node:assert/strict';
 
@@ -396,5 +397,35 @@ ok(
   ),
   '配下ごとの削除（201 件）を 1 回で書ける'
 );
+
+// ── 旧コレクション: 所属者でも読み書きできない。進め方は読める（変更仕様 task-items-migration の AC-39） ──
+ok(
+  await commit(
+    [
+      set(`${T}/tasks/old1`, { title: 'old', createdBy: 'mem' }),
+      set(`${T}/briefs/b1`, { title: 'brief', createdBy: 'mem' }),
+      set(`${T}/briefs/b1/steps/s1`, { title: 'step', teamId: 't1', createdBy: 'mem' }),
+      set(`${T}/playbooks/p1`, { name: 'pb', createdBy: 'mem' }),
+    ],
+    OWNER
+  ),
+  '旧データと進め方を置く'
+);
+for (const path of [`${T}/tasks/old1`, `${T}/briefs/b1`, `${T}/briefs/b1/steps/s1`]) {
+  ng(await read(path, mem), `AC-39: 所属者でも ${path} を読めない`);
+  ng(await commit([patch(path, { title: 'x' })], mem), `AC-39: 所属者でも ${path} を更新できない`);
+}
+const { status: stepsGroupStatus } = await post(
+  `${BASE}:runQuery`,
+  {
+    structuredQuery: {
+      from: [{ collectionId: 'steps', allDescendants: true }],
+      where: fieldFilter('teamId', 'EQUAL', 't1'),
+    },
+  },
+  mem
+);
+ng(stepsGroupStatus, 'AC-39: 所属者でもコレクショングループの steps を読めない');
+ok(await read(`${T}/playbooks/p1`, mem), 'AC-39: 所属者は進め方を読める');
 
 console.log('task item rules: OK');
