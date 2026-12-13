@@ -18,7 +18,7 @@ interface ToolbarItem {
 
 const TOOLBAR_ITEMS: ToolbarItem[] = [
   { key: 'schedule', label: 'スケジュール', icon: 'calendar_month', href: '/schedule' },
-  { key: 'tasks',    label: 'タスク',       icon: 'list_bullet',    href: '/tasks' },
+  { key: 'tasks',    label: 'タスク',       icon: 'list_bullet',    href: '/gantt' },
   { key: 'ai',       label: 'AIに相談',     icon: 'auto_awesome',   href: '/chat', ai: true },
   { key: 'collabs',  label: 'コラボ',       icon: 'handshake',      href: '/collabs' },
 ];
@@ -32,7 +32,6 @@ interface DrawerItem {
 
 const DRAWER_ITEMS: DrawerItem[] = [
   { label: '対応不可時間',   icon: 'person_off',      href: '/unavailability' },
-  { label: 'タスク管理 v2（β）', icon: 'event_available', href: '/briefs' },
   { label: 'ガントチャート（β）', icon: 'event',         href: '/gantt' },
   { label: '動画依頼',        icon: 'event_available', href: '/video-requests' },
   { label: 'チーム管理',      icon: 'groups',          href: '/team' },

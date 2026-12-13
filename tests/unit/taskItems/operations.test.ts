@@ -16,9 +16,9 @@ import {
   createTaskItemInputSchema,
   generateTaskItemsInputSchema,
 } from '@/lib/validations/taskItems';
-import { stepDefSchema } from '@/lib/validations/briefs';
+import { stepDefSchema } from '@/lib/validations/playbooks';
 import type { TaskStatus } from '@/types/entities';
-import type { Playbook, StepDef } from '@/types/briefs';
+import type { Playbook, StepDef } from '@/types/playbooks';
 import { MemoryTaskItemsPort } from './memoryPort';
 
 /** 2026 年 12 月 day 日の JST の日時（実行環境の時刻帯に依らない） */
@@ -443,13 +443,8 @@ describe('進め方から生成', () => {
   const step = (key: string, leadDays: number, extra: Partial<StepDef> = {}): StepDef => ({
     key,
     title: key,
-    roleLabel: null,
     defaultAssigneeId: null,
     leadDays,
-    dependsOn: [],
-    requiredFields: [],
-    reminderDaysBefore: 1,
-    optional: false,
     ...extra,
   });
   const playbook = (steps: StepDef[]): Playbook => ({
@@ -457,7 +452,6 @@ describe('進め方から生成', () => {
     name: '動画',
     version: 3,
     origin: 'manual',
-    headerFields: [],
     steps,
     createdAt: new Date(0),
     updatedAt: new Date(0),

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 
 /* 進め方設定（/settings/playbooks）の画面: チームの切り替えと、編集する進め方の切り替え */
 
@@ -43,18 +43,12 @@ const playbook = (id: string, name: string): Playbook => ({
   name,
   version: 1,
   origin: 'manual',
-  headerFields: [],
   steps: [
     {
       key: `${id}_step`,
       title: `${name}の工程`,
-      roleLabel: null,
       defaultAssigneeId: null,
       leadDays: 0,
-      dependsOn: [],
-      requiredFields: [],
-      reminderDaysBefore: 1,
-      optional: false,
     },
   ],
   createdAt: new Date(0),

@@ -16,7 +16,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
 import { Spinner } from '@/components/ui/Spinner';
 import { PlaybookEditor } from '@/components/playbooks/PlaybookEditor';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 
 type EditorState = { mode: 'closed' } | { mode: 'new' } | { mode: 'edit'; playbook: Playbook };
 

@@ -151,31 +151,6 @@ export interface ScheduleEntry {
   allDay?: boolean;
 }
 
-export interface Task {
-  id: string;
-  title: string;
-  columnId: string;
-  /** Firestore カテゴリID。Category インターフェース参照。未設定は null */
-  categoryId: string | null;
-  /** タスク詳細説明。既存ドキュメントは null にフォールバック */
-  description: string | null;
-  assigneeId: string | null;
-  dueDate: Date | null;
-  /**
-   * 締切日が終日かどうか。
-   * true（またはフィールド未設定）: 日付のみ（時刻無視）
-   * false: 日時で指定（dueDate の時刻を使用）
-   * 後方互換のため optional — 未設定は true として扱う
-   */
-  dueDateAllDay?: boolean;
-  linkedScheduleId: string | null;
-  updatedAt: Date;
-  /** 最終更新者の uid。記録のない既存データは未設定 */
-  updatedBy?: string | null;
-  createdBy: string;
-  createdAt: Date;
-}
-
 // コラボ調整の参加者（チームメンバーまたは外部）
 export interface CollabParticipant {
   id: string;

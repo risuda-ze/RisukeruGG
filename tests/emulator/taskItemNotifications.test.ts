@@ -21,7 +21,7 @@ import {
   generateTaskItemsInputSchema,
 } from '@/lib/validations/taskItems';
 import type { TaskStatus } from '@/types/entities';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 
 // 終日の日時は実行環境の時刻帯の 00:00 で保存される。通知は JST で表示するため、JST で実行する
 const send = vi.hoisted(() => {
@@ -113,17 +113,11 @@ describe('新タスクの作成・変更の通知（操作層が書いた記録�
       name: '動画',
       version: 1,
       origin: 'manual',
-      headerFields: [],
       steps: [5, 4, 3, 2, 1].map((leadDays) => ({
         key: `s${leadDays}`,
         title: `工程${leadDays}`,
-        roleLabel: null,
         defaultAssigneeId: null,
         leadDays,
-        dependsOn: [],
-        requiredFields: [],
-        reminderDaysBefore: 1,
-        optional: false,
       })),
       createdAt: new Date(0),
       updatedAt: new Date(0),

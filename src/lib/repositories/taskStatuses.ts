@@ -56,12 +56,11 @@ export async function updateColumn(
   });
 }
 
-/** カラムを削除して残タスクを先頭カラムへ移行する（最低1カラム制約） */
+/** 状態を削除して、その状態のタスクを先頭の状態へ移す（最低1つの状態が必要） */
 export async function deleteColumn(
   teamId: string,
   columnId: string,
-  columns: TaskStatus[],
-  taskIds: string[]
+  columns: TaskStatus[]
 ): Promise<void> {
   if (columns.length <= 1) {
     throw new Error('最低1つのカラムが必要です');
@@ -70,7 +69,7 @@ export async function deleteColumn(
   const fallbackColumn = columns.find((c) => c.id !== columnId);
   if (!fallbackColumn) throw new Error('移行先カラムが見つかりません');
 
-  // 新タスクも同じ移行先へ移す（500 件超は分割 commit）
+  // タスクを移行先へ移す（500 件超は分割 commit）
   const itemSnap = await getDocs(
     query(collection(db, 'teams', teamId, 'taskItems'), where('columnId', '==', columnId))
   );
@@ -78,12 +77,8 @@ export async function deleteColumn(
   await commitWithTaskItems(
     itemSnap.docs.map((d) => d.ref),
     { columnId: fallbackColumn.id, ...updatedFields() },
-    taskIds.length + 1,
+    1,
     (batch) => {
-      // タスクを先頭カラムへ移行
-      for (const taskId of taskIds) {
-        batch.update(doc(db, 'teams', teamId, 'tasks', taskId), { columnId: fallbackColumn.id, ...updatedFields() });
-      }
       batch.delete(doc(db, 'teams', teamId, 'taskStatuses', columnId));
     }
   );

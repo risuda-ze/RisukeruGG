@@ -1,7 +1,7 @@
 'use client';
 
 import type { KeyboardEvent } from 'react';
-import UrgencyChip from '@/components/kanban/UrgencyChip';
+import UrgencyChip from '@/components/gantt/UrgencyChip';
 import { Button } from '@/components/ui/Button';
 import { doneStatusIds, dueDayOf, formatDue, listRowLabel } from '@/lib/taskItems/list';
 import { getUrgencyLevel } from '@/lib/urgency';

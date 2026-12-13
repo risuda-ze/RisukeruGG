@@ -4,9 +4,9 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
- * 進め方の編集（/settings/playbooks）で入力欄を外した項目（見出し項目・役割・先行工程・必要情報・
- * リマインド日数・任意工程）は、保存しても読み込んだ値のまま書かれる。
- * 読み込み（subscribePlaybooks）→ 編集フォーム → 保存（updatePlaybook）の値を Firestore のモックで確かめる。
+ * 進め方の型から外した項目（見出し項目・役割・先行工程・必要情報・リマインド日数・任意工程）は、
+ * 保存すると消える（AC-30-2）。見出し項目は deleteField() で消し、工程の項目は配列ごと書き直して落とす。
+ * 読み込み（subscribePlaybooks）→ 編集フォーム → 保存（updatePlaybook / createPlaybook）の値を Firestore のモックで確かめる。
  */
 
 const fs = vi.hoisted(() => ({
@@ -22,6 +22,7 @@ vi.mock('firebase/firestore', () => ({
   query: () => ({}),
   orderBy: () => ({}),
   increment: (n: number) => ({ increment: n }),
+  deleteField: () => 'DELETE_FIELD',
   serverTimestamp: () => 'SERVER_TS',
   Timestamp: class {},
   addDoc: fs.addDoc,
@@ -35,7 +36,7 @@ vi.mock('firebase/firestore', () => ({
 
 import { createPlaybook, subscribePlaybooks, updatePlaybook } from '@/lib/repositories/playbooks';
 import { PlaybookEditor } from '@/components/playbooks/PlaybookEditor';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 
 /** 先行工程・必要情報・見出し項目を持つ、保存前のドキュメント */
 const STORED = {
@@ -92,7 +93,9 @@ const STORED = {
   ],
 };
 
-describe('進め方の編集で外した項目の値を保つ', () => {
+const REMOVED_STEP_KEYS = ['roleLabel', 'dependsOn', 'requiredFields', 'reminderDaysBefore', 'optional'];
+
+describe('進め方の保存で、型から外した項目を消す', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -134,7 +137,7 @@ describe('進め方の編集で外した項目の値を保つ', () => {
     fs.addDoc.mockReset();
   });
 
-  it('既存の進め方の名前だけを変えて保存すると、見出し項目と工程の外した項目が保存前と同じ値で書かれる', async () => {
+  it('既存の進め方の名前だけを変えて保存すると、見出し項目は deleteField() で、工程の外した項目は書かれない', async () => {
     fs.doc = structuredClone(STORED);
     let loaded: Playbook[] = [];
     subscribePlaybooks('t1', (p) => (loaded = p));
@@ -148,27 +151,28 @@ describe('進め方の編集で外した項目の値を保つ', () => {
     await act(async () => buttonByText('保存する').click());
 
     expect(fs.updateDoc).toHaveBeenCalledTimes(1);
-    const written = fs.updateDoc.mock.calls[0]![1] as typeof STORED;
+    const written = fs.updateDoc.mock.calls[0]![1] as Record<string, unknown> & {
+      steps: Record<string, unknown>[];
+    };
     expect(written.name).toBe('動画（編集あり）改');
-    expect(written.headerFields).toEqual(STORED.headerFields);
-    for (const [i, stored] of STORED.steps.entries()) {
-      const step = written.steps[i]!;
-      expect(step.key).toBe(stored.key);
-      expect(step.dependsOn).toEqual(stored.dependsOn);
-      expect(step.requiredFields).toEqual(stored.requiredFields);
-      expect(step.reminderDaysBefore).toBe(stored.reminderDaysBefore);
-      expect(step.optional).toBe(stored.optional);
-      expect(step.roleLabel).toBe(stored.roleLabel);
+    expect(written.headerFields).toBe('DELETE_FIELD');
+    expect(written.steps).toHaveLength(2);
+    for (const step of written.steps) {
+      for (const key of REMOVED_STEP_KEYS) expect(step).not.toHaveProperty(key);
     }
-    // 画面に出す項目も変わらない
-    expect(written.steps[1]).toMatchObject({
+    // 画面に出す項目は変わらない
+    expect(written.steps[0]).toEqual({ key: 'step_1', title: '構成確認', defaultAssigneeId: 'u_a', leadDays: 10 });
+    expect(written.steps[1]).toEqual({
+      key: 'edit',
+      title: '編集',
+      defaultAssigneeId: null,
       leadDays: 3,
       durationDays: 4,
       defaultCategoryId: 'c1',
     });
   });
 
-  it('新しく足した工程は、外した項目が既定値で書かれる', async () => {
+  it('新しく作る進め方は headerFields を書かず、工程に外した項目が無い', async () => {
     render(null, async (input) => {
       await createPlaybook('t1', input);
     });
@@ -184,16 +188,13 @@ describe('進め方の編集で外した項目の値を保つ', () => {
     await act(async () => buttonByText('作成する').click());
 
     expect(fs.addDoc).toHaveBeenCalledTimes(1);
-    const written = fs.addDoc.mock.calls[0]![1] as typeof STORED;
-    expect(written.headerFields).toEqual([]);
-    expect(written.steps[0]).toMatchObject({
-      title: 'サムネ作成',
-      roleLabel: null,
-      dependsOn: [],
-      requiredFields: [],
-      reminderDaysBefore: 1,
-      optional: false,
-    });
+    const written = fs.addDoc.mock.calls[0]![1] as Record<string, unknown> & {
+      steps: Record<string, unknown>[];
+    };
+    expect(written).not.toHaveProperty('headerFields');
+    expect(written.steps).toEqual([
+      { key: 'step_1', title: 'サムネ作成', defaultAssigneeId: null, leadDays: 0 },
+    ]);
   });
 
   it('編集を開くと、外した項目の入力欄が無く、親の締切からの日数・所要日数・既定の担当・既定のカテゴリがある', () => {

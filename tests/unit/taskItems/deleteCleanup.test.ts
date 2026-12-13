@@ -8,6 +8,7 @@ type Write = { op: 'update' | 'delete'; path: string; data?: Record<string, unkn
 const fs = vi.hoisted(() => ({
   commits: [] as { op: 'update' | 'delete'; path: string; data?: Record<string, unknown> }[][],
   found: [] as string[],
+  queried: [] as string[],
 }));
 
 vi.mock('@/lib/firebase/client', () => ({ db: {}, functions: {}, requireUid: () => 'u_me' }));
@@ -20,6 +21,7 @@ vi.mock('firebase/firestore', () => {
     query: (col: { path: string }) => col,
     where: () => ({}),
     getDocs: async (col: { path: string }) => {
+      fs.queried.push(col.path);
       const docs = fs.found
         .filter((p) => p.startsWith(`${col.path}/`))
         .map((path) => ({ ref: { path } }));
@@ -58,6 +60,7 @@ const isItem = (w: Write) => w.path.startsWith('teams/t1/taskItems/');
 beforeEach(() => {
   fs.commits = [];
   fs.found = [];
+  fs.queried = [];
 });
 
 describe('削除時の taskItems 更新', () => {
@@ -72,9 +75,27 @@ describe('削除時の taskItems 更新', () => {
     ]);
   });
 
+  it('AC-41: deleteCategory はスケジュールと新タスクの categoryId を null にし、旧 tasks を読まない', async () => {
+    fs.found = ['teams/t1/schedules/s1', 'teams/t1/taskItems/i0'];
+    await deleteCategory('t1', 'cat1');
+    expect(fs.queried.sort()).toEqual(['teams/t1/schedules', 'teams/t1/taskItems']);
+    expect(fs.commits).toEqual([
+      [
+        { op: 'update', path: 'teams/t1/taskItems/i0', data: { categoryId: null, ...UPDATED } },
+        { op: 'update', path: 'teams/t1/schedules/s1', data: { categoryId: null, ...UPDATED } },
+        { op: 'delete', path: 'teams/t1/categories/cat1' },
+      ],
+    ]);
+  });
+
+  it('deleteColumn は新タスクだけを読み、旧 tasks を読まない', async () => {
+    await deleteColumn('t1', 'c1', columns);
+    expect(fs.queried).toEqual(['teams/t1/taskItems']);
+  });
+
   it('deleteColumn: columnId を移行先にして本体を削除する（1 回の commit）', async () => {
     seedItems(1);
-    await deleteColumn('t1', 'c1', columns, []);
+    await deleteColumn('t1', 'c1', columns);
     expect(fs.commits).toHaveLength(1);
     expect(fs.commits[0]).toEqual([
       { op: 'update', path: 'teams/t1/taskItems/i0', data: { columnId: 'c2', ...UPDATED } },
@@ -98,7 +119,7 @@ describe('削除時の taskItems 更新', () => {
 
   it('1001 件は taskItems が 500・500・1 の 3 回 + 最後に本体の削除', async () => {
     seedItems(1001);
-    await deleteColumn('t1', 'c1', columns, []);
+    await deleteColumn('t1', 'c1', columns);
     expect(fs.commits.map((c) => c.length)).toEqual([500, 500, 1, 1]);
     expect(fs.commits.slice(0, 3).every((c) => c.every(isItem))).toBe(true);
     expect(fs.commits[3]).toEqual([{ op: 'delete', path: 'teams/t1/taskStatuses/c1' }]);

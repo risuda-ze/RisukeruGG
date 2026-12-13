@@ -2,7 +2,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 /**
  * 共通フィールド（TE-018）の付与。Admin SDK 用（Discord Route・操作層のサーバー実装）。
- * スケジュール・タスク・コラボ・ブリーフ・工程への書き込みは必ずこれを通す。
+ * スケジュール・タスク・コラボへの書き込みは必ずこれを通す。
  */
 
 /** Discord 上の利用者の操作による書き込みの主体（個人は特定しない） */

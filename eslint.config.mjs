@@ -61,11 +61,6 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // ドラッグ＆ドロップの制約で Card に載せ替えられないため、カードの手書きだけ認める（UI-022 の例外）
-    files: ['src/components/kanban/TaskCard.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...uiPartsRulesExceptCard] },
-  },
-  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/components/ui/**'],
     rules: {

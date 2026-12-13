@@ -1,4 +1,5 @@
-import type { EventSource } from '@/types/briefs';
+/** 変更の記録の発生元 */
+export type EventSource = 'web' | 'discord' | 'system' | 'ai';
 
 /**
  * 新タスク構造（親子にできるタスク）。
@@ -30,7 +31,7 @@ export interface TaskItem {
   playbookVersion: number | null;
   /** 関連するスケジュール。β の画面では扱わない */
   linkedScheduleId: string | null;
-  /** Discord スレッド。進め方から生成した最上位タスクだけが持つ。書くのは Functions だけ */
+  /** Discord スレッド。進め方から生成した最上位タスクと、移行で旧ブリーフのスレッドを引き継いだ最上位タスクが持つ。書くのは Functions と移行だけ */
   discord: { threadId: string; summaryMessageId: string | null; channelId: string } | null;
   /** 動画依頼の動画のタスクだけが持つ、依頼の ID。書くのは Functions だけ */
   videoRequestId: string | null;

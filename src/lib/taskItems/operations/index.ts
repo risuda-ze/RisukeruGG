@@ -1,5 +1,5 @@
 import type { TaskStatus } from '@/types/entities';
-import type { Playbook } from '@/types/briefs';
+import type { Playbook } from '@/types/playbooks';
 import type { TaskItem } from '@/types/taskItems';
 import type { z } from 'zod';
 import {

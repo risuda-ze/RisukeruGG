@@ -59,24 +59,18 @@ export async function updateCategory(
  * categoryId を null に一括更新してから削除する。
  */
 export async function deleteCategory(teamId: string, categoryId: string): Promise<void> {
-  const tasksRef = collection(db, 'teams', teamId, 'tasks');
-  const taskSnap = await getDocs(query(tasksRef, where('categoryId', '==', categoryId)));
-
   const schedulesRef = collection(db, 'teams', teamId, 'schedules');
   const scheduleSnap = await getDocs(query(schedulesRef, where('categoryId', '==', categoryId)));
 
-  // 新タスクも同じカテゴリ参照を外す（500 件超は分割 commit）
+  // タスクのカテゴリ参照を外す（500 件超は分割 commit）
   const itemsRef = collection(db, 'teams', teamId, 'taskItems');
   const itemSnap = await getDocs(query(itemsRef, where('categoryId', '==', categoryId)));
 
   await commitWithTaskItems(
     itemSnap.docs.map((d) => d.ref),
     { categoryId: null, ...updatedFields() },
-    taskSnap.size + scheduleSnap.size + 1,
+    scheduleSnap.size + 1,
     (batch) => {
-      for (const taskDoc of taskSnap.docs) {
-        batch.update(taskDoc.ref, { categoryId: null, ...updatedFields() });
-      }
       for (const scheduleDoc of scheduleSnap.docs) {
         batch.update(scheduleDoc.ref, { categoryId: null, ...updatedFields() });
       }
