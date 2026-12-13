@@ -9,6 +9,9 @@ import { signInWithEmulator } from '../../helpers/auth';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+/** この spec が作る進め方の名前の接頭辞（後片付けで、この spec が残したものだけを消す） */
+const PREFIX = 'E2E進め方設定spec';
+
 async function signIn(page: Page, email: string) {
   await page.goto('/');
   await page.waitForFunction(
@@ -51,12 +54,12 @@ test('AC-32: 工程のある進め方が無いと、「タスクを追加」の�
   page,
 }) => {
   await signIn(page, 'taro@example.com');
-  // 途中で落ちた回のテストが残した進め方を消す（シードのチームに進め方は無い）
+  // 途中で落ちた回にこの spec が残した進め方を消す（シードのチームに進め方は無い）
   await openPlaybooks(page);
   await expect(
     page.getByText('進め方がまだありません').or(page.getByRole('button', { name: '編集' }).first())
   ).toBeVisible();
-  const leftover = page.getByRole('heading', { name: /^E2E/ });
+  const leftover = page.getByRole('heading', { name: new RegExp(`^${PREFIX}`) });
   while ((await leftover.count()) > 0) {
     await deletePlaybook(page, (await leftover.first().textContent())!);
   }
@@ -74,7 +77,7 @@ test('AC-32: 工程のある進め方が無いと、「タスクを追加」の�
 test('AC-27・AC-29: メンバーが進め方を作り、編集で版が上がり、削除で一覧から消える', async ({
   page,
 }) => {
-  const name = `E2E進め方 ${Date.now()}`;
+  const name = `${PREFIX}作成 ${Date.now()}`;
   await signIn(page, 'taro@example.com');
   await openPlaybooks(page);
 
@@ -118,7 +121,7 @@ test('AC-28: スタッフは一覧を見られ、作成・編集・削除のボ�
   page,
   browser,
 }) => {
-  const name = `E2E閲覧 ${Date.now()}`;
+  const name = `${PREFIX}閲覧 ${Date.now()}`;
   await signIn(page, 'taro@example.com');
   await openPlaybooks(page);
   await createPlaybook(page, name);
