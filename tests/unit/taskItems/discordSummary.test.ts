@@ -9,7 +9,7 @@ import {
 } from '../../../functions/src/taskItems/summary';
 
 /**
- * 新タスクの Discord 表示の純粋関数（functions/src/taskItems/summary.ts）。
+ * タスクの Discord 表示の純粋関数（functions/src/taskItems/summary.ts）。
  * 日付は JST の暦日で判定する。終日の dueAt は締切の日の翌日 00:00。
  */
 

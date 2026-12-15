@@ -11,7 +11,7 @@ import type { TaskItemContext } from '@/lib/taskItems/operations';
 import type { TaskStatus } from '@/types/entities';
 import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
-/* AI 相談（Web）のコンテキストと、提案 task / task_update の新タスクへの登録 */
+/* AI 相談（Web）のコンテキストと、提案 task / task_update のタスクへの登録 */
 
 /** 2026 年 month 月 day 日の JST の日時（実行環境の時刻帯に依らない） */
 const d = (month: number, day: number, h = 0) => new Date(Date.UTC(2026, month - 1, day, h - 9));
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 describe('コンテキスト', () => {
-  it('AC-36: 未完了の新タスクを締切の早い順に 30 件。完了は入らず、子には最上位タスクのタイトルが入る', () => {
+  it('AC-36: 未完了のタスクを締切の早い順に 30 件。完了は入らず、子には最上位タスクのタイトルが入る', () => {
     const items = [];
     // 未完了 35 件（締切 1/1〜1/35 を逆順に置く）
     for (let i = 35; i >= 1; i--) {

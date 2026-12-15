@@ -1,4 +1,4 @@
-// 動画依頼の新タスクへの書き込みを Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR G）。
+// 動画依頼のタスクへの書き込みを Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR G）。
 // ユニットテスト（tests/unit/videoRequests/）の代替の Firestore では確かめられない、
 // 実物のトランザクション（読み込みと書き込みの順序、トランザクション内のクエリ）を対象にする。
 // 実行方法は vitest.emulator.config.ts を参照。
@@ -102,7 +102,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('動画依頼の Functions', () => {
-  it('作成・編集・承認が、操作層の読み取りで読める新タスクと記録を書く', async () => {
+  it('作成・編集・承認が、操作層の読み取りで読めるタスクと記録を書く', async () => {
     const { videoRequestId, taskId, thumbnailTaskId } = await create();
     expect(await item(taskId)).toMatchObject({
       title: '動画依頼: 新作',

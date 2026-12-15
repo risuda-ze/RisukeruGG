@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toTaskItem, toTaskItemEvent } from '@/lib/taskItems/convert';
 
-describe('新タスクの読み取りの変換', () => {
+describe('タスクの読み取りの変換', () => {
   it('AC-19: discord・videoRequestId・thumbnailRequestId の無いタスクは、3 項目を null として読む', () => {
     const item = toTaskItem('i1', { title: 't', columnId: 'c', createdBy: 'u', updatedBy: 'u' });
     expect(item).toMatchObject({ discord: null, videoRequestId: null, thumbnailRequestId: null });

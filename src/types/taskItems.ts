@@ -2,7 +2,7 @@
 export type EventSource = 'web' | 'discord' | 'system' | 'ai';
 
 /**
- * 新タスク構造（親子にできるタスク）。
+ * タスク（親子にできるタスク）。
  * Firestore: teams/{teamId}/taskItems/{itemId}
  */
 export interface TaskItem {

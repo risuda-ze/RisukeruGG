@@ -4,7 +4,7 @@ import { db } from '@/lib/firebase/client';
 const BATCH_LIMIT = 500;
 
 /**
- * 新タスク（taskItems）の更新と、既存の更新＋本体の削除をまとめて commit する。
+ * タスク（taskItems）の更新と、既存の更新＋本体の削除をまとめて commit する。
  * 500 書き込みに収まらない場合は taskItems だけ先に分割 commit し、本体の削除は最後にする
  * （途中で失敗しても本体が残るので、再実行で続きから処理できる）。
  */

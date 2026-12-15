@@ -4,7 +4,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 
-/* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（新タスクを集計クエリで数える） */
+/* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える） */
 
 const STATUSES: TaskStatus[] = [
   { id: 'todo', name: '未着手', order: 0, color: '#000', role: null, icon: null, createdAt: new Date(0) },

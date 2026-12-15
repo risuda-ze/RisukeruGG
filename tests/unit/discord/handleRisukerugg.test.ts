@@ -91,7 +91,7 @@ import { handleAiConversation } from '@/app/api/discord/interactions/handlers/ha
 const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
 let port: MemoryTaskItemsPort;
 
-/** 新タスクの代役。Firestore には Timestamp で入る */
+/** タスクの代役。Firestore には Timestamp で入る */
 function item(id: string, data: Data) {
   const row: Data = { title: id, columnId: 'col_todo', ancestorIds: [], parentId: null, ...data };
   const toTs = (v: unknown) => (v instanceof Date ? ts(v) : v);
@@ -148,7 +148,7 @@ afterEach(() => {
 const run = (message: string) => handleAiConversation('g1', message, '42', 'app', 'tok');
 
 describe('/risukerugg のコンテキスト', () => {
-  it('AC-51: AI に渡すタスク一覧に、未完了の新タスクだけが入り、子には最上位タスクのタイトルが添えられる', async () => {
+  it('AC-51: AI に渡すタスク一覧に、未完了のタスクだけが入り、子には最上位タスクのタイトルが添えられる', async () => {
     await run('今のタスクを教えて');
     const system = generateText.mock.calls[0]![0].system;
     expect(system).toContain(
@@ -158,7 +158,7 @@ describe('/risukerugg のコンテキスト', () => {
     expect(system).not.toContain('完了したタスク');
   });
 
-  it('AC-45: task_update の提案メッセージに、変更前 → 変更後が新タスクの値で出る', async () => {
+  it('AC-45: task_update の提案メッセージに、変更前 → 変更後がタスクの値で出る', async () => {
     state.aiReply =
       '%%PROPOSAL%%{"type":"task_update","taskId":"open_task","changes":{"dueDate":"2026-12-20","assigneeName":"佐藤"}}%%/PROPOSAL%%';
     await run('動画編集の締切を20日にして佐藤さんに');

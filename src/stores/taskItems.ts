@@ -21,7 +21,7 @@ interface TaskItemsState {
 
 const LOAD_ERROR = 'タスクを読み込めませんでした';
 
-/** ガントの新タスク（taskItems）の購読 */
+/** ガントのタスク（taskItems）の購読 */
 export const useTaskItemsStore = create<TaskItemsState>((set) => ({
   dated: [],
   undated: [],

@@ -1,7 +1,7 @@
 import type { EventSource, TaskItem, TaskItemEvent, TaskItemEventType } from '@/types/taskItems';
 
 /**
- * Firestore のドキュメント → 新タスクの型への変換。
+ * Firestore のドキュメント → タスクの型への変換。
  * クライアント SDK と Admin SDK の両方のポートが使うため、SDK に依存させない。
  */
 

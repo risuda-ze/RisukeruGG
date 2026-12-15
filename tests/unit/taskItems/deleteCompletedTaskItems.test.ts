@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Timestamp } from 'firebase-admin/firestore';
 
 /**
- * 完了した新タスクの自動削除（変更仕様 briefs-to-task-items の PR J）。
+ * 完了したタスクの自動削除（変更仕様 briefs-to-task-items の PR J）。
  * 定期実行は 12/10 0:30 JST に走る（基準時刻は 12/3 0:30 JST）。
  * Firestore は functions/src/lib/admin の db をインメモリの代替に差し替える。
  */

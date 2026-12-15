@@ -13,7 +13,7 @@ import {
 import type { ApplyTaskItemUpdateInput, TaskItemDatesInput } from '@/lib/validations/taskItems';
 
 /**
- * AI 相談と新タスクの対応。コンテキストに入れるタスクの選び方と、提案 task / task_update の登録。
+ * AI 相談とタスクの対応。コンテキストに入れるタスクの選び方と、提案 task / task_update の登録。
  * 登録は操作層を通すので、権限・検証・変更の記録は画面と同じになる。
  * サーバー（Discord）でも使うため、日付の解釈と締切の日は実行環境の時刻帯に依らず JST で決める。
  */

@@ -4,7 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/admin';
 
 /**
- * 動画依頼のタスク（新タスク）が削除されたときの片付け。
+ * 動画依頼のタスクが削除されたときの片付け。
  * - 動画のタスク: 依頼と、サムネのタスクと、サムネのタスクの配下を削除し、サムネのタスクの item.removed を 1 件記録する
  * - サムネのタスク: 依頼の thumbnailTaskId・thumbnailStatus を null にする
  * 依頼が無い、または依頼が別のタスクを指しているときは何も書かない（何度実行しても結果は同じ）。

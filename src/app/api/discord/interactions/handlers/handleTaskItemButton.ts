@@ -18,7 +18,7 @@ interface TaskItemButtonParams {
 }
 
 /**
- * 新タスクの完了ボタン（`item_done:{teamId}:{itemId}`）を処理する（IN-025）。
+ * タスクの完了ボタン（`item_done:{teamId}:{itemId}`）を処理する（IN-025）。
  *
  * - サーバー（guildId）が対象チームに連携されていることを確認する（他サーバーからの偽装防止）
  * - すでに完了のタスクには何もしない（メッセージを書き換えず、返信もしない）

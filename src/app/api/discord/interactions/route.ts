@@ -203,7 +203,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (interaction.type === InteractionType.MESSAGE_COMPONENT) {
     const customId = interaction.data?.custom_id ?? '';
 
-    // 新タスクの完了ボタン: "item_done:{teamId}:{itemId}"（IN-025）
+    // タスクの完了ボタン: "item_done:{teamId}:{itemId}"（IN-025）
     if (customId.startsWith('item_done:')) {
       const [, teamId, itemId] = customId.split(':');
       const guildId = interaction.guild_id;

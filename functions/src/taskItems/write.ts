@@ -4,7 +4,7 @@ import { db } from '../lib/admin';
 import { SYSTEM_ACTOR, createdFields, updatedFields } from '../lib/audit';
 
 /**
- * 動画依頼の Functions が使う、新タスク（teams/{teamId}/taskItems）への書き込み。
+ * 動画依頼の Functions が使う、タスク（teams/{teamId}/taskItems）への書き込み。
  * Functions はアプリ側の操作層（src/lib/taskItems/operations）を import できないため、同じ規則をここに持つ。
  * - 状態の変更は対象と配下に及び、記録は対象の 1 件だけ
  * - 1 つのタスクへの 1 回の変更で書く記録には、同じ opId と 0 からの連番 seq を付ける

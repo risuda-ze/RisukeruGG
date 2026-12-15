@@ -75,7 +75,7 @@ describe('削除時の taskItems 更新', () => {
     ]);
   });
 
-  it('AC-41: deleteCategory はスケジュールと新タスクの categoryId を null にし、旧 tasks を読まない', async () => {
+  it('AC-41: deleteCategory はスケジュールとタスクの categoryId を null にし、旧 tasks を読まない', async () => {
     fs.found = ['teams/t1/schedules/s1', 'teams/t1/taskItems/i0'];
     await deleteCategory('t1', 'cat1');
     expect(fs.queried.sort()).toEqual(['teams/t1/schedules', 'teams/t1/taskItems']);
@@ -88,7 +88,7 @@ describe('削除時の taskItems 更新', () => {
     ]);
   });
 
-  it('deleteColumn は新タスクだけを読み、旧 tasks を読まない', async () => {
+  it('deleteColumn は taskItems だけを読み、旧 tasks を読まない', async () => {
     await deleteColumn('t1', 'c1', columns);
     expect(fs.queried).toEqual(['teams/t1/taskItems']);
   });

@@ -1,4 +1,4 @@
-// 新タスクの作成・変更の通知を、操作層が Firestore Emulator に書いた実物の記録で確かめる（変更仕様 briefs-to-task-items の PR F）。
+// タスクの作成・変更の通知を、操作層が Firestore Emulator に書いた実物の記録で確かめる（変更仕様 briefs-to-task-items の PR F）。
 // 操作層（Admin SDK のポート）で書く → 記録を 1 件ずつ通知の処理に渡す（トリガーと同じ入力）→ 送る Embed を見る。
 // Discord への送信だけを差し替える。実行方法は vitest.emulator.config.ts を参照。
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,7 +94,7 @@ beforeEach(async () => {
   await db.doc(`${T}/members/u2`).set({ displayName: '佐藤' });
 });
 
-describe('新タスクの作成・変更の通知（操作層が書いた記録）', () => {
+describe('タスクの作成・変更の通知（操作層が書いた記録）', () => {
   it('AC-53: 単発タスクの作成', async () => {
     await create({ title: '備品購入', assigneeId: 'u1' });
     expect(await notices()).toEqual([

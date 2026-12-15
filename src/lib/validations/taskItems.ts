@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * 新タスク構造の入力スキーマ。操作層（src/lib/taskItems/operations）と画面フォームの両方が使う。
+ * タスクの入力スキーマ。操作層（src/lib/taskItems/operations）と画面フォームの両方が使う。
  */
 
 const titleSchema = z

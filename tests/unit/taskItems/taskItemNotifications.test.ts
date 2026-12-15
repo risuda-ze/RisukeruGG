@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * 新タスクの作成・変更の通知（functions/src/notifications/taskItemNotifications.ts）。
+ * タスクの作成・変更の通知（functions/src/notifications/taskItemNotifications.ts）。
  * Firestore は functions/src/lib/admin の db をインメモリの代替に、Discord への送信は記録するだけの関数に差し替える。
  * 通知の設定の読み方（notifyDiscord）と本文の組み立ては実物を通す。
  */
@@ -374,7 +374,7 @@ describe('送信の失敗', () => {
         record({ itemId: 'a', type: 'item.created', after: { title: '備品購入' }, opId: 'op1' })
       )
     ).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledWith('新タスクの Discord 通知に失敗しました', {
+    expect(warn).toHaveBeenCalledWith('タスクの Discord 通知に失敗しました', {
       teamId: 't1',
       itemId: 'a',
       err,

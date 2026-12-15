@@ -7,7 +7,7 @@ import type { DiscordEmbed, DiscordEmbedField } from '../discord/sendWebhook';
 
 const REGION = 'asia-northeast1';
 
-/** 新タスクの変更の記録（teams/{teamId}/taskItemEvents/{eventId}）のうち、通知に使う項目 */
+/** タスクの変更の記録（teams/{teamId}/taskItemEvents/{eventId}）のうち、通知に使う項目 */
 export interface TaskItemNoticeEvent {
   itemId: string;
   rootId: string;
@@ -240,11 +240,11 @@ export async function notifyTaskItemOperation(
       () => buildNoticeEmbed(teamId, head, record.opId)
     );
   } catch (err) {
-    logger.warn('新タスクの Discord 通知に失敗しました', { teamId, itemId: head.itemId, err });
+    logger.warn('タスクの Discord 通知に失敗しました', { teamId, itemId: head.itemId, err });
   }
 }
 
-/** 新タスクの作成・変更を、1 操作 1 通で通知チャンネルへ送る（IN-003-1 / IN-003-2） */
+/** タスクの作成・変更を、1 操作 1 通で通知チャンネルへ送る（IN-003-1 / IN-003-2） */
 export const notifyTaskItemEvent = onDocumentCreated(
   {
     document: 'teams/{teamId}/taskItemEvents/{eventId}',
