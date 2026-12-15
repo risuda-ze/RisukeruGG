@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { leaveSpecificTeam } from '@/lib/repositories/teams';
-import { useAuthStore } from '@/stores/auth';
+import { leaveTeam, useAuthStore } from '@/stores/auth';
 
 interface LeaveTeamDialogProps {
   open: boolean;
@@ -33,7 +32,7 @@ export function LeaveTeamDialog({
     setLoading(true);
     setError(null);
     try {
-      await leaveSpecificTeam({ teamId });
+      await leaveTeam(teamId);
       onClose();
       onSuccess?.();
     } catch {

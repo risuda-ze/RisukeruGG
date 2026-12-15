@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
-import { joinTeam, leaveSpecificTeam } from '@/lib/repositories/teams';
-import { useAuthStore } from '@/stores/auth';
+import { joinTeam } from '@/lib/repositories/teams';
+import { leaveTeam, useAuthStore } from '@/stores/auth';
 
 interface TeamJoinFormProps {
   onSuccess?: (teamId: string) => void;
@@ -35,7 +35,7 @@ export function TeamJoinForm({ onSuccess }: TeamJoinFormProps) {
     setShowConfirm(false);
     try {
       if (leaveFirst && currentTeamId) {
-        await leaveSpecificTeam({ teamId: currentTeamId });
+        await leaveTeam(currentTeamId);
       }
       const result = await joinTeam({ teamCode: teamCode.toUpperCase() });
       setTeamCode('');

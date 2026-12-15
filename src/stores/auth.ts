@@ -8,7 +8,7 @@ import {
   User as FirebaseUser,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
-import { subscribeTeam, subscribeMembers } from '@/lib/repositories/teams';
+import { subscribeTeam, subscribeMembers, leaveSpecificTeam } from '@/lib/repositories/teams';
 import { parseGoogleCalendarExports } from '@/lib/repositories/googleCalendarExports';
 import { useGoogleCalendarExportStore } from '@/stores/googleCalendarExport';
 import { parseThemePreference } from '@/lib/utils/theme';
@@ -68,6 +68,37 @@ let unsubUser: (() => void) | null = null;
 let unsubTeam: (() => void) | null = null;
 let unsubMembers: (() => void) | null = null;
 
+function subscribeTeamData(teamId: string) {
+  unsubTeam = subscribeTeam(teamId, (team) => useAuthStore.setState({ currentTeam: team }));
+  unsubMembers = subscribeMembers(teamId, (members) => useAuthStore.setState({ members }));
+}
+
+function unsubscribeTeamData() {
+  unsubTeam?.();
+  unsubMembers?.();
+  unsubTeam = null;
+  unsubMembers = null;
+}
+
+/**
+ * チームから退出する。
+ * 退出でメンバーから外れると旧チームの購読はルールで拒否される。users/{uid} の currentTeamId 変化を
+ * 待って解除すると間に合わないため、アクティブチームの退出では Callable を呼ぶ前に購読を解除する。
+ * 失敗したら同じチームを購読し直す。表示中の currentTeam・members は購読し直すまで残す。
+ */
+export async function leaveTeam(teamId: string): Promise<void> {
+  const isActive = useAuthStore.getState().currentTeamId === teamId;
+  if (isActive) unsubscribeTeamData();
+  try {
+    await leaveSpecificTeam({ teamId });
+  } catch (err) {
+    if (isActive && useAuthStore.getState().currentTeamId === teamId && !unsubTeam) {
+      subscribeTeamData(teamId);
+    }
+    throw err;
+  }
+}
+
 /** アプリ起動時に一度だけ呼ぶ認証リスナーの初期化 */
 export function initAuthListener() {
   // IDトークンの自動リフレッシュ（セッション維持）
@@ -106,18 +137,10 @@ export function initAuthListener() {
         });
 
         if (newTeamId !== prev) {
-          unsubTeam?.();
-          unsubMembers?.();
-          unsubTeam = null;
-          unsubMembers = null;
+          unsubscribeTeamData();
 
           if (newTeamId) {
-            unsubTeam = subscribeTeam(newTeamId, (team) =>
-              useAuthStore.setState({ currentTeam: team })
-            );
-            unsubMembers = subscribeMembers(newTeamId, (members) =>
-              useAuthStore.setState({ members })
-            );
+            subscribeTeamData(newTeamId);
           } else {
             useAuthStore.setState({ currentTeam: null, members: [] });
           }
@@ -125,11 +148,8 @@ export function initAuthListener() {
       });
     } else {
       unsubUser?.();
-      unsubTeam?.();
-      unsubMembers?.();
       unsubUser = null;
-      unsubTeam = null;
-      unsubMembers = null;
+      unsubscribeTeamData();
       useGoogleCalendarExportStore.getState().reset();
       useAuthStore.setState({
         currentUser: null,

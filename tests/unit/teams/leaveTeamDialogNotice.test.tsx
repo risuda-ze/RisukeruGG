@@ -9,8 +9,8 @@ const state = vi.hoisted(() => ({ teamIds: [] as string[] }));
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: (selector: (s: unknown) => unknown) => selector({ teamIds: state.teamIds }),
+  leaveTeam: vi.fn(),
 }));
-vi.mock('@/lib/repositories/teams', () => ({ leaveSpecificTeam: vi.fn() }));
 
 import { LeaveTeamDialog } from '@/components/team/LeaveTeamDialog';
 
