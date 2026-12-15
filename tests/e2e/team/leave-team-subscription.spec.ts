@@ -95,7 +95,9 @@ async function expectSwitchedFrom(
     .poll(async () => (teamId = await currentTeamIdOf(request, uid)), { timeout: 60000 })
     .not.toBe(leftTeamId);
   const code = await teamCodeOf(request, teamId);
-  await expect(page.getByText(code, { exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('main').getByText(code, { exact: true })).toBeVisible({
+    timeout: 60000,
+  });
   return teamId;
 }
 
@@ -106,14 +108,18 @@ test('スタッフ退出・ソロチーム退出の直後に旧チームの購�
   const owner = await createUser(request, 'owner');
   const staff = await createUser(request, 'staff');
   const denied = await openTeamTab(page, staff.email);
-  await expect(page.getByText(staff.teamCode, { exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('main').getByText(staff.teamCode, { exact: true })).toBeVisible({
+    timeout: 60000,
+  });
 
   // owner のソロチームにスタッフとして参加する（ソロチームにも所属したまま）
   await joinByCode(page, owner.teamCode, false);
   await expect
     .poll(() => currentTeamIdOf(request, staff.uid), { timeout: 60000 })
     .toBe(owner.soloTeamId);
-  await expect(page.getByText(owner.teamCode, { exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('main').getByText(owner.teamCode, { exact: true })).toBeVisible({
+    timeout: 60000,
+  });
 
   // スタッフとして退出 → 自分のソロチームに切り替わる
   await leaveCurrentTeam(page);
@@ -135,13 +141,17 @@ test('脱退して参加した直後に旧チームの購読エラーが出ず�
   const owner = await createUser(request, 'host');
   const joiner = await createUser(request, 'joiner');
   const denied = await openTeamTab(page, joiner.email);
-  await expect(page.getByText(joiner.teamCode, { exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('main').getByText(joiner.teamCode, { exact: true })).toBeVisible({
+    timeout: 60000,
+  });
 
   await joinByCode(page, owner.teamCode, true);
   await expect
     .poll(() => currentTeamIdOf(request, joiner.uid), { timeout: 60000 })
     .toBe(owner.soloTeamId);
-  await expect(page.getByText(owner.teamCode, { exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByRole('main').getByText(owner.teamCode, { exact: true })).toBeVisible({
+    timeout: 60000,
+  });
 
   expect(denied).toEqual([]);
 });
