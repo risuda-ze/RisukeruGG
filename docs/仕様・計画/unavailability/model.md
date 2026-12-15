@@ -94,7 +94,7 @@ Firestore コレクション配置: `teams/{teamId}/unavailabilityComments/{comm
 ## 読み取り
 
 - 一覧・詳細とも `teams/{teamId}/unavailability` を `month` の等価条件で購読する（1 クエリでチーム全員の 1 ヶ月分）。当月を先に購読し、前月・翌月はスクロールが端に近づいたときに購読を足す
-- コメントは、所属者詳細を開いている間だけ、読み込み済みの月ごとに `teams/{teamId}/unavailabilityComments` を `month` の等価条件で購読する（1 クエリでチーム全員宛ての 1 ヶ月分）。表示するのは `targetUserId` が開いている所属者のものとし、`createdAt` の古い順（同値はドキュメント ID の昇順）に並べる。一覧だけを見ている間は購読しない
+- コメントは、所属者詳細を開いている間だけ、読み込み済みの月ごとに `teams/{teamId}/unavailabilityComments` を `month` の等価条件で購読する（1 クエリでチーム全員宛ての 1 ヶ月分）。表示するのは `targetUserId` が開いている所属者のものとし、`createdAt` の古い順（同値はドキュメント ID の昇順）に並べる。一覧だけを見ている間は読まない
 - 一覧の「最終更新」は、その所属者の読み込み済み月ドキュメントの `updatedAt` のうち最新のもの。読み込み済みの月にドキュメントが 1 つも無ければ「未入力」
 
 ## インデックス
