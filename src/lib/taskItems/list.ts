@@ -1,12 +1,12 @@
 import { format } from 'date-fns';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
-import { lastDayOf, rangeOf } from './dates';
+import { lastDayOf, rangeOf, toJstWallClock } from './dates';
 import { matchesGanttSearch, type GanttSearch } from './gantt';
 
 /**
  * 一覧（/gantt/list）・所属者詳細・ダッシュボードが共用する、並び・絞り込み・集計の純関数。
- * 日付は JST（実行環境のローカル時刻）で計算する。
+ * 日付は実行環境の時刻帯に依らず JST で数える（締切の日は lastDayOf と同じ表し方）。
  */
 
 /**
@@ -50,7 +50,7 @@ export function dueDayOf(item: Pick<TaskItem, 'startAt' | 'dueAt' | 'allDay'>): 
 export function formatDue(item: Pick<TaskItem, 'startAt' | 'dueAt' | 'allDay'>): string {
   const r = rangeOf(item);
   if (!r) return '';
-  return r.allDay ? format(lastDayOf(r), 'M/d') : format(r.dueAt, 'M/d HH:mm');
+  return r.allDay ? format(lastDayOf(r), 'M/d') : format(toJstWallClock(r.dueAt), 'M/d HH:mm');
 }
 
 /** 行の読み上げ名「タイトル、状態名、締切」 */

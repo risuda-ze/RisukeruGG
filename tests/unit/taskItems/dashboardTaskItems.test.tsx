@@ -51,6 +51,8 @@ vi.mock('@/components/team/TeamJoinForm', () => ({ TeamJoinForm: () => null }));
 import DashboardPage from '@/app/(protected)/dashboard/page';
 
 const d = (m: number, day: number) => new Date(2026, m - 1, day);
+/** JST の日の 00:00（タスクの日時。実行環境の時刻帯に依らない） */
+const jst = (m: number, day: number) => new Date(Date.UTC(2026, m - 1, day, -9));
 
 const status = (id: string, role: 'done' | null, order: number): TaskStatus => ({
   id,
@@ -91,7 +93,7 @@ function item(partial: Partial<TaskItem> & { id: string }): TaskItem {
 
 /** 終日のタスク。day は 12 月の締切の日 */
 const dueOn = (id: string, day: number, rest: Partial<TaskItem> = {}) =>
-  item({ id, startAt: d(12, day), dueAt: d(12, day + 1), allDay: true, ...rest });
+  item({ id, startAt: jst(12, day), dueAt: jst(12, day + 1), allDay: true, ...rest });
 
 describe('ダッシュボードのタスクの集計', () => {
   let container: HTMLDivElement;
