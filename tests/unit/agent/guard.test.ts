@@ -63,6 +63,9 @@ describe('guard.mjs の gh pr merge の PR 指定', () => {
     ['gh pr merge -Rowner/repo --merge 372', ['372']],
     ['gh pr merge --merge -b "本文 372 以外" -t 件名 372', ['372']],
     ['gh pr merge --merge --match-head-commit abc123 -d 372', ['372']],
+    ['gh pr merge --merge --subject="Merge 999 now" 372', ['372']],
+    ['gh pr merge --merge -t"Merge 999 now" 372', ['372']],
+    ["gh pr merge --merge --body='x 999 y' 372", ['372']],
     ['gh pr merge --merge -- 372', ['372']],
     ['gh pr merge --merge --delete-branch', []],
   ])('%s は check-review に %j を渡す', (command, expected) => {
@@ -75,6 +78,10 @@ describe('guard.mjs の gh pr merge の PR 指定', () => {
     ['知らないオプション', 'gh pr merge --merge --foo 372'],
     ['短いオプションの連結', 'gh pr merge --merge -dm 372'],
     ['gh 以外のパス', '/usr/bin/gh pr merge --merge 372'],
+    ['引用符の中の ;', 'gh pr merge --merge -b "a; 999" 372'],
+    ['引用符の中の |', 'gh pr merge --merge -b "a | 999" 372'],
+    ['引用符の中の &&', 'gh pr merge --merge -b "a && b" 372'],
+    ['引用符の中の改行', 'gh pr merge --merge -b "a\nb" 372'],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);

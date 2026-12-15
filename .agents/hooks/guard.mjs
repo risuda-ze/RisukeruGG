@@ -103,8 +103,15 @@ const MERGE_BOOL_OPTS = [
 // 知らないオプションなど確実に判定できない形は、別の PR を検査しないよう拒否する。
 // ponytail: 引用符だけ扱う簡易な語分割。変数展開・エスケープは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
 function mergeTarget(seg) {
-  const words = (seg.match(/"(?:\\.|[^"\\])*"|'[^']*'|\S+/g) ?? []).map((w) =>
-    w.replace(/^(["'])(.*)\1$/, '$2')
+  const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g;
+  // 閉じていない引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。値の範囲を判定できない
+  if (/["']/.test(seg.replace(QUOTED, '')))
+    deny(
+      'gh pr merge の引用符の範囲を判定できない。値に ; | & 改行を含めず、gh pr merge <番号> --merge --delete-branch の形で実行する。'
+    );
+  // 1語 = 引用符の塊と空白以外の文字の連なり（--subject="a b" や -t"a b" も1語）。引用符は語のどこにあっても外す
+  const words = (seg.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])+/g) ?? []).map((w) =>
+    w.replace(QUOTED, (q) => q.slice(1, -1))
   );
   const start = words.findIndex(
     (w, i) => w === 'merge' && words[i - 1] === 'pr' && words[i - 2] === 'gh'
