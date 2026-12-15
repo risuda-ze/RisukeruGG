@@ -2,13 +2,21 @@ import {
   addMonths,
   differenceInCalendarDays,
   eachDayOfInterval,
+  endOfDay,
   format,
   max,
   min,
   subMonths,
 } from 'date-fns';
 import type { TaskItem } from '@/types/taskItems';
-import { jstDayOf, lastDayOf, rangeOf, toJstWallClock, type DateRange } from './dates';
+import {
+  fromJstWallClock,
+  jstDayOf,
+  lastDayOf,
+  rangeOf,
+  toJstWallClock,
+  type DateRange,
+} from './dates';
 
 /**
  * ガントの表示用の純関数（行の並び・バーの位置・日時の表示文字列）。
@@ -32,6 +40,11 @@ export function extendGanttRange(range: GanttRange, direction: 'past' | 'future'
   return direction === 'past'
     ? { from: subMonths(range.from, 1), to: range.to }
     : { from: range.from, to: addMonths(range.to, 1) };
+}
+
+/** 読み込む日時の範囲。範囲の最初の日の JST 00:00 から最後の日の JST 23:59:59.999 まで */
+export function ganttFetchWindow(range: GanttRange): { from: Date; to: Date } {
+  return { from: fromJstWallClock(range.from), to: fromJstWallClock(endOfDay(range.to)) };
 }
 
 export function ganttDays(range: GanttRange): Date[] {

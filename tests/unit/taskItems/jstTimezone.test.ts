@@ -13,6 +13,7 @@ import {
   dayIndex,
   formatDateRange,
   formatItemDates,
+  ganttFetchWindow,
   ganttRangeAround,
 } from '@/lib/taskItems/gantt';
 import { dueDayOf, formatDue } from '@/lib/taskItems/list';
@@ -98,6 +99,20 @@ describe.each(['UTC', 'Asia/Tokyo', 'America/Los_Angeles'])('時刻帯 %s', (tz)
     const timed = task({ startAt: jst(12, 15, 23), dueAt: jst(12, 16, 0, 30), allDay: false });
     expect(barPosition(timed, range)).toEqual({ startIndex: 30, span: 2 });
     expect(getUrgencyLevel(dueDayOf(item), false)).toBe('today');
+  });
+
+  it('読み込む範囲は、最初の日と最後の日の JST の 1 日をすべて含む', () => {
+    const range = ganttRangeAround(jst(12, 16, 8));
+    const fetchWindow = ganttFetchWindow(range);
+    expect(fetchWindow).toEqual({
+      from: jst(11, 16),
+      to: new Date(Date.UTC(2027, 0, 16, 23 - 9, 59, 59, 999)),
+    });
+    // 購読の条件（dueAt >= from・startAt <= to）で、端の日の早い締切・遅い開始が落ちない
+    const earlyDue = jst(11, 16, 1, 30);
+    const lateStart = new Date(Date.UTC(2027, 0, 16, 23 - 9, 30));
+    expect(earlyDue >= fetchWindow.from).toBe(true);
+    expect(lateStart <= fetchWindow.to).toBe(true);
   });
 
   it('日付入力で選んだ日・時刻は JST の日・時刻として保存し、開き直すと同じ日・時刻を出す', () => {
