@@ -18,7 +18,7 @@ import {
   subscribeTaskItemChildren,
   subscribeTaskItemEvents,
 } from '@/lib/repositories/taskItems';
-import type { DateRange } from '@/lib/taskItems/dates';
+import { toJstWallClock, type DateRange } from '@/lib/taskItems/dates';
 import { formatDateRange, formatItemDates } from '@/lib/taskItems/gantt';
 import {
   TaskItemOperationError,
@@ -271,7 +271,7 @@ function TaskItemDetail({
           {events.map((e) => (
             <li key={e.id} className="text-[12px] text-text-2">
               <span className="font-num text-text-muted">
-                {format(e.createdAt, 'yyyy/M/d HH:mm')}
+                {format(toJstWallClock(e.createdAt), 'yyyy/M/d HH:mm')}
               </span>{' '}
               {members.find((m) => m.userId === e.actorId)?.displayName ?? '—'}:{' '}
               {describeEvent(e, statuses, categories, members)}

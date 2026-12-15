@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
+import { addDaysJst } from '@/lib/taskItems/dates';
 import {
   completionStats,
   dueDayOf,
@@ -13,8 +14,12 @@ import {
 } from '@/lib/taskItems/list';
 import { getOverDays, getUrgencyLevel } from '@/lib/urgency';
 
-/** JST（ローカル時刻）の日時。月は 1 始まり */
-const d = (m: number, day: number, h = 0, min = 0) => new Date(2026, m - 1, day, h, min);
+/** JST の日時（実行環境の時刻帯に依らない）。月は 1 始まり */
+const jst = (y: number, m: number, day: number, h = 0, min = 0) =>
+  new Date(Date.UTC(y, m - 1, day, h - 9, min));
+const d = (m: number, day: number, h = 0, min = 0) => jst(2026, m, day, h, min);
+/** 表示用の日（JST の暦日をローカル 0:00 で表したもの。jstDayOf と同じ表し方） */
+const localDay = (m: number, day: number, y = 2026) => new Date(y, m - 1, day);
 
 function item(partial: Partial<TaskItem> & { id: string }): TaskItem {
   return {
@@ -48,7 +53,7 @@ const allDay = (id: string, due: Date, rest: Partial<TaskItem> = {}) =>
   item({
     id,
     startAt: due,
-    dueAt: new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1),
+    dueAt: addDaysJst(due, 1),
     allDay: true,
     ...rest,
   });
@@ -123,8 +128,8 @@ describe('並びと締切の表示', () => {
   });
 
   it('締切の日は、終日なら dueAt の前日、時刻ありなら dueAt の日', () => {
-    expect(dueDayOf(items[2])).toEqual(d(12, 10));
-    expect(dueDayOf(items[3])).toEqual(d(12, 10));
+    expect(dueDayOf(items[2])).toEqual(localDay(12, 10));
+    expect(dueDayOf(items[3])).toEqual(localDay(12, 10));
     expect(dueDayOf(items[0])).toBeNull();
   });
 

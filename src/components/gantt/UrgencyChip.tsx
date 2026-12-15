@@ -1,7 +1,6 @@
 'use client';
 
-import { differenceInCalendarDays, startOfDay } from 'date-fns';
-import type { UrgencyLevel } from '@/lib/urgency';
+import { getOverDays, type UrgencyLevel } from '@/lib/urgency';
 
 interface UrgencyChipProps {
   level: UrgencyLevel;
@@ -16,9 +15,7 @@ export default function UrgencyChip({ level, dueDate }: UrgencyChipProps) {
 
   switch (level) {
     case 'over': {
-      const days = dueDate
-        ? differenceInCalendarDays(startOfDay(new Date()), startOfDay(dueDate))
-        : 0;
+      const days = dueDate ? getOverDays(dueDate) : 0;
       label = `${days}日超過`;
       style = { background: 'var(--danger-tint)', color: 'var(--danger)' };
       break;

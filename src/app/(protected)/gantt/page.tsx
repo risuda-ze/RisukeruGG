@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { endOfDay } from 'date-fns';
 import { AddTaskItemModal } from '@/components/gantt/AddTaskItemModal';
 import { GanttChart } from '@/components/gantt/GanttChart';
 import { GanttMobile } from '@/components/gantt/GanttMobile';
@@ -22,6 +21,7 @@ import {
   EMPTY_GANTT_SEARCH,
   barPosition,
   extendGanttRange,
+  ganttFetchWindow,
   ganttRangeAround,
   isSearching,
   type GanttSearch,
@@ -84,8 +84,9 @@ function GanttContent() {
 
   useEffect(() => {
     if (!teamId) return;
+    const fetchWindow = ganttFetchWindow(range);
     const unsubs = [
-      subscribeItems(teamId, range.from, endOfDay(range.to)),
+      subscribeItems(teamId, fetchWindow.from, fetchWindow.to),
       subscribeStatuses(teamId),
       subscribeCategories(teamId),
     ];
