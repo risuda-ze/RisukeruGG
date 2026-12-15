@@ -13,7 +13,7 @@ import { DialogShell } from '@/components/ui/Dialog';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
-import { Button, buttonVariants } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { ScheduleEntry, Category } from '@/types/entities';
 import { getEventLastDay } from '@/lib/utils/eventDays';
@@ -21,11 +21,15 @@ import { getEventLastDay } from '@/lib/utils/eventDays';
 export interface ScheduleModalProps {
   schedule: ScheduleEntry | null;
   initialDate?: Date;
+  /** 複製新規作成の複製元（schedule=null のときだけ使う。SC-015〜SC-018） */
+  duplicateFrom?: ScheduleEntry | null;
   teamId: string;
   canEdit: boolean;
   categories: Category[];
   onClose: () => void;
   onDeleted: () => void;
+  /** 詳細モーダルの「複製」ボタン。渡したときだけ表示する */
+  onDuplicate?: (schedule: ScheduleEntry) => void;
 }
 
 interface ScheduleModalDraft {
@@ -40,35 +44,42 @@ interface ScheduleModalDraft {
 export function ScheduleModal({
   schedule,
   initialDate,
+  duplicateFrom = null,
   teamId,
   canEdit,
   categories,
   onClose,
   onDeleted,
+  onDuplicate,
 }: ScheduleModalProps) {
   const currentUser = useAuthStore((s) => s.currentUser);
   const isNew = schedule === null;
   /* スマホ縦持ち（md 未満）ではボトムシート表示・ドラッグ/リサイズ無効化 */
   const isMobile = useMediaQuery(767);
 
-  const draftKey = isNew ? DRAFT_KEYS.SCHEDULE_NEW : DRAFT_KEYS.scheduleEdit(schedule!.id);
-  const savedDraft = loadDraft<ScheduleModalDraft>(draftKey);
+  /* 複製新規作成は複製元の値だけを初期値にし、通常の新規下書きを読み書きしない（SC-018） */
+  const isDuplicate = isNew && duplicateFrom !== null;
+  /* 初期値の参照元: 編集は対象スケジュール、複製は複製元、通常の新規は無し */
+  const source = schedule ?? duplicateFrom;
 
-  const defaultStart = isNew ? (savedDraft?.startAt ?? initialDate ?? null) : schedule!.startAt;
+  const draftKey = isNew ? DRAFT_KEYS.SCHEDULE_NEW : DRAFT_KEYS.scheduleEdit(schedule!.id);
+  const savedDraft = isDuplicate ? null : loadDraft<ScheduleModalDraft>(draftKey);
+
+  const defaultStart = source ? source.startAt : (savedDraft?.startAt ?? initialDate ?? null);
   /* 終日予定はデータ上「翌日00:00」の排他的終了で保持しているため、
    * フォームには「含まれる最終日」に変換して表示する */
-  const defaultEnd = isNew
-    ? (savedDraft?.endAt ?? (initialDate ? new Date(initialDate.getTime() + 2 * 60 * 60 * 1000) : null))
-    : schedule!.allDay
-      ? getEventLastDay(schedule!)
-      : schedule!.endAt;
+  const defaultEnd = source
+    ? source.allDay
+      ? getEventLastDay(source)
+      : source.endAt
+    : (savedDraft?.endAt ?? (initialDate ? new Date(initialDate.getTime() + 2 * 60 * 60 * 1000) : null));
 
-  const [title, setTitle] = useState(savedDraft?.title ?? (isNew ? '' : schedule!.title));
-  const [categoryId, setCategoryId] = useState(savedDraft?.categoryId ?? (isNew ? '' : (schedule!.categoryId ?? '')));
+  const [title, setTitle] = useState(savedDraft?.title ?? source?.title ?? '');
+  const [categoryId, setCategoryId] = useState(savedDraft?.categoryId ?? source?.categoryId ?? '');
   const [startAt, setStartAt] = useState<Date | null>(defaultStart);
   const [endAt, setEndAt] = useState<Date | null>(defaultEnd);
-  const [description, setDescription] = useState(savedDraft?.description ?? (isNew ? '' : schedule!.description));
-  const [isAllDay, setIsAllDay] = useState(savedDraft?.allDay ?? (isNew ? false : (schedule!.allDay ?? false)));
+  const [description, setDescription] = useState(savedDraft?.description ?? source?.description ?? '');
+  const [isAllDay, setIsAllDay] = useState(savedDraft?.allDay ?? source?.allDay ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,6 +116,7 @@ export function ScheduleModal({
   }
 
   useEffect(() => {
+    if (isDuplicate) return;
     saveDraft<ScheduleModalDraft>(draftKey, { title, categoryId, startAt, endAt, description, allDay: isAllDay });
   }, [title, categoryId, startAt, endAt, description, isAllDay]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -159,12 +171,13 @@ export function ScheduleModal({
     try {
       if (isNew) {
         if (!currentUser) return;
-        await createSchedule(teamId, { title: title.trim(), categoryId: categoryId || null, startAt: saveStartAt, endAt: saveEndAt, description, participantIds: [], collabPartnerName: null, linkedTaskIds: [], allDay: isAllDay, createdBy: currentUser.uid });
+        await createSchedule(teamId, { title: title.trim(), categoryId: categoryId || null, startAt: saveStartAt, endAt: saveEndAt, description, participantIds: duplicateFrom?.participantIds ?? [], collabPartnerName: null, linkedTaskIds: [], allDay: isAllDay, createdBy: currentUser.uid });
         trackEvent('schedule_create');
       } else {
         await updateSchedule(teamId, schedule!.id, { title: title.trim(), categoryId: categoryId || null, startAt: saveStartAt, endAt: saveEndAt, description, allDay: isAllDay }, schedule!.updatedAt);
       }
-      clearDraft(draftKey); onClose();
+      if (!isDuplicate) clearDraft(draftKey);
+      onClose();
     } catch { setError('保存に失敗しました。もう一度お試しください'); }
     finally { setSaving(false); }
   }
@@ -221,13 +234,15 @@ export function ScheduleModal({
             <span className="hidden md:inline" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {isNew ? '— 新しい予定の内容を入力して保存してください。' : '— 予定の内容を編集して保存してください。'}
             </span>
-            <button
+            <Button
+              variant="subtle"
+              size="icon-sm"
               onClick={onClose}
-              className="ml-auto flex size-9.5 flex-none cursor-pointer items-center justify-center rounded-md bg-surface text-text-2 transition-colors duration-(--duration-fast) ease-out hover:bg-surface-2 hover:text-text"
+              className="ml-auto"
               title="閉じる"
             >
               <Icon name="close" size={18} />
-            </button>
+            </Button>
           </div>
 
           {/* ── 本体 1 カラム（スマホは全体スクロール） */}
@@ -272,11 +287,17 @@ export function ScheduleModal({
           </div>
 
           {/* ── フッター */}
-          <div className="flex flex-none items-center gap-3 border-t border-border px-6.5 py-4">
+          {/* 削除・複製・キャンセル・保存する の 4 つはスマホ幅で 1 行に収まらないため折り返す */}
+          <div className="flex flex-none flex-wrap items-center gap-3 border-t border-border px-6.5 py-4">
             {!isNew && canEdit && (
-              <button onClick={handleDelete} className={buttonVariants({ variant: 'danger', size: 'sm' })}>
+              <Button variant="danger" size="sm" onClick={handleDelete}>
                 <Icon name="delete" size={15} />削除
-              </button>
+              </Button>
+            )}
+            {!isNew && onDuplicate && (
+              <Button variant="ghost" size="sm" onClick={() => onDuplicate(schedule!)}>
+                <Icon name="content_copy" size={15} />複製
+              </Button>
             )}
             <div className="ml-auto flex gap-3">
               <Button variant="ghost" onClick={onClose}>キャンセル</Button>

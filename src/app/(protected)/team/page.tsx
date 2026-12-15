@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Input, fieldLabelClass } from '@/components/ui/Input';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
+import { Pressable } from '@/components/ui/Pressable';
 import { Badge, badgeVariants } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
 import { RoleChangeDialog } from '@/components/team/RoleChangeDialog';
@@ -264,21 +265,21 @@ function TeamPageInner() {
             ['team', 'チーム'],
           ] as const
         ).map(([key, label]) => (
-          <button
+          <Pressable
             key={key}
             type="button"
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
             className={cn(
-              '-mb-px flex min-h-11 cursor-pointer items-center border-b-2 px-4 text-sm font-semibold transition-colors duration-(--duration-fast)',
+              '-mb-px flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold transition-colors duration-(--duration-fast)',
               tab === key
                 ? 'border-brand text-text'
                 : 'border-transparent text-text-2 hover:text-text'
             )}
           >
             {label}
-          </button>
+          </Pressable>
         ))}
       </div>
 
@@ -307,7 +308,7 @@ function TeamPageInner() {
               className="-mx-4 flex w-[calc(100%+2rem)] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0"
             >
               {MEMBER_DUTIES.map((d) => (
-                <button
+                <Pressable
                   key={d}
                   type="button"
                   aria-pressed={dutyFilter.has(d)}
@@ -318,11 +319,11 @@ function TeamPageInner() {
                   }}
                   className={cn(
                     badgeVariants({ variant: dutyFilter.has(d) ? 'primary' : 'neutral' }),
-                    'shrink-0 cursor-pointer'
+                    'shrink-0'
                   )}
                 >
                   {MEMBER_DUTY_LABELS[d]}
-                </button>
+                </Pressable>
               ))}
             </div>
           </div>
@@ -647,7 +648,7 @@ function TeamPageInner() {
         onClose={() => setDialog(null)}
         teamId={teamId ?? ''}
         isSoloMember={isMember && members.length <= 1}
-        isMultiMember={isLastMember(members, currentUser?.uid) && members.length > 1}
+        isLastMemberWithOthers={isLastMember(members, currentUser?.uid) && members.length > 1}
         onSuccess={() => setDialog(null)}
       />
     </div>

@@ -1,6 +1,7 @@
 import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { updatedFields } from '../lib/audit';
+import { getAssignedTaskRefs } from '../lib/assignedTasks';
 import { getAuth } from 'firebase-admin/auth';
 import { db, requireAuth, getUserDoc } from '../lib/validateAuth';
 import { toTeamRole } from '../lib/role';
@@ -96,10 +97,8 @@ export const deleteAccount = onCall(
 
     await db.runTransaction(async (tx) => {
       // 読み取りフェーズ: 各チームの担当タスクを取得
-      const taskSnaps = await Promise.all(
-        nonSoloTeamIds.map((teamId) =>
-          tx.get(db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', uid))
-        )
+      const assignedRefs = await Promise.all(
+        nonSoloTeamIds.map((teamId) => getAssignedTaskRefs(tx, teamId, uid))
       );
 
       // 書き込みフェーズ
@@ -123,8 +122,8 @@ export const deleteAccount = onCall(
           }
 
           const taskIdx = nonSoloTeamIds.indexOf(teamId);
-          for (const taskDoc of taskSnaps[taskIdx].docs) {
-            tx.update(taskDoc.ref, { assigneeId: null, ...updatedFields(uid) });
+          for (const ref of assignedRefs[taskIdx]) {
+            tx.update(ref, { assigneeId: null, ...updatedFields(uid) });
           }
 
           tx.delete(db.doc(`teams/${teamId}/members/${uid}`));

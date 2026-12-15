@@ -102,6 +102,12 @@ export function TeamJoinForm({ onSuccess }: TeamJoinFormProps) {
         <p className="mt-2 text-sm text-text-muted">
           現在のチームに引き続き所属するか、脱退してから参加するかを選択してください。
         </p>
+        {teamIds.length === 1 && (
+          <p className="mt-2 text-sm text-text-muted">
+            ほかに所属しているチームが無いため、脱退すると新しいソロチームが作られ、参加するチームとあわせて
+            2 つのチームに所属します。
+          </p>
+        )}
       </Modal>
     </>
   );

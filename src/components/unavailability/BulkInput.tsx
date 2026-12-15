@@ -8,6 +8,7 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
 import { Input, fieldLabelClass } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { Pressable } from '@/components/ui/Pressable';
 import { END_OPTIONS, START_OPTIONS } from '@/components/unavailability/NoteForm';
 import { mergeUnavailabilityMonth } from '@/lib/repositories/unavailability';
 import {
@@ -231,21 +232,21 @@ export function BulkInput({ teamId, userId, today, savedDays, onClose }: BulkInp
           className="inline-flex gap-0.5 self-start rounded-md border border-border bg-surface p-0.75"
         >
           {(['recurring', 'csv'] as const).map((value) => (
-            <button
+            <Pressable
               key={value}
               type="button"
               role="tab"
               aria-selected={tab === value}
               onClick={() => setTab(value)}
               className={cn(
-                'min-h-11 cursor-pointer rounded-sm px-4 text-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
+                'min-h-11 rounded-sm px-4 text-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
                 tab === value
                   ? 'bg-primary text-text-on-primary'
                   : 'text-text-2 hover:bg-surface-2 hover:text-text'
               )}
             >
               {value === 'recurring' ? '定期入力' : 'CSV'}
-            </button>
+            </Pressable>
           ))}
         </div>
 
@@ -276,7 +277,7 @@ export function BulkInput({ teamId, userId, today, savedDays, onClose }: BulkInp
                 {WEEKDAYS.map((label, weekday) => {
                   const on = pattern.weekdays.includes(weekday);
                   return (
-                    <button
+                    <Pressable
                       key={label}
                       type="button"
                       aria-pressed={on}
@@ -291,11 +292,11 @@ export function BulkInput({ teamId, userId, today, savedDays, onClose }: BulkInp
                       }
                       className={cn(
                         badgeVariants({ variant: on ? 'primary' : 'neutral' }),
-                        'size-11 cursor-pointer justify-center px-0'
+                        'size-11 justify-center px-0'
                       )}
                     >
                       {label}
-                    </button>
+                    </Pressable>
                   );
                 })}
               </div>

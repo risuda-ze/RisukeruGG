@@ -1,0 +1,62 @@
+name: Release
+
+# main へのマージ（develop → main のリリース PR）で、package.json の version に対応する
+# タグ v{version} が無いときだけ Release を公開する。タグがあれば何もしない（version 未更新のマージ）
+on:
+  push:
+    branches: [main]
+
+# 続けてマージされても順に処理し、同じタグを二重に作らない
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish draft or create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json の version が X.Y.Z 形式ではない: $version"
+            exit 1
+          fi
+          tag="v$version"
+
+          # --exit-code: 0 = タグあり、2 = タグなし。それ以外（通信失敗など）はタグなし扱いにせず失敗させる
+          rc=0
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || rc=$?
+          case $rc in
+            0) echo "タグ $tag は作成済みのため何もしない"; exit 0 ;;
+            2) ;;
+            *) echo "::error::タグ $tag の確認に失敗した（git ls-remote exit $rc）"; exit 1 ;;
+          esac
+
+          # 次回分の下書き Release（1 件だけ持つ運用）があれば、それを公開する
+          # --paginate で全ページを見る（--jq はページごとに適用されるため、id を 1 行ずつ出して全行を読む）
+          draft_ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft) | .id')
+          read -r -d '' -a drafts <<< "$draft_ids" || true
+          case ${#drafts[@]} in
+            0)
+              gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+              echo "下書きが無いため、$tag を自動生成のノートで作成した"
+              ;;
+            1)
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/${drafts[0]}" \
+                -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -f name="$tag" -F draft=false >/dev/null
+              echo "下書き Release を $tag として公開した"
+              ;;
+            *)
+              echo "::error::下書き Release が ${#drafts[@]} 件ある。1 件に整理してから、このジョブを再実行する"
+              exit 1
+              ;;
+          esac

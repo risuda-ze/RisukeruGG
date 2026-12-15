@@ -29,12 +29,12 @@
 
 1. 開発者がリリースノートに載せる変更（利用者に見える変更・セキュリティに関する変更・不具合の修正）を `develop` へマージするたびに、GitHub の下書き Release（次回分を 1 件だけ持つ）に 1 行足す
 2. リリース時、開発者が `develop` から `feature/release-v{version}` を切る
-3. `package.json` の `version` を上げ、下書きの本文を `src/lib/releaseNotes.ts` の先頭に 1 件として移す
+3. `package.json` の `version` を上げ、下書きの本文を `src/lib/releaseNotes.ts` の先頭に 1 件として移す。下書きの本文も、原稿で整えた内容に合わせる
 4. ユニットテストが先頭のバージョンと `package.json` の一致を確認する
 5. `develop` へマージしたうえで、`develop` → `main` のリリース PR をマージする。このデプロイでリリースノートが公開される
-6. 開発者が下書き Release をタグ `v{version}`、Target `main` で公開する
+6. `main` への push で GitHub Actions（`.github/workflows/release.yml`）が、タグ `v{version}` が無ければ下書き Release をタグ `v{version}`・Target マージコミット・タイトル `v{version}` で公開する。下書きが無いときは、マージされた PR 一覧から自動生成したノートで Release を作る。タグが既にあれば何もしない。下書きが 2 件以上あるときはジョブを失敗させる
 
-リリースノートに載せる変更が無いリリースでは 2〜4 と 6 を行わない。公開済みの原稿は、誤記の訂正を除いて書き換えない。
+リリースノートに載せる変更が無いリリースでは 2〜4 を行わない（`version` が上がらないため 6 は何もしない）。公開済みの原稿は、誤記の訂正を除いて書き換えない。
 
 ## リリースフロー（`develop` → `main`）
 

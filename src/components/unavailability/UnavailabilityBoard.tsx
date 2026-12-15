@@ -8,6 +8,7 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { Icon } from '@/components/ui/Icon';
 import { Input, fieldLabelClass } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { Pressable } from '@/components/ui/Pressable';
 import { Spinner } from '@/components/ui/Spinner';
 import { MemberDetail } from '@/components/unavailability/MemberDetail';
 import { END_OPTIONS, START_OPTIONS } from '@/components/unavailability/NoteForm';
@@ -158,26 +159,27 @@ export function UnavailabilityBoard({ teamId }: { teamId: string }) {
       {/* ヘッダー（検索条件）。初期表示は折り畳む */}
       <div className="shrink-0 border-b border-border bg-surface px-4 md:px-7">
         <div className="flex items-center gap-2">
-          <button
+          <Pressable
             type="button"
             aria-expanded={filterOpen}
             aria-controls="un-filter"
             onClick={() => setFilterOpen((open) => !open)}
-            className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 text-left text-sm font-semibold text-text-2 transition-colors duration-(--duration-fast) hover:text-text"
+            className="flex min-h-11 flex-1 items-center gap-2 text-left text-sm font-semibold text-text-2 transition-colors duration-(--duration-fast) hover:text-text"
           >
             {/* 開閉の矢印は左端に置く */}
             <Icon name={filterOpen ? 'expand_less' : 'expand_more'} size={18} />
             <span>検索条件</span>
             {filtering && <Badge variant="info">指定中</Badge>}
-          </button>
-          <button
+          </Pressable>
+          <Button
             type="button"
+            variant="subtle"
+            size="icon"
             onClick={() => setHelpOpen(true)}
             aria-label="ヘルプを表示"
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-2 transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-text"
           >
             <Icon name="help_outline" size={18} />
-          </button>
+          </Button>
         </div>
         {filterOpen && (
           <div id="un-filter" className="flex flex-col gap-4 pt-1 pb-4">
@@ -188,19 +190,19 @@ export function UnavailabilityBoard({ teamId }: { teamId: string }) {
                 {orderMembers(members, selfId, new Set()).map((member) => {
                   const on = selected.has(member.userId);
                   return (
-                    <button
+                    <Pressable
                       key={member.userId}
                       type="button"
                       onClick={() => toggleMember(member.userId)}
                       aria-pressed={on}
                       className={cn(
                         badgeVariants({ variant: on ? 'primary' : 'neutral' }),
-                        'min-h-11 cursor-pointer gap-2 py-1 pr-3 pl-1.5'
+                        'min-h-11 gap-2 py-1 pr-3 pl-1.5'
                       )}
                     >
                       <Avatar initials={member.displayName} src={member.avatarUrl} size="sm" />
                       {member.displayName}
-                    </button>
+                    </Pressable>
                   );
                 })}
               </div>

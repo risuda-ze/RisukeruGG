@@ -17,19 +17,16 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useGoogleCalendarExport } from '@/hooks/useGoogleCalendarExport';
 import { Icon } from '@/components/ui/Icon';
 import type { ScheduleEntry } from '@/types/entities';
-import { buttonVariants } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
+import { Pressable } from '@/components/ui/Pressable';
 import { cn } from '@/lib/utils/cn';
 import { canManageCreated } from '@/lib/utils/teamRoles';
 
 type CalendarView = 'month' | 'week';
 
 /* 同じ見た目のボタンが複数あるものだけ定数にまとめる */
-const DATE_NAV_ARROW =
-  'flex size-8.5 cursor-pointer items-center justify-center rounded-sm text-text-2 transition-colors duration-(--duration-fast) ease-out hover:bg-surface-2 hover:text-text';
-const MOBILE_NAV_ARROW =
-  'flex h-11 w-9 flex-none cursor-pointer items-center justify-center text-text-2 transition-colors duration-(--duration-fast) ease-out active:text-text';
 const MORE_MENU_ITEM =
-  'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 text-left text-[0.86rem] text-text-2 transition-colors duration-(--duration-fast) ease-out hover:bg-surface hover:text-text active:bg-surface active:text-text';
+  'flex min-h-11 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[0.86rem] text-text-2 transition-colors duration-(--duration-fast) ease-out hover:bg-surface hover:text-text active:bg-surface active:text-text';
 
 const EXPORT_LABEL = 'Google カレンダーに書き出す';
 
@@ -46,17 +43,17 @@ function ViewToggle({
   return (
     <div className={cn('inline-flex rounded-md border border-border bg-surface', compact ? 'p-0.5' : 'gap-0.5 p-0.75')}>
       {(['week', 'month'] as const).map((v) => (
-        <button
+        <Pressable
           key={v}
           className={cn(
-            'cursor-pointer rounded-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
+            'rounded-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
             compact ? 'px-3.25 py-1.5 text-[0.76rem]' : 'px-4.5 py-1.75 text-[0.84rem]',
             view === v ? 'bg-primary text-text-on-primary' : 'text-text-2 hover:bg-surface-2 hover:text-text'
           )}
           onClick={() => onChange(v)}
         >
           {v === 'week' ? '週' : '月'}
-        </button>
+        </Pressable>
       ))}
     </div>
   );
@@ -78,6 +75,8 @@ export default function SchedulePage() {
   const didInitMobileView = useRef(false);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedSchedule, setSelectedSchedule] = useState<ScheduleEntry | null>(null);
+  /* 複製新規作成の複製元（SC-015） */
+  const [duplicateSource, setDuplicateSource] = useState<ScheduleEntry | null>(null);
   /* セルクリック時の初期日付（ScheduleModal に渡す） */
   const [clickedDate, setClickedDate] = useState<Date | null>(null);
   /* ヒントバーの表示/非表示（localStorage 永続化） */
@@ -173,23 +172,24 @@ export default function SchedulePage() {
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2.5">
             {/* 予定追加 */}
             {canCreate && (
-              <button
+              <Button
+                size="sm"
                 onClick={() => { setClickedDate(null); setShowCreate(true); }}
-                className={buttonVariants({ variant: 'primary', size: 'sm' })}
               >
                 <Icon name="add" size={16} />
                 <span className="hidden md:inline">予定を追加</span>
-              </button>
+              </Button>
             )}
 
             {/* Google カレンダーへの書き出し */}
             {lastExportedLabel && (
               <span className="font-num text-caption whitespace-nowrap text-text-2">{lastExportedLabel}</span>
             )}
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={gcalExport.run}
               disabled={!gcalExport.ready || gcalExport.running}
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
               {gcalExport.running ? (
                 <>
@@ -202,35 +202,31 @@ export default function SchedulePage() {
                   <span>{EXPORT_LABEL}</span>
                 </>
               )}
-            </button>
+            </Button>
 
             {/* 日付ナビ */}
             <div className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface p-0.75">
-              <button className={DATE_NAV_ARROW} onClick={goBack} aria-label={view === 'month' ? '前月' : '前の週'}>
+              <Button variant="subtle" size="icon-sm" onClick={goBack} aria-label={view === 'month' ? '前月' : '前の週'}>
                 <Icon name="chevron_left" size={18} />
-              </button>
-              <button
-                className="h-8.5 cursor-pointer rounded-sm px-3.5 text-[0.82rem] font-semibold text-text transition-colors duration-(--duration-fast) ease-out hover:bg-surface-2"
-                onClick={() => setCurrentDate(new Date())}
-              >
+              </Button>
+              <Button variant="subtle" size="sm" className="px-3.5" onClick={() => setCurrentDate(new Date())}>
                 今日
-              </button>
-              <button className={DATE_NAV_ARROW} onClick={goForward} aria-label={view === 'month' ? '翌月' : '次の週'}>
+              </Button>
+              <Button variant="subtle" size="icon-sm" onClick={goForward} aria-label={view === 'month' ? '翌月' : '次の週'}>
                 <Icon name="chevron_right" size={18} />
-              </button>
+              </Button>
             </div>
 
             {/* ヘルプトグル */}
-            <button
+            <Button
+              variant="ghost"
+              size="icon-sm"
               onClick={() => hintVisible ? dismissHint() : showHint()}
-              className={cn(
-                'flex size-9.5 flex-none cursor-pointer items-center justify-center rounded-md border border-border transition-colors duration-(--duration-fast) ease-out',
-                hintVisible ? 'bg-surface-2 text-brand-2' : 'bg-surface text-text-2 hover:border-border-strong hover:text-text'
-              )}
+              className={cn(hintVisible && 'bg-surface-2 text-brand-2')}
               aria-label={hintVisible ? 'ヒントを閉じる' : 'ヒントを表示'}
             >
               <Icon name="help_outline" size={17} />
-            </button>
+            </Button>
           </div>
         </div>
         )}
@@ -243,54 +239,50 @@ export default function SchedulePage() {
 
           {/* 月ナビ（‹ N月 › ・年を小さく併記） */}
           <div className="inline-flex items-center gap-0.5">
-            <button className={MOBILE_NAV_ARROW} onClick={goBack} aria-label={view === 'month' ? '前月' : '前の週'}>
+            <Button variant="subtle" size="icon" className="w-9" onClick={goBack} aria-label={view === 'month' ? '前月' : '前の週'}>
               <Icon name="chevron_left" size={20} />
-            </button>
+            </Button>
             <span className="flex min-w-11.5 flex-col items-center leading-none">
               <span className="font-num text-[9px] font-semibold tracking-[0.04em] text-text-muted">{year}</span>
               <span className="font-num mt-px text-[1.15rem] font-bold whitespace-nowrap text-brand-2">{month}月</span>
             </span>
-            <button className={MOBILE_NAV_ARROW} onClick={goForward} aria-label={view === 'month' ? '翌月' : '次の週'}>
+            <Button variant="subtle" size="icon" className="w-9" onClick={goForward} aria-label={view === 'month' ? '翌月' : '次の週'}>
               <Icon name="chevron_right" size={20} />
-            </button>
+            </Button>
           </div>
 
           {/* 今日 */}
-          <button
-            className="h-8.5 flex-none cursor-pointer rounded-md border border-border bg-surface px-3 text-[0.8rem] font-semibold text-text transition-colors duration-(--duration-fast) ease-out active:border-border-strong"
-            onClick={() => setCurrentDate(new Date())}
-          >
+          <Button variant="ghost" size="sm" className="px-3" onClick={() => setCurrentDate(new Date())}>
             今日
-          </button>
+          </Button>
 
           <span className="flex-auto" />
 
           {/* ⋯ 低頻度操作メニュー */}
           <div className="relative" ref={moreRef}>
-            <button
-              className={cn(
-                'flex size-11 flex-none cursor-pointer items-center justify-center rounded-md transition-colors duration-(--duration-fast) ease-out',
-                moreOpen ? 'bg-surface-2 text-text' : 'text-text-2'
-              )}
+            <Button
+              variant="subtle"
+              size="icon"
+              className={cn(moreOpen && 'bg-surface-2')}
               onClick={() => setMoreOpen((v) => !v)}
               aria-label="その他の操作"
               aria-expanded={moreOpen}
             >
               <Icon name="more_horiz" size={22} />
-            </button>
+            </Button>
             {moreOpen && (
               <div className="absolute top-[calc(100%+6px)] right-0 z-[130] w-61 rounded-md border border-border bg-card p-1.5 animate-pop-modal">
                 {/* ヒント表示切替 */}
-                <button
+                <Pressable
                   className={MORE_MENU_ITEM}
                   onClick={() => { if (hintVisible) dismissHint(); else showHint(); setMoreOpen(false); }}
                 >
                   <Icon name="help_outline" size={18} />
                   <span>{hintVisible ? 'ヒントを隠す' : 'ヒントを表示'}</span>
-                </button>
+                </Pressable>
                 {/* Google カレンダーへの書き出し */}
-                <button
-                  className={cn(MORE_MENU_ITEM, 'disabled:pointer-events-none disabled:opacity-40')}
+                <Pressable
+                  className={MORE_MENU_ITEM}
                   disabled={!gcalExport.ready || gcalExport.running}
                   onClick={() => { setMoreOpen(false); void gcalExport.run(); }}
                 >
@@ -301,7 +293,7 @@ export default function SchedulePage() {
                       <span className="font-num text-[0.6875rem] text-text-2">{lastExportedLabel}</span>
                     )}
                   </span>
-                </button>
+                </Pressable>
               </div>
             )}
           </div>
@@ -375,6 +367,20 @@ export default function SchedulePage() {
           categories={categories}
           onClose={() => setSelectedSchedule(null)}
           onDeleted={() => setSelectedSchedule(null)}
+          onDuplicate={canCreate ? (s) => { setSelectedSchedule(null); setDuplicateSource(s); } : undefined}
+        />
+      )}
+
+      {/* スケジュール複製新規作成モーダル */}
+      {duplicateSource && currentTeamId && (
+        <ScheduleModal
+          schedule={null}
+          duplicateFrom={duplicateSource}
+          teamId={currentTeamId}
+          canEdit
+          categories={categories}
+          onClose={() => setDuplicateSource(null)}
+          onDeleted={() => {}}
         />
       )}
 

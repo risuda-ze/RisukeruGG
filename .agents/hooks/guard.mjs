@@ -1,6 +1,7 @@
 // PreToolUse(Bash|PowerShell) ガード。違反コマンドを exit 2 で拒否し、理由と正しい手順を返す。
 // ルールの正本はこのファイル。AGENTS.md には「hooks が拒否する」とだけ書く。
 // ponytail: コマンド文字列の正規表現判定。エイリアスやスクリプト経由の迂回は防げない。最終防衛線は GitHub ruleset。
+// main / develop への push の拒否は GitHub ruleset に任せ、ここでは判定しない。
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -20,13 +21,19 @@ function deny(reason) {
   process.exit(2);
 }
 
+// シェルを介さない。shell: true は引数を引用符なしで連結するため、Windows で空白を含む引数が分割される（DEP0190）。
+// 起動できなければ拒否する（失敗側に倒す）
 function run(cmd, args, opts = {}) {
-  return spawnSync(cmd, args, {
-    cwd,
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-    ...opts,
-  });
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', ...opts });
+  if (r.error) deny(`${cmd} を起動できない: ${r.error.message}`);
+  return r;
+}
+
+// Windows の pnpm は .cmd でシェルなしでは起動できない。cmd.exe に1本の文字列で渡す（引数は空白を含まない固定値だけ）
+function runPnpm(args, opts) {
+  return process.platform === 'win32'
+    ? run(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `pnpm ${args.join(' ')}`], opts)
+    : run('pnpm', args, opts);
 }
 
 function currentBranch() {
@@ -36,8 +43,34 @@ function currentBranch() {
 // deny ではなくユーザーに許可を求める理由（null なら確認不要）
 let askReason = null;
 
+// ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
+// 引用符の中・コメントの中の << は演算子ではないので無視する。終端行は前後の空白を除いて比べる（bash より早く本文を終える側に倒し、
+// 本文の後ろのコマンドを判定から外さない）。終端が無ければ bash と同じく最後まで本文として扱う。
+// 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
+// ponytail: 行単位の引用符判定。複数行にまたがる引用符の中の << や算術式 $(( a << b )) はヒアドキュメントと誤認し、
+// 後続行を判定から外す。エージェントが書く形では起きない前提。必要になったら字句解析にする
+function stripHeredocs(cmd) {
+  const out = [];
+  const pending = [];
+  for (const line of cmd.split('\n')) {
+    if (pending.length) {
+      if (line.trim() === pending[0]) pending.shift();
+      continue;
+    }
+    out.push(line);
+    const bare = line
+      .replace(/(?<!<)<<(-?)\s*(['"])([A-Za-z_]\w*)\2/g, '<<$1$3')
+      .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '')
+      // 語頭の # 以降はコメント。コメント内の << でヒアドキュメントは始まらない
+      .replace(/(^|[\s;&|()])#.*$/, '$1');
+    for (const m of bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g))
+      pending.push(m[1]);
+  }
+  return out.join('\n');
+}
+
 // && || ; | 改行 で分割して1コマンドずつ判定する
-const segments = command
+const segments = stripHeredocs(command)
   .split(/&&|\|\||[;|\n]/)
   .map((s) => s.trim())
   .filter(Boolean);
@@ -59,11 +92,8 @@ for (const seg of segments) {
   if (isGit('push')) {
     // force push は拒否せずユーザー確認に回す（他の判定を通過した後に ask を返す）
     if (/--force|\s-f(\s|$)|\s\+\S/.test(seg)) askReason = 'force push を実行しようとしている。';
-    if (PROTECTED.includes(currentBranch()) || /[\s:](main|develop)(\s|$)/.test(seg)) {
-      deny('main / develop への push は禁止。feature/* ブランチを push して PR を作る。');
-    }
     // push 前に CI と同じ検証を通す（CI の Lint & TypeScript / Unit Tests と同じスクリプト）
-    const r = run('pnpm', ['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const r = runPnpm(['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
     if (r.status !== 0) {
       const out = `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-40).join('\n');
       deny(`pnpm verify が失敗したので push を拒否した。直してから再度 push する。\n${out}`);
@@ -92,7 +122,7 @@ for (const seg of segments) {
     }
     const pr = seg.match(/\bmerge\s+(\S+)/)?.[1];
     const check = resolve(cwd, 'scripts/agent/check-review.mjs');
-    const r = run('node', [check, ...(pr && !pr.startsWith('-') ? [pr] : [])]);
+    const r = run(process.execPath, [check, ...(pr && !pr.startsWith('-') ? [pr] : [])]);
     if (r.status !== 0) deny(`${r.stdout}${r.stderr}`.trim());
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "risukeru-gg",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "packageManager": "pnpm@11.28.4",
   "scripts": {
@@ -29,7 +29,6 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.119",
     "@base-ui/react": "^1.9.0",
-    "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^5.2.2",
     "@sentry/nextjs": "^10.77.1",
     "@vercel/functions": "^3.6.1",

@@ -6,6 +6,7 @@ import { ja } from 'date-fns/locale';
 import { respondToCollab } from '@/lib/repositories/collabs';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import type { CollabSession, CollabParticipant } from '@/types/entities';
 
 type DateChoice = 'ok' | 'ng' | 'pending';
@@ -165,7 +166,7 @@ export default function CollabResponseForm({
           <p className="text-[11px] text-text-muted mb-2">チームメンバーから選択</p>
           <div className="flex flex-wrap gap-2">
             {memberParticipants.map((p) => (
-              <button
+              <Pressable
                 key={p.id}
                 type="button"
                 onClick={() => setRespondentName(p.name)}
@@ -183,7 +184,7 @@ export default function CollabResponseForm({
                   {p.name.slice(0, 2).toUpperCase()}
                 </div>
                 {p.name}
-              </button>
+              </Pressable>
             ))}
           </div>
         </div>
@@ -206,18 +207,18 @@ export default function CollabResponseForm({
         )}
       </div>
       <div className="mt-4 pl-8">
-        <button
+        <Button
+          variant="primary"
+          size="sm"
           type="button"
           onClick={() => {
             if (!respondentName.trim()) { setError('お名前を入力してください'); return; }
             setError(null);
             setCurrentStep(1);
           }}
-          className="flex items-center gap-1 px-4 py-2 rounded-[10px] text-[13px] font-semibold transition-colors"
-          style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}
         >
           次へ <Icon name="chevron_right" size={16} />
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -230,7 +231,7 @@ export default function CollabResponseForm({
           <p className="text-[11px] text-text-muted mb-2">チームメンバーから選択</p>
           <div className="flex flex-wrap gap-2">
             {memberParticipants.map((p) => (
-              <button
+              <Pressable
                 key={p.id}
                 type="button"
                 onClick={() => setRespondentName(p.name)}
@@ -248,7 +249,7 @@ export default function CollabResponseForm({
                   {p.name.slice(0, 2).toUpperCase()}
                 </div>
                 {p.name}
-              </button>
+              </Pressable>
             ))}
           </div>
         </div>
@@ -289,7 +290,7 @@ export default function CollabResponseForm({
                 {format(date, 'M月d日(E) HH:mm', { locale: ja })}
               </span>
               <div className="flex gap-1 shrink-0">
-                <button
+                <Pressable
                   type="button"
                   onClick={() => toggleDate(originalIndex, 'ok')}
                   className={`px-3 py-2 min-h-[40px] rounded-[6px] text-xs font-medium transition-colors ${
@@ -299,8 +300,8 @@ export default function CollabResponseForm({
                   }`}
                 >
                   ○ OK
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   type="button"
                   onClick={() => toggleDate(originalIndex, 'ng')}
                   className={`px-3 py-2 min-h-[40px] rounded-[6px] text-xs font-medium transition-colors ${
@@ -310,8 +311,8 @@ export default function CollabResponseForm({
                   }`}
                 >
                   × NG
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   type="button"
                   onClick={() => toggleDate(originalIndex, 'pending')}
                   className={`px-3 py-2 min-h-[40px] rounded-[6px] text-xs font-medium transition-colors ${
@@ -321,7 +322,7 @@ export default function CollabResponseForm({
                   }`}
                 >
                   ? 未定
-                </button>
+                </Pressable>
               </div>
             </div>
           </div>
@@ -354,22 +355,23 @@ export default function CollabResponseForm({
         </div>
       </div>
       <div className="mt-4 pl-8 flex gap-2">
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           onClick={() => setCurrentStep(0)}
-          className="flex items-center gap-1 px-3 py-2 rounded-[10px] text-[13px] font-semibold border border-border text-text-muted hover:text-text transition-colors"
         >
           <Icon name="chevron_right" size={16} className="rotate-180" />
           戻る
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
           type="button"
           onClick={() => setCurrentStep(2)}
-          className="flex items-center gap-1 px-4 py-2 rounded-[10px] text-[13px] font-semibold transition-colors"
-          style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}
         >
           次へ <Icon name="chevron_right" size={16} />
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -445,14 +447,15 @@ export default function CollabResponseForm({
         {step3Submit}
       </div>
       <div className="mt-2 pl-8">
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           onClick={() => setCurrentStep(1)}
-          className="flex items-center gap-1 px-3 py-2 rounded-[10px] text-[13px] font-semibold border border-border text-text-muted hover:text-text transition-colors"
         >
           <Icon name="chevron_right" size={16} className="rotate-180" />
           戻る
-        </button>
+        </Button>
       </div>
     </div>
   );

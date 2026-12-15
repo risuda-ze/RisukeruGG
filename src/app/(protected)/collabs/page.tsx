@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { ja } from 'date-fns/locale';
 import { useAuthStore } from '@/stores/auth';
@@ -9,6 +10,7 @@ import { TopBar } from '@/components/layout/TopBar';
 import { CollabDetailModal } from '@/components/collab/CollabDetailModal';
 import { Spinner } from '@/components/ui/Spinner';
 import { Icon } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -17,6 +19,7 @@ import { cn } from '@/lib/utils/cn';
 import { COLLAB_STATUS_LABELS } from '@/types/entities';
 import type { CollabSession, CollabStatus } from '@/types/entities';
 import { isMemberRole } from '@/lib/utils/teamRoles';
+import { firebaseFunctionsErrorMessage } from '@/lib/firebase/errors';
 
 // ステータス → Badge の variant
 const STATUS_BADGE: Record<CollabStatus, 'primary' | 'success' | 'neutral'> = {
@@ -122,7 +125,8 @@ function ZoneEmpty({ isFixed }: { isFixed: boolean }) {
 interface CollabRowProps {
   collab: CollabSession;
   onOpen: (s: CollabSession) => void;
-  onDelete: (s: CollabSession) => void;
+  /* 削除はメンバーだけ（CO-031）。スタッフには渡さず、削除ボタンを出さない */
+  onDelete?: (s: CollabSession) => void;
 }
 function CollabRow({ collab, onOpen, onDelete }: CollabRowProps) {
   const isFixed = collab.status === 'confirmed';
@@ -206,15 +210,17 @@ function CollabRow({ collab, onOpen, onDelete }: CollabRowProps) {
           <Icon name="open_in_new" size={16} />
           詳細
         </Button>
-        <Button
-          variant="subtle"
-          size="icon-sm"
-          className="hover:bg-danger-tint hover:text-danger"
-          onClick={() => onDelete(collab)}
-          title="削除"
-        >
-          <Icon name="delete" size={16} />
-        </Button>
+        {onDelete && (
+          <Button
+            variant="subtle"
+            size="icon-sm"
+            className="hover:bg-danger-tint hover:text-danger"
+            onClick={() => onDelete(collab)}
+            title="削除"
+          >
+            <Icon name="delete" size={16} />
+          </Button>
+        )}
       </div>
     </Card>
   );
@@ -264,13 +270,15 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
             <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
           <span className="shrink-0 text-caption whitespace-nowrap text-text-2">{responded}/{total}人回答</span>
-          <span
-            onClick={(e) => { e.stopPropagation(); onDelete(collab); }}
-            className="ml-auto cursor-pointer text-text-muted"
-            title="削除"
-          >
-            <Icon name="delete" size={15} />
-          </span>
+          {onDelete && (
+            <span
+              onClick={(e) => { e.stopPropagation(); onDelete(collab); }}
+              className="ml-auto cursor-pointer text-text-muted"
+              title="削除"
+            >
+              <Icon name="delete" size={15} />
+            </span>
+          )}
         </div>
       ) : null}
     </Card>
@@ -284,7 +292,8 @@ interface CollabZoneProps {
   zone: 'adjust' | 'fixed';
   sessions: CollabSession[];
   onOpen: (s: CollabSession) => void;
-  onDelete: (s: CollabSession) => void;
+  /* 削除はメンバーだけ（CO-031）。スタッフには渡さず、削除ボタンを出さない */
+  onDelete?: (s: CollabSession) => void;
 }
 function CollabZone({ zone, sessions, onOpen, onDelete }: CollabZoneProps) {
   const isFixed = zone === 'fixed';
@@ -328,7 +337,8 @@ interface CollabBoardProps {
   isMobile: boolean;
   canEdit: boolean;
   onOpen: (s: CollabSession) => void;
-  onDelete: (s: CollabSession) => void;
+  /* 削除はメンバーだけ（CO-031）。スタッフには渡さず、削除ボタンを出さない */
+  onDelete?: (s: CollabSession) => void;
   onStartNew: () => void;
 }
 function CollabBoard({
@@ -355,14 +365,16 @@ function CollabBoard({
             コラボ調整開始
           </Button>
         )}
-        <button
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={() => setHintVisible((v) => !v)}
-          className="w-8 h-8 rounded-full flex items-center justify-center border border-border bg-surface text-text-muted hover:text-text transition-colors"
           aria-label="使い方を表示"
           title="使い方を表示"
+          className="rounded-full"
         >
           <span className="text-[13px] font-bold">?</span>
-        </button>
+        </Button>
       </div>
 
       {/* ヒントパネル */}
@@ -376,13 +388,15 @@ function CollabBoard({
               <li>・参加者が日程に回答後、日程を確定できます</li>
             </ul>
           </div>
-          <button
+          <Button
+            variant="subtle"
+            size="icon-sm"
             onClick={() => setHintVisible(false)}
-            className="shrink-0 text-text-muted hover:text-text transition-colors mt-0.5"
             aria-label="閉じる"
+            className="size-7 text-text-muted hover:text-text"
           >
             <Icon name="close" size={14} />
-          </button>
+          </Button>
         </div>
       )}
 
@@ -392,10 +406,10 @@ function CollabBoard({
           {zonePills.map((p) => {
             const isOn = activeZone === p.zone;
             return (
-              <button
+              <Pressable
                 key={p.zone}
                 className={cn(
-                  'inline-flex min-h-11 cursor-pointer items-center gap-1.75 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
+                  'inline-flex min-h-11 items-center gap-1.75 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
                   isOn
                     ? 'border-primary bg-surface-2 text-text'
                     : 'border-border bg-surface text-text-2 hover:bg-surface-2 hover:text-text'
@@ -412,7 +426,7 @@ function CollabBoard({
                 >
                   {p.count}
                 </span>
-              </button>
+              </Pressable>
             );
           })}
         </div>
@@ -451,14 +465,16 @@ function CollabBoard({
 
       {/* モバイル固定 FAB: コラボ作成（タスク画面の FAB と同型・同位置） */}
       {canEdit && isMobile && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
           onClick={onStartNew}
-          className="fixed right-4 bottom-20 z-10 flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-[13px] font-semibold text-text-on-primary transition-colors duration-(--duration-instant) hover:bg-primary-hover active:bg-primary-active"
           aria-label="コラボ作成"
+          className="fixed right-4 bottom-20 z-10 rounded-full px-4 text-[13px]"
         >
           <Icon name="add" size={16} />
           コラボ作成
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -501,6 +517,8 @@ export default function CollabsPage() {
     setProcessingId(session.id);
     try {
       await cancelCollabSession({ teamId, sessionId: session.id });
+    } catch (err) {
+      toast.error(firebaseFunctionsErrorMessage(err, '削除に失敗しました'));
     } finally {
       setProcessingId(null);
     }
@@ -540,7 +558,7 @@ export default function CollabsPage() {
           isMobile={isMobile}
           canEdit={canEdit}
           onOpen={setSelectedSession}
-          onDelete={handleDelete}
+          onDelete={canEdit ? handleDelete : undefined}
           onStartNew={handleStartNew}
         />
       )}

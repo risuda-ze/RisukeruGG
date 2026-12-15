@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Select } from '@base-ui/react/select';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { cn } from '@/lib/utils/cn';
@@ -7,6 +8,8 @@ import { cn } from '@/lib/utils/cn';
 export interface DropdownOption {
   value: string;
   label: string;
+  /** 選択肢と、選択中のトリガーの先頭に出す要素（アバターなど） */
+  leading?: ReactNode;
 }
 
 export interface DropdownProps {
@@ -25,6 +28,8 @@ export interface DropdownProps {
   disabled?: boolean;
   onChange?: (value: string) => void;
   className?: string;
+  /** 見えるラベルが無いときのトリガーの名前 */
+  'aria-label'?: string;
 }
 
 /** 単一選択のドロップダウン。Base UI の Select（キーボード操作・先行入力・ポータル描画）に載せている */
@@ -40,8 +45,10 @@ export function Dropdown({
   disabled,
   onChange,
   className,
+  'aria-label': ariaLabel,
 }: DropdownProps) {
   const iconSize = size === 'sm' ? 15 : 17;
+  const selected = options.find((opt) => opt.value === value);
   return (
     <Select.Root
       items={options}
@@ -54,6 +61,7 @@ export function Dropdown({
     >
       <Select.Trigger
         data-slot="dropdown-trigger"
+        aria-label={ariaLabel}
         className={cn(
           'group flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm border border-border bg-card text-left font-medium whitespace-nowrap text-text outline-none transition-colors duration-(--duration-fast) ease-out hover:bg-surface focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 data-disabled:cursor-not-allowed data-disabled:opacity-40 data-popup-open:border-brand',
           size === 'sm' ? 'h-9 pr-2 pl-3 text-[0.8125rem]' : 'h-11 pr-3 pl-3.5 text-sm',
@@ -62,7 +70,9 @@ export function Dropdown({
       >
         <span className="flex min-w-0 items-center gap-2 group-data-placeholder:text-text-muted">
           {icon && <Icon name={icon} size={iconSize} />}
-          <Select.Value placeholder={placeholder} className="truncate" />
+          {selected?.leading}
+          {/* 値が空文字の選択肢（「なし」「すべて」）は未選択扱いになるので、そのラベルを出す */}
+          <Select.Value placeholder={selected?.label ?? placeholder} className="truncate" />
         </span>
         <Select.Icon className="flex shrink-0 text-text-muted transition-transform duration-(--duration-fast) ease-out group-data-popup-open:rotate-180">
           <Icon name="chevron_down" size={iconSize} />
@@ -95,6 +105,7 @@ export function Dropdown({
                   value={opt.value}
                   className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-[0.875rem] whitespace-nowrap text-text-2 outline-none select-none data-highlighted:bg-surface data-highlighted:text-text data-selected:font-semibold data-selected:text-text"
                 >
+                  {opt.leading}
                   <Select.ItemText>{opt.label}</Select.ItemText>
                   <Select.ItemIndicator className="ml-auto flex">
                     <Icon name="check" size={15} />

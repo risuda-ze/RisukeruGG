@@ -4,7 +4,6 @@ import {
   addDoc,
   updateDoc,
   onSnapshot,
-  writeBatch,
   query,
   where,
   getDocs,
@@ -13,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { createdFields, updatedFields } from '@/lib/firebase/audit';
+import { commitWithTaskItems } from '@/lib/repositories/taskItemCleanup';
 import type { Category } from '@/types/entities';
 
 function toCategory(id: string, data: Record<string, unknown>): Category {
@@ -59,31 +59,35 @@ export async function updateCategory(
  * categoryId を null に一括更新してから削除する。
  */
 export async function deleteCategory(teamId: string, categoryId: string): Promise<void> {
-  const batch = writeBatch(db);
-
-  const tasksRef = collection(db, 'teams', teamId, 'tasks');
-  const taskSnap = await getDocs(query(tasksRef, where('categoryId', '==', categoryId)));
-  for (const taskDoc of taskSnap.docs) {
-    batch.update(taskDoc.ref, { categoryId: null, ...updatedFields() });
-  }
-
   const schedulesRef = collection(db, 'teams', teamId, 'schedules');
   const scheduleSnap = await getDocs(query(schedulesRef, where('categoryId', '==', categoryId)));
-  for (const scheduleDoc of scheduleSnap.docs) {
-    batch.update(scheduleDoc.ref, { categoryId: null, ...updatedFields() });
-  }
 
-  batch.delete(doc(db, 'teams', teamId, 'categories', categoryId));
-  await batch.commit();
+  // タスクのカテゴリ参照を外す（500 件超は分割 commit）
+  const itemsRef = collection(db, 'teams', teamId, 'taskItems');
+  const itemSnap = await getDocs(query(itemsRef, where('categoryId', '==', categoryId)));
+
+  await commitWithTaskItems(
+    itemSnap.docs.map((d) => d.ref),
+    { categoryId: null, ...updatedFields() },
+    scheduleSnap.size + 1,
+    (batch) => {
+      for (const scheduleDoc of scheduleSnap.docs) {
+        batch.update(scheduleDoc.ref, { categoryId: null, ...updatedFields() });
+      }
+      batch.delete(doc(db, 'teams', teamId, 'categories', categoryId));
+    }
+  );
 }
 
 export function subscribeCategories(
   teamId: string,
   callback: (categories: Category[]) => void
 ): Unsubscribe {
+  // この端末での作成・更新の直後は createdAt / updatedAt（serverTimestamp）が未確定で、既定の読み方では null になる。
+  // 確定までは推定値で読む（確定すると modified が届き、確定値に置き換わる）
   return onSnapshot(collection(db, 'teams', teamId, 'categories'), (snap) => {
     const categories = snap.docs
-      .map((d) => toCategory(d.id, d.data() as Record<string, unknown>))
+      .map((d) => toCategory(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
       .sort((a, b) => a.order - b.order);
     callback(categories);
   });

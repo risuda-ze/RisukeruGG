@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/Drawer';
 
@@ -18,7 +19,7 @@ interface ToolbarItem {
 
 const TOOLBAR_ITEMS: ToolbarItem[] = [
   { key: 'schedule', label: 'スケジュール', icon: 'calendar_month', href: '/schedule' },
-  { key: 'tasks',    label: 'タスク',       icon: 'list_bullet',    href: '/tasks' },
+  { key: 'tasks',    label: 'タスク',       icon: 'list_bullet',    href: '/gantt' },
   { key: 'ai',       label: 'AIに相談',     icon: 'auto_awesome',   href: '/chat', ai: true },
   { key: 'collabs',  label: 'コラボ',       icon: 'handshake',      href: '/collabs' },
 ];
@@ -32,10 +33,11 @@ interface DrawerItem {
 
 const DRAWER_ITEMS: DrawerItem[] = [
   { label: '対応不可時間',   icon: 'person_off',      href: '/unavailability' },
-  { label: 'タスク管理 v2（β）', icon: 'event_available', href: '/briefs' },
+  { label: 'ガントチャート（β）', icon: 'event',         href: '/gantt' },
   { label: '動画依頼',        icon: 'event_available', href: '/video-requests' },
   { label: 'チーム管理',      icon: 'groups',          href: '/team' },
   { label: 'カテゴリ設定', icon: 'task_alt',        href: '/settings/categories' },
+  { label: '進め方設定',   icon: 'list_bullet',     href: '/settings/playbooks' },
   { label: 'AI設定',       icon: 'auto_awesome',    href: '/settings/ai' },
   { label: '個人設定',        icon: 'manage_accounts', href: '/settings/profile' },
   { label: 'Discord連携',   icon: 'discord',         href: '/integrations/discord' },
@@ -150,7 +152,7 @@ export function MobileToolbar() {
         })}
 
         {/* その他ボタン */}
-        <button
+        <Pressable
           onClick={() => setDrawerOpen(true)}
           className="flex-1 flex flex-col items-center justify-center gap-1 transition-colors"
           style={{ color: 'var(--text-muted)' }}
@@ -158,7 +160,7 @@ export function MobileToolbar() {
         >
           <Icon name="more_horiz" size={21} />
           <span className="text-[10px] font-semibold whitespace-nowrap">その他</span>
-        </button>
+        </Pressable>
       </nav>
     </>
   );

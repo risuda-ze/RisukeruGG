@@ -55,7 +55,7 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'playbook_elicitation',
     name: '進め方をいっしょに作る',
-    description: '最初のブリーフを進めながら「まず何をしますか」「誰が」「公開の何日前までに」を聞き、答えを工程の構造に変換する。',
+    description: '最初の親タスクを進めながら「まず何をしますか」「誰が」「公開の何日前までに」を聞き、答えを子タスクの構造に変換する。',
     surfaces: ['embedded'],
     stage: 'planned',
     promptId: null,
@@ -64,7 +64,7 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'playbook_learning',
     name: '運用から進め方の修正を提案する',
-    description: '実際の順序・担当・日数・求められた情報・飛ばされた工程から、進め方の修正案を作る。検出は決定的に行い、AI は提案文の生成に使う。承認はメンバー。',
+    description: '実際の順序・担当・日数・求められた情報・飛ばされた子タスクから、進め方の修正案を作る。検出は決定的に行い、AI は提案文の生成に使う。承認はメンバー。',
     surfaces: ['background'],
     stage: 'planned',
     promptId: null,
@@ -73,7 +73,7 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'report_interpretation',
     name: 'Discord の自由文を完了報告として解釈する',
-    description: 'スレッド内の「編集終わりました」を工程完了の提案に変換する。',
+    description: 'スレッド内の「編集終わりました」を子タスクの完了の提案に変換する。',
     surfaces: ['discord'],
     stage: 'deferred',
     promptId: null,

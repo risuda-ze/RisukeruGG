@@ -16,6 +16,8 @@ import {
 import { ja } from 'date-fns/locale';
 import type { ScheduleEntry, Category } from '@/types/entities';
 import { eventOccupiesDay, getEventLastDay, isMultiDayEvent } from '@/lib/utils/eventDays';
+import { Card } from '@/components/ui/Card';
+import { Pressable } from '@/components/ui/Pressable';
 
 interface MonthCalendarProps {
   year: number;
@@ -182,6 +184,7 @@ function WeekRow({
                 .filter(Boolean)
                 .join(' ')}
               style={{ paddingTop: `${colTopOffset[colIndex]}px` }}
+              data-date={format(day, 'yyyy-MM-dd')}
               onClick={() => onDateClick?.(day)}
             >
               {/* 日付番号（ホバーでツールチップ表示） */}
@@ -223,7 +226,7 @@ function WeekRow({
                   const color = getEventColor(s.categoryId, categories);
                   const cat = categories.find((c) => c.id === s.categoryId);
                   return (
-                    <button
+                    <Pressable
                       key={s.id}
                       className="w-full text-left px-1.5 rounded-[4px] text-[13px] font-medium text-white whitespace-nowrap overflow-hidden shrink-0 border-l-[3px] transition-[filter,transform] hover:brightness-[1.18] hover:translate-x-[1px] flex items-center gap-1 animate-pop-bar"
                       style={{ height: `${EVENT_H}px`, background: `${color}55`, borderLeftColor: color }}
@@ -235,17 +238,17 @@ function WeekRow({
                       )}
                       <span className="opacity-75 shrink-0 font-num">{format(s.startAt, 'HH:mm')}</span>
                       <span className="truncate">{s.title}</span>
-                    </button>
+                    </Pressable>
                   );
                 })}
                 {/* +N件：クリックで週表示に切り替え */}
                 {totalOverflow > 0 && (
-                  <button
+                  <Pressable
                     className="text-[10px] text-text-muted px-1 py-0.5 font-semibold shrink-0 hover:text-brand-2 transition-colors text-left"
                     onClick={(e) => { e.stopPropagation(); onDateLabelClick?.(day); }}
                   >
                     +{totalOverflow}件
-                  </button>
+                  </Pressable>
                 )}
               </div>
             </div>
@@ -272,7 +275,7 @@ function WeekRow({
         const topPx = DATE_H + 4 + track * (EVENT_H + EVENT_GAP);
 
         return (
-          <button
+          <Pressable
             key={`${s.id}-w${weekStart.getTime()}`}
             className={[
               'absolute overflow-hidden border-l-[3px] animate-pop-bar',
@@ -323,7 +326,7 @@ function WeekRow({
             {endsAfter && (
               <span className="opacity-50 text-[9px] leading-none shrink-0">▶</span>
             )}
-          </button>
+          </Pressable>
         );
       })}
     </div>
@@ -428,7 +431,7 @@ export function MonthCalendar({
   const singleDaySchedules = schedules.filter((s) => !s.allDay && !isMultiDayEvent(s));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
+    <Card noPadding className="flex min-h-0 flex-1 flex-col">
       {/* 曜日ヘッダー */}
       <div className="grid flex-none grid-cols-7 border-b border-border">
         {DOW_LABELS.map((d, i) => (
@@ -471,6 +474,6 @@ export function MonthCalendar({
           categories={categories}
         />
       )}
-    </div>
+    </Card>
   );
 }

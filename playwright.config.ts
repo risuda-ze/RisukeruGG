@@ -5,11 +5,15 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // リトライで通ったテスト（flaky）も CI では失敗にする。リトライは失敗時のトレース取得のためで、不安定を隠さない
+  failOnFlakyTests: !!process.env.CI,
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
+    // アプリは JST 基準（NFR-010）。CI の UTC に依らず JST のブラウザで動かす
+    timezoneId: 'Asia/Tokyo',
   },
   projects: [
     // CIで実行するスモークテスト（Firebase Emulator不要）
@@ -19,28 +23,38 @@ export default defineConfig({
       testMatch: [
         '**/e2e/login.spec.ts',
         '**/e2e/schedule.spec.ts',
-        '**/e2e/tasks.spec.ts',
-        '**/e2e/tasks/task-control-bar.spec.ts',
         '**/e2e/privacy-policy.spec.ts',
         '**/e2e/contact.spec.ts',
         '**/e2e/unavailability.spec.ts',
+        '**/e2e/redirects.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
     },
-    // ローカル専用: Firebase Emulator + シードデータが必須
-    // `pnpm test:e2e --project=emulator` で実行する
+    // Firebase Emulator + シードデータが必須（CI は e2e-emulator-tests job で実行）
+    // ローカルは `pnpm test:e2e:emulator` で実行する
     {
       name: 'emulator',
       testMatch: [
         '**/e2e/visual.spec.ts',
         '**/e2e/video-requests.spec.ts',
-        '**/e2e/tasks/task-settings-icon.spec.ts',
         '**/e2e/collabs/collab-ui-redesign.spec.ts',
+        '**/e2e/collabs/collab-delete-permission.spec.ts',
         '**/e2e/theme-toggle.spec.ts',
         '**/e2e/unavailability/unavailability-view.spec.ts',
         '**/e2e/unavailability/unavailability-edit.spec.ts',
+        '**/e2e/schedule/schedule-duplicate.spec.ts',
+        '**/e2e/settings/delete-account-assignment.spec.ts',
+        '**/e2e/settings/discord-thread-settings.spec.ts',
+        '**/e2e/settings/playbooks.spec.ts',
+        '**/e2e/settings/categories.spec.ts',
+        '**/e2e/navigation.spec.ts',
+        '**/e2e/gantt/gantt.spec.ts',
+        '**/e2e/gantt/list.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
+      // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、
+      // 並列に動かすと互いの状態を書き換える。実行方法によらず 1 ワーカーで順に動かす
+      workers: 1,
     },
   ],
   webServer: {

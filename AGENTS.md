@@ -1,13 +1,14 @@
 # RisukeruGG
 
 こちらのプロジェクトでは配信者向けのタスク管理・スケジュール管理アプリ「RisukeruGG」を開発する。
-技術スタック・プロジェクト構成・開発コマンドなどの詳細は、正本仕様 `docs/仕様・計画/risukeru_gg_spec.md` と各カテゴリ配下の詳細ファイルを参照する。
+技術スタック・プロジェクト構成などの詳細は、正本仕様 `docs/仕様・計画/基本設計書.md` と各カテゴリ配下の詳細ファイルを参照する。セットアップ・開発コマンドは `docs/開発手順書.md` を参照する。
 
 ## 開発フロー
 
 1. Issue またはユーザー指示を orchestrator が受け、仕様変更の要否を判定する
 2. 仕様変更あり: spec-author が `docs/変更仕様/<変更名>.md` と、必要に応じて正本 `docs/仕様・計画/*`・共通用語を更新した仕様だけの PR を作る → レビューセット。
 3. 実装:仕様書をレビューした PR で実装を行う。実装 → レビューセット → マージ。
+   - エージェントがマージするのは、仕様 PR と、`bug` ラベル付き Issue を閉じる PR だけ。Bug 以外の実装 PR は、最終レポートを読んで人間がマージする
 4. マージ後、review-auditor が共通指摘を `review-finding` Issue に記録する。2回以上出た指摘は lint-from-findings で機械検査に変える
 
 ## レビューセット
@@ -70,8 +71,8 @@ pnpm lint:fix     # ESLint 自動修正
 pnpm format       # Prettier フォーマット
 
 pnpm test                   # Vitest ユニットテスト (run mode)
-pnpm test:e2e:smoke         # Playwright E2E（CI と同じ smoke プロジェクト）
-pnpm test:e2e:emulator      # Playwright E2E（Emulator 必須）
+pnpm test:e2e:smoke         # Playwright E2E（未認証の画面）
+pnpm test:e2e:emulator      # Playwright E2E（ログイン後の画面。Emulator 必須）
 pnpm vitest run tests/unit/tasks/columnTransition.test.ts   # 単一ファイル
 
 node scripts/agent/dev-up.mjs        # 自分でアプリを動かす前の環境確認・dev サーバー起動
@@ -80,9 +81,12 @@ node scripts/agent/file-issue.mjs    # 範囲外の課題・共通指摘の起�
 
 ## ドキュメントについて
 
-- アプリ要件は `docs/仕様・計画/risukeru_gg_spec.md`
+- アプリ要件は `docs/仕様・計画/基本設計書.md`
 - 基本仕様は `docs/仕様・計画/*`
 - 変更仕様・実装計画は `docs/変更仕様/*`
+- 正本（`docs/仕様・計画/*` と `docs/共通用語/共通用語.md`）には、今の仕様だけを書く。次の 2 つは書かない。書く場所は変更仕様（`docs/変更仕様/*`）と Issue・PR
+  - Issue 番号・PR 番号（`#123`、Issue・PR の URL）
+  - 経緯（いつ・どの変更で決めたか、以前はどうだったか。例: 「2026-12 改定」「spec 003 で追加」「旧仕様では〜」「〜を反映済み」）
 
 ## コーディング規約
 
@@ -90,7 +94,7 @@ node scripts/agent/file-issue.mjs    # 範囲外の課題・共通指摘の起�
 - 配置: ページ `src/app/`、UI `src/components/`、状態 `src/stores/`（zustand）、副作用のないロジック `src/lib/`、共有 hooks `src/hooks/`、型 `src/types/`、サーバー処理 `functions/src/<機能>/`
 - Firestore ドキュメントの型は `src/types/` の既存定義を再利用する。外部入力は zod で検証してから型付けする
 - 日時は JST 基準（NFR-010）、演算は date-fns
-- テスト: ユニットは `tests/unit/<機能>/<対象>.test.ts(x)`（Firebase 依存は `tests/unit/setup.ts` の方式でモック）、UI 変更は `tests/e2e/` の smoke で通る spec
+- テスト: ユニットは `tests/unit/<機能>/<対象>.test.ts(x)`（Firebase 依存は `tests/unit/setup.ts` の方式でモック）、UI 変更は `tests/e2e/` の spec。未認証で確かめられる変更は smoke プロジェクト、ログイン後の画面の変更は emulator プロジェクトに置き、`playwright.config.ts` の該当プロジェクトの `testMatch` に足す。どちらのプロジェクトも CI で実行される
 
 ## PR規約
 
@@ -98,3 +102,13 @@ node scripts/agent/file-issue.mjs    # 範囲外の課題・共通指摘の起�
 - 最終レポートは `node scripts/agent/publish-report.mjs` で PR コメントとして投稿する
 - スクリーンショットなどレポート素材は `review-artifacts/pr-<番号>/`（git 管理外）に置く
 - 関連するチケットをDevelopmentに入れること
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
