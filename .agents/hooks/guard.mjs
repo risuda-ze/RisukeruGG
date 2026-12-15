@@ -2,7 +2,7 @@
 // ルールの正本はこのファイル。AGENTS.md には「hooks が拒否する」とだけ書く。
 // ponytail: コマンド文字列の正規表現判定。エイリアスやスクリプト経由の迂回は防げない。最終防衛線は GitHub ruleset。
 // main / develop への push の拒否は GitHub ruleset に任せ、ここでは判定しない。
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -149,6 +149,25 @@ for (const { seg, body } of segments) {
   } else if (/\bgh\b/.test(seg)) {
     if (MARKER.test(seg) || MARKER.test(body))
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
+    // gh が標準入力から本文を読むときは、パイプ・リダイレクトで渡す本文もコマンド全体とファイルから検査する
+    // ponytail: 検査できるのはコマンドに書いた文字列と cat の引数・< のリダイレクト先のファイルだけ。任意プログラムの出力
+    // （node gen.mjs | gh ... --body-file -）は検査できず、最終防衛線は ruleset とレビュー者の目視。迂回が実際に起きたら gh の呼び出しを専用スクリプト経由に限る
+    if (/(?:--body-file|-F|--input)[\s=]+-(?=\s|$)|=@-(?=\s|$)/.test(seg)) {
+      if (MARKER.test(command))
+        deny('review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。');
+      const files = [
+        ...[...command.matchAll(/\bcat\s+([^|;&<>\n]+)/g)].flatMap((m) => m[1].trim().split(/\s+/)),
+        ...[...command.matchAll(/(?<![<\d])<(?![<(])\s*(\S+)/g)].map((m) => m[1]),
+      ].map((f) => f.replace(/^["']|["']$/g, ''));
+      for (const f of files) {
+        if (f.startsWith('-')) continue;
+        const path = resolve(cwd, f);
+        if (existsSync(path) && statSync(path).isFile() && MARKER.test(readFileSync(path, 'utf8')))
+          deny(
+            'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。'
+          );
+      }
+    }
     const file = seg
       .match(/(?:--body-file|-F)[\s=]+("[^"]+"|'[^']+'|\S+)/)?.[1]
       ?.replace(/^["']|["']$/g, '');

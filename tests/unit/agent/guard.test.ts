@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -43,11 +43,18 @@ describe('guard.mjs のヒアドキュメント', () => {
 
 describe('guard.mjs の標準入力の本文の review マーカー', () => {
   const MARK = '<!-- review: pass -->';
+  writeFileSync(join(cwd, 'm.md'), `${MARK}\n`);
   it.each([
     ["<<'EOF'", `gh pr comment 1 --body-file - <<'EOF'\n${MARK}\nEOF`],
     ['<<EOF', `gh pr comment 1 --body-file - <<EOF\n${MARK}\nEOF`],
     ['<<"EOF"', `gh pr comment 1 --body-file - <<"EOF"\n${MARK}\nEOF`],
     ['<<-EOF', `gh pr comment 1 --body-file - <<-EOF\n\t${MARK}\n\tEOF`],
+    ['$(cat <<EOF)', `gh pr comment 1 --body "$(cat <<'EOF'\n${MARK}\nEOF\n)"`],
+    ['echo のパイプ', `echo '${MARK}' | gh pr comment 1 --body-file -`],
+    ['printf のパイプ', `printf '%s' '${MARK}' | gh pr comment 1 -F -`],
+    ['< のリダイレクト', 'gh pr comment 1 --body-file - < m.md'],
+    ['PowerShell here-string', `@'\n${MARK}\n'@ | gh pr comment 1 --body-file -`],
+    ['cat のパイプ', 'cat m.md | gh pr comment 1 --body-file -'],
   ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
