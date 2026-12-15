@@ -42,7 +42,7 @@ AI 応答の `%%PROPOSAL%%`〜`%%/PROPOSAL%%` ブロック（JSON）を解析し
 | `pendingProposals`  | Proposal[]                                  | 確認待ちの提案（複数可） |
 | `proposalStatus`    | `pending` \| `loading` \| `done` \| `error` | 提案カードの UI 状態 |
 | `proposalMessageId` | string \| null                              | 提案を含むメッセージの ID |
-| `pinnedTaskId`      | string \| null                              | 新タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID |
+| `pinnedTaskId`      | string \| null                              | タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID |
 
 ## TeamAiSettings（AI 設定。AI-022 / AI-023）
 
@@ -66,7 +66,7 @@ Firestore コレクション配置: `teams/{teamId}/ai/settings`（サブコレ�
 ## 制約
 
 - チャット履歴を Firestore へ永続化しない（揮発性。リロードで消える）
-- 提案からの登録はクライアント SDK ＋既存リポジトリ関数（タスクは新タスクの操作層）経由で行い、Firestore セキュリティルールの権限チェックを受ける（サーバーサイドでルールをバイパスしない）
+- 提案からの登録はクライアント SDK ＋既存リポジトリ関数（タスクはタスクの操作層）経由で行い、Firestore セキュリティルールの権限チェックを受ける（サーバーサイドでルールをバイパスしない）
 - AI モデルは Anthropic Claude haiku を使用する
 
 ## 関連する隣接モデル
