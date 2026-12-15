@@ -97,10 +97,14 @@ function GanttContent() {
   }, [teamId, range, subscribeItems, subscribeStatuses, subscribeCategories]);
 
   // 範囲の境界に触れるだけで、範囲内の日を占めないタスクは出さない
-  const items = useMemo(
-    () => [...dated.filter((i) => barPosition(i, range) !== null), ...undated],
-    [dated, undated, range]
-  );
+  // 日時を入れた直後は 2 本の購読の届く順により、同じタスクが dated と undated の両方に入る。dated を優先する
+  const items = useMemo(() => {
+    const datedIds = new Set(dated.map((i) => i.id));
+    return [
+      ...dated.filter((i) => barPosition(i, range) !== null),
+      ...undated.filter((i) => !datedIds.has(i.id)),
+    ];
+  }, [dated, undated, range]);
 
   const openItem = (id: string) => router.push(`/gantt?item=${encodeURIComponent(id)}`);
 
