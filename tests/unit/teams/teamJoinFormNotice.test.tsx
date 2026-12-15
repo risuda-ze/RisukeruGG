@@ -10,8 +10,9 @@ const state = vi.hoisted(() => ({ teamIds: [] as string[] }));
 vi.mock('@/stores/auth', () => ({
   useAuthStore: (selector: (s: unknown) => unknown) =>
     selector({ currentTeamId: 'teamAlpha', teamIds: state.teamIds }),
+  leaveTeam: vi.fn(),
 }));
-vi.mock('@/lib/repositories/teams', () => ({ joinTeam: vi.fn(), leaveSpecificTeam: vi.fn() }));
+vi.mock('@/lib/repositories/teams', () => ({ joinTeam: vi.fn() }));
 
 import { TeamJoinForm } from '@/components/team/TeamJoinForm';
 
