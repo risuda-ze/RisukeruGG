@@ -14,8 +14,6 @@ const classNameMatches = (regex, message, attribute = "JSXAttribute[name.name='c
 ];
 
 // UI は src/components/ui/* の部品を使い、独自のボタン・カード・バッジ・モーダルを実装しない（UI-022 / UI-024 / UI-025）。
-// ponytail: 既存の違反は eslint-suppressions.json でファイルごとの件数を抑制している（件数は no-restricted-syntax
-// 全体で数えるため、同じファイルで 1 件直して別の種類を 1 件足すと通る）。#357 で部品に置き換えて抑制を無くす
 const uiPartsRulesExceptCard = [
   {
     selector:

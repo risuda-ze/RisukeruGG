@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/Drawer';
 
@@ -151,7 +152,7 @@ export function MobileToolbar() {
         })}
 
         {/* その他ボタン */}
-        <button
+        <Pressable
           onClick={() => setDrawerOpen(true)}
           className="flex-1 flex flex-col items-center justify-center gap-1 transition-colors"
           style={{ color: 'var(--text-muted)' }}
@@ -159,7 +160,7 @@ export function MobileToolbar() {
         >
           <Icon name="more_horiz" size={21} />
           <span className="text-[10px] font-semibold whitespace-nowrap">その他</span>
-        </button>
+        </Pressable>
       </nav>
     </>
   );

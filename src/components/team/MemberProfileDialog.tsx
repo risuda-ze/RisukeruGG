@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { badgeVariants } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Pressable } from '@/components/ui/Pressable';
 import { Input, fieldLabelClass } from '@/components/ui/Input';
 import { cn } from '@/lib/utils/cn';
 import { updateMemberProfile } from '@/lib/repositories/teams';
@@ -69,18 +70,15 @@ export function MemberProfileDialog({ teamId, member, onClose }: Props) {
           <p className={cn(fieldLabelClass, 'mb-2')}>担当分野</p>
           <div className="flex flex-wrap gap-2">
             {MEMBER_DUTIES.map((d) => (
-              <button
+              <Pressable
                 key={d}
                 type="button"
                 aria-pressed={duties.includes(d)}
                 onClick={() => toggle(d)}
-                className={cn(
-                  badgeVariants({ variant: duties.includes(d) ? 'primary' : 'neutral' }),
-                  'cursor-pointer'
-                )}
+                className={badgeVariants({ variant: duties.includes(d) ? 'primary' : 'neutral' })}
               >
                 {MEMBER_DUTY_LABELS[d]}
-              </button>
+              </Pressable>
             ))}
           </div>
         </div>
