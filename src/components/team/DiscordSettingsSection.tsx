@@ -18,6 +18,18 @@ interface DiscordSettingsSectionProps {
   isMember: boolean;
 }
 
+// Bot 招待後、保存前のサーバーのチャンネル一覧を取る
+async function fetchPendingChannels(nonce: string, idToken: string) {
+  const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  if (!res.ok) throw new Error(`pending-channels: ${res.status}`);
+  return (await res.json()) as {
+    guildId: string;
+    channels: Array<{ id: string; name: string }>;
+  };
+}
+
 /**
  * チーム設定画面の Discord 連携セクション。
  * メンバーのみ設定変更可（スタッフには非表示）。
@@ -125,7 +137,17 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   // URL クエリパラメータから Bot 招待フローの状態を読み取る
   useEffect(() => {
     if (pendingNonce) {
-      void fetchPendingChannels(pendingNonce);
+      // idToken の取得前は待つ（取得後に fetchConfig が変わってこの effect が再実行される）
+      if (!idToken) return;
+      fetchPendingChannels(pendingNonce, idToken)
+        .then((data) => {
+          setPendingGuildId(data.guildId);
+          setAvailableChannels(data.channels);
+          if (data.channels[0]) {
+            setSelectedChannelId(data.channels[0].id);
+          }
+        })
+        .catch(() => setError('チャンネル一覧の取得に失敗しました'));
       return;
     }
 
@@ -146,30 +168,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       };
       showToast('error', messages[reason ?? ''] ?? 'エラーが発生しました');
     }
-  }, [discordParam, pendingNonce, searchParams, teamId, fetchConfig]);
-
-  async function fetchPendingChannels(nonce: string) {
-    if (!idToken) {
-      setError('ログイン状態を確認できません。再度ログインしてください。');
-      return;
-    }
-    const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    if (!res.ok) {
-      setError('チャンネル一覧の取得に失敗しました');
-      return;
-    }
-    const data = (await res.json()) as {
-      guildId: string;
-      channels: Array<{ id: string; name: string }>;
-    };
-    setPendingGuildId(data.guildId);
-    setAvailableChannels(data.channels);
-    if (data.channels[0]) {
-      setSelectedChannelId(data.channels[0].id);
-    }
-  }
+  }, [discordParam, pendingNonce, searchParams, teamId, idToken, fetchConfig]);
 
   function showToast(type: 'success' | 'error', message: string) {
     toast[type](message);
