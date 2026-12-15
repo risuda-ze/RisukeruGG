@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const loading = useAuthStore((s) => s.loading);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
@@ -91,6 +92,8 @@ export default function DashboardPage() {
   const thisMonthSchedules = schedules.filter(
     (s) => s.startAt.getMonth() === now.getMonth() && s.startAt.getFullYear() === now.getFullYear()
   );
+  // タスクか状態のどちらかが読めなければ、タスクの表示は失敗として扱う
+  const tasksError = taskItemsError || statusesError;
   const pendingCollabs = collabSessions.filter((s) => s.status === 'open');
   // 完了率・統計カード・プレビューは、同じ読み込み結果から出す。読み込み中は null
   const taskSummary = useMemo(() => {
@@ -224,7 +227,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
           <StatCard label="今月の配信数" value={thisMonthSchedules.length} color="purple" />
           {/* 読み込みに失敗したら、タスクの数字は出さない（0 件や 0% で代えない） */}
-          {!taskItemsError && (
+          {!tasksError && (
             <>
               <StatCard label="完了タスク数" value={taskSummary?.stats.done ?? '—'} color="amber" />
               <StatCard
@@ -235,7 +238,7 @@ export default function DashboardPage() {
             </>
           )}
           <StatCard label="コラボ調整中" value={pendingCollabs.length} color="live" />
-          {!taskItemsError && (
+          {!tasksError && (
             <StatCard
               label="タスク完了率"
               value={taskSummary ? `${taskSummary.stats.rate}%` : '—'}
@@ -263,7 +266,7 @@ export default function DashboardPage() {
               }
             />
             <div className="px-[18px] py-[14px]">
-              {taskItemsError ? (
+              {tasksError ? (
                 <p role="alert" className="py-4 text-center text-[12px] text-danger">
                   タスクを読み込めませんでした
                 </p>

@@ -19,7 +19,7 @@ interface TaskItemsState {
   subscribe: (teamId: string, from: Date, to: Date) => () => void;
 }
 
-const LOAD_ERROR = 'タスクを読み込めませんでした';
+export const LOAD_ERROR = 'タスクを読み込めませんでした';
 
 /** ガントのタスク（taskItems）の購読 */
 export const useTaskItemsStore = create<TaskItemsState>((set) => ({

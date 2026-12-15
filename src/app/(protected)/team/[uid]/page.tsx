@@ -34,11 +34,12 @@ export default function MemberDetailPage() {
   const members = useAuthStore((s) => s.members);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const [editing, setEditing] = useState(false);
   /** その所属者が担当者のタスク。購読が届くまで null */
   const [loaded, setLoaded] = useState<TaskItem[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const [itemsError, setLoadError] = useState(false);
 
   const teamId = currentTeam?.id;
   useEffect(() => {
@@ -66,6 +67,8 @@ export default function MemberDetailPage() {
   }, [loaded, statuses]);
   const { rootTitles, error: rootTitleError } = useTaskItemRootTitles(teamId, assigned);
   const assignedLoading = loaded === null || statusesLoading;
+  // 状態が読めないと担当中（完了でない）を判定できないので、タスクの読み込み失敗と同じ扱いにする
+  const loadError = itemsError || statusesError;
 
   const back = (
     <Link href="/team" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

@@ -29,7 +29,7 @@ import {
 } from '@/lib/taskItems/gantt';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
-import { useTaskItemsStore } from '@/stores/taskItems';
+import { LOAD_ERROR, useTaskItemsStore } from '@/stores/taskItems';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 
 /** 並び順の選択肢。値は「キー:向き」 */
@@ -63,7 +63,10 @@ function GanttContent() {
   const dated = useTaskItemsStore((s) => s.dated);
   const undated = useTaskItemsStore((s) => s.undated);
   const loading = useTaskItemsStore((s) => s.loading);
-  const loadError = useTaskItemsStore((s) => s.error);
+  const itemsError = useTaskItemsStore((s) => s.error);
+  // 状態が読めないと完了・状態名を出せないので、タスクの読み込み失敗と同じ表示にする
+  const statusesError = useTaskStatusesStore((s) => s.error);
+  const loadError = itemsError ?? (statusesError ? LOAD_ERROR : null);
   const subscribeItems = useTaskItemsStore((s) => s.subscribe);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);

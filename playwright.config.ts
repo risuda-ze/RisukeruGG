@@ -50,6 +50,7 @@ export default defineConfig({
         '**/e2e/navigation.spec.ts',
         '**/e2e/gantt/gantt.spec.ts',
         '**/e2e/gantt/list.spec.ts',
+        '**/e2e/gantt/status-subscribe-error.spec.ts',
         '**/e2e/team/leave-team-subscription.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
