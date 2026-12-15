@@ -25,7 +25,8 @@
     "test:e2e:smoke": "playwright test --project=smoke",
     "test:e2e:emulator": "playwright test --project=emulator --workers=1",
     "test:e2e:ui": "playwright test --ui",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-risukeru \"node scripts/check-member-rules.mjs && node scripts/check-role-rules.mjs && node scripts/check-task-item-rules.mjs && node scripts/check-unavailability-rules.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-risukeru \"node scripts/check-member-rules.mjs && node scripts/check-role-rules.mjs && node scripts/check-task-item-rules.mjs && node scripts/check-unavailability-rules.mjs\"",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-risukeru \"vitest run --config vitest.emulator.config.ts\""
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.119",
