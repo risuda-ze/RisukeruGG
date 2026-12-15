@@ -40,3 +40,26 @@ describe('guard.mjs のヒアドキュメント', () => {
     expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
   });
 });
+
+describe('guard.mjs の標準入力の本文の review マーカー', () => {
+  const MARK = '<!-- review: pass -->';
+  it.each([
+    ["<<'EOF'", `gh pr comment 1 --body-file - <<'EOF'\n${MARK}\nEOF`],
+    ['<<EOF', `gh pr comment 1 --body-file - <<EOF\n${MARK}\nEOF`],
+    ['<<"EOF"', `gh pr comment 1 --body-file - <<"EOF"\n${MARK}\nEOF`],
+    ['<<-EOF', `gh pr comment 1 --body-file - <<-EOF\n\t${MARK}\n\tEOF`],
+  ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('review マーカー');
+  });
+
+  it.each([
+    ['マーカー無しの gh', "gh pr comment 1 --body-file - <<'EOF'\n本文\nEOF"],
+    ['gh 以外のコマンド', `cat > a.md <<EOF\n${MARK}\nEOF`],
+  ])('%s は通す', (_, command) => {
+    const r = guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+});

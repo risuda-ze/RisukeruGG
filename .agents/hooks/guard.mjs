@@ -44,6 +44,7 @@ function currentBranch() {
 let askReason = null;
 
 // ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
+// 戻り値は行ごとの { line, body }。body はその行で始まったヒアドキュメントの本文（gh へ標準入力で渡す本文の検査に使う）。
 // 引用符の中・コメントの中の << は演算子ではないので無視する。終端行は前後の空白を除いて比べる（bash より早く本文を終える側に倒し、
 // 本文の後ろのコマンドを判定から外さない）。終端が無ければ bash と同じく最後まで本文として扱う。
 // 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
@@ -55,9 +56,10 @@ function stripHeredocs(cmd) {
   for (const line of cmd.split('\n')) {
     if (pending.length) {
       if (line.trim() === pending[0]) pending.shift();
+      else out.at(-1).body += `${line}\n`;
       continue;
     }
-    out.push(line);
+    out.push({ line, body: '' });
     const bare = line
       .replace(/(?<!<)<<(-?)\s*(['"])([A-Za-z_]\w*)\2/g, '<<$1$3')
       .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '')
@@ -66,16 +68,20 @@ function stripHeredocs(cmd) {
     for (const m of bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g))
       pending.push(m[1]);
   }
-  return out.join('\n');
+  return out;
 }
 
-// && || ; | 改行 で分割して1コマンドずつ判定する
-const segments = stripHeredocs(command)
-  .split(/&&|\|\||[;|\n]/)
-  .map((s) => s.trim())
-  .filter(Boolean);
+// && || ; | 改行 で分割して1コマンドずつ判定する。各セグメントには同じ行で始まったヒアドキュメントの本文を持たせる
+// ponytail: 本文はセグメントではなく行に結び付ける。同じ行の gh 以外のコマンドのヒアドキュメントも gh 側で検査される（拒否側に倒れる）。
+// 誤拒否が問題になったら、セグメントごとに << を数えて本文を割り当てる
+const segments = stripHeredocs(command).flatMap(({ line, body }) =>
+  line
+    .split(/&&|\|\||[;|]/)
+    .map((s) => ({ seg: s.trim(), body }))
+    .filter(({ seg }) => seg)
+);
 
-for (const seg of segments) {
+for (const { seg, body } of segments) {
   const isGit = (sub) => new RegExp(`\\bgit\\b(\\s+-[Cc]\\s+\\S+)*\\s+${sub}\\b`).test(seg);
   const isGh = (sub) => new RegExp(`\\bgh\\s+${sub}\\b`).test(seg);
 
@@ -141,7 +147,7 @@ for (const seg of segments) {
       );
     }
   } else if (/\bgh\b/.test(seg)) {
-    if (MARKER.test(seg))
+    if (MARKER.test(seg) || MARKER.test(body))
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
     const file = seg
       .match(/(?:--body-file|-F)[\s=]+("[^"]+"|'[^']+'|\S+)/)?.[1]
