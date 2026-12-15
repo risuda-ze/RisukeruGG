@@ -106,6 +106,7 @@ describe('pushDirToBranch の include', () => {
     expect(
       git(origin, 'ls-tree', '-r', '--name-only', 'review-reports').trim().split('\n')
     ).toEqual(['pr-1/after.png', 'pr-1/report.md']);
-    // 実測（Windows・並行負荷時）: 修正前 11.7〜15.7 秒、git 起動を減らした後 3.9〜6.2 秒。最悪値の約 2 倍を上限にする
+    // 上限は修正前の実測最悪 21 秒（Windows・6 セッション並行の高負荷時）でも収まる値。
+    // 修正後は git 起動が減り、修正前 11.7〜15.7 秒だった負荷条件で 3.9〜6.2 秒
   }, 30_000);
 });
