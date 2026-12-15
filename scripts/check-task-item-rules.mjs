@@ -7,6 +7,16 @@ const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 const ROOT = 'projects/demo-risukeru/databases/(default)/documents';
 const BASE = `http://${HOST}/v1/${ROOT}`;
 
+// 前に流したスクリプトのデータが残ると期待が食い違うため、始める前に Emulator のデータを全消去する
+assert.equal(
+  (
+    await fetch(`http://${HOST}/emulator/v1/projects/demo-risukeru/databases/(default)/documents`, {
+      method: 'DELETE',
+    })
+  ).status,
+  200
+);
+
 // Emulator は署名なし JWT を受け付ける。ベータゲートの allowlist 判定のためメールも載せる
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = (uid) =>
