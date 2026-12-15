@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findSensitive, pushDirToBranch } from '../../../scripts/agent/lib.mjs';
@@ -74,24 +74,22 @@ describe('pushDirToBranch の include', () => {
     const origin = join(root, 'origin.git');
     const repo = join(root, 'repo');
     const src = join(root, 'src');
+    // git の起動 1 回は負荷時に約 0.8 秒かかるため、テスト側の起動を減らす。clone の -c は repo の設定として残る
     git(root, 'init', '-q', '--bare', origin);
-    git(root, 'init', '-q', repo);
-    git(repo, 'remote', 'add', 'origin', origin);
     git(
-      repo,
+      root,
+      'clone',
+      '-q',
       '-c',
       'user.name=t',
       '-c',
       'user.email=t@example.com',
-      'commit',
-      '-q',
-      '--allow-empty',
-      '-m',
-      'init'
+      '-c',
+      'commit.gpgsign=false',
+      origin,
+      repo
     );
-    git(repo, 'config', 'user.name', 't');
-    git(repo, 'config', 'user.email', 't@example.com');
-    git(repo, 'config', 'commit.gpgsign', 'false');
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
     mkdirSync(join(src, 'sub'), { recursive: true });
     for (const f of ['report.md', 'after.png', 'run.log', 'probe.mjs', 'sub/x.png'])
       writeFileSync(join(src, f), f);
@@ -105,8 +103,9 @@ describe('pushDirToBranch の include', () => {
       include: (f: string) => f === 'report.md' || f.endsWith('.png'),
     });
 
-    const out = join(root, 'out');
-    git(root, 'clone', '-q', '--branch', 'review-reports', origin, out);
-    expect(readdirSync(join(out, 'pr-1')).sort()).toEqual(['after.png', 'report.md']);
-  });
+    expect(
+      git(origin, 'ls-tree', '-r', '--name-only', 'review-reports').trim().split('\n')
+    ).toEqual(['pr-1/after.png', 'pr-1/report.md']);
+    // 実測（Windows・並行負荷時）: 修正前 11.7〜15.7 秒、git 起動を減らした後 3.9〜6.2 秒。最悪値の約 2 倍を上限にする
+  }, 30_000);
 });
