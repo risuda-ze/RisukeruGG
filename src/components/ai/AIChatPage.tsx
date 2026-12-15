@@ -329,7 +329,7 @@ export function AIChatPage() {
     return () => unsubs.forEach((unsub) => unsub());
   }, [currentTeamId, subscribeStatuses, subscribeCategories]);
 
-  // 新タスク: 未完了を締切の早い順に上限まで（コンテキスト・差分表示用）と、ピン留めしたタスク（完了でも読む）
+  // タスク: 未完了を締切の早い順に上限まで（コンテキスト・差分表示用）と、ピン留めしたタスク（完了でも読む）
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
   const [pinnedItem, setPinnedItem] = useState<TaskItem | null>(null);
   const [taskLoadError, setTaskLoadError] = useState(false);

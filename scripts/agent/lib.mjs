@@ -153,6 +153,11 @@ export function patchId(base, sha, cwd = process.cwd()) {
   return git(['patch-id', '--stable'], diff.stdout).stdout.split(' ')[0] || null;
 }
 
-// エージェントがマージできる PR か。PR が閉じる Issue のどれかに bug ラベルがあること。
-// 仕様 PR（Refs だけで Issue を閉じない）と bug 以外の PR は人間がマージする
+// エージェントがマージできる PR は、仕様 PR と、閉じる Issue のどれかに bug ラベルがある PR。
+// bug 以外の実装 PR は人間がマージする
 export const closesBug = (issues) => issues.some((i) => i.labels.some((l) => l.name === 'bug'));
+// 仕様 PR か。変更が docs/ 配下だけであること。files が途中までしか取れていない（changedFiles と数が違う）なら仕様 PR として扱わない
+export const isSpecOnly = (files, changedFiles) =>
+  files.length > 0 &&
+  files.length === changedFiles &&
+  files.every((f) => f.path.startsWith('docs/'));

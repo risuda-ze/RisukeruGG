@@ -42,7 +42,7 @@ export default function DashboardPage() {
   const schedules = useScheduleStore((s) => s.schedules);
   const subscribeSchedules = useScheduleStore((s) => s.subscribe);
   const [collabSessions, setCollabSessions] = useState<CollabSession[]>([]);
-  /** 新タスク全件。読み込みが済むまで null */
+  /** タスク全件。読み込みが済むまで null */
   const [taskItems, setTaskItems] = useState<TaskItem[] | null>(null);
   const [taskItemsError, setTaskItemsError] = useState(false);
   const [showCreateTeam, setShowCreateTeam] = useState(false);
@@ -69,7 +69,7 @@ export default function DashboardPage() {
     };
   }, [teamId, subscribeStatuses, subscribeSchedules, subscribeCategories]);
 
-  /* 新タスクは開いたときに全件を 1 回読む（購読しない） */
+  /* タスクは開いたときに全件を 1 回読む（購読しない） */
   useEffect(() => {
     if (!teamId) return;
     let cancelled = false;

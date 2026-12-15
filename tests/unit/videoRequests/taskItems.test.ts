@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * 動画依頼の Functions が新タスク（taskItems）に書くことを実コードで確かめる（変更仕様 briefs-to-task-items の PR G）。
+ * 動画依頼の Functions がタスク（taskItems）に書くことを実コードで確かめる（変更仕様 briefs-to-task-items の PR G）。
  * Firestore は functions/src/lib/admin の db をインメモリの代替に、Discord への送信は成功を返す代替に差し替える。
  */
 
@@ -133,7 +133,7 @@ beforeEach(() => {
 });
 
 describe('依頼の作成', () => {
-  it('AC-62: 動画とサムネの単発タスクを新タスクに作り、旧 tasks には書かない', async () => {
+  it('AC-62: 動画とサムネの単発タスクを taskItems に作り、旧 tasks には書かない', async () => {
     const { videoRequestId, taskId, thumbnailTaskId } = await create();
 
     const common = {

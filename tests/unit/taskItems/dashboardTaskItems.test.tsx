@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 
-/* ダッシュボードの完了率・統計カード・「締切が近いタスク」は、新タスクだけから出す */
+/* ダッシュボードの完了率・統計カード・「締切が近いタスク」は、taskItems だけから出す */
 
 // vi.mock のファクトリから使うので、まとめて巻き上げる
 const { mocks, select, noop, member } = vi.hoisted(() => ({
@@ -93,7 +93,7 @@ function item(partial: Partial<TaskItem> & { id: string }): TaskItem {
 const dueOn = (id: string, day: number, rest: Partial<TaskItem> = {}) =>
   item({ id, startAt: d(12, day), dueAt: d(12, day + 1), allDay: true, ...rest });
 
-describe('ダッシュボードの新タスクの集計', () => {
+describe('ダッシュボードのタスクの集計', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -157,7 +157,7 @@ describe('ダッシュボードの新タスクの集計', () => {
     expect(all?.getAttribute('href')).toBe('/gantt/list');
   });
 
-  it('新タスクが 0 件なら 0% で、「タスクはありません」と出る（AC-33）', async () => {
+  it('タスクが 0 件なら 0% で、「タスクはありません」と出る（AC-33）', async () => {
     mocks.fetchAllTaskItems.mockResolvedValue([]);
     await renderPage();
 

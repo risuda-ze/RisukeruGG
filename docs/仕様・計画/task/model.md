@@ -71,7 +71,7 @@ Firestore コレクション配置: `teams/{teamId}/taskItems/{itemId}`
 - 状態の変更は配下全員に及ぶ。削除は配下ごと行う
 - 動画依頼のタスク（`videoRequestId` か `thumbnailRequestId` を持つ）は、Functions が単発タスクとして作り、依頼に合わせて状態・タイトル・説明・日時を変える。日時を変えるのは、そのタスクが親も子も持たないときだけ。削除したときの依頼の片付けは [video-request/flows.md](../video-request/flows.md)
 
-## TaskItemEvent（新タスクの変更の記録）
+## TaskItemEvent（タスクの変更の記録）
 
 Firestore コレクション配置: `teams/{teamId}/taskItemEvents/{eventId}`
 
@@ -92,7 +92,7 @@ Firestore コレクション配置: `teams/{teamId}/taskItemEvents/{eventId}`
 - `opId` の無い記録は、その 1 件だけの操作（`seq` が 0）として扱う
 - 祖先の日時が自動で広がったときは、広がった祖先 1 件ごとに `item.dates_changed` を記録する
 - 進め方からの生成は、親の `item.created` を 1 件だけ記録し、`after` に子の件数を入れる
-- 完了した新タスクの自動削除（TA-051）でも、削除した最上位の `item.removed` を 1 件記録する（`actorId` は `null`、`source` は `system`、`after` に配下の件数）。配下の記録は書かない
+- 完了したタスクの自動削除（TA-051）でも、削除した最上位の `item.removed` を 1 件記録する（`actorId` は `null`、`source` は `system`、`after` に配下の件数）。配下の記録は書かない
 - 記録を作成できるのは、メンバーと、状態を変更したスタッフ。スタッフが作成できるのは、`actorId` が本人の UID、`type` が `item.status_changed` で、`itemId` が指すタスクが存在し、その `assigneeId` が本人の UID である記録だけ（Firestore Security Rules で確認する）。記録の内容（`before`・`after`）がタスクの変更と一致するかは、メンバーの記録も含めて確認しない
 
 ## Playbook（進め方）

@@ -1,4 +1,4 @@
-// 完了した新タスクの自動削除を Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR J）。
+// 完了したタスクの自動削除を Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR J）。
 // 実物のトランザクションの中での ancestorIds array-contains のクエリと、最上位と配下 201 件の削除が 1 回に収まることを対象にする。
 // 実行方法は vitest.emulator.config.ts を参照。
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ beforeEach(async () => {
   await team().collection('taskStatuses').doc('done').set({ role: 'done' });
 });
 
-describe('完了した新タスクの自動削除', () => {
+describe('完了したタスクの自動削除', () => {
   it('最上位と配下 200 件（201 件）を 1 回のトランザクションで削除し、記録は最上位の 1 件だけ', async () => {
     await put('root');
     const batch = db.batch();

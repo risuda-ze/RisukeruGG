@@ -8,65 +8,65 @@ AIチャットのデータは**セッションメモリのみ**で保持し、Fi
 
 ## ChatMessage（セッション保持・Firestore 永続化なし）
 
-| フィールド | 型 / 例                    | 意味 |
-| ---------- | -------------------------- | ---- |
-| `id`       | string（UUID）             | メッセージ識別子 |
-| `role`     | `user` \| `assistant`      | 発話者 |
-| `content`  | string                     | テキスト全文（`%%PROPOSAL%%` ブロックを含む場合あり） |
+| フィールド | 型 / 例               | 意味                                                  |
+| ---------- | --------------------- | ----------------------------------------------------- |
+| `id`       | string（UUID）        | メッセージ識別子                                      |
+| `role`     | `user` \| `assistant` | 発話者                                                |
+| `content`  | string                | テキスト全文（`%%PROPOSAL%%` ブロックを含む場合あり） |
 
 ## Proposal（解析済み提案）
 
 AI 応答の `%%PROPOSAL%%`〜`%%/PROPOSAL%%` ブロック（JSON）を解析して得る。
 
-| フィールド         | 型 / 例                              | 意味 |
-| ------------------ | ------------------------------------ | ---- |
-| `type`             | `schedule` \| `task` \| `collab` \| `task_update` | 登録対象の種別 |
-| `title`            | string（`task_update` では省略）     | タイトル（`task` は 100 文字以内） |
-| `startAt` / `endAt`| string（ISO 8601）                   | スケジュール用の開始・終了日時 |
-| `description`      | string（任意）                       | 説明 |
-| `participantNames` | string[]（任意）                     | スケジュール参加者の表示名。登録時に UID へ解決 |
-| `dueDate`          | string（YYYY-MM-DD、任意）           | タスク用の締切の日。登録時はその日の終日にする |
-| `assigneeName`     | string（任意）                       | タスク担当者の表示名。登録時に UID へ解決 |
-| `columnName`       | string（任意）                       | タスクの状態名。登録時に状態 ID へ解決（見つからなければ先頭の状態） |
-| `partnerName`      | string（任意）                       | コラボ相手名 |
-| `proposedDates`    | string[]（ISO 8601、任意）           | コラボ候補日程 |
-| `taskId`           | string（`task_update` のみ必須）     | 更新対象の既存タスク ID |
-| `changes`          | object（`task_update` のみ必須）     | 部分更新フィールド（title（100 文字以内） / description / dueDate / assigneeName / columnName / categoryName のうち最低 1 つ。description・dueDate・assigneeName・categoryName は `null` で「値を外す」） |
+| フィールド          | 型 / 例                                           | 意味                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`              | `schedule` \| `task` \| `collab` \| `task_update` | 登録対象の種別                                                                                                                                                                                            |
+| `title`             | string（`task_update` では省略）                  | タイトル（`task` は 100 文字以内）                                                                                                                                                                        |
+| `startAt` / `endAt` | string（ISO 8601）                                | スケジュール用の開始・終了日時                                                                                                                                                                            |
+| `description`       | string（任意）                                    | 説明                                                                                                                                                                                                      |
+| `participantNames`  | string[]（任意）                                  | スケジュール参加者の表示名。登録時に UID へ解決                                                                                                                                                           |
+| `dueDate`           | string（YYYY-MM-DD、任意）                        | タスク用の締切の日。登録時はその日の終日にする                                                                                                                                                            |
+| `assigneeName`      | string（任意）                                    | タスク担当者の表示名。登録時に UID へ解決                                                                                                                                                                 |
+| `columnName`        | string（任意）                                    | タスクの状態名。登録時に状態 ID へ解決（見つからなければ先頭の状態）                                                                                                                                      |
+| `partnerName`       | string（任意）                                    | コラボ相手名                                                                                                                                                                                              |
+| `proposedDates`     | string[]（ISO 8601、任意）                        | コラボ候補日程                                                                                                                                                                                            |
+| `taskId`            | string（`task_update` のみ必須）                  | 更新対象の既存タスク ID                                                                                                                                                                                   |
+| `changes`           | object（`task_update` のみ必須）                  | 部分更新フィールド（title（100 文字以内） / description / dueDate / assigneeName / columnName / categoryName のうち最低 1 つ。description・dueDate・assigneeName・categoryName は `null` で「値を外す」） |
 
 ## ストア状態（`useAIChatStore`）
 
-| フィールド          | 型                                          | 意味 |
-| ------------------- | ------------------------------------------- | ---- |
-| `messages`          | ChatMessage[]                               | 会話履歴 |
-| `isLoading`         | boolean                                     | AI 応答待ちかどうか |
-| `pendingProposals`  | Proposal[]                                  | 確認待ちの提案（複数可） |
-| `proposalStatus`    | `pending` \| `loading` \| `done` \| `error` | 提案カードの UI 状態 |
-| `proposalMessageId` | string \| null                              | 提案を含むメッセージの ID |
-| `pinnedTaskId`      | string \| null                              | 新タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID |
+| フィールド          | 型                                          | 意味                                                                |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
+| `messages`          | ChatMessage[]                               | 会話履歴                                                            |
+| `isLoading`         | boolean                                     | AI 応答待ちかどうか                                                 |
+| `pendingProposals`  | Proposal[]                                  | 確認待ちの提案（複数可）                                            |
+| `proposalStatus`    | `pending` \| `loading` \| `done` \| `error` | 提案カードの UI 状態                                                |
+| `proposalMessageId` | string \| null                              | 提案を含むメッセージの ID                                           |
+| `pinnedTaskId`      | string \| null                              | タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID |
 
 ## TeamAiSettings（AI 設定。AI-022 / AI-023）
 
 Firestore コレクション配置: `teams/{teamId}/ai/settings`（サブコレクション・単一ドキュメント）
 
-| フィールド | 型 / 例 | 意味 |
-| --- | --- | --- |
-| `teamInstructions` | string | チームからの追加指示（1,000 文字以内）。全能力のプロンプトに共通で注入 |
-| `presets` | `Array<{ id: string; name: string; body: string }>` | 定型指示（最大 10 件。名前 30 文字・本文 500 文字以内） |
-| `updatedAt` | timestamp | 最終更新日時 |
+| フィールド         | 型 / 例                                             | 意味                                                                   |
+| ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| `teamInstructions` | string                                              | チームからの追加指示（1,000 文字以内）。全能力のプロンプトに共通で注入 |
+| `presets`          | `Array<{ id: string; name: string; body: string }>` | 定型指示（最大 10 件。名前 30 文字・本文 500 文字以内）                |
+| `updatedAt`        | timestamp                                           | 最終更新日時                                                           |
 
 閲覧は所属者、編集はメンバー（Firestore ルール）。未作成時はクライアントが既定値（空）として扱う。
 
 ## 能力レジストリ・プロンプトマニフェスト（コード管理。AI-020 / AI-021）
 
-| 定義 | 場所 | 内容 |
-| --- | --- | --- |
-| `AiCapability` | `src/lib/ai/capabilities/registry.ts` | `id` / `name` / `description` / `surfaces` / `stage` / `promptId` / `plannedIn` / `note` |
-| `PromptTemplateInfo` | `src/lib/ai/prompts/manifest.ts` | `id` / `name` / `usedBy` / `version` / `changelog` |
+| 定義                 | 場所                                  | 内容                                                                                     |
+| -------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `AiCapability`       | `src/lib/ai/capabilities/registry.ts` | `id` / `name` / `description` / `surfaces` / `stage` / `promptId` / `plannedIn` / `note` |
+| `PromptTemplateInfo` | `src/lib/ai/prompts/manifest.ts`      | `id` / `name` / `usedBy` / `version` / `changelog`                                       |
 
 ## 制約
 
 - チャット履歴を Firestore へ永続化しない（揮発性。リロードで消える）
-- 提案からの登録はクライアント SDK ＋既存リポジトリ関数（タスクは新タスクの操作層）経由で行い、Firestore セキュリティルールの権限チェックを受ける（サーバーサイドでルールをバイパスしない）
+- 提案からの登録はクライアント SDK ＋既存リポジトリ関数（タスクはタスクの操作層）経由で行い、Firestore セキュリティルールの権限チェックを受ける（サーバーサイドでルールをバイパスしない）
 - AI モデルは Anthropic Claude haiku を使用する
 
 ## 関連する隣接モデル

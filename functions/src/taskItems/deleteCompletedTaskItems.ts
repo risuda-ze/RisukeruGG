@@ -3,7 +3,7 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../lib/admin';
 import { SYSTEM_TASK_ITEM_ACTOR, writeEvents } from './write';
 
-/** 完了した新タスクの保持期間（日数） */
+/** 完了したタスクの保持期間（日数） */
 export const RETENTION_DAYS = 7;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -68,7 +68,7 @@ async function deleteTree(
 }
 
 /**
- * 全チームの、完了から RETENTION_DAYS 日たった新タスクを、最上位と配下の単位で削除する。
+ * 全チームの、完了から RETENTION_DAYS 日たったタスクを、最上位と配下の単位で削除する。
  * 削除に失敗したら、ログを出してエラーを投げる（残りは次の実行で削除する）。依頼の片付けは削除のトリガーに任せる。
  */
 export async function deleteCompletedTaskItemsAt(
@@ -98,13 +98,13 @@ export async function deleteCompletedTaskItemsAt(
           result.items += count;
         }
       } catch (error) {
-        logger.error('完了した新タスクの削除に失敗', error, { teamId, rootId: candidate.id });
+        logger.error('完了したタスクの削除に失敗', error, { teamId, rootId: candidate.id });
         throw error;
       }
     }
   }
   logger.info(
-    `完了から${RETENTION_DAYS}日経過した新タスクを削除: 最上位${result.roots}件・タスク${result.items}件`
+    `完了から${RETENTION_DAYS}日経過したタスクを削除: 最上位${result.roots}件・タスク${result.items}件`
   );
   return result;
 }

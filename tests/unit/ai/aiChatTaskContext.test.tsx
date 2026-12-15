@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 
-/* /chat が API へ渡すコンテキストのタスクは、新タスクから作る */
+/* /chat が API へ渡すコンテキストのタスクは、taskItems から作る */
 
 const { mocks, select, noop } = vi.hoisted(() => ({
   mocks: {
@@ -95,7 +95,7 @@ const dueOn = (id: string, day: number, rest: Partial<TaskItem> = {}) =>
     ...rest,
   });
 
-describe('AI 相談のコンテキスト（新タスク）', () => {
+describe('AI 相談のコンテキストのタスク', () => {
   let container: HTMLDivElement;
   let root: Root;
   const fetchMock = vi.fn();
@@ -168,7 +168,7 @@ describe('AI 相談のコンテキスト（新タスク）', () => {
     expect(context.tasks).toEqual([]);
   });
 
-  it('新タスクを読み終えるまでは送らない（タスクの無いコンテキストで答えさせない）', async () => {
+  it('タスクを読み終えるまでは送らない（タスクの無いコンテキストで答えさせない）', async () => {
     mocks.fetchTaskItemsInStatuses.mockReturnValue(new Promise(() => {}));
     await act(async () => root.render(<AIChatPage />));
     const textarea = container.querySelector('textarea')!;
@@ -185,7 +185,7 @@ describe('AI 相談のコンテキスト（新タスク）', () => {
     expect(textarea.value).toBe('こんにちは');
   });
 
-  it('新タスクを読めないときは、エラーを表示する', async () => {
+  it('タスクを読めないときは、エラーを表示する', async () => {
     mocks.fetchTaskItemsInStatuses.mockRejectedValue(new Error('denied'));
     await act(async () => root.render(<AIChatPage />));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(

@@ -5,7 +5,7 @@ import type { TaskItem } from '@/types/taskItems';
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
 
 /**
- * 新タスクの日時の計算。保存する値の日の境界は、実行環境の時刻帯に依らず JST で決める（サーバーは UTC で動くため）。
+ * タスクの日時の計算。保存する値の日の境界は、実行環境の時刻帯に依らず JST で決める（サーバーは UTC で動くため）。
  * 終日はカレンダーと同じく「開始日の 00:00:00 〜 最終日の翌日 00:00:00（その時刻を含まない）」で持つ。
  */
 

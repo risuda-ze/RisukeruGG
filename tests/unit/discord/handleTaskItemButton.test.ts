@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
 /**
- * 新タスクの完了ボタンの受け口（handlers/handleTaskItemButton.ts）。
+ * タスクの完了ボタンの受け口（handlers/handleTaskItemButton.ts）。
  * 操作層は実物をメモリのポートで通し、権限の判定を画面と同じにする。
  * 連携の設定・状態の読み込みと、操作者の照合は代役に差し替える。
  */

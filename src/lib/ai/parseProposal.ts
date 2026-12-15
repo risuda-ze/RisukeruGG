@@ -9,7 +9,7 @@ import { z } from 'zod';
 const STR_MAX = 500;
 const LONG_STR_MAX = 2000;
 const ARRAY_MAX = 10;
-/** タスクのタイトルの上限（新タスクのタイトルと同じ） */
+/** タスクのタイトルの上限（taskItems の入力スキーマと同じ） */
 const TASK_TITLE_MAX = 100;
 
 // ─── Zod スキーマ ────────────────────────────────────────────

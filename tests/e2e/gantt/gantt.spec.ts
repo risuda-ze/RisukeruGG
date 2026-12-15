@@ -8,7 +8,7 @@ import { signInWithEmulator } from '../../helpers/auth';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const SEED_ITEM_TITLE = 'シードの新タスク';
+const SEED_ITEM_TITLE = 'シードのタスク';
 
 async function openGanttAs(page: Page, email: string, path = '/gantt', chart = 'gantt-chart') {
   await page.goto('/');

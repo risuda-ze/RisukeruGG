@@ -47,7 +47,7 @@ export async function loadTaskLookups(db: Firestore, teamId: string): Promise<Di
 }
 
 /**
- * AI に渡すタスク一覧。Web の AI 相談と同じく、未完了の新タスクを締切の早い順に上限まで、
+ * AI に渡すタスク一覧。Web の AI 相談と同じく、未完了のタスクを締切の早い順に上限まで、
  * 子には最上位タスクのタイトルを添える（最上位タスクが読み込んだ中に無ければ ID で読む）
  */
 export async function loadAiTaskContext(

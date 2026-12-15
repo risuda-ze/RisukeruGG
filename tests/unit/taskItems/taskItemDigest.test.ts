@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * 新タスクの朝ダイジェストと締切前リマインド（functions/src/taskItems/taskItemDigest.ts・digest.ts）。
+ * タスクの朝ダイジェストと締切前リマインド（functions/src/taskItems/taskItemDigest.ts・digest.ts）。
  * Firestore は functions/src/lib/admin の db をインメモリの代替に、Discord の REST は記録するだけの関数に差し替える。
  * 対象の絞り込み・本文の組み立て・メンションの解決は実物を通す。今日は 12/10（木）、digestTime は 09:00。
  */

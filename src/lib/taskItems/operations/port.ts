@@ -2,7 +2,7 @@ import type { TeamRole } from '@/types/entities';
 import type { EventSource, TaskItem, TaskItemEventType } from '@/types/taskItems';
 
 /**
- * 新タスクの操作層が依存する永続化ポート。
+ * タスクの操作層が依存する永続化ポート。
  * クライアント（Firestore SDK）・サーバー（Admin SDK）・テスト（メモリ）が同じ契約を実装する。
  * 操作は読み込んでから、1 操作分の変更を commit に 1 回で渡す（writeBatch）。
  */

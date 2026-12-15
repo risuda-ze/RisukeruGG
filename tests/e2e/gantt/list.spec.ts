@@ -10,7 +10,7 @@ import { selectDropdownOption } from '../../helpers/dropdown';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const SEED_ITEM_TITLE = 'シードの新タスク';
+const SEED_ITEM_TITLE = 'シードのタスク';
 
 async function signIn(page: Page, email: string) {
   await page.goto('/');
@@ -243,7 +243,7 @@ test('ダッシュボードの「締切が近いタスク」から一覧へ移�
   await expect(page).toHaveURL(/\/gantt\/list$/);
   await expect(rowOf(page, SEED_ITEM_TITLE)).toBeVisible();
 
-  // 締切の無い「シードの新タスク」は、締切のある動画依頼のタスクに押し出されて出ないため、締切のあるシードの動画依頼のタスクで確かめる
+  // 締切の無い「シードのタスク」は、締切のある動画依頼のタスクに押し出されて出ないため、締切のあるシードの動画依頼のタスクで確かめる
   const videoTaskTitle = '動画依頼: 【テスト】新作ゲームを3人で初見プレイ';
   await page.goto('/dashboard');
   await page.getByTestId('upcoming-task-item').filter({ hasText: videoTaskTitle }).click();

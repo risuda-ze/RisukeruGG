@@ -2,8 +2,8 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
 /**
- * 状態の設定画面（/settings/categories）の、状態ごとの新タスクの件数と削除（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。テスト用の状態と新タスク 3 件を Firestore に直接置き、最後に消す。
+ * 状態の設定画面（/settings/categories）の、状態ごとのタスクの件数と削除（emulator プロジェクト専用）。
+ * Emulator + シード（scripts/seed.mjs）が必要。テスト用の状態とタスク 3 件を Firestore に直接置き、最後に消す。
  */
 
 const FIRESTORE = 'http://localhost:8080/v1/projects/demo-risukeru/databases/(default)/documents';
@@ -34,7 +34,7 @@ async function columnIdOf(request: APIRequestContext, id: string) {
   return doc.fields.columnId.stringValue;
 }
 
-test('AC-42: 新タスクが 3 件ある状態は一覧と削除の確認に「3件」と出て、削除すると 3 件が先頭の状態へ移る', async ({
+test('AC-42: タスクが 3 件ある状態は一覧と削除の確認に「3件」と出て、削除すると 3 件が先頭の状態へ移る', async ({
   page,
   request,
 }) => {

@@ -19,7 +19,7 @@ import {
 } from './summary';
 
 /**
- * 新タスクと Discord スレッドの同期（I/O。IN-024 / IN-025）。
+ * タスクと Discord スレッドの同期（I/O。IN-024 / IN-025）。
  *
  * - 進め方から生成した最上位タスク 1 件につき公開スレッドを 1 本作り、先頭に要約メッセージを置く
  * - 最上位の直下の子 1 件ごとに、完了ボタン付きの通知を投稿する
@@ -216,7 +216,7 @@ export async function syncTaskItemEvent(
     const oldRootId = (parent.ancestorIds as string[] | undefined)?.[0] ?? beforeParentId;
     if (oldRootId !== event.rootId) await syncRoot(teamId, oldRootId, null);
   } catch (err) {
-    logger.warn('新タスクの Discord 同期に失敗しました', {
+    logger.warn('タスクの Discord 同期に失敗しました', {
       teamId,
       itemId: event.itemId,
       rootId: event.rootId,

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * 新タスクのスレッド・要約・子タスクの通知の同期（functions/src/taskItems/discordSync.ts）。
+ * タスクのスレッド・要約・子タスクの通知の同期（functions/src/taskItems/discordSync.ts）。
  * Firestore は functions/src/lib/admin の db をインメモリの代替に、Discord の REST は記録するだけの関数に差し替える。
  * 本文の組み立てとメンションの解決は実物を通す。
  */
@@ -427,7 +427,7 @@ describe('AC-94: Discord への送信が失敗する', () => {
       sync({ type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 })
     ).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledWith(
-      '新タスクの Discord 同期に失敗しました',
+      'タスクの Discord 同期に失敗しました',
       expect.objectContaining({ teamId: 't1', itemId: 'c1', rootId: 'root' })
     );
   });
@@ -497,7 +497,7 @@ describe('AC-136: 要約の投稿だけが失敗する', () => {
 });
 
 describe('AC-95: 旧ブリーフのトリガーの停止', () => {
-  it('functions/src/index.ts は旧ブリーフのトリガーを export せず、新タスクのトリガーを export する', () => {
+  it('functions/src/index.ts は旧ブリーフのトリガーを export せず、タスクのトリガーを export する', () => {
     const index = readFileSync(resolve(__dirname, '../../../functions/src/index.ts'), 'utf8');
     expect(index).not.toContain("'./briefs/discordTriggers'");
     expect(index).toContain("export * from './taskItems/discordTriggers';");

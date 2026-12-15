@@ -15,7 +15,7 @@
  *   - テストユーザー: 6人（member×2・staff×4）
  *   - 複数チーム所属: 2チーム（teamAlpha / teamBeta）
  *   - スケジュール: 先月・当月・来月（週1回配信＋毎週土曜動画）
- *   - 新タスク: 担当・親子の確認用（ガントチャート・一覧）。動画依頼のタスクも新タスクに作る
+ *   - タスク: 担当・親子の確認用（ガントチャート・一覧）。動画依頼のタスクもタスクに作る
  *   - 動画依頼: Discord送信待ち・作業中・確認待ち・完了の4状態
  *   - コラボセッション: 2件
  *   - 対応不可時間: teamAlpha の 5 人ぶん（実行日基準。1 人は未入力）
@@ -483,12 +483,12 @@ async function main() {
   });
   console.log('  ✓ taskStatuses (4件)');
 
-  // ── 新タスク（ガント β。日時なし） ──
+  // ── タスク（ガント β。日時なし） ──
   //   item001: 担当者なし（スタッフの閲覧確認用）
   //   item002: スタッフ（UID3）が担当、子なし（スタッフによる状態の変更の確認用）
   //   item003: スタッフ（UID3）が担当、子 item004 を持つ（スタッフに状態の入力欄が出ないことの確認用）
   const taskItems = [
-    { id: 'item001', title: 'シードの新タスク', description: 'スタッフの閲覧確認用' },
+    { id: 'item001', title: 'シードのタスク', description: 'スタッフの閲覧確認用' },
     { id: 'item002', title: 'シードのスタッフ担当タスク', assigneeId: UID3 },
     { id: 'item003', title: 'シードのスタッフ担当の親タスク', assigneeId: UID3 },
     {
@@ -657,7 +657,7 @@ async function main() {
         : request.status === 'review_requested'
           ? request.reviewTaskColumnId
           : request.taskColumnId;
-    // 動画依頼のタスクは新タスク（taskItems）。日時は createVideoRequest と同じく、開始日〜最終納品日の終日
+    // 動画依頼のタスクは taskItems に作る。日時は createVideoRequest と同じく、開始日〜最終納品日の終日
     const videoTask = {
       columnId,
       categoryId: null,

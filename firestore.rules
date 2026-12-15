@@ -259,7 +259,7 @@ service cloud.firestore {
         allow delete: if isMemberRole(teamId);
       }
 
-      // ── 新タスク構造（親子タスク・ガントチャート β） ────────────
+      // ── タスク（親子タスク・ガントチャート β） ────────────
       // 作成・編集・削除はメンバーのみ。スタッフは、自分が担当者のタスクの状態だけ変えられる
       // （変わるのは columnId と最終更新だけ）。子を持つかどうかは rules では見ない
       // （親から子を引けないため。画面と操作層が確認する）。
@@ -275,7 +275,7 @@ service cloud.firestore {
         allow delete: if isMemberRole(teamId);
       }
 
-      // 新タスクの変更の記録（追記のみ。タスクを削除しても残す）。
+      // タスクの変更の記録（追記のみ。タスクを削除しても残す）。
       // スタッフが追記できるのは、自分が担当者のタスクの、本人名義の状態の変更の記録だけ
       match /taskItemEvents/{eventId} {
         allow read: if isTeamMember(teamId);

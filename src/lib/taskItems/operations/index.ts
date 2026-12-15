@@ -36,7 +36,7 @@ import {
 } from './port';
 
 /**
- * 新タスクの操作層。画面からの書き込みはすべてここを通す。
+ * タスクの操作層。画面からの書き込みはすべてここを通す。
  * 各操作は「権限判定 → 読み込み → 計画 → 変更の記録 → commit」の順で、1 回の commit にまとめる。
  * 1 回の commit で書く記録には、同じ opId と 0 からの連番 seq を付ける。
  * 値が変わらない操作は commit しない。
@@ -60,7 +60,7 @@ export interface OperationResult {
 /* ── 権限 ─────────────────────────────────────────────── */
 
 /**
- * 新タスクの書き込みはメンバーと、操作者がいない操作（'system'）だけ。
+ * タスクの書き込みはメンバーと、操作者がいない操作（'system'）だけ。
  * スタッフができるのは canStaffChangeStatus の状態の変更だけ
  */
 export function assertCanWriteTaskItems(ctx: TaskItemContext): void {
