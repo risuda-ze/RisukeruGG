@@ -24,7 +24,7 @@ export function addDaysJst(d: Date, days: number): Date {
 }
 
 /**
- * JST の日時を、ローカル時刻の年月日時分秒が同じ値になる Date で表す。
+ * JST の日時を、ローカル時刻の Date に変換する
  * date-fns の format・暦日の計算や日付入力はローカル時刻で扱うため、表示・入力の境界でこれに変換する
  */
 export function toJstWallClock(d: Date): Date {
@@ -40,7 +40,7 @@ export function toJstWallClock(d: Date): Date {
   );
 }
 
-/** toJstWallClock の逆。ローカル時刻の年月日時分秒を JST の日時として読む */
+/** ローカル時刻の年月日時分秒を JST の日時に変換する */
 export function fromJstWallClock(d: Date): Date {
   return new Date(
     Date.UTC(
