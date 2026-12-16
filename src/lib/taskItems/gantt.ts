@@ -2,18 +2,25 @@ import {
   addMonths,
   differenceInCalendarDays,
   eachDayOfInterval,
+  endOfDay,
   format,
   max,
   min,
-  startOfDay,
   subMonths,
 } from 'date-fns';
 import type { TaskItem } from '@/types/taskItems';
-import { lastDayOf, rangeOf, type DateRange } from './dates';
+import {
+  fromJstWallClock,
+  jstDayOf,
+  lastDayOf,
+  rangeOf,
+  toJstWallClock,
+  type DateRange,
+} from './dates';
 
 /**
  * ガントの表示用の純関数（行の並び・バーの位置・日時の表示文字列）。
- * 日付は JST（実行環境のローカル時刻）で計算する。
+ * 日付は実行環境の時刻帯に依らず JST で数える。日は JST の暦日をローカル 0:00 の Date で表す（jstDayOf）。
  */
 
 /** 表示範囲。from は最初の日、to は最後の日（どちらも 00:00:00。to の日を含む） */
@@ -24,7 +31,7 @@ export interface GanttRange {
 
 /** 当日の前後 1 か月 */
 export function ganttRangeAround(today: Date): GanttRange {
-  const day = startOfDay(today);
+  const day = jstDayOf(today);
   return { from: subMonths(day, 1), to: addMonths(day, 1) };
 }
 
@@ -35,13 +42,18 @@ export function extendGanttRange(range: GanttRange, direction: 'past' | 'future'
     : { from: range.from, to: addMonths(range.to, 1) };
 }
 
+/** 読み込む日時の範囲。範囲の最初の日の JST 00:00 から最後の日の JST 23:59:59.999 まで */
+export function ganttFetchWindow(range: GanttRange): { from: Date; to: Date } {
+  return { from: fromJstWallClock(range.from), to: fromJstWallClock(endOfDay(range.to)) };
+}
+
 export function ganttDays(range: GanttRange): Date[] {
   return eachDayOfInterval({ start: range.from, end: range.to });
 }
 
-/** 範囲の中での日の位置（0 始まり）。範囲の外なら null */
+/** 日時 day を含む JST の日の、範囲の中での位置（0 始まり）。範囲の外なら null */
 export function dayIndex(day: Date, range: GanttRange): number | null {
-  const d = startOfDay(day);
+  const d = jstDayOf(day);
   return d < range.from || d > range.to ? null : differenceInCalendarDays(d, range.from);
 }
 
@@ -55,7 +67,7 @@ export function barPosition(
 ): { startIndex: number; span: number } | null {
   const r = rangeOf(item);
   if (!r) return null;
-  const first = max([startOfDay(r.startAt), range.from]);
+  const first = max([jstDayOf(r.startAt), range.from]);
   const last = min([lastDayOf(r), range.to]);
   if (first > last) return null;
   return {
@@ -211,8 +223,11 @@ export function formatItemDates(
   const r = rangeOf(item);
   if (!r) return null;
   return r.allDay
-    ? { start: format(r.startAt, DATE_FORMAT), due: format(lastDayOf(r), DATE_FORMAT) }
-    : { start: format(r.startAt, DATE_TIME_FORMAT), due: format(r.dueAt, DATE_TIME_FORMAT) };
+    ? { start: format(jstDayOf(r.startAt), DATE_FORMAT), due: format(lastDayOf(r), DATE_FORMAT) }
+    : {
+        start: format(toJstWallClock(r.startAt), DATE_TIME_FORMAT),
+        due: format(toJstWallClock(r.dueAt), DATE_TIME_FORMAT),
+      };
 }
 
 /** 「開始〜締切」。日時がなければ「未設定」 */

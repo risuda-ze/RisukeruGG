@@ -3,9 +3,21 @@
 // 実行: firebase emulators:exec --only firestore --project demo-risukeru "node scripts/check-task-item-rules.mjs"
 import assert from 'node:assert/strict';
 
-const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
+// 既定値を置かない: 開発用 Emulator（pnpm emulators）に向くと、下の全消去で開発データが消える
+const HOST = process.env.FIRESTORE_EMULATOR_HOST;
+if (!HOST) throw new Error('FIRESTORE_EMULATOR_HOST が無い。firebase emulators:exec から実行する');
 const ROOT = 'projects/demo-risukeru/databases/(default)/documents';
 const BASE = `http://${HOST}/v1/${ROOT}`;
+
+// 前に流したスクリプトのデータが残ると期待が食い違うため、始める前に Emulator のデータを全消去する
+assert.equal(
+  (
+    await fetch(`http://${HOST}/emulator/v1/projects/demo-risukeru/databases/(default)/documents`, {
+      method: 'DELETE',
+    })
+  ).status,
+  200
+);
 
 // Emulator は署名なし JWT を受け付ける。ベータゲートの allowlist 判定のためメールも載せる
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');

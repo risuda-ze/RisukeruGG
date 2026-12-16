@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { parse } from 'date-fns';
 import { Button } from '@/components/ui/Button';
 import { DateInput } from '@/components/ui/DateInput';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -107,7 +106,8 @@ export function AddTaskItemModal({ onClose, parent }: Props) {
       }
       const parsed = generateTaskItemsInputSchema.safeParse({
         title,
-        dueDate: dueDate ? parse(dueDate, 'yyyy-MM-dd', new Date()) : undefined,
+        // 選んだ日は JST の日として読む
+        dueDate: dueDate ? new Date(`${dueDate}T00:00:00+09:00`) : undefined,
         playbookId,
       });
       const playbook = usable.find((p) => p.id === playbookId);

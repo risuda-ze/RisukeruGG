@@ -3,14 +3,18 @@
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-const eslint = new ESLint();
+const UI_PARTS_RULES = new Set(['no-restricted-syntax', 'no-restricted-imports']);
+
+// 見るのは ui 部品のルールだけ。型情報（プロジェクト全体の読み込み）は使わないので切る
+const eslint = new ESLint({
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+  ruleFilter: ({ ruleId }) => UI_PARTS_RULES.has(ruleId),
+});
 
 /** 指定パスのファイルとして lint し、ui 部品のルールの指摘数を返す */
 async function countUiPartsErrors(code: string, filePath = 'src/components/sample/Sample.tsx') {
   const [result] = await eslint.lintText(code, { filePath });
-  return result.messages.filter(
-    (m) => m.ruleId === 'no-restricted-syntax' || m.ruleId === 'no-restricted-imports'
-  ).length;
+  return result.messages.filter((m) => m.ruleId !== null && UI_PARTS_RULES.has(m.ruleId)).length;
 }
 
 const jsx = (body: string) => `export function Sample({ x }: { x: string }) { return ${body}; }\n`;

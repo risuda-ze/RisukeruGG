@@ -357,3 +357,38 @@ test.describe('モバイル幅', () => {
     await expect(column).toHaveCount(0);
   });
 });
+
+test.describe('ブラウザの時刻帯が UTC', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('メンバー: 終日で開始だけ 15 日を選ぶと、表示も入力欄も JST の 15 日になる', async ({
+    page,
+  }) => {
+    const title = `E2E UTC ${Date.now()}`;
+    await openGanttAs(page, 'taro@example.com');
+    await addItem(page, title);
+    const row = rowOf(page, title);
+    await row.click();
+    const drawer = page.getByTestId('task-item-drawer');
+    await drawer.getByRole('switch', { name: '終日' }).click();
+    await drawer.getByText('開始を選択').click();
+    await page
+      .getByTestId('mini-calendar')
+      .getByRole('button', { name: '15', exact: true })
+      .click();
+    await drawer.getByText('タスク詳細').click();
+    await drawer.getByRole('button', { name: '日時を保存' }).click();
+    // 終わりが 1 日後（16 日）にならない
+    await expect(row.getByTestId('gantt-bar')).toHaveAttribute(
+      'aria-label',
+      new RegExp(`^${title}、未着手、\\d{4}/\\d{1,2}/15〜\\d{4}/\\d{1,2}/15$`)
+    );
+
+    // 開き直しても、開始・締切の入力欄は 15 日
+    await drawer.getByRole('button', { name: '閉じる' }).click();
+    await row.click();
+    await expect(drawer.getByText(/^\d{4}\/\d{1,2}\/15（.）$/)).toHaveCount(2);
+
+    await deleteOpenItem(page);
+  });
+});
