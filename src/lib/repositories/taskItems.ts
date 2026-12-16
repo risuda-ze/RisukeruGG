@@ -38,7 +38,9 @@ function subscribeItems(
 ): Unsubscribe {
   return onSnapshot(
     q,
-    (snap) => callback(snap.docs.map((d) => toTaskItem(d.id, d.data()))),
+    // 書き込み直後の未確定の updatedAt を推定値で読む（null だと 1970 年扱いになり、ガントの重複除去で古い方に負ける）
+    (snap) =>
+      callback(snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' })))),
     onError
   );
 }

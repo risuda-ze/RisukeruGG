@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { subscribeTaskItemsInRange, subscribeUndatedTaskItems } from '@/lib/repositories/taskItems';
+import { dedupeDatedUndated } from '@/lib/taskItems/gantt';
 import type { TaskItem } from '@/types/taskItems';
 
 interface TaskItemsState {
@@ -14,7 +15,8 @@ interface TaskItemsState {
   teamId: string | null;
   /**
    * [from, to] と交わるタスクと、日時がないタスクを購読する。
-   * 同じチームで範囲だけ変えた張り替えでは、新しい結果が届くまで前の内容を残す
+   * 同じチームで範囲だけ変えた張り替えでは、新しい結果が届くまで前の内容を残す。
+   * 同じタスクが dated と undated の両方に届いたときは `updatedAt` が新しい方だけを残す
    */
   subscribe: (teamId: string, from: Date, to: Date) => () => void;
 }
@@ -22,7 +24,7 @@ interface TaskItemsState {
 export const LOAD_ERROR = 'タスクを読み込めませんでした';
 
 /** ガントのタスク（taskItems）の購読 */
-export const useTaskItemsStore = create<TaskItemsState>((set) => ({
+export const useTaskItemsStore = create<TaskItemsState>((set, get) => ({
   dated: [],
   undated: [],
   loading: true,
@@ -35,6 +37,8 @@ export const useTaskItemsStore = create<TaskItemsState>((set) => ({
         ? { error: null }
         : { teamId, dated: [], undated: [], loading: true, error: null }
     );
+    // 重複を除く前の各購読の最新の結果。片方だけ届いたときも、もう片方の直前の結果と突き合わせる
+    const raw = { dated: get().dated, undated: get().undated };
     const arrived = { dated: false, undated: false };
     const onError = () => set({ error: LOAD_ERROR, loading: false });
     const unsubDated = subscribeTaskItemsInRange(
@@ -43,8 +47,12 @@ export const useTaskItemsStore = create<TaskItemsState>((set) => ({
       to,
       (dated) => {
         arrived.dated = true;
+        raw.dated = dated;
         // 一度読み込んだ後の張り替えでは loading に戻さない
-        set((s) => ({ dated, loading: s.loading && !arrived.undated }));
+        set((s) => ({
+          ...dedupeDatedUndated(raw.dated, raw.undated),
+          loading: s.loading && !arrived.undated,
+        }));
       },
       onError
     );
@@ -52,7 +60,11 @@ export const useTaskItemsStore = create<TaskItemsState>((set) => ({
       teamId,
       (undated) => {
         arrived.undated = true;
-        set((s) => ({ undated, loading: s.loading && !arrived.dated }));
+        raw.undated = undated;
+        set((s) => ({
+          ...dedupeDatedUndated(raw.dated, raw.undated),
+          loading: s.loading && !arrived.dated,
+        }));
       },
       onError
     );
