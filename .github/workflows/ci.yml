@@ -46,8 +46,8 @@ jobs:
       - run: pnpm test
 
   rules-tests:
-    # scripts/check-*-rules.mjs を 1 つの Firestore Emulator で続けて流す（各スクリプトが先頭でデータを消す）
-    name: Security Rules Check (Firestore Emulator)
+    # scripts/check-*-rules.mjs と tests/emulator を Firestore Emulator で続けて流す（各スクリプト・各テストファイルが先頭でデータを消す）
+    name: Firestore Emulator Tests (rules / Admin SDK)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +67,7 @@ jobs:
           key: firebase-emulators-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:rules
+      - run: pnpm test:emulator
 
   e2e-tests:
     # smokeプロジェクトのみ実行（Firebase Emulator不要のテスト）
