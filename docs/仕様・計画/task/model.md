@@ -128,7 +128,7 @@ Firestore コレクション配置: `teams/{teamId}/playbooks/{playbookId}`
 - タスク状態の正本は `columnId` であり、独立した status フィールドは持たない
 - タスクはコメントを持たない（TA-032）
 - `TaskStatus.role` は 1 チームにつき 0 個以上の状態で `'done'` を取りうる
-- 状態は最低 1 つ、最大 10 個まで管理する
+- 状態は最低 1 つ、最大 30 個まで管理する。上限は状態の追加で検証し、Firestore Security Rules では件数を数えない（TA-008-1）
 - カテゴリ削除時は関連する全タスクおよび全スケジュールの `categoryId` を `null` に更新する
 - カテゴリの追加・編集・削除はメンバーのみ可能とする
 
