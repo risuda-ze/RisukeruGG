@@ -41,6 +41,36 @@ describe('guard.mjs のヒアドキュメント', () => {
   });
 });
 
+describe('guard.mjs の標準入力の本文の review マーカー', () => {
+  const MARK = '<!-- review: pass -->';
+  writeFileSync(join(cwd, 'm.md'), `${MARK}\n`);
+  it.each([
+    ["<<'EOF'", `gh pr comment 1 --body-file - <<'EOF'\n${MARK}\nEOF`],
+    ['<<EOF', `gh pr comment 1 --body-file - <<EOF\n${MARK}\nEOF`],
+    ['<<"EOF"', `gh pr comment 1 --body-file - <<"EOF"\n${MARK}\nEOF`],
+    ['<<-EOF', `gh pr comment 1 --body-file - <<-EOF\n\t${MARK}\n\tEOF`],
+    ['$(cat <<EOF)', `gh pr comment 1 --body "$(cat <<'EOF'\n${MARK}\nEOF\n)"`],
+    ['echo のパイプ', `echo '${MARK}' | gh pr comment 1 --body-file -`],
+    ['printf のパイプ', `printf '%s' '${MARK}' | gh pr comment 1 -F -`],
+    ['< のリダイレクト', 'gh pr comment 1 --body-file - < m.md'],
+    ['PowerShell here-string', `@'\n${MARK}\n'@ | gh pr comment 1 --body-file -`],
+    ['cat のパイプ', 'cat m.md | gh pr comment 1 --body-file -'],
+  ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('review マーカー');
+  });
+
+  it.each([
+    ['マーカー無しの gh', "gh pr comment 1 --body-file - <<'EOF'\n本文\nEOF"],
+    ['gh 以外のコマンド', `cat > a.md <<EOF\n${MARK}\nEOF`],
+  ])('%s は通す', (_, command) => {
+    const r = guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+});
+
 describe('guard.mjs の gh pr merge の PR 指定', () => {
   // check-review.mjs のスタブ。受け取った引数を出力して拒否させる（gh を呼ばない）
   const dir = mkdtempSync(join(tmpdir(), 'guard-merge-'));
