@@ -1,7 +1,6 @@
 import {
   doc,
   collection,
-  addDoc,
   getDoc,
   updateDoc,
   onSnapshot,

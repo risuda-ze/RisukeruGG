@@ -67,18 +67,18 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
   useEffect(() => {
     const prev = prevValueRef.current;
     prevValueRef.current = value;
-    if (!value) { setReadoutText(''); return; } // eslint-disable-line react-hooks/set-state-in-effect
+    if (!value) { setReadoutText(''); return; }
     if (prev && prev.getTime() === value.getTime()) return;
-    setYm({ y: value.getFullYear(), m: value.getMonth() + 1 }); // eslint-disable-line react-hooks/set-state-in-effect
-    setHour(String(value.getHours()).padStart(2, '0')); // eslint-disable-line react-hooks/set-state-in-effect
+    setYm({ y: value.getFullYear(), m: value.getMonth() + 1 });
+    setHour(String(value.getHours()).padStart(2, '0'));
     const rawMin = value.getMinutes();
-    setMinute(rawMin < 8 ? '00' : rawMin < 23 ? '15' : rawMin < 38 ? '30' : '45'); // eslint-disable-line react-hooks/set-state-in-effect
-    if (!readoutEditing) setReadoutText(toText(value, allDay)); // eslint-disable-line react-hooks/set-state-in-effect
+    setMinute(rawMin < 8 ? '00' : rawMin < 23 ? '15' : rawMin < 38 ? '30' : '45');
+    if (!readoutEditing) setReadoutText(toText(value, allDay));
   }, [value, allDay, readoutEditing]);
 
   /* allDay 切替でreadout を同期 */
   useEffect(() => {
-    if (value && !readoutEditing) setReadoutText(toText(value, allDay)); // eslint-disable-line react-hooks/set-state-in-effect
+    if (value && !readoutEditing) setReadoutText(toText(value, allDay));
   }, [allDay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* 月ナビ */

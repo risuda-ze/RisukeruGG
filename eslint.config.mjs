@@ -51,6 +51,33 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    // 効いていない eslint-disable を残さない
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: {
+      eqeqeq: ['error', 'smart'],
+      'no-empty': ['error', { allowEmptyCatch: false }],
+      'prefer-const': 'error',
+      'no-param-reassign': 'error',
+    },
+  },
+  {
+    // アプリ・Functions のログは warn / error だけ。scripts・workers は標準出力が結果なので対象外
+    files: ['src/**', 'functions/src/**'],
+    rules: { 'no-console': ['error', { allow: ['warn', 'error'] }] },
+  },
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      // 引数の _ 始まりは「使わないが型・位置のために受ける」印として許す
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+    },
+  },
+  {
     files: ['src/**/*.tsx'],
     ignores: ['src/components/ui/**'],
     rules: {
@@ -83,6 +110,14 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // ビルド成果物・テスト結果・ほかの worktree
+    'functions/lib/**',
+    'coverage/**',
+    'playwright-report/**',
+    'test-results/**',
+    'review-artifacts/**',
+    '.claude/**',
+    '.clone/**',
   ]),
 ]);
 

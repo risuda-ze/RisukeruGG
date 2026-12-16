@@ -1,6 +1,5 @@
 import { max, min, startOfDay } from 'date-fns';
 import { startOfTodayJst } from '@/lib/googleCalendar/export';
-import { getEventLastDay } from '@/lib/utils/eventDays';
 import type { TaskItem } from '@/types/taskItems';
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
 
@@ -9,7 +8,10 @@ import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
  * 終日はカレンダーと同じく「開始日の 00:00:00 〜 最終日の翌日 00:00:00（その時刻を含まない）」で持つ。
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** JST は UTC+9 固定（夏時間が無い） */
+const JST_OFFSET_MS = 9 * HOUR_MS;
 
 /** その日時を含む JST の日の 00:00:00 */
 export function startOfDayJst(d: Date): Date {
@@ -19,6 +21,43 @@ export function startOfDayJst(d: Date): Date {
 /** JST の日を days 日ずらす（JST は夏時間が無いため 1 日 = 24 時間） */
 export function addDaysJst(d: Date, days: number): Date {
   return new Date(d.getTime() + days * DAY_MS);
+}
+
+/**
+ * JST の日時を、ローカル時刻の Date に変換する
+ * date-fns の format・暦日の計算や日付入力はローカル時刻で扱うため、表示・入力の境界でこれに変換する
+ */
+export function toJstWallClock(d: Date): Date {
+  const j = new Date(d.getTime() + JST_OFFSET_MS);
+  return new Date(
+    j.getUTCFullYear(),
+    j.getUTCMonth(),
+    j.getUTCDate(),
+    j.getUTCHours(),
+    j.getUTCMinutes(),
+    j.getUTCSeconds(),
+    j.getUTCMilliseconds()
+  );
+}
+
+/** ローカル時刻の年月日時分秒を JST の日時に変換する */
+export function fromJstWallClock(d: Date): Date {
+  return new Date(
+    Date.UTC(
+      d.getFullYear(),
+      d.getMonth(),
+      d.getDate(),
+      d.getHours(),
+      d.getMinutes(),
+      d.getSeconds(),
+      d.getMilliseconds()
+    ) - JST_OFFSET_MS
+  );
+}
+
+/** その日時を含む JST の暦日を、ローカル 0:00 の Date で表す（表示・ガントの格子用） */
+export function jstDayOf(d: Date): Date {
+  return startOfDay(toJstWallClock(d));
 }
 
 /** 日時を持つタスクの範囲 */
@@ -86,14 +125,14 @@ export function contains(outer: DateRange, inner: DateRange): boolean {
 }
 
 /**
- * 範囲が占める最後の日（00:00:00）。カレンダーと同じく dueAt の時刻を含まない日
- * （getEventLastDay）。startAt と dueAt が同じ値なら startAt の日だけを占める。
- * 一覧・ガントの表示用で、実行環境のローカル時刻で計算する
+ * 範囲が占める最後の日。カレンダーと同じく dueAt の時刻を含まない日。
+ * startAt と dueAt が同じ値なら startAt の日だけを占める。
+ * 一覧・ガントの表示用で、JST の暦日をローカル 0:00 の Date で返す（jstDayOf）
  */
 export function lastDayOf(r: Pick<DateRange, 'startAt' | 'dueAt'>): Date {
-  return r.startAt.getTime() === r.dueAt.getTime()
-    ? startOfDay(r.startAt)
-    : getEventLastDay({ startAt: r.startAt, endAt: r.dueAt });
+  return jstDayOf(
+    r.startAt.getTime() === r.dueAt.getTime() ? r.startAt : new Date(r.dueAt.getTime() - 1)
+  );
 }
 
 /** 範囲が占める最後の日の翌日（JST の 00:00:00）。lastDayOf と同じ日を JST で数える */
