@@ -22,6 +22,9 @@ import {
 } from '@/lib/repositories/videoRequests';
 import { VIDEO_REQUEST_STATUS_LABELS, type VideoRequest } from '@/types/videoRequests';
 
+// 動画依頼のタイトルの上限。タスクのタイトルの上限 100 文字 -「サムネイル制作: 」9 文字
+const TITLE_MAX_LENGTH = 91;
+
 const dateLabel = (date: Date | null) =>
   date
     ? new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric' }).format(date)
@@ -192,6 +195,10 @@ function VideoRequestForm({
     if (!firstDraftDueAt || !finalPackageDueAt) {
       return setError('初稿納期と完パケ納期を入力してください');
     }
+    // maxLength は既存の長いタイトル（編集の初期値）を切り詰めず送信も止めないため、ここで検査する
+    if (title.trim().length > TITLE_MAX_LENGTH) {
+      return setError(`タイトルは${TITLE_MAX_LENGTH}文字以内で入力してください`);
+    }
     setSaving(true);
     try {
       const input = {
@@ -228,7 +235,7 @@ function VideoRequestForm({
           label="タイトル"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          maxLength={120}
+          maxLength={TITLE_MAX_LENGTH}
           required
           placeholder="Discordスレッド名になります"
         />
