@@ -69,6 +69,75 @@ function stripHeredocs(cmd) {
   return out.join('\n');
 }
 
+// gh pr merge の値を取るオプション（gh pr merge --help の FLAGS と継承の -R/--repo）と値を取らないオプション
+const MERGE_VALUE_OPTS = [
+  '-A',
+  '--author-email',
+  '-b',
+  '--body',
+  '-F',
+  '--body-file',
+  '--match-head-commit',
+  '-t',
+  '--subject',
+  '-R',
+  '--repo',
+];
+const MERGE_BOOL_OPTS = [
+  '--admin',
+  '--auto',
+  '-d',
+  '--delete-branch',
+  '--disable-auto',
+  '-m',
+  '--merge',
+  '-r',
+  '--rebase',
+  '-s',
+  '--squash',
+  '-h',
+  '--help',
+];
+
+// gh pr merge の PR 指定（オプションとその値を除いた最初の位置引数）。無ければ null（= 現在のブランチの PR）。
+// 知らないオプションなど確実に判定できない形は、別の PR を検査しないよう拒否する。
+// ponytail: 引用符だけ扱う簡易な語分割。変数展開・エスケープは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
+function mergeTarget(seg) {
+  const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g;
+  // 閉じていない引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。値の範囲を判定できない
+  if (/["']/.test(seg.replace(QUOTED, '')))
+    deny(
+      'gh pr merge の引用符の範囲を判定できない。値に ; | & 改行を含めず、gh pr merge <番号> --merge --delete-branch の形で実行する。'
+    );
+  // 1語 = 引用符の塊と空白以外の文字の連なり（--subject="a b" や -t"a b" も1語）。引用符は語のどこにあっても外す
+  const words = (seg.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])+/g) ?? []).map((w) =>
+    w.replace(QUOTED, (q) => q.slice(1, -1))
+  );
+  const start = words.findIndex(
+    (w, i) => w === 'merge' && words[i - 1] === 'pr' && words[i - 2] === 'gh'
+  );
+  if (start < 0)
+    deny(
+      'gh pr merge の形を判定できない。gh pr merge <番号> --merge --delete-branch の形で実行する。'
+    );
+  for (let i = start + 1; i < words.length; i++) {
+    const w = words[i];
+    if (w === '--') return words[i + 1] ?? null;
+    if (!w.startsWith('-') || w === '-') return w;
+    const name = w.startsWith('--') ? w.split('=')[0] : w.slice(0, 2);
+    // --opt=value・-Xvalue・-X=value は値が同じ語に入っている
+    const inline = w.startsWith('--') ? w.includes('=') : w.length > 2;
+    if (MERGE_VALUE_OPTS.includes(name)) {
+      if (!inline) i++;
+    } else if (!MERGE_BOOL_OPTS.includes(name) || (inline && !w.startsWith('--'))) {
+      deny(
+        `gh pr merge の引数 ${w} を判定できない。gh pr merge <番号> --merge --delete-branch の形で実行する。`
+      );
+    }
+  }
+  return null;
+}
+
 // && || ; | 改行 で分割して1コマンドずつ判定する
 const segments = stripHeredocs(command)
   .split(/&&|\|\||[;|\n]/)
@@ -120,9 +189,9 @@ for (const seg of segments) {
         '--auto / --admin は禁止。auto-merge 中の追加 push が再レビューなしでマージされるため。CI 完了を待ってから --merge する。'
       );
     }
-    const pr = seg.match(/\bmerge\s+(\S+)/)?.[1];
+    const pr = mergeTarget(seg);
     const check = resolve(cwd, 'scripts/agent/check-review.mjs');
-    const r = run(process.execPath, [check, ...(pr && !pr.startsWith('-') ? [pr] : [])]);
+    const r = run(process.execPath, [check, ...(pr ? [pr] : [])]);
     if (r.status !== 0) deny(`${r.stdout}${r.stderr}`.trim());
   }
 
