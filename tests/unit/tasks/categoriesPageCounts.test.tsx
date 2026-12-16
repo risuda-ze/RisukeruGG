@@ -35,6 +35,8 @@ vi.mock('@/stores/categories', () => ({
 }));
 vi.mock('@/lib/repositories/taskItems', () => ({ countTaskItemsByStatus: state.count }));
 vi.mock('@/lib/repositories/taskStatuses', () => ({
+  TASK_STATUS_LIMIT: 30,
+  TaskStatusLimitError: class extends Error {},
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
   deleteColumn: vi.fn(),
