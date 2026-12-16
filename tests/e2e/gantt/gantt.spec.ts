@@ -116,6 +116,54 @@ test('メンバー: 単発タスクを作り、詳細で日時を入れ、子を
   await expect(childRow).toHaveCount(0);
 });
 
+test('メンバー: 日時なしの子に日時を入れても、行が重複せず同じキーのエラーも出ない', async ({
+  page,
+}) => {
+  const sameKeyErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && msg.text().includes('same key')) sameKeyErrors.push(msg.text());
+  });
+  const title = `E2E重複親 ${Date.now()}`;
+  const childTitle = `E2E重複子 ${Date.now()}`;
+  await openGanttAs(page, 'taro@example.com');
+
+  // 親・子とも日時なしで作る
+  await addItem(page, title);
+  const row = rowOf(page, title);
+  await row.click();
+  const drawer = page.getByTestId('task-item-drawer');
+  await drawer.getByRole('button', { name: '子タスクを追加' }).click();
+  await page.locator('#task-item-new-title').fill(childTitle);
+  await page.getByRole('button', { name: '追加する' }).click();
+  await expect(drawer.getByTestId('task-item-children')).toContainText(childTitle);
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+
+  // 子に終日で日時を入れる（親も自動で広がり、日時ありになる）
+  const childRow = rowOf(page, childTitle);
+  await childRow.click();
+  await drawer.getByRole('switch', { name: '終日' }).click();
+  await drawer.getByText('開始を選択').click();
+  await page.getByTestId('mini-calendar').getByRole('button', { name: '15', exact: true }).click();
+  await drawer.getByText('タスク詳細').click();
+  await drawer.getByRole('button', { name: '日時を保存' }).click();
+  const confirm = page.getByRole('dialog', { name: '日時の確認' });
+  await expect(confirm).toContainText('親のタスクの日時も変更されます。');
+  await confirm.getByRole('button', { name: 'OK' }).click();
+  await expect(childRow.getByTestId('gantt-bar')).toBeVisible();
+  await expect(row.getByTestId('gantt-bar')).toBeVisible();
+
+  await expect(row).toHaveCount(1);
+  await expect(childRow).toHaveCount(1);
+  expect(sameKeyErrors).toEqual([]);
+
+  // 後片付け
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await row.click();
+  await deleteOpenItem(page);
+  await expect(row).toHaveCount(0);
+});
+
 test('メンバー: 存在しない ID を直接開くと「タスクが見つかりません」が出る（AC-43）', async ({
   page,
 }) => {
