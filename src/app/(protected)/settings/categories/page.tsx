@@ -79,6 +79,7 @@ function KanbanStatusSettings() {
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
   const columns = useTaskStatusesStore((s) => s.statuses);
+  const columnsError = useTaskStatusesStore((s) => s.error);
   const subscribe = useTaskStatusesStore((s) => s.subscribe);
   const teamId = currentTeam?.id;
 
@@ -228,8 +229,15 @@ function KanbanStatusSettings() {
 
       {/* ステータス一覧 */}
       <Card noPadding>
-        {columns.length === 0 && (
-          <p className="px-[18px] py-3 text-sm text-text-muted">ステータスがありません</p>
+        {/* 読み込みに失敗したら、空の一覧で代えない */}
+        {columnsError ? (
+          <p role="alert" className="px-[18px] py-3 text-sm text-danger">
+            タスクを読み込めませんでした
+          </p>
+        ) : (
+          columns.length === 0 && (
+            <p className="px-[18px] py-3 text-sm text-text-muted">ステータスがありません</p>
+          )
         )}
         <div className="divide-y divide-border">
           {columns.map((col, index) => (

@@ -9,7 +9,7 @@ import type { TaskItem } from '@/types/taskItems';
 
 // vi.mock のファクトリから使うので、まとめて巻き上げる
 const { mocks, select, noop, member } = vi.hoisted(() => ({
-  mocks: { fetchAllTaskItems: vi.fn(), statuses: [] as TaskStatus[] },
+  mocks: { fetchAllTaskItems: vi.fn(), statuses: [] as TaskStatus[], statusesError: false },
   select: (state: unknown) => (selector: (s: unknown) => unknown) => selector(state),
   noop: () => () => {},
   member: (userId: string, displayName: string) => ({
@@ -37,7 +37,12 @@ vi.mock('@/stores/categories', () => ({
 }));
 vi.mock('@/stores/taskStatuses', () => ({
   useTaskStatusesStore: (selector: (s: unknown) => unknown) =>
-    selector({ statuses: mocks.statuses, loading: false, subscribe: noop }),
+    selector({
+      statuses: mocks.statuses,
+      loading: false,
+      error: mocks.statusesError,
+      subscribe: noop,
+    }),
 }));
 vi.mock('@/lib/repositories/taskItems', () => ({ fetchAllTaskItems: mocks.fetchAllTaskItems }));
 vi.mock('@/lib/repositories/collabs', () => ({ subscribeCollabSessions: noop }));
@@ -113,6 +118,7 @@ describe('ダッシュボードのタスクの集計', () => {
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     mocks.statuses = [status('todo', null, 0), status('done', 'done', 1)];
+    mocks.statusesError = false;
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
   });
@@ -189,5 +195,21 @@ describe('ダッシュボードのタスクの集計', () => {
     expect(container.textContent).not.toContain('タスクはありません');
     // タスク以外の統計は出る
     expect(statCard('今月の配信数')).toBe('今月の配信数0');
+  });
+
+  it('状態の購読に失敗したら、タスクを読めても率・統計・プレビューを出さず、エラーを出す', async () => {
+    mocks.statuses = [];
+    mocks.statusesError = true;
+    mocks.fetchAllTaskItems.mockResolvedValue([item({ id: 'a' })]);
+    await renderPage();
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'タスクを読み込めませんでした'
+    );
+    for (const label of ['完了タスク数', '今月のタスク数', 'タスク完了率']) {
+      expect(statCard(label)).toBeNull();
+    }
+    expect(cards()).toHaveLength(0);
+    expect(container.textContent).not.toContain('タスクはありません');
   });
 });
