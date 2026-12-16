@@ -181,22 +181,39 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
     ]);
   });
 
-  it('対象の状態が変わらず配下だけが変わる状態の変更は送らない。同じ操作のタイトルの変更は、それだけで送る', async () => {
+  it('AC-1: 対象の状態が変わらず配下だけが変わる状態の変更は、配下の件数だけを出して送る', async () => {
+    const parent = await create({ title: '動画A', columnId: 'done' });
+    const children = [
+      await create({ title: '台本', parentId: parent }),
+      await create({ title: '撮影', parentId: parent }),
+      await create({ title: '編集', parentId: parent }),
+    ];
+    await changeTaskItemStatus(port, ctx, children[0]!, 'done');
+    await notices();
+
+    await changeTaskItemStatus(port, ctx, parent, 'done');
+    for (const c of children)
+      expect((await db.doc(`${T}/taskItems/${c}`).get()).get('columnId')).toBe('done');
+    expect(await notices()).toEqual([
+      ['✏️ タスクが更新されました', 'タスク: 動画A', 'ステータス: 配下 3 件を 完了 にそろえた'],
+    ]);
+  });
+
+  it('AC-2: タイトルの変更と配下だけの状態の変更を 1 回の操作ですると、1 通に両方の行を出す', async () => {
     const parent = await create({ title: '動画A', columnId: 'done' });
     const child = await create({ title: '台本', parentId: parent });
     expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('todo');
     await notices();
 
-    await changeTaskItemStatus(port, ctx, parent, 'done');
-    expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('done');
-    expect(await notices()).toEqual([]);
-
-    await changeTaskItemStatus(port, ctx, child, 'todo');
-    await notices();
     await applyTaskItemUpdate(port, ctx, parent, { title: '動画B', columnId: 'done' });
     expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('done');
     expect(await notices()).toEqual([
-      ['✏️ タスクが更新されました', 'タスク: 動画B', 'タイトル: 動画A → 動画B'],
+      [
+        '✏️ タスクが更新されました',
+        'タスク: 動画B',
+        'タイトル: 動画A → 動画B',
+        'ステータス: 配下 1 件を 完了 にそろえた',
+      ],
     ]);
   });
 
