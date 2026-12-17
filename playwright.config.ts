@@ -52,6 +52,7 @@ export default defineConfig({
         '**/e2e/gantt/list.spec.ts',
         '**/e2e/gantt/status-subscribe-error.spec.ts',
         '**/e2e/team/leave-team-subscription.spec.ts',
+        '**/e2e/team/member-filter.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、
