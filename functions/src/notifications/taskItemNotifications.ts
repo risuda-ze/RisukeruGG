@@ -64,12 +64,15 @@ function statusChanged(e: TaskItemNoticeEvent): boolean {
   return e.before !== (e.after as { columnId: string }).columnId;
 }
 
-/**
- * 状態の変更として通知するか。対象自身が変わったか、配下を持つ（配下だけが変わった）とき。
- * 記録の内容は Rules で確かめないため、変化の無い記録（配下も無い）は除く
- */
+/** 状態の変更の記録の配下の件数。記録の内容は Rules で確かめないため、1 以上の整数でなければ 0 とする */
+function descendants(e: TaskItemNoticeEvent): number {
+  const n = (e.after as { descendantCount?: unknown }).descendantCount;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : 0;
+}
+
+/** 状態の変更として通知するか。対象自身が変わったか、配下を持つ（配下だけが変わった）とき */
 function statusNotified(e: TaskItemNoticeEvent): boolean {
-  return statusChanged(e) || Boolean((e.after as { descendantCount?: number }).descendantCount);
+  return statusChanged(e) || descendants(e) > 0;
 }
 
 const NOTIFIED_CHANGES = ['item.title_changed', 'item.assignee_changed'];
@@ -121,14 +124,15 @@ function changeField(e: TaskItemNoticeEvent, names: NoticeNames): DiscordEmbedFi
     case 'item.title_changed':
       return { name: 'タイトル', value: `${e.before} → ${e.after}`, inline: false };
     case 'item.status_changed': {
-      const after = e.after as { columnId: string; descendantCount?: number };
+      const after = e.after as { columnId: string };
+      const count = descendants(e);
       if (!statusChanged(e))
         return {
           name: 'ステータス',
-          value: `配下 ${after.descendantCount} 件を ${status(after.columnId)} にそろえた`,
+          value: `配下 ${count} 件を ${status(after.columnId)} にそろえた`,
           inline: false,
         };
-      const below = after.descendantCount ? `（配下 ${after.descendantCount} 件も同じ状態）` : '';
+      const below = count ? `（配下 ${count} 件も同じ状態）` : '';
       return {
         name: 'ステータス',
         value: `${status(e.before)} → ${status(after.columnId)}${below}`,

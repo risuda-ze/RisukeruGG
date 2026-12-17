@@ -187,6 +187,23 @@ describe('変更の通知', () => {
     ]);
   });
 
+  it('AC-3: 配下の件数が 1 以上の整数でない記録では、対象の状態の変更に配下の件数を添えない', async () => {
+    item('p', { title: '動画A', columnId: 'done' });
+    for (const descendantCount of [-1, '3', 0.5])
+      await notifyTaskItemOperation(
+        't1',
+        record({
+          itemId: 'p',
+          type: 'item.status_changed',
+          before: 'todo',
+          after: { columnId: 'done', descendantCount },
+          opId: `op${n}`,
+        })
+      );
+    const plain = ['✏️ タスクが更新されました', 'タスク: 動画A', 'ステータス: 未着手 → 完了'];
+    expect(sent()).toEqual([plain, plain, plain]);
+  });
+
   it('AC-1: 対象の状態が変わらず配下だけが変わる状態の変更は、配下の件数だけを出して送る', async () => {
     item('p', { title: '動画A', columnId: 'done' });
     await notifyTaskItemOperation(
@@ -233,9 +250,15 @@ describe('変更の通知', () => {
     ]);
   });
 
-  it('AC-4: 変更前後の状態が同じで配下も無い状態の変更の記録は送らない', async () => {
+  it('AC-4: 変更前後の状態が同じで、配下の件数が 1 以上の整数でない状態の変更の記録は送らない', async () => {
     item('a', { title: '備品購入', columnId: 'done' });
-    for (const after of [{ columnId: 'done', descendantCount: 0 }, { columnId: 'done' }])
+    for (const after of [
+      { columnId: 'done', descendantCount: 0 },
+      { columnId: 'done' },
+      { columnId: 'done', descendantCount: -1 },
+      { columnId: 'done', descendantCount: '3' },
+      { columnId: 'done', descendantCount: 0.5 },
+    ])
       await notifyTaskItemOperation(
         't1',
         record({ itemId: 'a', type: 'item.status_changed', before: 'done', after, opId: `op${n}` })
