@@ -37,13 +37,13 @@ AI 相談の提案（`task`・`task_update`）の `columnName` を状態 ID へ�
 - アクセス制御: 変更なし
 - インデックス: 変更なし
 - 処理の流れ: `resolveStatusId(statuses, name)` を次の順にする。`statuses` は状態の並び（`order` 順。`src/stores/taskStatuses.ts`）
-  1. `name` が `undefined` または空文字なら `undefined`（見つからない）
+  1. `name` が `undefined` または空文字なら `undefined`（見つからない。現行のまま）
   2. `s.name === name` の状態があれば、その ID
   3. 無ければ、`s.name.includes(name)` の状態のうち並びで先のものの ID
   4. どれも無ければ `undefined`
   - 見つからないときの扱いは現行のまま: `task` は `columnId` 未指定で作り、先頭の状態に入る（AI-013-1）。`task_update` は状態を変えない（AI-019）
 - 再利用: 既存の `resolveStatusId` を直す。`task`（`registerTaskProposal`）と `task_update`（`registerTaskUpdateProposal`）はどちらもこの関数を通るため、呼び出し元は変えない。新規の関数は作らない
-- 互換性: 完全一致の状態がある名前、どの状態名にも含まれない名前、他の状態名に含まれない名前の結果は変わらない。変わるのは「並びで先の状態名が `columnName` を含み、後ろに完全一致がある」ときと、`columnName` が空文字のとき（現行は先頭の状態に解決していた）
+- 互換性: 完全一致の状態がある名前、どの状態名にも含まれない名前、他の状態名に含まれない名前の結果は変わらない。変わるのは「並びで先の状態名が `columnName` を含み、後ろに完全一致がある」ときだけ（AC-1・AC-2）。`columnName` が空文字のときは現行も手順 1 で見つからない扱いで、今のまま（`task` は先頭の状態、`task_update` は状態を変えない）。AC-5・AC-6 はこの扱いの回帰を防ぐテストで、現行のコードでも成り立つ
 
 ## 受入条件
 
