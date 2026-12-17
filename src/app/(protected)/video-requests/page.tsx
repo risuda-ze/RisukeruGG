@@ -444,7 +444,7 @@ function VideoRequestCard({
               </a>
             )
           )}
-          {request.thumbnailStatus === 'review_requested' && (
+          {canManageResources && request.thumbnailStatus === 'review_requested' && (
             <>
               <Textarea
                 label="サムネの修正内容"
@@ -461,17 +461,18 @@ function VideoRequestCard({
               </Button>
             </>
           )}
-          {(request.thumbnailStatus === 'in_progress' ||
-            request.thumbnailStatus === 'review_requested') && (
-            <Button
-              size="sm"
-              variant="success"
-              disabled={busy}
-              onClick={() => reviewThumb('approve')}
-            >
-              サムネを承認して完了
-            </Button>
-          )}
+          {canManageResources &&
+            (request.thumbnailStatus === 'in_progress' ||
+              request.thumbnailStatus === 'review_requested') && (
+              <Button
+                size="sm"
+                variant="success"
+                disabled={busy}
+                onClick={() => reviewThumb('approve')}
+              >
+                サムネを承認して完了
+              </Button>
+            )}
         </section>
       )}
       <div className="text-xs text-muted space-y-1">
@@ -563,13 +564,13 @@ function VideoRequestCard({
           編集スレッドを開く
         </a>
       ))}
-      <div className="space-y-2 pt-2 border-t border-border">
-        <Button size="sm" variant="secondary" onClick={onEdit}>
-          依頼内容を編集
-        </Button>
-        {request.status !== 'completed' && (
-          <>
-            {canManageResources && (
+      {canManageResources && (
+        <div className="space-y-2 pt-2 border-t border-border">
+          <Button size="sm" variant="secondary" onClick={onEdit}>
+            依頼内容を編集
+          </Button>
+          {request.status !== 'completed' && (
+            <>
               <Button
                 size="sm"
                 variant="secondary"
@@ -578,50 +579,50 @@ function VideoRequestCard({
               >
                 オーナー用資料URLを追加
               </Button>
-            )}
-            {canManageResources && showOwnerResourceForm && (
-              <div className="flex flex-col gap-2 rounded-sm bg-surface p-3 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1">
-                  <Input
-                    label="共有資料URL（プロジェクトファイル・素材など）"
-                    value={ownerResourceUrl}
-                    onChange={(event) => setOwnerResourceUrl(event.target.value)}
-                    type="url"
-                    placeholder="https://drive.google.com/..."
-                  />
+              {showOwnerResourceForm && (
+                <div className="flex flex-col gap-2 rounded-sm bg-surface p-3 sm:flex-row sm:items-end">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="共有資料URL（プロジェクトファイル・素材など）"
+                      value={ownerResourceUrl}
+                      onChange={(event) => setOwnerResourceUrl(event.target.value)}
+                      type="url"
+                      placeholder="https://drive.google.com/..."
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!ownerResourceUrl.trim() || busy}
+                    onClick={addOwnerResourceUrl}
+                  >
+                    登録する
+                  </Button>
                 </div>
+              )}
+              <Textarea
+                value={revision}
+                onChange={(e) => setRevision(e.target.value)}
+                rows={2}
+                placeholder="修正内容を入力するとDiscordへ自動投稿します"
+                maxLength={2000}
+              />
+              <div className="flex gap-2">
                 <Button
                   size="sm"
-                  disabled={!ownerResourceUrl.trim() || busy}
-                  onClick={addOwnerResourceUrl}
+                  variant="secondary"
+                  disabled={!revision.trim() || busy}
+                  onClick={revise}
                 >
-                  登録する
+                  動画の修正を依頼
+                </Button>
+                <Button size="sm" variant="success" disabled={busy} onClick={approve}>
+                  動画を承認して完了
                 </Button>
               </div>
-            )}
-            <Textarea
-              value={revision}
-              onChange={(e) => setRevision(e.target.value)}
-              rows={2}
-              placeholder="修正内容を入力するとDiscordへ自動投稿します"
-              maxLength={2000}
-            />
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!revision.trim() || busy}
-                onClick={revise}
-              >
-                動画の修正を依頼
-              </Button>
-              <Button size="sm" variant="success" disabled={busy} onClick={approve}>
-                動画を承認して完了
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
       {error && <p className="text-xs text-live">{error}</p>}
     </Card>
   );
