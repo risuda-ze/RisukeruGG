@@ -13,6 +13,8 @@ import {
 import { videoRequestColumns } from './columns';
 
 const REGION = 'asia-northeast1';
+// タスクのタイトルの上限 100 文字 -「サムネイル制作: 」9 文字
+const TITLE_MAX_LENGTH = 91;
 
 interface CreateVideoRequestData {
   teamId: string;
@@ -99,6 +101,12 @@ function webActor(uid: string): TaskItemActor {
 function validateInput(input: CreateVideoRequestData) {
   if (!input.teamId || !input.title?.trim() || !input.summary?.trim()) {
     throw new HttpsError('invalid-argument', '必須項目が不足しています');
+  }
+  if (input.title.trim().length > TITLE_MAX_LENGTH) {
+    throw new HttpsError(
+      'invalid-argument',
+      `タイトルは${TITLE_MAX_LENGTH}文字以内で入力してください`
+    );
   }
   if (!input.projectManagementUrl?.trim() || !input.titleIdea?.trim()) {
     throw new HttpsError('invalid-argument', 'プロマネのリンクとタイトル案（仮）は必須です');
