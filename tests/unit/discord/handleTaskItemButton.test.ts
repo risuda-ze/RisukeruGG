@@ -118,6 +118,19 @@ describe('完了ボタン', () => {
     expect(port.events).toHaveLength(1);
   });
 
+  it('付け替えで discord を外した元の最上位の子でも、通知の完了ボタンで完了になる（IN-024-7 の AC-5）', async () => {
+    // A は元の最上位。別のタスク B の下へ付け替え、discord は null になった
+    port.put({ id: 'B' });
+    port.put({ id: 'A', parentId: 'B', ancestorIds: ['B'], discord: null });
+    port.put({ id: 'task', title: '撮影', parentId: 'A', ancestorIds: ['B', 'A'] });
+    actor('u_member', 'member');
+    await press();
+    expect(port.items.get('task')!.columnId).toBe('col_done');
+    expect(discordCalls().edits).toEqual([
+      { content: '✅ **【撮影】** 完了しました', components: [] },
+    ]);
+  });
+
   it('AC-86: 担当スタッフが、子を持たない担当タスクを押すと、AC-85 と同じ結果になる', async () => {
     actor('u_staff', 'staff');
     await press();

@@ -608,6 +608,160 @@ describe('同じ変更の記録が 2 回届いたとき（IN-024-6）', () => {
   });
 });
 
+describe('IN-024-7: スレッドを持つ最上位を別の親の下へ付け替える', () => {
+  /** A（スレッドを持つ最上位）と子 a1、スレッドを持つ別の最上位 B */
+  function setup() {
+    item('A', { title: '動画A', playbookId: 'pb1', discord: LINK });
+    item('a1', { title: '撮影', parentId: 'A', ancestorIds: ['A'], order: 1000 });
+    item('B', {
+      title: '動画B',
+      playbookId: 'pb1',
+      discord: { ...LINK, threadId: 'thread2', summaryMessageId: 'sum2' },
+    });
+  }
+  /** A を B の子へ付け替えた後の状態にする（操作層が書く分） */
+  function moveAUnderB() {
+    item('A', { ...stored('A'), parentId: 'B', ancestorIds: ['B'] });
+    item('a1', { ...stored('a1'), ancestorIds: ['B', 'A'] });
+  }
+  const reparented = {
+    type: 'item.parent_changed',
+    itemId: 'A',
+    rootId: 'B',
+    before: { parentId: null },
+    seq: 0,
+  };
+
+  it('AC-1・AC-2: A の discord を null にし、最終更新は進めない。A のスレッドへは何もせず、B の要約に A が載る', async () => {
+    setup();
+    moveAUnderB();
+    await sync(reparented);
+
+    expect(stored('A').discord).toBeNull();
+    expect(stored('A').updatedAt).toBe(UPDATED_AT);
+    expect(stored('A').updatedBy).toBe('u_me');
+    expect(rest.createPublicThread).not.toHaveBeenCalled();
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2']);
+    expect(edits()[0]).toContain('動画A');
+  });
+
+  it('AC-3・AC-4: 付け替え後に A の子を変えても、A を最上位へ戻しても、A の元のスレッドへは何もしない', async () => {
+    setup();
+    moveAUnderB();
+    await sync(reparented);
+    rest.editMessage.mockClear();
+
+    // A の子のタイトルを変える・A の下へ子を足す（最上位は B）
+    item('a1', { ...stored('a1'), title: '撮り直し' });
+    await sync({ type: 'item.updated', itemId: 'a1', rootId: 'B', seq: 0 });
+    item('a2', { parentId: 'A', ancestorIds: ['B', 'A'], order: 2000 });
+    await sync(created('a2', 'B'));
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2', 'thread2']);
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+
+    // A を最上位へ戻す
+    rest.editMessage.mockClear();
+    item('A', { ...stored('A'), parentId: null, ancestorIds: [] });
+    await sync({
+      type: 'item.parent_changed',
+      itemId: 'A',
+      rootId: 'A',
+      before: { parentId: 'B' },
+      seq: 0,
+    });
+    expect(stored('A').discord).toBeNull();
+    expect(rest.createPublicThread).not.toHaveBeenCalled();
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+    // 付け替え前の最上位 B の要約だけを書き換える
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2']);
+  });
+
+  it('同期より先に最上位へ戻されていても、記録で判定して discord を null にする', async () => {
+    setup();
+    await sync(reparented);
+    expect(stored('A').discord).toBeNull();
+  });
+
+  it('AC-6: discord を持たない最上位の付け替えでは、付け替えたタスクへ書き込まない', async () => {
+    setup();
+    item('A', { ...stored('A'), discord: null });
+    moveAUnderB();
+    const before = stored('A');
+    await sync(reparented);
+    expect(stored('A')).toBe(before);
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2']);
+  });
+
+  it('AC-7: 最上位でないタスクの付け替えでは、discord を書かず、付け替え前・後の最上位の要約を同期する', async () => {
+    setup();
+    // 最上位でないタスクに discord が残っていても、記録が最上位の付け替えでなければ触らない
+    item('a1', { ...stored('a1'), parentId: 'B', ancestorIds: ['B'], discord: LINK });
+    const before = stored('a1');
+    await sync({
+      type: 'item.parent_changed',
+      itemId: 'a1',
+      rootId: 'B',
+      before: { parentId: 'A' },
+      seq: 0,
+    });
+    expect(stored('a1')).toBe(before);
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2', 'thread1']);
+  });
+
+  it('AC-8: 同じ記録が 2 回届いても 2 回目は A へ書き込まず、処理済みの記録も作らない', async () => {
+    setup();
+    moveAUnderB();
+    await sync(reparented, 'e1');
+    const after = stored('A');
+    await sync(reparented, 'e1');
+    expect(stored('A')).toBe(after);
+    expect(synced()).toEqual([]);
+  });
+
+  it('AC-9: A が削除済みなら書き込まず、例外を投げない。B の要約は同期する', async () => {
+    setup();
+    fake.store.delete(`${T}/taskItems/A`);
+    await expect(sync(reparented)).resolves.toBeUndefined();
+    expect(fake.store.has(`${T}/taskItems/A`)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2']);
+  });
+
+  it('AC-10: A の discord の更新が失敗したら warn に残し、例外を投げず、B の要約は同期する', async () => {
+    setup();
+    moveAUnderB();
+    const collectionOf = fake.db.collection;
+    const spy = vi.spyOn(fake.db, 'collection').mockImplementation((path: string) => {
+      const col = collectionOf(path);
+      return {
+        ...col,
+        doc: (id: string) => {
+          const ref = col.doc(id);
+          if (`${path}/${id}` !== `${T}/taskItems/A`) return ref;
+          return {
+            ...ref,
+            update: async () => {
+              throw new Error('UNAVAILABLE');
+            },
+          };
+        },
+      };
+    });
+    try {
+      await expect(sync(reparented)).resolves.toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(warn).toHaveBeenCalledWith(
+      '付け替えたタスクの Discord スレッドの結び付きを外せませんでした',
+      expect.objectContaining({ teamId: 't1', itemId: 'A' })
+    );
+    expect(stored('A').discord).toEqual(LINK);
+    expect(rest.editMessage.mock.calls.map(([thread]) => thread)).toEqual(['thread2']);
+  });
+});
+
 describe('AC-95: 旧ブリーフのトリガーの停止', () => {
   it('functions/src/index.ts は旧ブリーフのトリガーを export せず、タスクのトリガーを export する', () => {
     const index = readFileSync(resolve(__dirname, '../../../functions/src/index.ts'), 'utf8');
