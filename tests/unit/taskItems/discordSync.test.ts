@@ -24,6 +24,11 @@ const fake = vi.hoisted(() => {
       if (!cur) throw new Error(`NOT_FOUND: ${path}`);
       store.set(path, { ...cur, ...patch });
     },
+    /** 無いときだけ作る。あれば Firestore と同じく code 6（ALREADY_EXISTS）で失敗する */
+    create: async (data: Data) => {
+      if (store.has(path)) throw Object.assign(new Error(`ALREADY_EXISTS: ${path}`), { code: 6 });
+      store.set(path, data);
+    },
   });
   /** コレクション直下のドキュメント（サブコレクションは含めない） */
   const docsOf = (path: string, pred: (d: Data) => boolean) =>
@@ -91,7 +96,13 @@ const created = (itemId: string, rootId = itemId) => ({
   rootId,
   seq: 0,
 });
-const sync = (record: Record<string, unknown>) => syncTaskItemEvent('t1', record);
+let eventSeq = 0;
+/** 変更の記録 1 件の同期。eventId を渡さなければ、毎回別の記録として扱う */
+const sync = (record: Record<string, unknown>, eventId = `ev${++eventSeq}`) =>
+  syncTaskItemEvent('t1', eventId, record);
+/** 処理済みの記録のドキュメントのパス */
+const synced = () =>
+  [...fake.store.keys()].filter((k) => k.startsWith(`${T}/discordSyncedEvents/`));
 
 /** 投稿した本文（スレッドの ID と本文） */
 const sent = () =>
@@ -493,6 +504,107 @@ describe('AC-136: 要約の投稿だけが失敗する', () => {
       RETRY_LOG,
       expect.objectContaining({ teamId: 't1', rootId: 'root', threadId: 'thread1' })
     );
+  });
+});
+
+describe('同じ変更の記録が 2 回届いたとき（IN-024-6）', () => {
+  it('AC-1: 親の作成の記録が 2 回届いても、スレッド・要約・子の通知は 1 組だけ', async () => {
+    generated();
+    const record = created('root');
+    await Promise.all([sync(record, 'e1'), sync(record, 'e1')]);
+    expect(rest.createPublicThread).toHaveBeenCalledTimes(1);
+    expect(rest.sendMessage).toHaveBeenCalledTimes(4);
+    expect(stored('root').discord).toEqual({
+      threadId: 'thread1',
+      summaryMessageId: 'msg1',
+      channelId: 'ch_brief',
+    });
+    expect(synced()).toEqual([`${T}/discordSyncedEvents/e1`]);
+  });
+
+  it('AC-2: 直下の子の作成の記録が 2 回届いても、子タスクの通知は 1 件だけ', async () => {
+    generated();
+    item('root', { ...stored('root'), discord: LINK });
+    child('c4', 4000, { title: '告知' });
+    await sync(created('c4', 'root'), 'e2');
+    await sync(created('c4', 'root'), 'e2');
+    expect(sent()).toEqual([['thread1', '**【告知】** 担当未定']]);
+  });
+
+  it('AC-3: summaryMessageId が null の親についての同じ記録が 2 回届いても、要約の投稿は 1 件だけ', async () => {
+    generated();
+    item('root', { ...stored('root'), discord: { ...LINK, summaryMessageId: null } });
+    const record = { type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 };
+    await Promise.all([sync(record, 'e3'), sync(record, 'e3')]);
+    expect(rest.sendMessage).toHaveBeenCalledTimes(1);
+    expect(stored('root').discord).toEqual({ ...LINK, summaryMessageId: 'msg1' });
+  });
+
+  it('AC-4: 要約の書き換えだけの記録では、処理済みの記録を作らない', async () => {
+    generated();
+    item('root', { ...stored('root'), discord: LINK });
+    await sync({ type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 }, 'e4');
+    await sync({ type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 }, 'e4');
+    expect(rest.editMessage).toHaveBeenCalledTimes(2);
+    expect(synced()).toEqual([]);
+  });
+
+  it('AC-5: スレッドを持たない最上位の記録では、処理済みの記録を作らない', async () => {
+    item('solo');
+    await sync(created('solo'), 'e5');
+    expect(synced()).toEqual([]);
+    expect(rest.createPublicThread).not.toHaveBeenCalled();
+  });
+
+  it('AC-6: 処理済みの記録の作成が別の理由で失敗したら、投稿せずにログに残し、例外を投げない', async () => {
+    generated();
+    const create = vi.fn(async () => {
+      throw Object.assign(new Error('UNAVAILABLE'), { code: 14 });
+    });
+    const original = fake.db.doc;
+    const docSpy = vi
+      .spyOn(fake.db, 'doc')
+      .mockImplementation((path: string) =>
+        path.includes('/discordSyncedEvents/') ? { ...original(path), create } : original(path)
+      );
+    await expect(sync(created('root'), 'e6')).resolves.toBeUndefined();
+    docSpy.mockRestore();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(rest.createPublicThread).not.toHaveBeenCalled();
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      'タスクの Discord 同期に失敗しました',
+      expect.objectContaining({ teamId: 't1', rootId: 'root' })
+    );
+  });
+
+  it('付け替えの記録が 2 回届いても、付け替え前後の最上位への要約の投稿し直しは 1 回ずつ（処理済みの記録は共有する）', async () => {
+    generated();
+    item('root', { ...stored('root'), discord: { ...LINK, summaryMessageId: null } });
+    item('root2', {
+      title: '動画B',
+      playbookId: 'pb1',
+      discord: { ...LINK, threadId: 'thread2', summaryMessageId: null },
+    });
+    item('c1', { ...stored('c1'), parentId: 'root2', ancestorIds: ['root2'] });
+    const record = {
+      type: 'item.parent_changed',
+      itemId: 'c1',
+      rootId: 'root2',
+      before: { parentId: 'root' },
+      seq: 0,
+    };
+    await sync(record, 'e8');
+    await sync(record, 'e8');
+    expect(sent().map(([thread]) => thread)).toEqual(['thread2', 'thread1']);
+    expect(synced()).toEqual([`${T}/discordSyncedEvents/e8`]);
+  });
+
+  it('AC-7: スレッドの作成で子が 3 件あっても、処理済みの記録は 1 件だけ作る', async () => {
+    generated();
+    await sync(created('root'), 'e7');
+    expect(rest.sendMessage).toHaveBeenCalledTimes(4);
+    expect(synced()).toEqual([`${T}/discordSyncedEvents/e7`]);
   });
 });
 
