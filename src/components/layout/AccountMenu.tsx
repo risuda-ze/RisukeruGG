@@ -11,7 +11,7 @@ import { TeamSwitcher } from '@/components/layout/TeamSwitcher';
 
 /**
  * トップバー右端のアカウントメニュー
- * - チーム変更: モーダルで TeamSwitcher を表示
+ * - チーム変更: モーダルで TeamSwitcher を表示（所属チームが 2 つ以上のときだけ出す）
  * - 個人設定: /settings/profile へ遷移
  * - ログアウト: signOut() を実行
  */
@@ -22,6 +22,8 @@ export function AccountMenu() {
   const router = useRouter();
   const currentUser = useAuthStore((s) => s.currentUser);
   const signOut = useAuthStore((s) => s.signOut);
+  // 選べるチームがないときは項目を出さない（TeamSwitcher の展開時の非表示条件と同じ）
+  const canSwitchTeam = useAuthStore((s) => s.teamIds.length >= 2);
 
   const initials = currentUser?.displayName
     ? currentUser.displayName.slice(0, 2).toUpperCase()
@@ -114,22 +116,24 @@ export function AccountMenu() {
             </div>
 
             {/* チーム変更 */}
-            <Pressable
-              onClick={handleTeamChange}
-              className="w-full flex items-center gap-2 px-2 py-2 rounded-[8px] text-[13px] transition-colors"
-              style={{ color: 'var(--text-2)' }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLElement).style.background = 'var(--card)';
-                (e.currentTarget as HTMLElement).style.color = 'var(--text)';
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLElement).style.background = '';
-                (e.currentTarget as HTMLElement).style.color = 'var(--text-2)';
-              }}
-            >
-              <Icon name="groups" size={16} />
-              <span>チーム変更</span>
-            </Pressable>
+            {canSwitchTeam && (
+              <Pressable
+                onClick={handleTeamChange}
+                className="w-full flex items-center gap-2 px-2 py-2 rounded-[8px] text-[13px] transition-colors"
+                style={{ color: 'var(--text-2)' }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLElement).style.background = 'var(--card)';
+                  (e.currentTarget as HTMLElement).style.color = 'var(--text)';
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLElement).style.background = '';
+                  (e.currentTarget as HTMLElement).style.color = 'var(--text-2)';
+                }}
+              >
+                <Icon name="groups" size={16} />
+                <span>チーム変更</span>
+              </Pressable>
+            )}
 
             {/* 個人設定 */}
             <Pressable
