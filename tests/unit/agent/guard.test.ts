@@ -44,6 +44,7 @@ describe('guard.mjs のヒアドキュメント', () => {
 describe('guard.mjs の標準入力の本文の review マーカー', () => {
   const MARK = '<!-- review: pass -->';
   writeFileSync(join(cwd, 'm.md'), `${MARK}\n`);
+  writeFileSync(join(cwd, 'my m.md'), `${MARK}\n`);
   it.each([
     ["<<'EOF'", `gh pr comment 1 --body-file - <<'EOF'\n${MARK}\nEOF`],
     ['<<EOF', `gh pr comment 1 --body-file - <<EOF\n${MARK}\nEOF`],
@@ -55,6 +56,15 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     ['< のリダイレクト', 'gh pr comment 1 --body-file - < m.md'],
     ['PowerShell here-string', `@'\n${MARK}\n'@ | gh pr comment 1 --body-file -`],
     ['cat のパイプ', 'cat m.md | gh pr comment 1 --body-file -'],
+    ['空白を含む "パス" の <', 'gh pr comment 1 --body-file - < "my m.md"'],
+    ["空白を含む 'パス' の <", "gh pr comment 1 --body-file - < 'my m.md'"],
+    ['空白を含むパスの <"パス"', 'gh pr comment 1 --body-file - <"my m.md"'],
+    ['Get-Content のパイプ', 'Get-Content m.md | gh pr comment 1 --body-file -'],
+    ['Get-Content -Raw のパイプ', 'Get-Content -Raw "my m.md" | gh pr comment 1 --body-file -'],
+    ['gc のパイプ', 'gc m.md | gh pr comment 1 --body-file -'],
+    ['type のパイプ', 'type m.md | gh pr comment 1 --body-file -'],
+    ['cat <<EOF のパイプ', `cat <<'EOF' | gh pr comment 1 --body-file -\n${MARK}\nEOF`],
+    ['行末の | の次の行', 'cat m.md |\ngh pr comment 1 --body-file -'],
   ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
@@ -64,6 +74,15 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
   it.each([
     ['マーカー無しの gh', "gh pr comment 1 --body-file - <<'EOF'\n本文\nEOF"],
     ['gh 以外のコマンド', `cat > a.md <<EOF\n${MARK}\nEOF`],
+    ['同じ行の gh 以外のヒアドキュメント', `cat <<EOF > a.md && gh pr view 1\n${MARK}\nEOF`],
+    [
+      '標準入力につながらない gh 以外のコマンドのマーカー',
+      `grep '${MARK}' x.md && gh pr comment 1 --body-file - <<'EOF'\n本文\nEOF`,
+    ],
+    [
+      '標準入力につながらない cat の引数',
+      'cat m.md; gh pr comment 1 --body-file - <<EOF\n本文\nEOF',
+    ],
   ])('%s は通す', (_, command) => {
     const r = guard(command);
     expect(r.stderr).toBe('');

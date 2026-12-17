@@ -44,7 +44,9 @@ function currentBranch() {
 let askReason = null;
 
 // ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
-// 戻り値は行ごとの { line, body }。body はその行で始まったヒアドキュメントの本文（gh へ標準入力で渡す本文の検査に使う）。
+// 戻り値は行ごとの { line, bodies, lead }。bodies はその行で始まったヒアドキュメントの本文（<< の出現順）、
+// lead はその行で閉じた PowerShell の here-string（@' 〜 '@ / @" 〜 "@）の本文（gh へ標準入力で渡す本文の検査に使う）。
+// here-string の本文の行はコマンドとしても判定する（@"..."@ の中の $(...) は実行されるため。従来どおり拒否側に倒す）。
 // 引用符の中・コメントの中の << は演算子ではないので無視する。終端行は前後の空白を除いて比べる（bash より早く本文を終える側に倒し、
 // 本文の後ろのコマンドを判定から外さない）。終端が無ければ bash と同じく最後まで本文として扱う。
 // 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
@@ -53,22 +55,45 @@ let askReason = null;
 function stripHeredocs(cmd) {
   const out = [];
   const pending = [];
+  let ps = null;
   for (const line of cmd.split('\n')) {
     if (pending.length) {
-      if (line.trim() === pending[0]) pending.shift();
-      else out.at(-1).body += `${line}\n`;
+      if (line.trim() === pending[0].tag) pending.shift();
+      else out.at(-1).bodies[pending[0].i] += `${line}\n`;
       continue;
     }
-    out.push({ line, body: '' });
-    const bare = line
-      .replace(/(?<!<)<<(-?)\s*(['"])([A-Za-z_]\w*)\2/g, '<<$1$3')
-      .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '')
-      // 語頭の # 以降はコメント。コメント内の << でヒアドキュメントは始まらない
-      .replace(/(^|[\s;&|()])#.*$/, '$1');
-    for (const m of bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g))
-      pending.push(m[1]);
+    const entry = { line, bodies: [], lead: '' };
+    if (ps && line.trimStart().startsWith(ps.end)) {
+      entry.lead = ps.body;
+      ps = null;
+    } else if (ps) {
+      ps.body += `${line}\n`;
+    } else {
+      const m = line.match(/@(['"])\s*$/);
+      if (m) ps = { end: `${m[1]}@`, body: '' };
+    }
+    out.push(entry);
+    for (const tag of heredocTags(line)) pending.push({ tag, i: entry.bodies.push('') - 1 });
   }
   return out;
+}
+
+// text の中で始まるヒアドキュメントの終端語（<< の出現順）
+function heredocTags(text) {
+  const bare = text
+    .replace(/(?<!<)<<(-?)\s*(['"])([A-Za-z_]\w*)\2/g, '<<$1$3')
+    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '')
+    // 語頭の # 以降はコメント。コメント内の << でヒアドキュメントは始まらない
+    .replace(/(^|[\s;&|()])#.*$/, '$1');
+  return [...bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g)].map((m) => m[1]);
+}
+
+const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g;
+// 引用符だけ扱う簡易な語分割。1語 = 引用符の塊と空白以外の文字の連なり（--subject="a b" や -t"a b" も1語）。引用符は語のどこにあっても外す
+function words(seg) {
+  return (seg.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])+/g) ?? []).map((w) =>
+    w.replace(QUOTED, (q) => q.slice(1, -1))
+  );
 }
 
 // gh pr merge の値を取るオプション（gh pr merge --help の FLAGS と継承の -R/--repo）と値を取らないオプション
@@ -105,26 +130,20 @@ const MERGE_BOOL_OPTS = [
 // 知らないオプションなど確実に判定できない形は、別の PR を検査しないよう拒否する。
 // ponytail: 引用符だけ扱う簡易な語分割。変数展開・エスケープは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
 function mergeTarget(seg) {
-  const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g;
   // 閉じていない引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。値の範囲を判定できない
   if (/["']/.test(seg.replace(QUOTED, '')))
     deny(
       'gh pr merge の引用符の範囲を判定できない。値に ; | & 改行を含めず、gh pr merge <番号> --merge --delete-branch の形で実行する。'
     );
-  // 1語 = 引用符の塊と空白以外の文字の連なり（--subject="a b" や -t"a b" も1語）。引用符は語のどこにあっても外す
-  const words = (seg.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])+/g) ?? []).map((w) =>
-    w.replace(QUOTED, (q) => q.slice(1, -1))
-  );
-  const start = words.findIndex(
-    (w, i) => w === 'merge' && words[i - 1] === 'pr' && words[i - 2] === 'gh'
-  );
+  const ws = words(seg);
+  const start = ws.findIndex((w, i) => w === 'merge' && ws[i - 1] === 'pr' && ws[i - 2] === 'gh');
   if (start < 0)
     deny(
       'gh pr merge の形を判定できない。gh pr merge <番号> --merge --delete-branch の形で実行する。'
     );
-  for (let i = start + 1; i < words.length; i++) {
-    const w = words[i];
-    if (w === '--') return words[i + 1] ?? null;
+  for (let i = start + 1; i < ws.length; i++) {
+    const w = ws[i];
+    if (w === '--') return ws[i + 1] ?? null;
     if (!w.startsWith('-') || w === '-') return w;
     const name = w.startsWith('--') ? w.split('=')[0] : w.slice(0, 2);
     // --opt=value・-Xvalue・-X=value は値が同じ語に入っている
@@ -140,17 +159,30 @@ function mergeTarget(seg) {
   return null;
 }
 
-// && || ; | 改行 で分割して1コマンドずつ判定する。各セグメントには同じ行で始まったヒアドキュメントの本文を持たせる
-// ponytail: 本文はセグメントではなく行に結び付ける。同じ行の gh 以外のコマンドのヒアドキュメントも gh 側で検査される（拒否側に倒れる）。
-// 誤拒否が問題になったら、セグメントごとに << を数えて本文を割り当てる
-const segments = stripHeredocs(command).flatMap(({ line, body }) =>
-  line
-    .split(/&&|\|\||[;|]/)
-    .map((s) => ({ seg: s.trim(), body }))
-    .filter(({ seg }) => seg)
-);
+// && || ; | 改行 で分割して1コマンドずつ判定する。各セグメントには、そのセグメントの << で始まったヒアドキュメントの本文
+// （行頭のセグメントには直前に閉じた here-string の本文も）と、直前の区切りがパイプか（piped。行末の | は次の行へつながる）を持たせる。
+// 引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
+const segments = [];
+let piped = false;
+for (const { line, bodies, lead } of stripHeredocs(command)) {
+  const parts = line.split(/(&&|\|\||[;|])/);
+  const counts = parts.map((p, k) => (k % 2 ? 0 : heredocTags(p).length));
+  const exact = counts.reduce((a, b) => a + b, 0) === bodies.length;
+  let next = 0;
+  let first = lead;
+  for (let k = 0; k < parts.length; k += 2) {
+    const own = exact ? bodies.slice(next, (next += counts[k])) : bodies;
+    const seg = parts[k].trim();
+    if (seg) {
+      segments.push({ seg, body: first + own.join(''), piped });
+      first = '';
+      piped = false;
+    }
+    if (k + 1 < parts.length) piped = parts[k + 1] === '|';
+  }
+}
 
-for (const { seg, body } of segments) {
+for (const [i, { seg, body }] of segments.entries()) {
   const isGit = (sub) => new RegExp(`\\bgit\\b(\\s+-[Cc]\\s+\\S+)*\\s+${sub}\\b`).test(seg);
   const isGh = (sub) => new RegExp(`\\bgh\\s+${sub}\\b`).test(seg);
 
@@ -218,23 +250,38 @@ for (const { seg, body } of segments) {
   } else if (/\bgh\b/.test(seg)) {
     if (MARKER.test(seg) || MARKER.test(body))
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
-    // gh が標準入力から本文を読むときは、パイプ・リダイレクトで渡す本文もコマンド全体とファイルから検査する
-    // ponytail: 検査できるのはコマンドに書いた文字列と cat の引数・< のリダイレクト先のファイルだけ。任意プログラムの出力
-    // （node gen.mjs | gh ... --body-file -）は検査できず、最終防衛線は ruleset とレビュー者の目視。迂回が実際に起きたら gh の呼び出しを専用スクリプト経由に限る
+    // gh が標準入力から本文を読むときは、標準入力につながるセグメント（gh 自身と、パイプで直前につながるセグメント）の
+    // 文字列・ヒアドキュメント・here-string の本文と、cat / Get-Content / gc / type の引数・< のリダイレクト先のファイルを検査する
+    // ponytail: 検査できるのはコマンドに書いた文字列とファイルだけ。任意プログラムの出力（node gen.mjs | gh ... --body-file -）や
+    // 変数（$body | gh ...）は検査できず、最終防衛線は ruleset とレビュー者の目視。迂回が実際に起きたら gh の呼び出しを専用スクリプト経由に限る
     if (/(?:--body-file|-F|--input)[\s=]+-(?=\s|$)|=@-(?=\s|$)/.test(seg)) {
-      if (MARKER.test(command))
-        deny('review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。');
-      const files = [
-        ...[...command.matchAll(/\bcat\s+([^|;&<>\n]+)/g)].flatMap((m) => m[1].trim().split(/\s+/)),
-        ...[...command.matchAll(/(?<![<\d])<(?![<(])\s*(\S+)/g)].map((m) => m[1]),
-      ].map((f) => f.replace(/^["']|["']$/g, ''));
-      for (const f of files) {
-        if (f.startsWith('-')) continue;
-        const path = resolve(cwd, f);
-        if (existsSync(path) && statSync(path).isFile() && MARKER.test(readFileSync(path, 'utf8')))
+      const sources = [segments[i]];
+      for (let j = i; j > 0 && segments[j].piped; j--) sources.push(segments[j - 1]);
+      for (const s of sources) {
+        if (MARKER.test(s.seg) || MARKER.test(s.body))
           deny(
             'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。'
           );
+        const ws = words(s.seg);
+        // < file・<file・0<file（<< と <( は除く）
+        const files = ws.flatMap((w, k) => {
+          const m = w.match(/^\d*<(?![<(&])(.*)$/);
+          return m ? [m[1] || ws[k + 1]] : [];
+        });
+        const c = ws.findIndex((w) => /^(?:cat|get-content|gc|type)$/i.test(w));
+        if (c >= 0) files.push(...ws.slice(c + 1).filter((w) => !w.startsWith('-')));
+        for (const f of files) {
+          if (!f) continue;
+          const path = resolve(cwd, f);
+          if (
+            existsSync(path) &&
+            statSync(path).isFile() &&
+            MARKER.test(readFileSync(path, 'utf8'))
+          )
+            deny(
+              'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。'
+            );
+        }
       }
     }
     const file = seg
