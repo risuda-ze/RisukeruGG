@@ -5,8 +5,8 @@ import { DateField } from '@/components/ui/DateField';
 import { Switch } from '@/components/ui/Switch';
 import {
   addDaysJst,
+  deadlineDayOf,
   fromJstWallClock,
-  lastDayOf,
   rangeOf,
   startOfDayJst,
   toJstWallClock,
@@ -24,7 +24,7 @@ export function toDatesInput(
   if (!r) return EMPTY_DATES;
   return {
     startAt: r.startAt,
-    dueAt: r.allDay ? fromJstWallClock(lastDayOf(r)) : r.dueAt,
+    dueAt: r.allDay ? fromJstWallClock(deadlineDayOf(r)) : r.dueAt,
     allDay: r.allDay,
   };
 }

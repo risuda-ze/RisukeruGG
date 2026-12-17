@@ -10,6 +10,7 @@ import {
 } from 'date-fns';
 import type { TaskItem } from '@/types/taskItems';
 import {
+  deadlineDayOf,
   fromJstWallClock,
   jstDayOf,
   lastDayOf,
@@ -243,7 +244,10 @@ export function formatItemDates(
   const r = rangeOf(item);
   if (!r) return null;
   return r.allDay
-    ? { start: format(jstDayOf(r.startAt), DATE_FORMAT), due: format(lastDayOf(r), DATE_FORMAT) }
+    ? {
+        start: format(jstDayOf(r.startAt), DATE_FORMAT),
+        due: format(deadlineDayOf(r), DATE_FORMAT),
+      }
     : {
         start: format(toJstWallClock(r.startAt), DATE_TIME_FORMAT),
         due: format(toJstWallClock(r.dueAt), DATE_TIME_FORMAT),
