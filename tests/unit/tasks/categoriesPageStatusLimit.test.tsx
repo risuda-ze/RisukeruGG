@@ -99,7 +99,7 @@ describe('状態の設定画面の状態の数の上限', () => {
   it('AC-5: 30 件なら「追加する」が無効で、上限の文言を出す', async () => {
     state.statuses = makeStatuses(30);
     await render();
-    await typeName('新しい状態');
+    typeName('新しい状態');
 
     expect(addButton().disabled).toBe(true);
     expect(statusCard().textContent).toContain(LIMIT_MESSAGE);
@@ -108,7 +108,7 @@ describe('状態の設定画面の状態の数の上限', () => {
   it('AC-6: 29 件なら名前を入れると「追加する」が有効で、上限の文言を出さない', async () => {
     state.statuses = makeStatuses(29);
     await render();
-    await typeName('新しい状態');
+    typeName('新しい状態');
 
     expect(addButton().disabled).toBe(false);
     expect(container.textContent).not.toContain(LIMIT_MESSAGE);
@@ -118,7 +118,7 @@ describe('状態の設定画面の状態の数の上限', () => {
     state.statuses = makeStatuses(29);
     state.createColumn.mockRejectedValue(new state.LimitError('limit'));
     await render();
-    await typeName('新しい状態');
+    typeName('新しい状態');
     await submit();
 
     expect(state.createColumn).toHaveBeenCalled();
@@ -131,7 +131,7 @@ describe('状態の設定画面の状態の数の上限', () => {
     state.statuses = makeStatuses(29);
     state.createColumn.mockRejectedValue(new Error('unavailable'));
     await render();
-    await typeName('新しい状態');
+    typeName('新しい状態');
     await submit();
 
     expect(statusCard().textContent).toContain('カラムの追加に失敗しました');
@@ -141,7 +141,7 @@ describe('状態の設定画面の状態の数の上限', () => {
   it('AC-9: 31 件以上でも追加だけ止め、各状態の編集・並び替え・削除は操作できる', async () => {
     state.statuses = makeStatuses(31);
     await render();
-    await typeName('新しい状態');
+    typeName('新しい状態');
 
     expect(addButton().disabled).toBe(true);
     expect(statusCard().textContent).toContain(LIMIT_MESSAGE);
