@@ -65,6 +65,22 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     ['type のパイプ', 'type m.md | gh pr comment 1 --body-file -'],
     ['cat <<EOF のパイプ', `cat <<'EOF' | gh pr comment 1 --body-file -\n${MARK}\nEOF`],
     ['行末の | の次の行', 'cat m.md |\ngh pr comment 1 --body-file -'],
+    ['/bin/cat のパイプ', '/bin/cat m.md | gh pr comment 1 --body-file -'],
+    ['/usr/bin/cat のパイプ', '/usr/bin/cat m.md | gh pr comment 1 --body-file -'],
+    ['\\cat のパイプ', '\\cat m.md | gh pr comment 1 --body-file -'],
+    ['(cat ...) のパイプ', '(cat m.md) | gh pr comment 1 --body-file -'],
+    ['{ cat; } のパイプ', '{ cat m.md; } | gh pr comment 1 --body-file -'],
+    ['(cat; true) のパイプ', '(cat m.md; true) | gh pr comment 1 --body-file -'],
+    ['{ echo; } のパイプ', `{ echo '${MARK}'; } | gh pr comment 1 --body-file -`],
+    ['(echo; echo) のパイプ', `(echo '${MARK}'; echo) | gh pr comment 1 --body-file -`],
+    ['{ cat <<EOF; } のパイプ', `{ cat <<'EOF'; } | gh pr comment 1 --body-file -\n${MARK}\nEOF`],
+    ['if ... fi のパイプ', 'if true; then cat m.md; fi | gh pr comment 1 --body-file -'],
+    ['{ gh; } < のリダイレクト', '{ gh pr comment 1 --body-file -; } < m.md'],
+    [
+      'while ... done < のリダイレクト',
+      'while read l; do gh pr comment 1 --body-file -; done < m.md',
+    ],
+    ['{ gh; } <<EOF', `{ gh pr comment 1 --body-file -; } <<'EOF'\n${MARK}\nEOF`],
   ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
@@ -82,6 +98,10 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     [
       '標準入力につながらない cat の引数',
       'cat m.md; gh pr comment 1 --body-file - <<EOF\n本文\nEOF',
+    ],
+    [
+      "行末が @' の here-string でない行",
+      `echo 'x@'\necho '${MARK}' > a.md\n'@x' | gh pr comment 1 --body-file -`,
     ],
   ])('%s は通す', (_, command) => {
     const r = guard(command);

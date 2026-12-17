@@ -69,8 +69,10 @@ function stripHeredocs(cmd) {
     } else if (ps) {
       ps.body += `${line}\n`;
     } else {
+      // 行末の @' / @" より前で引用符が閉じていない（echo 'x@' の閉じ引用符）なら here-string の開始ではない
       const m = line.match(/@(['"])\s*$/);
-      if (m) ps = { end: `${m[1]}@`, body: '' };
+      if (m && !/["']/.test(line.slice(0, m.index).replace(QUOTED, '')))
+        ps = { end: `${m[1]}@`, body: '' };
     }
     out.push(entry);
     for (const tag of heredocTags(line)) pending.push({ tag, i: entry.bodies.push('') - 1 });
@@ -88,6 +90,8 @@ function heredocTags(text) {
   return [...bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g)].map((m) => m[1]);
 }
 
+// 複合コマンドの開始・終了・区切りの語で始まるか、括弧で終わるセグメント
+const COMPOUND = /^(?:[({})]|(?:if|then|elif|else|fi|for|while|until|do|done|case|esac)\b)|[)}]$/;
 const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g;
 // 引用符だけ扱う簡易な語分割。1語 = 引用符の塊と空白以外の文字の連なり（--subject="a b" や -t"a b" も1語）。引用符は語のどこにあっても外す
 function words(seg) {
@@ -251,12 +255,15 @@ for (const [i, { seg, body }] of segments.entries()) {
     if (MARKER.test(seg) || MARKER.test(body))
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
     // gh が標準入力から本文を読むときは、標準入力につながるセグメント（gh 自身と、パイプで直前につながるセグメント）の
-    // 文字列・ヒアドキュメント・here-string の本文と、cat / Get-Content / gc / type の引数・< のリダイレクト先のファイルを検査する
+    // 文字列・ヒアドキュメント・here-string の本文と、cat / Get-Content / gc / type の引数・< のリダイレクト先のファイルを検査する。
+    // 複合コマンド（{ } / ( ) / if / for / while / case）を含むコマンドは、標準入力につながるセグメントを特定できない
+    // （{ cat m.md; } | gh・{ gh ...; } < m.md）ので、コマンド全体のセグメントを検査する（拒否側に倒す）
     // ponytail: 検査できるのはコマンドに書いた文字列とファイルだけ。任意プログラムの出力（node gen.mjs | gh ... --body-file -）や
     // 変数（$body | gh ...）は検査できず、最終防衛線は ruleset とレビュー者の目視。迂回が実際に起きたら gh の呼び出しを専用スクリプト経由に限る
     if (/(?:--body-file|-F|--input)[\s=]+-(?=\s|$)|=@-(?=\s|$)/.test(seg)) {
-      const sources = [segments[i]];
+      let sources = [segments[i]];
       for (let j = i; j > 0 && segments[j].piped; j--) sources.push(segments[j - 1]);
+      if (segments.some((s) => COMPOUND.test(s.seg))) sources = segments;
       for (const s of sources) {
         if (MARKER.test(s.seg) || MARKER.test(s.body))
           deny(
@@ -268,8 +275,17 @@ for (const [i, { seg, body }] of segments.entries()) {
           const m = w.match(/^\d*<(?![<(&])(.*)$/);
           return m ? [m[1] || ws[k + 1]] : [];
         });
-        const c = ws.findIndex((w) => /^(?:cat|get-content|gc|type)$/i.test(w));
-        if (c >= 0) files.push(...ws.slice(c + 1).filter((w) => !w.startsWith('-')));
+        // /bin/cat・\cat・(cat・cat.exe もコマンド名で判定する。(cat m.md) の閉じ括弧は引数から外す
+        const c = ws.findIndex((w) =>
+          /^[({]?\\?(?:\S*[\\/])?(?:cat|get-content|gc|type)(?:\.exe)?$/i.test(w)
+        );
+        if (c >= 0)
+          files.push(
+            ...ws
+              .slice(c + 1)
+              .filter((w) => !w.startsWith('-'))
+              .map((w) => w.replace(/\)+$/, ''))
+          );
         for (const f of files) {
           if (!f) continue;
           const path = resolve(cwd, f);
