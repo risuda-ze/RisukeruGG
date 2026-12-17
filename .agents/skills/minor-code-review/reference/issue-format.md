@@ -21,7 +21,7 @@
 
 ## 重複の確認（1 件ごと、起票の前）
 
-1. `gh issue list --state all --search '"<該当ファイルのパス>" in:body' --json number,title,state,labels,url` で同じ箇所の Issue を探す。パスは二重引用符で囲む（囲まないと一致しない）。0 件ならファイル名だけでも探す
+1. `gh issue list --state all --search '"<該当ファイルのパス>" in:body' --json number,title,state,labels,url` で同じ箇所の Issue を探す。パスは二重引用符で囲む（囲まないと語ごとの部分一致になり、無関係な Issue も出る）。0 件ならファイル名だけでも探す
 2. 同じ原因の open Issue があれば:
    - ラベル `agent-found` 付き: そのタイトルをそのまま `--title` に使う。`file-issue.mjs` が同じタイトルの open Issue へのコメント追記にする
    - それ以外: 起票しない。結果報告に「既存 #<番号>」と書く
