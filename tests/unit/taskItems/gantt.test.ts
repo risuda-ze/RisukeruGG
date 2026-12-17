@@ -6,6 +6,7 @@ import {
   barPosition,
   buildGanttRows,
   dayIndex,
+  dedupeDatedUndated,
   extendGanttRange,
   formatDateRange,
   formatItemDates,
@@ -297,5 +298,40 @@ describe('日時の表示', () => {
     expect(barLabel(allDay('編集', d(12, 10), d(12, 12)), '進行中')).toBe(
       '編集、進行中、2026/12/10〜2026/12/12'
     );
+  });
+});
+
+describe('dedupeDatedUndated', () => {
+  const ids = (r: { dated: TaskItem[]; undated: TaskItem[] }) => ({
+    dated: r.dated.map((i) => i.id),
+    undated: r.undated.map((i) => i.id),
+  });
+
+  it('両方にない id はそのまま残す', () => {
+    expect(ids(dedupeDatedUndated([item({ id: 'a' })], [item({ id: 'b' })]))).toEqual({
+      dated: ['a'],
+      undated: ['b'],
+    });
+  });
+
+  it('日時ありの方が新しければ日時ありを残す（日時を入れた直後）', () => {
+    const r = dedupeDatedUndated(
+      [item({ id: 'a', updatedAt: d(12, 2) })],
+      [item({ id: 'a', updatedAt: d(12, 1) })]
+    );
+    expect(ids(r)).toEqual({ dated: ['a'], undated: [] });
+  });
+
+  it('日時なしの方が新しければ日時なしを残す（日時を外した直後）', () => {
+    const r = dedupeDatedUndated(
+      [item({ id: 'a', updatedAt: d(12, 1) })],
+      [item({ id: 'a', updatedAt: d(12, 2) })]
+    );
+    expect(ids(r)).toEqual({ dated: [], undated: ['a'] });
+  });
+
+  it('updatedAt が同じなら日時ありを残す', () => {
+    const r = dedupeDatedUndated([item({ id: 'a' })], [item({ id: 'a' })]);
+    expect(ids(r)).toEqual({ dated: ['a'], undated: [] });
   });
 });

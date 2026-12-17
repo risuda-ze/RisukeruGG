@@ -47,6 +47,26 @@ export function ganttFetchWindow(range: GanttRange): { from: Date; to: Date } {
   return { from: fromJstWallClock(range.from), to: fromJstWallClock(endOfDay(range.to)) };
 }
 
+/**
+ * 日時ありと日時なしの 2 本の購読の結果から、同じタスクの重複を除く。
+ * 日時を入れた・外した直後は届く順により両方に入るため、`updatedAt` が新しい方を残す（同じなら日時あり）
+ */
+export function dedupeDatedUndated(
+  dated: TaskItem[],
+  undated: TaskItem[]
+): { dated: TaskItem[]; undated: TaskItem[] } {
+  const undatedById = new Map(undated.map((i) => [i.id, i]));
+  const datedById = new Map(dated.map((i) => [i.id, i]));
+  const isOlder = (a: TaskItem, b: TaskItem | undefined) => !!b && a.updatedAt < b.updatedAt;
+  return {
+    dated: dated.filter((i) => !isOlder(i, undatedById.get(i.id))),
+    undated: undated.filter((i) => {
+      const other = datedById.get(i.id);
+      return !other || isOlder(other, i);
+    }),
+  };
+}
+
 export function ganttDays(range: GanttRange): Date[] {
   return eachDayOfInterval({ start: range.from, end: range.to });
 }
