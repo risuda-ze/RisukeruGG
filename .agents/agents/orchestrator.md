@@ -21,8 +21,9 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 3. 仕様変更あり:
    1. spec-author を起動する
    2. push 後に `gh pr create --base develop` で仕様 PR を作る（本文に `Refs #<issue>`）
+      - spec-author が変更仕様ファイルを作らなかった場合（ソースコード変更なし）: 返された PR 本文をそのまま本文にし、`Closes #<issue>` を付ける
    3. レビューループを行い、マージする
-   4. `origin/develop` から実装用ブランチを切る
+   4. `origin/develop` から実装用ブランチを切る。変更仕様ファイルを作らなかった場合は切らず、手順 4 を飛ばして 5 に進む（実装 PR を作らない）
 4. 実装:
    1. task-dispatch で implementer を起動する
    2. push 後に実装 PR を作る（本文に `Closes #<issue>`）
