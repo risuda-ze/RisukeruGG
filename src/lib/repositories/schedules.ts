@@ -23,10 +23,10 @@ function toSchedule(id: string, data: Record<string, unknown>): ScheduleEntry {
     participantIds: (data.participantIds as string[]) ?? [],
     collabPartnerName: (data.collabPartnerName as string | null) ?? null,
     linkedTaskIds: (data.linkedTaskIds as string[]) ?? [],
-    updatedAt: (data.updatedAt as Timestamp | null)?.toDate() ?? new Date(),
+    updatedAt: (data.updatedAt as Timestamp).toDate(),
     createdBy: data.createdBy as string,
     updatedBy: (data.updatedBy as string | null | undefined) ?? null,
-    createdAt: (data.createdAt as Timestamp | null)?.toDate() ?? new Date(),
+    createdAt: (data.createdAt as Timestamp).toDate(),
     allDay: (data.allDay as boolean | undefined) ?? false,
   };
 }
@@ -96,7 +96,14 @@ export function subscribeSchedules(
   teamId: string,
   callback: (schedules: ScheduleEntry[]) => void
 ): Unsubscribe {
+  /* この端末の書き込み直後（カテゴリ削除時の一括更新など）は updatedAt（serverTimestamp）が未確定で、既定の読み方では null になる。
+     確定するまでは直前の確定値で読む。updatedAt は updateSchedule の楽観的ロックでサーバーの値と比べるため、
+     推定値（estimate）では確定までの間かならず不一致になる。直前の値なら、書き込みがサーバーに届くまでは一致し、
+     届いた後は不一致になる。確定すると更新が届き、確定値に置き換わる。
+     作成は Cloud Functions（createSchedule）で行うため、createdAt が未確定のまま届くことはない */
   return onSnapshot(collection(db, 'teams', teamId, 'schedules'), (snap) => {
-    callback(snap.docs.map((d) => toSchedule(d.id, d.data() as Record<string, unknown>)));
+    callback(
+      snap.docs.map((d) => toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>))
+    );
   });
 }
