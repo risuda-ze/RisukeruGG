@@ -69,10 +69,8 @@ function stripHeredocs(cmd) {
     } else if (ps) {
       ps.body += `${line}\n`;
     } else {
-      // 行末の @' / @" より前で引用符が閉じていない（echo 'x@' の閉じ引用符）なら here-string の開始ではない
       const m = line.match(/@(['"])\s*$/);
-      if (m && !/["']/.test(line.slice(0, m.index).replace(QUOTED, '')))
-        ps = { end: `${m[1]}@`, body: '' };
+      if (m) ps = { end: `${m[1]}@`, body: '' };
     }
     out.push(entry);
     for (const tag of heredocTags(line)) pending.push({ tag, i: entry.bodies.push('') - 1 });
@@ -260,7 +258,7 @@ for (const [i, { seg, body }] of segments.entries()) {
     // （{ cat m.md; } | gh・{ gh ...; } < m.md）ので、コマンド全体のセグメントを検査する（拒否側に倒す）
     // ponytail: 検査できるのはコマンドに書いた文字列とファイルだけ。任意プログラムの出力（node gen.mjs | gh ... --body-file -）や
     // 変数（$body | gh ...）は検査できず、最終防衛線は ruleset とレビュー者の目視。迂回が実際に起きたら gh の呼び出しを専用スクリプト経由に限る
-    if (/(?:--body-file|-F|--input)[\s=]+-(?=\s|$)|=@-(?=\s|$)/.test(seg)) {
+    if (/(?:--body-file|-F|--input)[\s=]+-(?=[\s)]|$)|=@-(?=[\s)]|$)/.test(seg)) {
       let sources = [segments[i]];
       for (let j = i; j > 0 && segments[j].piped; j--) sources.push(segments[j - 1]);
       if (segments.some((s) => COMPOUND.test(s.seg))) sources = segments;

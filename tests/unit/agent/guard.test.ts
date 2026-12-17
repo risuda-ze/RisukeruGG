@@ -81,6 +81,16 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
       'while read l; do gh pr comment 1 --body-file -; done < m.md',
     ],
     ['{ gh; } <<EOF', `{ gh pr comment 1 --body-file -; } <<'EOF'\n${MARK}\nEOF`],
+    ['(gh --body-file -) < のリダイレクト', '(gh pr comment 1 --body-file -) < m.md'],
+    ['(gh -F body=@-) < のリダイレクト', '(gh api x -F body=@-) < m.md'],
+    // PowerShell では ` で引用符をエスケープしても、行末の @' / @" から here-string が始まる
+    ["`' の後の @'", "Write-Host `'; @'\n" + MARK + "\n'@ | gh pr comment 1 --body-file -"],
+    ['`" の後の @"', 'Write-Host `"; @"\n' + MARK + '\n"@ | gh pr comment 1 --body-file -'],
+    [
+      '"a`"" の後の @\'',
+      'Write-Host "a`""; @\'\n' + MARK + "\n'@ | gh pr comment 1 --body-file -",
+    ],
+    ['"a`"" の後の @"', 'Write-Host "a`""; @"\n' + MARK + '\n"@ | gh pr comment 1 --body-file -'],
   ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
@@ -98,10 +108,6 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     [
       '標準入力につながらない cat の引数',
       'cat m.md; gh pr comment 1 --body-file - <<EOF\n本文\nEOF',
-    ],
-    [
-      "行末が @' の here-string でない行",
-      `echo 'x@'\necho '${MARK}' > a.md\n'@x' | gh pr comment 1 --body-file -`,
     ],
   ])('%s は通す', (_, command) => {
     const r = guard(command);
