@@ -14,6 +14,6 @@ export const onTaskItemEventSyncDiscord = onDocumentCreated(
   },
   async (event) => {
     const record = event.data?.data();
-    if (record) await syncTaskItemEvent(event.params.teamId, record);
+    if (record) await syncTaskItemEvent(event.params.teamId, event.params.eventId, record);
   }
 );

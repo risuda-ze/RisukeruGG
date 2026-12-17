@@ -1,4 +1,5 @@
 import { logger } from 'firebase-functions/v2';
+import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/admin';
 import { createPublicThread, editMessage, sendMessage } from '../discord/rest';
 import { formatMemberMention } from '../discord/mentionFormat';
@@ -25,6 +26,7 @@ import {
  * - 最上位の直下の子 1 件ごとに、完了ボタン付きの通知を投稿する
  * - 操作のたびに（変更の記録の seq が 0 のものをきっかけに）要約を書き換える
  * - 要約の投稿に失敗したスレッドには、次の同期で要約を投稿し直す
+ * - 同じ変更の記録が 2 回届いても、新しい投稿を重ねない（処理済みの記録。IN-024-6）
  */
 
 /** 変更の記録（teams/{teamId}/taskItemEvents/{eventId}）のうち、同期に使う項目 */
@@ -98,8 +100,34 @@ export async function assigneeLabels(
   return (uid) => (uid ? (labels.get(uid) ?? '元メンバー') : '担当未定');
 }
 
-/** 最上位 1 件について、スレッドの作成・要約の更新・追加された子の通知を行う */
-async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null): Promise<void> {
+/**
+ * 変更の記録を処理済みとして記録する（無いときだけ作る）。作れたら true、
+ * 同じ記録の 2 回目なら false（IN-024-6）。それ以外の失敗は例外を投げる
+ */
+async function claimEvent(teamId: string, eventId: string): Promise<boolean> {
+  try {
+    await db
+      .doc(`teams/${teamId}/discordSyncedEvents/${eventId}`)
+      .create({ createdAt: FieldValue.serverTimestamp() });
+    return true;
+  } catch (err) {
+    // 6 = ALREADY_EXISTS
+    if ((err as { code?: unknown }).code !== 6) throw err;
+    logger.info('処理済みの変更の記録なので、Discord へ投稿しません', { teamId, eventId });
+    return false;
+  }
+}
+
+/**
+ * 最上位 1 件について、スレッドの作成・要約の更新・追加された子の通知を行う。
+ * Discord へ新しく投稿する前に claim を呼び、false なら投稿せずに終える
+ */
+async function syncRoot(
+  teamId: string,
+  rootId: string,
+  event: SyncEvent | null,
+  claim: () => Promise<boolean>
+): Promise<void> {
   const rootRef = itemsOf(teamId).doc(rootId);
   const rootSnap = await rootRef.get();
   const rootData = rootSnap.data();
@@ -155,6 +183,7 @@ async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null)
   };
 
   if (threadChannelId) {
+    if (!(await claim())) return;
     const threadId = await createPublicThread(threadChannelId, root.title);
     if (!threadId) return;
     const summaryMessageId = await sendMessage(threadId, summary);
@@ -178,6 +207,7 @@ async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null)
     await editMessage(link.threadId, link.summaryMessageId, summary);
   } else {
     // 要約の投稿に失敗したままの親は、投稿し直す
+    if (!(await claim())) return;
     const summaryMessageId = await sendMessage(link.threadId, summary);
     if (summaryMessageId) {
       await rootRef.update({ discord: { ...link, summaryMessageId } });
@@ -191,22 +221,27 @@ async function syncRoot(teamId: string, rootId: string, event: SyncEvent | null)
   }
   // 通知を投稿するのは直下の子だけ。孫以下には投稿しない
   const added = created ? children.find((c) => c.id === created) : undefined;
-  if (added) await postNotice(link.threadId, added);
+  if (added && (await claim())) await postNotice(link.threadId, added);
 }
 
 /**
  * 変更の記録 1 件の作成を受け、その操作のスレッド・要約・子タスクの通知を同期する。
  * seq が 0 の記録だけで動く（1 操作で 1 回）。opId・seq の無い記録は、その 1 件だけの操作。
+ * eventId は変更の記録のドキュメント ID。同じ記録の 2 回目を見分けるのに使う（IN-024-6）。
  * Discord への送信の失敗はログに残すだけで、例外を投げない（IN-029）。
  */
 export async function syncTaskItemEvent(
   teamId: string,
+  eventId: string,
   record: FirebaseFirestore.DocumentData
 ): Promise<void> {
   if ((record.seq ?? 0) !== 0) return;
   const event = record as SyncEvent;
+  // 処理済みの記録は 1 回の同期で 1 度だけ作る（付け替え前の最上位の同期とも共有する）
+  let claimed: Promise<boolean> | null = null;
+  const claim = () => (claimed ??= claimEvent(teamId, eventId));
   try {
-    await syncRoot(teamId, event.rootId, event);
+    await syncRoot(teamId, event.rootId, event, claim);
     if (event.type !== 'item.parent_changed') return;
     // 付け替え前の親の最上位の要約からも、その子の行を外す
     const beforeParentId = (event.before as { parentId?: unknown } | null)?.parentId;
@@ -214,7 +249,7 @@ export async function syncTaskItemEvent(
     const parent = (await itemsOf(teamId).doc(beforeParentId).get()).data();
     if (!parent) return;
     const oldRootId = (parent.ancestorIds as string[] | undefined)?.[0] ?? beforeParentId;
-    if (oldRootId !== event.rootId) await syncRoot(teamId, oldRootId, null);
+    if (oldRootId !== event.rootId) await syncRoot(teamId, oldRootId, null, claim);
   } catch (err) {
     logger.warn('タスクの Discord 同期に失敗しました', {
       teamId,
