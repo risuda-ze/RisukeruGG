@@ -25,6 +25,7 @@
         "required_status_checks": [
           { "context": "Lint & TypeScript" },
           { "context": "Unit Tests (Vitest)" },
+          { "context": "Firestore Emulator Tests (rules / Admin SDK)" },
           { "context": "E2E Tests (Playwright / smoke)" }
         ]
       }
