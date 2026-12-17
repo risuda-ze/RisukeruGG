@@ -26,9 +26,8 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 4. 実装:
    1. task-dispatch で implementer を起動する
    2. push 後に実装 PR を作る（本文に `Closes #<issue>`）
-   3. レビューループを行う。Issue に `bug` ラベルがある場合だけマージする。無ければ人間にマージを依頼して 6 へ
-5. 自分でマージした PR ごとに、review-auditor を「記録モード」で起動する
-6. work-report で報告する
+   3. レビューループを行う。Issue に `bug` ラベルがある場合だけマージする。無ければ人間にマージを依頼する
+5. work-report で報告する
 
 ## レビューループ（レビューセットを最大3セット）
 
@@ -37,7 +36,7 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 3. 一次の判定にかかわらず review-auditor を「監査モード」で起動する
 4. 一次が合格かつ二次が pass:
    - このセットが delta なら、同じ SHA で最終セット（full）を行う（2 に戻る）
-   - full なら review-auditor を「最終レポートモード」で起動する。投稿後、仕様 PR と、`bug` ラベル付き Issue を閉じる実装 PR は `gh pr merge <番号> --merge --delete-branch`。Bug 以外の実装 PR はマージせず人間に依頼する
+   - full なら review-auditor を「最終レポートモード」で起動する。投稿後、review-auditor を「記録モード」で起動する（仕様 PR・実装 PR とも、bug の有無によらず）。記録後、仕様 PR と、`bug` ラベル付き Issue を閉じる実装 PR は `gh pr merge <番号> --merge --delete-branch`。Bug 以外の実装 PR はマージせず人間に依頼する
 5. 二次が fail: 二次の報告を付けて一次レビューからやり直す（作成者には何も渡さない）
 6. 一次が要修正かつ二次が pass: 一次の指摘全文を作成者エージェントに渡して修正させ、push 後に 1 に戻る（次のセット）
 7. 3セットで終わらなければ、残った懸念と経緯をまとめてユーザーに判断を求める
