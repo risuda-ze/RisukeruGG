@@ -225,6 +225,30 @@ async function syncRoot(
 }
 
 /**
+ * 最上位だったタスクを別の親の下へ付け替えたら、そのタスクの discord を外す（IN-024-7）。
+ * スレッド・投稿済みのメッセージは Discord に残し、元の要約も書き換えない。
+ * Discord へ投稿しないので処理済みの記録は作らない。2 回目は discord が null なので書かない。
+ * 読み書きの失敗はログに残すだけで、例外を投げない（新しい最上位の同期を止めない）
+ */
+async function clearReparentedLink(teamId: string, itemId: string): Promise<void> {
+  try {
+    const ref = itemsOf(teamId).doc(itemId);
+    const data = (await ref.get()).data();
+    // 削除済み、または discord を持たなければ書かない
+    if (!data?.discord) return;
+    // discord の記録は最終更新に数えない（updatedAt / updatedBy を進めない）
+    await ref.update({ discord: null });
+    logger.info('付け替えたタスクと Discord スレッドの結び付きを外しました', { teamId, itemId });
+  } catch (err) {
+    logger.warn('付け替えたタスクの Discord スレッドの結び付きを外せませんでした', {
+      teamId,
+      itemId,
+      err,
+    });
+  }
+}
+
+/**
  * 変更の記録 1 件の作成を受け、その操作のスレッド・要約・子タスクの通知を同期する。
  * seq が 0 の記録だけで動く（1 操作で 1 回）。opId・seq の無い記録は、その 1 件だけの操作。
  * eventId は変更の記録のドキュメント ID。同じ記録の 2 回目を見分けるのに使う（IN-024-6）。
@@ -240,11 +264,15 @@ export async function syncTaskItemEvent(
   // 処理済みの記録は 1 回の同期で 1 度だけ作る（付け替え前の最上位の同期とも共有する）
   let claimed: Promise<boolean> | null = null;
   const claim = () => (claimed ??= claimEvent(teamId, eventId));
+  const beforeParentId =
+    event.type === 'item.parent_changed'
+      ? (event.before as { parentId?: unknown } | null)?.parentId
+      : undefined;
+  // 最上位だったタスクの付け替え。判定は記録で行い、タスクの今の親は見ない
+  if (beforeParentId === null) await clearReparentedLink(teamId, event.itemId);
   try {
     await syncRoot(teamId, event.rootId, event, claim);
-    if (event.type !== 'item.parent_changed') return;
     // 付け替え前の親の最上位の要約からも、その子の行を外す
-    const beforeParentId = (event.before as { parentId?: unknown } | null)?.parentId;
     if (typeof beforeParentId !== 'string') return;
     const parent = (await itemsOf(teamId).doc(beforeParentId).get()).data();
     if (!parent) return;
