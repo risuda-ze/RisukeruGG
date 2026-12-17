@@ -90,3 +90,69 @@ test('AC-5: 92 文字以上の既存の依頼は、タイトルを変えずに�
     await request.delete(`${FIRESTORE}/${LONG_REQUEST}`, { headers: OWNER });
   }
 });
+
+// 動画もサムネも確認待ちの依頼で、メンバーのみの操作がすべて出る状態にする
+const MEMBER_ONLY_BUTTONS = [
+  '依頼内容を編集',
+  'オーナー用資料URLを追加',
+  '動画の修正を依頼',
+  '動画を承認して完了',
+  'サムネの修正を依頼',
+  'サムネを承認して完了',
+];
+for (const user of [
+  { role: 'スタッフ', email: 'kenta@example.com', id: 'e2eButtonsStaff', shown: false },
+  { role: 'メンバー', email: 'taro@example.com', id: 'e2eButtonsMember', shown: true },
+]) {
+  test(`${user.role}の依頼カードに、メンバーのみの操作ボタンが${user.shown ? '出る' : '出ない'}`, async ({
+    page,
+    request,
+  }) => {
+    const path = `teams/teamAlpha/videoRequests/${user.id}`;
+    const title = `E2E操作ボタン${user.role}`;
+    const str = (v: string) => ({ stringValue: v });
+    const time = (v: string) => ({ timestampValue: v });
+    // discord.status が created なので Discord 送信のトリガーは何もしない
+    const res = await request.patch(`${FIRESTORE}/${path}`, {
+      headers: OWNER,
+      data: {
+        fields: {
+          teamId: str('teamAlpha'),
+          title: str(title),
+          editorDiscordIds: { arrayValue: { values: [str('400000000000000001')] } },
+          videoType: str('long'),
+          summary: str('E2E用'),
+          projectManagementUrl: str('https://example.com/pm'),
+          titleIdea: str('仮'),
+          firstDraftDueAt: time('2026-12-14T15:00:00Z'),
+          finalPackageDueAt: time('2026-12-19T15:00:00Z'),
+          status: str('review_requested'),
+          thumbnailStatus: str('review_requested'),
+          discordTransport: str('integrated'),
+          discord: { mapValue: { fields: { status: str('created') } } },
+          createdBy: str('e2e'),
+          createdAt: time('2026-12-01T00:00:00Z'),
+          updatedAt: time('2026-12-01T00:00:00Z'),
+        },
+      },
+    });
+    expect(res.ok()).toBe(true);
+    try {
+      await page.goto('/login');
+      await signInWithEmulator(page, user.email, 'password123');
+      await page.goto('/video-requests');
+      const card = page.locator('.space-y-3', {
+        has: page.getByRole('heading', { name: title }),
+      });
+      // カードの表示を待ってから、ボタンの有無を見る
+      await expect(card.getByRole('heading', { name: title })).toBeVisible();
+      for (const name of MEMBER_ONLY_BUTTONS) {
+        const button = card.getByRole('button', { name });
+        if (user.shown) await expect(button).toBeVisible();
+        else await expect(button).toHaveCount(0);
+      }
+    } finally {
+      await request.delete(`${FIRESTORE}/${path}`, { headers: OWNER });
+    }
+  });
+}
