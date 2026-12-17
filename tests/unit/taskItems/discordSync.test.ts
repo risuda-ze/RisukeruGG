@@ -578,6 +578,28 @@ describe('同じ変更の記録が 2 回届いたとき（IN-024-6）', () => {
     );
   });
 
+  it('付け替えの記録が 2 回届いても、付け替え前後の最上位への要約の投稿し直しは 1 回ずつ（処理済みの記録は共有する）', async () => {
+    generated();
+    item('root', { ...stored('root'), discord: { ...LINK, summaryMessageId: null } });
+    item('root2', {
+      title: '動画B',
+      playbookId: 'pb1',
+      discord: { ...LINK, threadId: 'thread2', summaryMessageId: null },
+    });
+    item('c1', { ...stored('c1'), parentId: 'root2', ancestorIds: ['root2'] });
+    const record = {
+      type: 'item.parent_changed',
+      itemId: 'c1',
+      rootId: 'root2',
+      before: { parentId: 'root' },
+      seq: 0,
+    };
+    await sync(record, 'e8');
+    await sync(record, 'e8');
+    expect(sent().map(([thread]) => thread)).toEqual(['thread2', 'thread1']);
+    expect(synced()).toEqual([`${T}/discordSyncedEvents/e8`]);
+  });
+
   it('AC-7: スレッドの作成で子が 3 件あっても、処理済みの記録は 1 件だけ作る', async () => {
     generated();
     await sync(created('root'), 'e7');
