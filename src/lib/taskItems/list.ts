@@ -1,12 +1,12 @@
 import { format } from 'date-fns';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
-import { lastDayOf, rangeOf, toJstWallClock } from './dates';
+import { deadlineDayOf, rangeOf, toJstWallClock } from './dates';
 import { matchesGanttSearch, type GanttSearch } from './gantt';
 
 /**
  * 一覧（/gantt/list）・所属者詳細・ダッシュボードが共用する、並び・絞り込み・集計の純関数。
- * 日付は実行環境の時刻帯に依らず JST で数える（締切の日は lastDayOf と同じ表し方）。
+ * 日付は実行環境の時刻帯に依らず JST で数える（締切の日は deadlineDayOf）。
  */
 
 /**
@@ -43,14 +43,14 @@ export function doneStatusIds(statuses: readonly TaskStatus[]): Set<string> {
 /** 締切の日（00:00）。終日なら dueAt の前日、時刻ありなら dueAt の日。日時がなければ null */
 export function dueDayOf(item: Pick<TaskItem, 'startAt' | 'dueAt' | 'allDay'>): Date | null {
   const r = rangeOf(item);
-  return r ? lastDayOf(r) : null;
+  return r ? deadlineDayOf(r) : null;
 }
 
 /** 締切の表示。終日は `M/d`、時刻ありは `M/d HH:mm`、日時がなければ空文字 */
 export function formatDue(item: Pick<TaskItem, 'startAt' | 'dueAt' | 'allDay'>): string {
   const r = rangeOf(item);
   if (!r) return '';
-  return r.allDay ? format(lastDayOf(r), 'M/d') : format(toJstWallClock(r.dueAt), 'M/d HH:mm');
+  return r.allDay ? format(deadlineDayOf(r), 'M/d') : format(toJstWallClock(r.dueAt), 'M/d HH:mm');
 }
 
 /** 行の読み上げ名「タイトル、状態名、締切」 */

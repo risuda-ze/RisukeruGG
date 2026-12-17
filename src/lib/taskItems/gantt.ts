@@ -10,6 +10,7 @@ import {
 } from 'date-fns';
 import type { TaskItem } from '@/types/taskItems';
 import {
+  deadlineDayOf,
   fromJstWallClock,
   jstDayOf,
   lastDayOf,
@@ -45,6 +46,26 @@ export function extendGanttRange(range: GanttRange, direction: 'past' | 'future'
 /** 読み込む日時の範囲。範囲の最初の日の JST 00:00 から最後の日の JST 23:59:59.999 まで */
 export function ganttFetchWindow(range: GanttRange): { from: Date; to: Date } {
   return { from: fromJstWallClock(range.from), to: fromJstWallClock(endOfDay(range.to)) };
+}
+
+/**
+ * 日時ありと日時なしの 2 本の購読の結果から、同じタスクの重複を除く。
+ * 日時を入れた・外した直後は届く順により両方に入るため、`updatedAt` が新しい方を残す（同じなら日時あり）
+ */
+export function dedupeDatedUndated(
+  dated: TaskItem[],
+  undated: TaskItem[]
+): { dated: TaskItem[]; undated: TaskItem[] } {
+  const undatedById = new Map(undated.map((i) => [i.id, i]));
+  const datedById = new Map(dated.map((i) => [i.id, i]));
+  const isOlder = (a: TaskItem, b: TaskItem | undefined) => !!b && a.updatedAt < b.updatedAt;
+  return {
+    dated: dated.filter((i) => !isOlder(i, undatedById.get(i.id))),
+    undated: undated.filter((i) => {
+      const other = datedById.get(i.id);
+      return !other || isOlder(other, i);
+    }),
+  };
 }
 
 export function ganttDays(range: GanttRange): Date[] {
@@ -223,7 +244,10 @@ export function formatItemDates(
   const r = rangeOf(item);
   if (!r) return null;
   return r.allDay
-    ? { start: format(jstDayOf(r.startAt), DATE_FORMAT), due: format(lastDayOf(r), DATE_FORMAT) }
+    ? {
+        start: format(jstDayOf(r.startAt), DATE_FORMAT),
+        due: format(deadlineDayOf(r), DATE_FORMAT),
+      }
     : {
         start: format(toJstWallClock(r.startAt), DATE_TIME_FORMAT),
         due: format(toJstWallClock(r.dueAt), DATE_TIME_FORMAT),

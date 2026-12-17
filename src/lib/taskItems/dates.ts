@@ -24,7 +24,7 @@ export function addDaysJst(d: Date, days: number): Date {
 }
 
 /**
- * JST の日時を、ローカル時刻の Date に変換する
+ * JST の年月日時分秒を、同じ年月日時分秒を持つローカル時刻の Date に写す（表す時点は変わる）
  * date-fns の format・暦日の計算や日付入力はローカル時刻で扱うため、表示・入力の境界でこれに変換する
  */
 export function toJstWallClock(d: Date): Date {
@@ -133,6 +133,15 @@ export function lastDayOf(r: Pick<DateRange, 'startAt' | 'dueAt'>): Date {
   return jstDayOf(
     r.startAt.getTime() === r.dueAt.getTime() ? r.startAt : new Date(r.dueAt.getTime() - 1)
   );
+}
+
+/**
+ * 締切の日。終日なら dueAt の前日、時刻ありなら dueAt の日（00:00 ちょうどでもその日）。
+ * 範囲が占める最後の日（lastDayOf）とは、時刻ありで dueAt が 00:00 のときに異なる。
+ * JST の暦日をローカル 0:00 の Date で返す（jstDayOf）
+ */
+export function deadlineDayOf(r: Pick<DateRange, 'dueAt' | 'allDay'>): Date {
+  return jstDayOf(r.allDay ? new Date(r.dueAt.getTime() - 1) : r.dueAt);
 }
 
 /** 範囲が占める最後の日の翌日（JST の 00:00:00）。lastDayOf と同じ日を JST で数える */
