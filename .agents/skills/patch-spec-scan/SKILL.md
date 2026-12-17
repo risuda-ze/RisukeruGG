@@ -9,7 +9,7 @@ description: パッチバージョンアップ時に、正本仕様（docs/仕�
 
 ## 準備
 
-1. `git fetch origin && git switch --detach origin/develop` で走査対象を固定し、`git rev-parse HEAD` を記録する（Issue 本文に書く）
+1. `git fetch origin && git switch -c spec-scan/<次のバージョン> origin/develop` で走査対象を固定し、`git rev-parse HEAD` を記録する（Issue 本文に書く。ブランチ名は file-issue が発見元として付ける）
 2. `reference/viewpoints.md` の「機械検査」を先に実行し、ヒットを指摘候補に入れる
 
 ## 走査単位
@@ -19,7 +19,7 @@ description: パッチバージョンアップ時に、正本仕様（docs/仕�
 | 単位                | 対象                                                                                                                |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | カテゴリ（12 単位） | `docs/仕様・計画/<カテゴリ>/` の README・requirements・model・flows。カテゴリは `ls docs/仕様・計画` のディレクトリ |
-| 横断                | `基本設計書.md`・`画面遷移.md`・`事業計画.md`・`docs/共通用語/共通用語.md`                                          |
+| 横断                | `docs/仕様・計画/` 直下の `基本設計書.md`・`画面遷移.md`・`事業計画.md` と `docs/共通用語/共通用語.md`              |
 | 境界                | 各カテゴリ README の「他カテゴリとの境界」と、そこから参照する相手側の節。全単位の結果がそろってから行う            |
 
 各単位は指摘候補を `reference/issue-format.md` の項目（分類・該当箇所・現象・根拠・想定対応）で返す。根拠（行の引用、コード位置）を示せない候補は捨てる。
