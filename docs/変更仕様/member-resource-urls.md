@@ -33,7 +33,7 @@
   - `docs/仕様・計画/video-request/model.md`: `videoRequests/{id}` の責務に「メンバー共有資料のURL（`memberResourceUrls`）」を追加
   - `docs/仕様・計画/task/flows.md`: 「メンバーが共有資料URLを追加しても」→「メンバーがメンバー共有資料のURLを追加しても」
   - `docs/仕様・計画/team/model.md`: 権限表と注記の「共有資料」を「メンバー共有資料」に揃える
-- 共通用語: 変更なし（「用語追加候補」参照）
+- 共通用語: 変更なし（「メンバー共有資料」は追加しない。「用語追加候補」参照）
 
 ## 名称
 
@@ -87,6 +87,8 @@
 
 - 2 から 3 の間、新しい画面は旧項目を読まないため、既存のメンバー共有資料が依頼カードに出ない。3 の後に出る（再読み込み不要。`onSnapshot` で更新される）
 - 2 の後も開いたままの旧画面で「登録する」を押すと、旧 callable が無いためエラーが出て登録されない。再読み込みで新しい画面になる
+- 2 のうち Vercel の反映から Functions のデプロイまでの間、新しい画面で「登録する」を押すと、新しい callable がまだ無いためエラーが出て登録されない。Functions のデプロイ後に押し直せば登録される
+- 同じ間に旧 Functions の `createVideoRequest` で作られた依頼には `ownerResourceUrls: []` が書かれる。3 の移行で空の配列として旧項目が消える
 - どちらもデータを失わず、時間帯と手順で短くできるため、併存の callable や旧項目を読む互換コードは足さない。互換コードは後で消す作業と、移行が済んでいないことを隠す危険が残る
 
 戻し方: リリースを戻す場合、前のリリースの画面・Functions は `ownerResourceUrls` だけを読むため、移行済みのメンバー共有資料は出なくなる（データは `memberResourceUrls` に残る）。戻した後に出す必要があれば、逆向き（`memberResourceUrls` → `ownerResourceUrls`）を同じ形で流す。逆向きのスクリプトは今回作らない（必要になったときに作る）。
@@ -96,14 +98,15 @@
 | ID    | 入力・操作                                                                                                                                                                                                                                                                                                | 期待結果                                                                                                                                                                                                                                                                    |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AC-1  | メンバーが、未完了で共有資料が 0 件の依頼カードを開く                                                                                                                                                                                                                                                     | ボタン「メンバー共有資料URLを追加」が出る。「オーナー」を含む文言は依頼カードに出ない                                                                                                                                                                                       |
-| AC-2  | AC-1 のボタンを押し、`https://drive.google.com/x` を入れて「登録する」を押す                                                                                                                                                                                                                              | カードに見出し「メンバー共有資料（1件）」と「共有資料1」のリンク（`https://drive.google.com/x`）が出る。Firestore の依頼に `memberResourceUrls: ["https://drive.google.com/x"]` が入り、`ownerResourceUrls` は作られない。`status`・タスクの列は変わらない                  |
+| AC-2a | AC-1 のボタンを押し、`https://drive.google.com/x` を入れて「登録する」を押す                                                                                                                                                                                                                              | カードに見出し「メンバー共有資料（1件）」と「共有資料1」のリンク（`https://drive.google.com/x`）が出る。検証先: `tests/e2e/video-requests.spec.ts`（emulator プロジェクト）                                                                                                 |
+| AC-2b | `memberResourceUrls: []` で `ownerResourceUrls` の無い依頼に、メンバーの uid で callable `addVideoMemberResourceUrl` を `url: "https://drive.google.com/x"` で呼ぶ                                                                                                                                        | 依頼に `memberResourceUrls: ["https://drive.google.com/x"]` が入り、`ownerResourceUrls` は作られない。`status` と、依頼に紐づくタスクの列は呼ぶ前と同じ。検証先: `tests/emulator/videoRequestMemberResourceUrls.test.ts`                                                    |
 | AC-3  | スタッフが同じ依頼カードを開く                                                                                                                                                                                                                                                                            | 「メンバー共有資料URLを追加」は出ない（既存の E2E「スタッフの依頼カードに、メンバーのみの操作ボタンが出ない」がこの名前で通る）                                                                                                                                             |
-| AC-4  | スタッフの uid で callable `addVideoMemberResourceUrl` を呼ぶ                                                                                                                                                                                                                                             | 権限エラーで、`memberResourceUrls` は変わらない（旧 callable と同じ判定）                                                                                                                                                                                                   |
-| AC-5  | `createVideoRequest` で依頼を作る                                                                                                                                                                                                                                                                         | ドキュメントに `memberResourceUrls: []` があり、`ownerResourceUrls` は無い                                                                                                                                                                                                  |
+| AC-4  | スタッフの uid で callable `addVideoMemberResourceUrl` を呼ぶ                                                                                                                                                                                                                                             | 権限エラーで、`memberResourceUrls` は変わらない（旧 callable と同じ判定）。検証先: `tests/emulator/videoRequestMemberResourceUrls.test.ts`（`members/{uid}` に `role: 'staff'` を置いて `.run`）                                                                            |
+| AC-5  | `createVideoRequest` で依頼を作る                                                                                                                                                                                                                                                                         | ドキュメントに `memberResourceUrls: []` があり、`ownerResourceUrls` は無い。検証先: `tests/emulator/videoRequestMemberResourceUrls.test.ts`（`createVideoRequest.run`）                                                                                                     |
 | AC-6  | Emulator に `ownerResourceUrls: ["https://a", "https://b"]` の依頼 A、`ownerResourceUrls: []` の依頼 B、`ownerResourceUrls: ["https://a"]` と `memberResourceUrls: ["https://c"]` の依頼 C、`ownerResourceUrls: "x"` の依頼 D、`ownerResourceUrls` の無い依頼 E を置き、スクリプトを `--apply` なしで流す | 対象 4 件・移す URL 3 件・旧項目だけ消す 1 件・配列でない 1 件（D のパス）を出し、終了コード 1。どのドキュメントも変わらない                                                                                                                                                |
 | AC-7  | AC-6 の状態で `--apply` を付けて流す                                                                                                                                                                                                                                                                      | A は `memberResourceUrls: ["https://a", "https://b"]`、B は `ownerResourceUrls` が消え `memberResourceUrls` は作られない、C は `memberResourceUrls: ["https://c", "https://a"]`。A・B・C から `ownerResourceUrls` が消える。D・E は変わらない。終了コード 1（D が残るため） |
 | AC-8  | AC-7 の後に `--apply` なしで流す                                                                                                                                                                                                                                                                          | 対象は D の 1 件だけ（配列でない）。A・B・C は対象に出ない                                                                                                                                                                                                                  |
-| AC-9  | `src/`・`functions/src/`・`scripts/seed.mjs`・`tests/` を `ownerResourceUrls\|OwnerResourceUrl\|オーナー共有資料\|オーナー用資料` で grep する                                                                                                                                                            | 移行スクリプトとそのテスト以外に一致が無い                                                                                                                                                                                                                                  |
+| AC-9  | `src/`・`functions/src/`・`scripts/seed.mjs`・`tests/` を `ownerResourceUrls\|OwnerResourceUrl\|オーナー共有資料\|オーナー用資料` で grep する                                                                                                                                                            | 一致は移行スクリプト・そのテスト・`tests/emulator/videoRequestMemberResourceUrls.test.ts`（`ownerResourceUrls` が無いことの確認）だけ                                                                                                                                       |
 | AC-10 | シード（`scripts/seed.mjs`）を入れて `/video-requests` を開く                                                                                                                                                                                                                                             | 共有資料のある依頼に「メンバー共有資料（1件）」が出る                                                                                                                                                                                                                       |
 
 ## 影響ファイル（想定）
@@ -115,9 +118,9 @@
 - `scripts/seed.mjs`（4 か所の `ownerResourceUrls`）
 - `scripts/migrate-member-resource-urls.mjs`（新規。一回性）
 - `scripts/migration-runbook.md`（適用待ちの表と手順）
-- `tests/e2e/video-requests.spec.ts`（`MEMBER_ONLY_BUTTONS` のボタン名）
 - `tests/emulator/migrateMemberResourceUrls.test.ts`（新規。AC-6〜AC-8。本番適用後にスクリプトと一緒に削除）
-- 必要なら `tests/e2e/video-requests.spec.ts` に AC-2 の登録の確認を足す（既存に登録の E2E が無ければ）
+- `tests/e2e/video-requests.spec.ts`（`MEMBER_ONLY_BUTTONS` のボタン名。AC-2a の登録と表示の確認を足す。既存に登録の E2E は無い）
+- `tests/emulator/videoRequestMemberResourceUrls.test.ts`（新規。AC-2b・AC-4・AC-5。`videoRequestTaskItems.test.ts` と同じく Admin SDK で Firestore を置き・読み、callable を `.run` で呼ぶ。移行後も残す）
 
 ## 制約・注意
 
@@ -128,7 +131,7 @@
 
 ## 用語追加候補
 
-- **メンバー共有資料**: メンバーが動画依頼に登録する、プロジェクトファイル・素材などの URL。納品URLとは別に並び、追加しても納品扱いにならない。共通用語に足すかは仕様レビューで決める（今回は正本の動画依頼の節だけで定義）
+- **メンバー共有資料**: メンバーが動画依頼に登録する、プロジェクトファイル・素材などの URL。納品URLとは別に並び、追加しても納品扱いにならない。共通用語には追加しない（仕様レビューで確定）。共通用語は「動画依頼（VideoRequest）」の粒度までで、同列の「納品URL」も載っていないため、定義は正本 `video-request/flows.md` に置く
 
 ## ユーザーへの質問
 
@@ -140,4 +143,4 @@
   - 採用: 併存なし。デプロイ直後に一回性スクリプトで移し、旧項目を消す。過去の一回性移行（`scripts/migration-runbook.md` の削除済み一覧）と同じ形
   - 不採用: 新旧 callable の併存＋読み取りの互換（`memberResourceUrls ?? ownerResourceUrls`）。影響は画面の短時間の欠けと旧タブのエラーだけで、データを失わない。互換コードを後で消す PR が増え、移行漏れを隠す
 - 仮定: 本番の `ownerResourceUrls` は配列だけで、件数は少ない（全件の読み取りで足りる）。前日の dry-run で確かめる
-- 確認が要る点: 「メンバー共有資料」を共通用語に足すか
+- 確定した点: 「メンバー共有資料」は共通用語に追加しない（仕様レビューで妥当と判断。理由は「用語追加候補」）
