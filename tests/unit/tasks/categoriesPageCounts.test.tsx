@@ -100,7 +100,7 @@ describe('状態の設定画面のタスク件数', () => {
     state.statusesError = true;
     await render();
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe('タスクを読み込めませんでした');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('ステータスを読み込めませんでした');
     expect(container.textContent).not.toContain('ステータスがありません');
   });
 });

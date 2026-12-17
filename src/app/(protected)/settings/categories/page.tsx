@@ -232,7 +232,7 @@ function KanbanStatusSettings() {
         {/* 読み込みに失敗したら、空の一覧で代えない */}
         {columnsError ? (
           <p role="alert" className="px-[18px] py-3 text-sm text-danger">
-            タスクを読み込めませんでした
+            ステータスを読み込めませんでした
           </p>
         ) : (
           columns.length === 0 && (
