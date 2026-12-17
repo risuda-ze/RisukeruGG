@@ -170,3 +170,46 @@ describe('/risukerugg のコンテキスト', () => {
     expect(embed.footer.text).toBe('登録できるのは、提案を出した本人です（タスクはメンバーのみ）');
   });
 });
+
+describe('/risukerugg の日時（サーバーが UTC で動いても JST）', () => {
+  const originalTz = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = 'UTC';
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // JST 2026-12-14 03:00
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 13, 18)));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    process.env.TZ = originalTz;
+  });
+
+  it('今日とスケジュールの日時が JST で AI に渡る', async () => {
+    state.collections['teams/t1/schedules'] = [
+      {
+        id: 's1',
+        data: {
+          title: '配信',
+          startAt: ts(new Date(Date.UTC(2026, 11, 14, 20 - 9))),
+          endAt: ts(new Date(Date.UTC(2026, 11, 14, 22 - 9))),
+          allDay: false,
+        },
+      },
+      {
+        id: 's2',
+        data: {
+          title: '遠征',
+          // 終日 JST 12/15〜12/16（終了は排他的に 12/17 00:00）
+          startAt: ts(new Date(Date.UTC(2026, 11, 15, -9))),
+          endAt: ts(new Date(Date.UTC(2026, 11, 17, -9))),
+          allDay: true,
+        },
+      },
+    ];
+    await run('明日の予定を入れて');
+    const system = generateText.mock.calls[0]![0].system;
+    expect(system).toContain('今日: 2026年12月14日月曜日（ISO: 2026-12-14）');
+    expect(system).toContain('- 配信（2026/12/14 20:00 ～ 2026/12/14 22:00）');
+    expect(system).toContain('- 遠征（2026/12/15 ～ 2026/12/16 終日）');
+  });
+});

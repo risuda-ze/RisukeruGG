@@ -1,11 +1,13 @@
 import { generateText } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
+import { format } from 'date-fns';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { generateSystemPrompt } from '@/lib/ai/systemPrompt';
 import { hasProposal, extractProposals, stripProposalBlocks } from '@/lib/ai/parseProposal';
 import { sendFollowUp, sendProposalMessage } from '../discordFollowUp';
 import { getSession, upsertSession, deleteSession, isSessionExpired } from '../sessionManager';
-import { getEventLastDay } from '@/lib/utils/eventDays';
+import { aiToday } from '@/lib/ai/today';
+import { jstDayOf, toJstWallClock } from '@/lib/taskItems/dates';
 import { loadAiTaskContext, loadTaskLookups } from '../taskLookups';
 
 /**
@@ -151,12 +153,12 @@ async function runAiConversation(
     const startAt = (data.startAt as { toDate: () => Date }).toDate();
     const endAt = (data.endAt as { toDate: () => Date }).toDate();
     const allDay = (data.allDay as boolean) ?? false;
-    /* 終日予定は排他的終了（翌日00:00）のため、AIには「含まれる最終日」を渡す */
-    const displayEnd = allDay ? getEventLastDay({ startAt, endAt }) : endAt;
+    /* 終日予定は排他的終了（翌日00:00）のため、AIには「含まれる最終日」を渡す。表記は実行環境の時刻帯に依らず JST */
+    const displayEnd = allDay ? jstDayOf(new Date(endAt.getTime() - 1)) : toJstWallClock(endAt);
     return {
       title: data.title as string,
-      startAt: startAt.toLocaleString('ja-JP'),
-      endAt: displayEnd.toLocaleString('ja-JP'),
+      startAt: format(toJstWallClock(startAt), 'yyyy/MM/dd HH:mm'),
+      endAt: format(displayEnd, 'yyyy/MM/dd HH:mm'),
       allDay,
     };
   });
@@ -169,14 +171,7 @@ async function runAiConversation(
 
   const columns = statuses.map((s) => ({ id: s.id, name: s.name }));
 
-  const todayDate = new Date();
-  const today = todayDate.toLocaleDateString('ja-JP', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  });
-  const todayISO = todayDate.toISOString().split('T')[0]!;
+  const { today, todayISO } = aiToday(new Date());
 
   const systemPrompt = generateSystemPrompt(
     {
