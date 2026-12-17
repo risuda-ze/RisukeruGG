@@ -29,7 +29,8 @@ vi.mock('firebase/firestore', () => ({
   updateDoc: fs.updateDoc,
   deleteDoc: vi.fn(),
   onSnapshot: (_q: unknown, next: (snap: unknown) => void) => {
-    next({ docs: [{ id: 'p1', data: () => fs.doc }] });
+    const at = { toDate: () => new Date('2026-12-01T00:00:00.000Z') };
+    next({ docs: [{ id: 'p1', data: () => ({ createdAt: at, updatedAt: at, ...fs.doc }) }] });
     return () => {};
   },
 }));
