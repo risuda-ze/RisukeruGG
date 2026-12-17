@@ -145,11 +145,7 @@ function GanttContent() {
             検索条件
             {isSearching(search) && <Badge variant="info">指定中</Badge>}
           </Button>
-          {/* sm 未満は幅いっぱいの行に落とす（切り替え・検索条件と同じ行だと細い列に折り返す） */}
-          <p className="flex w-full min-w-0 items-center gap-1.5 pb-2 text-[11px] text-text-muted sm:w-auto sm:flex-1 sm:pb-0">
-            <Badge variant="info">β</Badge>
-            ここで作ったタスクだけが表示されます。Discord への通知と締切のリマインドは届きません。
-          </p>
+          <Badge variant="info">β</Badge>
         </div>
         {filtersOpen && (
           // 読み込み済みのタスクを画面側で絞る（条件同士は AND）
