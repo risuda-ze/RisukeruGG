@@ -29,6 +29,12 @@ const state = vi.hoisted(() => ({
 const resolveDiscordActor = vi.hoisted(() => vi.fn());
 const registerSchedule = vi.hoisted(() => vi.fn(async () => 'sch_1'));
 const deleteSession = vi.hoisted(() => vi.fn(async () => {}));
+/** セッションの上書き。代役のセッションに反映する */
+const upsertSession = vi.hoisted(() =>
+  vi.fn(async (_guildId: string, update: Record<string, unknown>) => {
+    Object.assign(state.session ?? {}, update);
+  })
+);
 /** Firestore で読んだコレクションのパス */
 const readPaths = vi.hoisted(() => [] as string[]);
 
@@ -53,6 +59,7 @@ vi.mock('@/lib/discord/resolveActor', () => ({ resolveDiscordActor }));
 vi.mock('@/app/api/discord/interactions/sessionManager', () => ({
   getSession: async () => state.session,
   deleteSession,
+  upsertSession,
   clearPendingProposals: async () => {},
 }));
 vi.mock('@/app/api/discord/interactions/register/registerSchedule', () => ({ registerSchedule }));
@@ -115,6 +122,7 @@ beforeEach(() => {
   resolveDiscordActor.mockReset();
   registerSchedule.mockClear();
   deleteSession.mockClear();
+  upsertSession.mockClear();
   loadTaskLookups.mockClear();
   readPaths.length = 0;
   fetchMock.mockClear();
@@ -237,12 +245,97 @@ describe('/risukerugg の登録', () => {
     expect(replies()).toEqual(['✅ スケジュール「配信」を登録したよ！（ID: sch_1）']);
   });
 
-  it('操作層が失敗したら、その理由を返す。前に登録した提案は取り消さない', async () => {
-    actor('u_member', 'member');
-    propose(SCHEDULE, { type: 'task_update', taskId: 'missing', changes: { title: '新' } });
+  describe('途中の提案が失敗したとき（IN-020-3）', () => {
+    const MISSING = { type: 'task_update', taskId: 'missing', changes: { title: '新' } };
+    const RECORDING = { ...SCHEDULE, title: '収録' };
+    const DONE = '✅ スケジュール「配信」を登録したよ！（ID: sch_1）';
+    const NOT_FOUND = '❌ 更新対象のタスクが見つかりません';
+    const rest = (n: number) =>
+      `残りの提案 ${n} 件は「登録する」でもう一度登録できるよ。直すなら「修正する」、やめるなら「キャンセル」を押してね。`;
+    const lines = (...l: string[]) => [l.join('\n')];
+
+    it('AC-1: 登録できた分・理由・残りの件数を返し、セッションには失敗した提案だけを残す', async () => {
+      actor('u_member', 'member');
+      propose(SCHEDULE, MISSING);
+      await confirm();
+      expect(registerSchedule).toHaveBeenCalledTimes(1);
+      expect(port.commits).toEqual([]);
+      expect(replies()).toEqual(lines(DONE, NOT_FOUND, rest(1)));
+      expect(deleteSession).not.toHaveBeenCalled();
+      expect(upsertSession).toHaveBeenCalledWith('g1', { pendingProposals: [MISSING] });
+    });
+
+    it('AC-2: もう一度押すと、登録済みの提案は二重に登録されない', async () => {
+      actor('u_member', 'member');
+      propose(SCHEDULE, MISSING);
+      await confirm();
+      fetchMock.mockClear();
+      await confirm();
+      expect(registerSchedule).toHaveBeenCalledTimes(1);
+      expect(replies()).toEqual(lines(NOT_FOUND, rest(1)));
+      expect(state.session?.pendingProposals).toEqual([MISSING]);
+    });
+
+    it('AC-3: 失敗した提案より後の提案は登録せず、セッションに残す', async () => {
+      actor('u_member', 'member');
+      propose(SCHEDULE, MISSING, RECORDING);
+      await confirm();
+      expect(registerSchedule).toHaveBeenCalledTimes(1);
+      expect(upsertSession).toHaveBeenCalledWith('g1', { pendingProposals: [MISSING, RECORDING] });
+      expect(replies()).toEqual(lines(DONE, NOT_FOUND, rest(2)));
+    });
+
+    it('AC-4: 先頭の提案が失敗すると、完了の行は無く、セッションは更新しない', async () => {
+      actor('u_member', 'member');
+      propose(MISSING, SCHEDULE);
+      await confirm();
+      expect(registerSchedule).not.toHaveBeenCalled();
+      expect(replies()).toEqual(lines(NOT_FOUND, rest(2)));
+      expect(upsertSession).not.toHaveBeenCalled();
+      expect(deleteSession).not.toHaveBeenCalled();
+    });
+
+    it('AC-5: 操作層以外のエラーは「登録中にエラーが発生しました」を返し、ログに残す', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      registerSchedule.mockResolvedValueOnce('sch_1').mockRejectedValueOnce(new Error('boom'));
+      propose(SCHEDULE, RECORDING);
+      await confirm();
+      expect(replies()).toEqual(lines(DONE, '❌ 登録中にエラーが発生しました', rest(1)));
+      expect(upsertSession).toHaveBeenCalledWith('g1', { pendingProposals: [RECORDING] });
+      expect(error).toHaveBeenCalledWith('Discord Bot 登録エラー:', expect.any(Error));
+      error.mockRestore();
+    });
+
+    it('AC-7: セッションの更新に失敗すると、ログに残し、再登録でなくキャンセルを案内する', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      upsertSession.mockRejectedValueOnce(new Error('firestore down'));
+      actor('u_member', 'member');
+      propose(SCHEDULE, MISSING);
+      await confirm();
+      expect(replies()).toEqual(
+        lines(
+          DONE,
+          NOT_FOUND,
+          '⚠️ セッションを更新できなかったよ。「登録する」をもう一度押すと、登録できた提案も重複して登録されるため、「キャンセル」を押して、残りは AI に依頼し直してね。'
+        )
+      );
+      expect(error).toHaveBeenCalledWith('Discord Bot セッション更新エラー:', expect.any(Error));
+      error.mockRestore();
+    });
+  });
+
+  it('AC-8: 全件成功してセッションの削除に失敗すると、ログに残し、キャンセルを案内する', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    deleteSession.mockRejectedValueOnce(new Error('firestore down'));
+    propose(SCHEDULE);
     await confirm();
-    expect(registerSchedule).toHaveBeenCalledTimes(1);
-    expect(port.commits).toEqual([]);
-    expect(replies()).toEqual(['❌ 更新対象のタスクが見つかりません']);
+    expect(replies()).toEqual([
+      [
+        '✅ スケジュール「配信」を登録したよ！（ID: sch_1）',
+        '⚠️ セッションを消せなかったよ。「登録する」をもう一度押すと、同じ提案が重複して登録されるため、「キャンセル」を押してね。',
+      ].join('\n'),
+    ]);
+    expect(error).toHaveBeenCalledWith('Discord Bot セッション削除エラー:', expect.any(Error));
+    error.mockRestore();
   });
 });

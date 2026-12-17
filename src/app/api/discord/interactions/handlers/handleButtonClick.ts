@@ -1,6 +1,6 @@
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { sendFollowUp } from '../discordFollowUp';
-import { getSession, deleteSession, clearPendingProposals } from '../sessionManager';
+import { getSession, deleteSession, clearPendingProposals, upsertSession } from '../sessionManager';
 import { registerSchedule } from '../register/registerSchedule';
 import { registerTask } from '../register/registerTask';
 import { registerTaskUpdate } from '../register/registerTaskUpdate';
@@ -128,10 +128,10 @@ export async function handleButtonClick({
       }));
   const port = new AdminTaskItemsPort(db);
 
-  try {
-    // 全件を順に登録し、完了メッセージを積み上げる
-    const completionLines: string[] = [];
-    for (const proposal of proposals) {
+  // 全件を順に登録し、完了メッセージを積み上げる。途中で失敗したらそこで止める（IN-020-3）
+  const completionLines: string[] = [];
+  for (const [index, proposal] of proposals.entries()) {
+    try {
       if (proposal.type === 'schedule') {
         const id = await registerSchedule(teamId, proposal, members);
         completionLines.push(`✅ スケジュール「${proposal.title}」を登録したよ！（ID: ${id}）`);
@@ -145,18 +145,38 @@ export async function handleButtonClick({
         const id = await registerCollab(session.teamId, proposal);
         completionLines.push(`✅ コラボ調整「${proposal.title}」を登録したよ！（ID: ${id}）`);
       }
-    }
-
-    // 登録完了後にセッションを削除（新しい会話として再スタート）
-    await deleteSession(guildId);
-    await sendFollowUp(appId, token, completionLines.join('\n'));
-  } catch (err) {
-    // 操作層が拒否・検証で失敗したときは、その理由を返す。それより前に登録した提案は取り消さない
-    if (err instanceof TaskItemOperationError) {
-      await sendFollowUp(appId, token, `❌ ${err.message}`);
+    } catch (err) {
+      const reason =
+        err instanceof TaskItemOperationError ? err.message : '登録中にエラーが発生しました';
+      if (!(err instanceof TaskItemOperationError)) console.error('Discord Bot 登録エラー:', err);
+      // 登録できた提案は取り消さず、セッションから除く。失敗した提案とそれより後だけを残す
+      const remaining = session.pendingProposals.slice(index);
+      let guide = `残りの提案 ${remaining.length} 件は「登録する」でもう一度登録できるよ。直すなら「修正する」、やめるなら「キャンセル」を押してね。`;
+      // 先頭で失敗したときは残す提案が保存済みと同じなので、更新しない
+      if (index > 0) {
+        try {
+          await upsertSession(guildId, { pendingProposals: remaining });
+        } catch (sessionErr) {
+          // セッションに登録できた提案も残っているので、再登録でなくキャンセルを案内する
+          console.error('Discord Bot セッション更新エラー:', sessionErr);
+          guide =
+            '⚠️ セッションを更新できなかったよ。「登録する」をもう一度押すと、登録できた提案も重複して登録されるため、「キャンセル」を押して、残りは AI に依頼し直してね。';
+        }
+      }
+      await sendFollowUp(appId, token, [...completionLines, `❌ ${reason}`, guide].join('\n'));
       return;
     }
-    console.error('Discord Bot 登録エラー:', err);
-    await sendFollowUp(appId, token, '登録中にエラーが発生しました。もう一度試してみてください。');
   }
+
+  // 登録完了後にセッションを削除（新しい会話として再スタート）
+  try {
+    await deleteSession(guildId);
+  } catch (sessionErr) {
+    // 登録できた分を伝えるのを優先し、重複を避ける案内を添えて返信する
+    console.error('Discord Bot セッション削除エラー:', sessionErr);
+    completionLines.push(
+      '⚠️ セッションを消せなかったよ。「登録する」をもう一度押すと、同じ提案が重複して登録されるため、「キャンセル」を押してね。'
+    );
+  }
+  await sendFollowUp(appId, token, completionLines.join('\n'));
 }
