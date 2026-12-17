@@ -55,10 +55,19 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 | `discord_bot_invite_requests/{nonce}` | Bot 招待の CSRF 保護用ノンス。`teamId` と `expiresAt`（発行から 10 分）を保持 | 使い捨て。コールバック検証後に削除 |
 | `discord_bot_invite_pending/{nonce}` | 招待完了後に取得したチャンネル一覧の一時保存。`teamId` / `guildId` / チャンネル一覧を保持 | チャンネル保存完了まで |
 
+## Discord 同期の処理済みの記録
+
+コレクション: `teams/{teamId}/discordSyncedEvents/{eventId}`。タスクのスレッド・要約の同期（IN-024-6）が、Discord へ新しく投稿する前に作る。ドキュメント ID は変更の記録（`taskItemEvents`）のドキュメント ID。削除しない
+
+| フィールド | 型 | 意味 |
+| --- | --- | --- |
+| `createdAt` | timestamp | 処理済みとして記録した日時（サーバー時刻） |
+
 ## 制約（アクセス制御）
 
 - `teams/{teamId}/discord/{doc}` は Firestore ルールでメンバーのみ読み書き可（Webhook URL をスタッフから隠す）。Cloud Functions / API Route（Admin SDK）はルールをバイパスして読み取る
 - `discord_sessions` / `discord_bot_invite_requests` / `discord_bot_invite_pending` はルールで `allow read, write: if false`（Admin SDK 専用。クライアント不可）
+- `teams/{teamId}/discordSyncedEvents` はルールに規則を持たない（クライアントは読み書きできない。Functions だけが書く）
 - 同一 `guildId` を複数チームの config が持つことは禁止（1 サーバー 1 チーム。招待時に重複チェック）
 
 ## 関連する隣接モデル
