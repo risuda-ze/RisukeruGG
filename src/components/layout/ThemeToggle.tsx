@@ -8,6 +8,7 @@ import { db } from '@/lib/firebase/client';
 import { nextThemePreference, parseThemePreference } from '@/lib/utils/theme';
 import { useAuthStore } from '@/stores/auth';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { cn } from '@/lib/utils/cn';
 import type { ThemePreference } from '@/types/entities';
 
@@ -49,7 +50,7 @@ export function ThemeToggle({
   }
 
   return (
-    <button
+    <Pressable
       type="button"
       onClick={handleClick}
       aria-label={`テーマ: ${label}（押して切り替え）`}
@@ -61,6 +62,6 @@ export function ThemeToggle({
     >
       <Icon name={icon} size={18} />
       {!collapsed && <span className="whitespace-nowrap text-sm font-medium">テーマ: {label}</span>}
-    </button>
+    </Pressable>
   );
 }

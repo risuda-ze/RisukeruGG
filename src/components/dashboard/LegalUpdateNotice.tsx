@@ -12,8 +12,7 @@ import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
-import { buttonVariants } from '@/components/ui/Button';
-import { cn } from '@/lib/utils/cn';
+import { Button } from '@/components/ui/Button';
 
 /** 直近の改定日（terms / privacy-policy の LAST_UPDATED と揃える） */
 export const LEGAL_REVISION_DATE = '2026-09-06';
@@ -77,14 +76,9 @@ export function LegalUpdateNotice() {
           </Link>
         </p>
       </div>
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label="この告知を閉じる"
-        className={cn(buttonVariants({ variant: 'subtle', size: 'icon-sm' }), 'shrink-0')}
-      >
+      <Button variant="subtle" size="icon-sm" type="button" onClick={dismiss} aria-label="この告知を閉じる">
         <Icon name="close" size={18} />
-      </button>
+      </Button>
     </Card>
   );
 }

@@ -19,6 +19,32 @@ const nextConfig: NextConfig = {
         destination: '/settings/categories',
         permanent: false,
       },
+      // 旧タスク画面・旧ブリーフ画面の URL の転送。/briefs/:id より先に固定の URL を並べる
+      {
+        source: '/briefs/playbooks',
+        destination: '/settings/playbooks',
+        permanent: false,
+      },
+      {
+        source: '/briefs/mine',
+        destination: '/gantt/list',
+        permanent: false,
+      },
+      {
+        source: '/briefs/:id',
+        destination: '/gantt?item=:id',
+        permanent: false,
+      },
+      {
+        source: '/briefs',
+        destination: '/gantt',
+        permanent: false,
+      },
+      {
+        source: '/tasks',
+        destination: '/gantt/list',
+        permanent: false,
+      },
     ];
   },
   async headers() {

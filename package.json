@@ -1,6 +1,6 @@
 {
   "name": "risukeru-gg",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "packageManager": "pnpm@11.28.4",
   "scripts": {
@@ -10,8 +10,8 @@
     "build": "next build",
     "start": "next start",
     "cleanup:discord-invite-temp": "node scripts/cleanup-discord-invite-temp.mjs",
-    "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "check:static": "pnpm lint && pnpm typecheck && pnpm functions:build",
@@ -24,12 +24,13 @@
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --project=smoke",
     "test:e2e:emulator": "playwright test --project=emulator --workers=1",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-risukeru \"node scripts/check-member-rules.mjs && node scripts/check-role-rules.mjs && node scripts/check-task-item-rules.mjs && node scripts/check-unavailability-rules.mjs\"",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-risukeru \"vitest run --config vitest.emulator.config.ts\""
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.119",
     "@base-ui/react": "^1.9.0",
-    "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^5.2.2",
     "@sentry/nextjs": "^10.77.1",
     "@vercel/functions": "^3.6.1",

@@ -13,7 +13,7 @@ import { DialogShell } from '@/components/ui/Dialog';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
-import { Button, buttonVariants } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { ScheduleEntry, Category } from '@/types/entities';
 import { getEventLastDay } from '@/lib/utils/eventDays';
@@ -234,13 +234,15 @@ export function ScheduleModal({
             <span className="hidden md:inline" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {isNew ? '— 新しい予定の内容を入力して保存してください。' : '— 予定の内容を編集して保存してください。'}
             </span>
-            <button
+            <Button
+              variant="subtle"
+              size="icon-sm"
               onClick={onClose}
-              className="ml-auto flex size-9.5 flex-none cursor-pointer items-center justify-center rounded-md bg-surface text-text-2 transition-colors duration-(--duration-fast) ease-out hover:bg-surface-2 hover:text-text"
+              className="ml-auto"
               title="閉じる"
             >
               <Icon name="close" size={18} />
-            </button>
+            </Button>
           </div>
 
           {/* ── 本体 1 カラム（スマホは全体スクロール） */}
@@ -288,9 +290,9 @@ export function ScheduleModal({
           {/* 削除・複製・キャンセル・保存する の 4 つはスマホ幅で 1 行に収まらないため折り返す */}
           <div className="flex flex-none flex-wrap items-center gap-3 border-t border-border px-6.5 py-4">
             {!isNew && canEdit && (
-              <button onClick={handleDelete} className={buttonVariants({ variant: 'danger', size: 'sm' })}>
+              <Button variant="danger" size="sm" onClick={handleDelete}>
                 <Icon name="delete" size={15} />削除
-              </button>
+              </Button>
             )}
             {!isNew && onDuplicate && (
               <Button variant="ghost" size="sm" onClick={() => onDuplicate(schedule!)}>

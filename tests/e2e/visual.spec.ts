@@ -59,9 +59,8 @@ test.describe('各ページ表示確認 (シードデータ)', () => {
     /* StatCard はチームデータ読み込み後に描画されるため、タイムアウトを長めに設定 */
     await expect(page.getByText('今月の配信数')).toBeVisible({ timeout: 25000 });
     await expect(page.getByText('チームメンバー')).toBeVisible();
-    await expect(page.getByText('配信太郎').first()).toBeVisible();
-    await expect(page.getByText('運営花子').first()).toBeVisible();
-    await expect(page.getByText('サポート里奈').first()).toBeVisible();
+    // チームメンバー欄は 6 人中の先頭 5 人で、並びは uid 順（シードのたびに変わる）。特定の名前は確かめない
+    await expect(page.getByRole('heading', { name: '締切が近いタスク' })).toBeVisible();
     await page.screenshot({ path: 'screenshots/dashboard.png', fullPage: true });
   });
 
@@ -85,14 +84,6 @@ test.describe('各ページ表示確認 (シードデータ)', () => {
     await expect(page.getByText('最終書き出し')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /メンバーの予定|メンバー表示中/ })).toHaveCount(0);
     await expect(page.getByText(/Googleカレンダーに接続|認証が切れています/)).toHaveCount(0);
-  });
-
-  // ── タスク (カンバン) ──────────────────────────────────────
-  test('タスクボードが表示される', async ({ page }) => {
-    await page.goto('/tasks');
-    expect(page.url()).not.toContain('/login');
-    await expect(page.getByText('タスク管理').first()).toBeVisible({ timeout: 15000 });
-    await page.screenshot({ path: 'screenshots/tasks.png', fullPage: true });
   });
 
   // ── チーム管理 ─────────────────────────────────────────────

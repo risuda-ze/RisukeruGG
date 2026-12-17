@@ -14,8 +14,6 @@ const classNameMatches = (regex, message, attribute = "JSXAttribute[name.name='c
 ];
 
 // UI は src/components/ui/* の部品を使い、独自のボタン・カード・バッジ・モーダルを実装しない（UI-022 / UI-024 / UI-025）。
-// ponytail: 既存の違反は eslint-suppressions.json でファイルごとの件数を抑制している（件数は no-restricted-syntax
-// 全体で数えるため、同じファイルで 1 件直して別の種類を 1 件足すと通る）。#357 で部品に置き換えて抑制を無くす
 const uiPartsRulesExceptCard = [
   {
     selector:
@@ -53,17 +51,39 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    // 効いていない eslint-disable を残さない
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: {
+      eqeqeq: ['error', 'smart'],
+      'no-empty': ['error', { allowEmptyCatch: false }],
+      'prefer-const': 'error',
+      'no-param-reassign': 'error',
+    },
+  },
+  {
+    // アプリ・Functions のログは warn / error だけ。scripts・workers は標準出力が結果なので対象外
+    files: ['src/**', 'functions/src/**'],
+    rules: { 'no-console': ['error', { allow: ['warn', 'error'] }] },
+  },
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      // 引数の _ 始まりは「使わないが型・位置のために受ける」印として許す
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+    },
+  },
+  {
     files: ['src/**/*.tsx'],
     ignores: ['src/components/ui/**'],
     rules: {
       // no-restricted-syntax を別の設定で足すと上書きになる。足すときは下のルールと並べる
       'no-restricted-syntax': ['error', ...uiPartsRulesExceptCard, ...cardRules],
     },
-  },
-  {
-    // ドラッグ＆ドロップの制約で Card に載せ替えられないため、カードの手書きだけ認める（UI-022 の例外）
-    files: ['src/components/kanban/TaskCard.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...uiPartsRulesExceptCard] },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -90,6 +110,14 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // ビルド成果物・テスト結果・ほかの worktree
+    'functions/lib/**',
+    'coverage/**',
+    'playwright-report/**',
+    'test-results/**',
+    'review-artifacts/**',
+    '.claude/**',
+    '.clone/**',
   ]),
 ]);
 

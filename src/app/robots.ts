@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         '/login',
         '/dashboard',
         '/schedule',
-        '/tasks',
+        '/gantt',
         '/collabs',
         '/team',
         '/settings',

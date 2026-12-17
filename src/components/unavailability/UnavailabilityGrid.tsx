@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
+import { Pressable } from '@/components/ui/Pressable';
 import { useScrollWindow } from '@/hooks/useScrollWindow';
 import { monthOf } from '@/lib/unavailability/range';
 import {
@@ -133,7 +134,7 @@ export function UnavailabilityGrid({
   const cell = (member: TeamMember, day: (typeof days)[number], style: React.CSSProperties) => {
     const unavailable = (byMember.get(member.userId)?.days[day.date] ?? 0) !== 0;
     return (
-      <button
+      <Pressable
         key={vertical ? member.userId : day.date}
         type="button"
         data-testid="un-cell"
@@ -146,7 +147,7 @@ export function UnavailabilityGrid({
         onClick={() => onCellClick(member.userId, day.date)}
         style={style}
         className={cn(
-          'flex h-11 shrink-0 cursor-pointer items-center justify-center border-l border-border text-base font-bold transition-colors duration-(--duration-instant) hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
+          'flex h-11 shrink-0 items-center justify-center border-l border-border text-base font-bold transition-colors duration-(--duration-instant) hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand',
           vertical && 'w-18',
           day.free && !unavailable && 'bg-success-tint',
           unavailable && 'bg-danger-tint text-danger',
@@ -156,7 +157,7 @@ export function UnavailabilityGrid({
         )}
       >
         {day.loaded ? unavailable && '×' : '…'}
-      </button>
+      </Pressable>
     );
   };
 

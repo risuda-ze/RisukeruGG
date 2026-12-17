@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '@/lib/firebase/admin';
-import { DISCORD_ACTOR, updatedFields } from '@/lib/firebase/auditAdmin';
+import { AdminTaskItemsPort } from '@/lib/repositories/taskItemsAdmin';
+import { changeTaskItemStatus } from '@/lib/taskItems/operations';
 
 const id = z.string().regex(/^\d{17,20}$/);
 const imageMessages = z.array(
@@ -118,10 +119,13 @@ async function register(input: Delivery) {
     const now = FieldValue.serverTimestamp();
     const taskId = thumb ? r.thumbnailTaskId : r.taskId;
     if (!taskId) throw Error('対象タスクがありません。');
-    tx.update(team.collection('tasks').doc(taskId), {
-      columnId: r.reviewTaskColumnId,
-      ...updatedFields(DISCORD_ACTOR),
-    });
+    // 操作層の読み込みを、このトランザクションのほかの書き込みより先に済ませる。納品は操作者を照合しない
+    await changeTaskItemStatus(
+      new AdminTaskItemsPort(db, tx),
+      { teamId: input.teamId, actorId: null, role: 'system', source: 'discord' },
+      taskId,
+      r.reviewTaskColumnId
+    );
     tx.set(receipt, { createdAt: now });
     if (thumb && imageId) {
       if (r.thumbnailMessageId && BigInt(imageId) <= BigInt(r.thumbnailMessageId))

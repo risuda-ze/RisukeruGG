@@ -9,6 +9,7 @@ import { DialogShell } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { Pressable } from '@/components/ui/Pressable';
 import { Switch } from '@/components/ui/Switch';
 import { BulkInput } from '@/components/unavailability/BulkInput';
 import { NoteForm } from '@/components/unavailability/NoteForm';
@@ -424,17 +425,18 @@ export function MemberDetail({
             {lastUpdated}
           </span>
         </div>
-        <button
+        <Button
           type="button"
+          variant="subtle"
+          size="icon"
           onClick={requestClose}
           // 保存の結果が出るまでは閉じさせない（失敗したときに未保存の内容を残すため）。
           // 書き込みが完了しないまま時間がたったら、確認のうえで閉じられるようにする
           disabled={saving && !stalled}
           aria-label="閉じる"
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-2 transition-colors duration-(--duration-fast) hover:bg-surface-2 hover:text-text disabled:pointer-events-none disabled:opacity-40"
         >
           <Icon name="close" size={18} />
-        </button>
+        </Button>
       </div>
 
       <div className="flex shrink-0 flex-wrap items-end gap-x-4 gap-y-2 border-b border-border px-4 py-3 md:px-6">
@@ -578,7 +580,7 @@ export function MemberDetail({
                       {editable ? (
                         // タッチでは、この列の上だけドラッグを塗りに使う（touch-none）。
                         // 縦スクロールは日時の列かメモ欄で行う
-                        <button
+                        <Pressable
                           type="button"
                           data-testid="un-paint"
                           aria-pressed={unavailable}
@@ -590,11 +592,11 @@ export function MemberDetail({
                             event.preventDefault();
                             commitPaint(row, row, !unavailable);
                           }}
-                          className="relative min-w-0 flex-1 cursor-pointer touch-none outline-none select-none hover:bg-surface focus-visible:bg-surface-2 disabled:cursor-default"
+                          className="relative min-w-0 flex-1 touch-none outline-none select-none hover:bg-surface focus-visible:bg-surface-2 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100"
                         >
                           {block}
                           {loading}
-                        </button>
+                        </Pressable>
                       ) : (
                         <div className="relative min-w-0 flex-1">
                           {block}
@@ -603,12 +605,12 @@ export function MemberDetail({
                       )}
                     </div>
                     {editable && (
-                      <button
+                      <Pressable
                         type="button"
                         data-testid="un-note-slot"
                         aria-label={`${md}（${weekday}）${time} にメモを追加`}
                         onClick={() => openAddNote(row)}
-                        className="min-w-0 flex-1 cursor-pointer outline-none hover:bg-surface focus-visible:bg-surface-2"
+                        className="min-w-0 flex-1 outline-none hover:bg-surface focus-visible:bg-surface-2"
                       />
                     )}
                   </div>
@@ -623,7 +625,7 @@ export function MemberDetail({
                   const expanded = expandedNote === key;
                   const height = (note.end - note.start) * HOUR_H - 5;
                   return (
-                    <button
+                    <Pressable
                       key={key}
                       type="button"
                       data-testid="un-note"
@@ -642,7 +644,7 @@ export function MemberDetail({
                         width: laneW - 16,
                         ...(expanded ? { minHeight: height } : { height }),
                       }}
-                      className={`text-caption absolute cursor-pointer overflow-hidden rounded-md rounded-tl-xs border border-blue-border bg-blue-tint px-2.5 py-1 text-left leading-snug text-blue-text ${
+                      className={`text-caption absolute overflow-hidden rounded-md rounded-tl-xs border border-blue-border bg-blue-tint px-2.5 py-1 text-left leading-snug text-blue-text ${
                         expanded ? 'z-[15]' : 'z-10'
                       } ${unsaved ? 'border-dashed' : ''}`}
                     >
@@ -651,7 +653,7 @@ export function MemberDetail({
                       </span>
                       {note.text}
                       {unsaved && <span className="sr-only">（未保存）</span>}
-                    </button>
+                    </Pressable>
                   );
                 })}
           </div>

@@ -71,7 +71,8 @@ export function Dropdown({
         <span className="flex min-w-0 items-center gap-2 group-data-placeholder:text-text-muted">
           {icon && <Icon name={icon} size={iconSize} />}
           {selected?.leading}
-          <Select.Value placeholder={placeholder} className="truncate" />
+          {/* 値が空文字の選択肢（「なし」「すべて」）は未選択扱いになるので、そのラベルを出す */}
+          <Select.Value placeholder={selected?.label ?? placeholder} className="truncate" />
         </span>
         <Select.Icon className="flex shrink-0 text-text-muted transition-transform duration-(--duration-fast) ease-out group-data-popup-open:rotate-180">
           <Icon name="chevron_down" size={iconSize} />

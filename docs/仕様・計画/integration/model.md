@@ -23,15 +23,16 @@ Firestore コレクション配置: `teams/{teamId}/discord/config`（サブコ�
 | `notifyBefore1h`         | boolean     | スケジュール開始 1 時間前にリマインダーを送るか |
 | `notifyBefore15min`      | boolean     | スケジュール開始 15 分前にリマインダーを送るか |
 
-| `briefThreadsEnabled` | boolean（任意） | ブリーフごとにスレッドを立てるか（既定 true。IN-023） |
+| `briefThreadsEnabled` | boolean（任意） | 進め方から生成した親タスクにスレッドを立てるか（既定 true。IN-023） |
 | `briefChannelId` / `briefChannelName` | string（任意） | スレッドの親チャンネル。未設定は `channelId` |
 | `digestEnabled` | boolean（任意） | 朝ダイジェストを送るか（既定 true） |
 | `digestChannelId` / `digestChannelName` | string（任意） | ダイジェストの送信先。未設定は `channelId` |
 | `digestTime` | string（任意） | `HH:00`（JST）。既定 `09:00` |
+| `taskReminderDays` | number[]（任意） | 締切前リマインドを送る日（締切の何日前か。`0`・`1`・`3`）。未設定は `[1]`、空配列は送らない（IN-028） |
 
 トグルはいずれも未設定時デフォルト有効（opt-out）。明示的に `false` の場合のみ送信しない（IN-003）。
 
-ブリーフ側の連携情報（`Brief.discord`・`Step.discordMessageId`）は production カテゴリの model を参照する。
+スレッドの連携情報（`TaskItem.discord`）は task カテゴリの model を参照する。
 
 ## DiscordSession
 
@@ -65,7 +66,7 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 
 ### schedule / task / collab 側で管理するもの
 
-- Discord から登録される ScheduleEntry / Task / CollabSession の定義
+- Discord から登録される ScheduleEntry / TaskItem / CollabSession の定義
 - 通知トリガーとなるスケジュールの開始日時
 
 ### ai 側で管理するもの

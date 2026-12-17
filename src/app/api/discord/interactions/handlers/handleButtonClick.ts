@@ -6,11 +6,17 @@ import { registerTask } from '../register/registerTask';
 import { registerTaskUpdate } from '../register/registerTaskUpdate';
 import { registerCollab } from '../register/registerCollab';
 import { ProposalDataSchema } from '@/lib/ai/parseProposal';
+import { resolveDiscordActor } from '@/lib/discord/resolveActor';
+import { AdminTaskItemsPort } from '@/lib/repositories/taskItemsAdmin';
+import { TaskItemOperationError, type TaskItemContext } from '@/lib/taskItems/operations';
+import { loadTaskLookups, type DiscordTaskLookups } from '../taskLookups';
 
 interface ButtonClickParams {
   action: 'confirm' | 'revise' | 'cancel';
   guildId: string;
   discordUserId: string;
+  /** ボタンを押した Discord ユーザーのユーザー名。所属者との照合（resolveDiscordActor）に使う */
+  discordUsername?: string;
   appId: string;
   token: string;
 }
@@ -25,6 +31,7 @@ export async function handleButtonClick({
   action,
   guildId,
   discordUserId,
+  discordUsername,
   appId,
   token,
 }: ButtonClickParams): Promise<void> {
@@ -86,52 +93,53 @@ export async function handleButtonClick({
   }
 
   const db = getAdminFirestore();
+  const teamId = session.teamId;
 
-  // チームのメンバーとカラム情報を取得（名前→ID 解決のため）
-  const membersSnap = await db.collection(`teams/${session.teamId}/members`).get();
-  const members = membersSnap.docs.map((d) => ({
-    userId: d.id,
-    displayName: d.data().displayName as string,
-  }));
-
-  // タスク提案・タスク更新が含まれる場合のみカラム一覧を取得する
-  let columns: Array<{ id: string; name: string }> = [];
+  // タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。
+  // 拒否したら、同じ確定に含まれるスケジュール・コラボも登録せず、セッションは残す。
+  // 状態・カテゴリはタスクの提案があるときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）
+  let taskCtx: TaskItemContext | null = null;
+  let lookups: DiscordTaskLookups | null = null;
   if (proposals.some((p) => p.type === 'task' || p.type === 'task_update')) {
-    const columnsSnap = await db.collection(`teams/${session.teamId}/taskStatuses`).get();
-    columns = columnsSnap.docs.map((d) => ({
-      id: d.id,
-      name: d.data().name as string,
-    }));
+    const actor = await resolveDiscordActor(db, teamId, discordUserId, discordUsername);
+    if (!actor.ok) {
+      await sendFollowUp(
+        appId,
+        token,
+        actor.reason === 'ambiguous'
+          ? '❌ 同じ Discord ユーザー名が複数の所属者に登録されているため、操作できません。'
+          : '❌ Discord ユーザー名が登録されていないため、タスクを登録・更新できません。RisukeruGG の個人設定で登録してください。'
+      );
+      return;
+    }
+    if (actor.role !== 'member') {
+      await sendFollowUp(appId, token, '❌ タスクの登録・更新はメンバーのみ行えます。');
+      return;
+    }
+    taskCtx = { teamId, actorId: actor.uid, role: 'member', source: 'discord' };
+    lookups = await loadTaskLookups(db, teamId);
   }
-
-  // タスク更新が含まれる場合のみカテゴリ一覧を取得する（categoryName 解決用）
-  let categories: Array<{ id: string; name: string }> = [];
-  if (proposals.some((p) => p.type === 'task_update')) {
-    const categoriesSnap = await db.collection(`teams/${session.teamId}/categories`).get();
-    categories = categoriesSnap.docs.map((d) => ({
-      id: d.id,
-      name: d.data().name as string,
-    }));
-  }
+  // スケジュールの参加者の名前→ID 解決用
+  const members = lookups
+    ? lookups.members
+    : (await db.collection(`teams/${teamId}/members`).get()).docs.map((d) => ({
+        userId: d.id,
+        displayName: d.data().displayName as string,
+      }));
+  const port = new AdminTaskItemsPort(db);
 
   try {
     // 全件を順に登録し、完了メッセージを積み上げる
     const completionLines: string[] = [];
     for (const proposal of proposals) {
       if (proposal.type === 'schedule') {
-        const id = await registerSchedule(session.teamId, proposal, members);
+        const id = await registerSchedule(teamId, proposal, members);
         completionLines.push(`✅ スケジュール「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task') {
-        const id = await registerTask(session.teamId, proposal, members, columns);
+        const id = await registerTask(port, taskCtx!, proposal, lookups!);
         completionLines.push(`✅ タスク「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task_update') {
-        const title = await registerTaskUpdate(
-          session.teamId,
-          proposal,
-          members,
-          columns,
-          categories
-        );
+        const title = await registerTaskUpdate(port, taskCtx!, proposal, lookups!);
         completionLines.push(`✏️ タスク「${title}」を更新したよ！`);
       } else {
         const id = await registerCollab(session.teamId, proposal);
@@ -143,6 +151,11 @@ export async function handleButtonClick({
     await deleteSession(guildId);
     await sendFollowUp(appId, token, completionLines.join('\n'));
   } catch (err) {
+    // 操作層が拒否・検証で失敗したときは、その理由を返す。それより前に登録した提案は取り消さない
+    if (err instanceof TaskItemOperationError) {
+      await sendFollowUp(appId, token, `❌ ${err.message}`);
+      return;
+    }
     console.error('Discord Bot 登録エラー:', err);
     await sendFollowUp(appId, token, '登録中にエラーが発生しました。もう一度試してみてください。');
   }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/auth';
-import { useTasksStore } from '@/stores/tasks';
+import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useCategoryStore } from '@/stores/categories';
 import type { TaskStatus, Category } from '@/types/entities';
 import {
@@ -16,10 +16,13 @@ import {
   updateCategory,
   deleteCategory,
 } from '@/lib/repositories/categories';
+import { countTaskItemsByStatus } from '@/lib/repositories/taskItems';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { Pressable } from '@/components/ui/Pressable';
 import { VideoRequestSettings } from '@/components/team/VideoRequestSettings';
 import { TopBar } from '@/components/layout/TopBar';
 import { Icon } from '@/components/ui/Icon';
@@ -75,9 +78,9 @@ function KanbanStatusSettings() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
-  const tasks = useTasksStore((s) => s.tasks);
-  const columns = useTasksStore((s) => s.columns);
-  const subscribe = useTasksStore((s) => s.subscribe);
+  const columns = useTaskStatusesStore((s) => s.statuses);
+  const columnsError = useTaskStatusesStore((s) => s.error);
+  const subscribe = useTaskStatusesStore((s) => s.subscribe);
   const teamId = currentTeam?.id;
 
   const myMember = members.find((m) => m.userId === currentUser?.uid);
@@ -87,6 +90,29 @@ function KanbanStatusSettings() {
     if (!teamId) return;
     return subscribe(teamId);
   }, [teamId, subscribe]);
+
+  // 状態ごとのタスク件数。開いたときと状態の増減のときに数える（購読しない）。失敗は 0 件で代えずエラーを出す
+  const [taskCounts, setTaskCounts] = useState<Record<string, number> | null>(null);
+  const [countError, setCountError] = useState(false);
+  const columnIdsKey = columns.map((c) => c.id).join(',');
+  useEffect(() => {
+    if (!teamId || !columnIdsKey) return;
+    let cancelled = false;
+    countTaskItemsByStatus(teamId, columnIdsKey.split(','))
+      .then((counts) => {
+        if (cancelled) return;
+        setTaskCounts(counts);
+        setCountError(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTaskCounts(null);
+        setCountError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId, columnIdsKey]);
 
   const [newColName, setNewColName] = useState('');
   const [newColColor, setNewColColor] = useState(DEFAULT_COLORS[0]);
@@ -155,10 +181,9 @@ function KanbanStatusSettings() {
 
   async function handleDeleteColumn() {
     if (!deleteConfirmColumn || !teamId) return;
-    const taskIds = tasks.filter((t) => t.columnId === deleteConfirmColumn.id).map((t) => t.id);
     setDeleting(true);
     try {
-      await deleteColumn(teamId, deleteConfirmColumn.id, columns, taskIds);
+      await deleteColumn(teamId, deleteConfirmColumn.id, columns);
       setDeleteConfirmColumn(null);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'カラムの削除に失敗しました');
@@ -184,9 +209,7 @@ function KanbanStatusSettings() {
   const fallbackColumn = deleteConfirmColumn
     ? columns.find((c) => c.id !== deleteConfirmColumn.id)
     : null;
-  const affectedTaskCount = deleteConfirmColumn
-    ? tasks.filter((t) => t.columnId === deleteConfirmColumn.id).length
-    : 0;
+  const affectedTaskCount = deleteConfirmColumn ? taskCounts?.[deleteConfirmColumn.id] : undefined;
 
   return (
     <div className="space-y-5">
@@ -195,14 +218,26 @@ function KanbanStatusSettings() {
         <p className="text-[12px] text-text-muted mt-0.5">
           「完了」とみなす列をひとつ選択してください。ダッシュボードの達成率計算に使用されます。
         </p>
+        {countError && (
+          <p role="alert" className="text-[12px] text-live mt-1">
+            タスクの件数を読み込めませんでした。再読み込みしてください。
+          </p>
+        )}
       </div>
 
       {isMember && <VideoRequestSettings key={teamId} teamId={teamId} columns={columns} />}
 
       {/* ステータス一覧 */}
       <Card noPadding>
-        {columns.length === 0 && (
-          <p className="px-[18px] py-3 text-sm text-text-muted">ステータスがありません</p>
+        {/* 読み込みに失敗したら、空の一覧で代えない */}
+        {columnsError ? (
+          <p role="alert" className="px-[18px] py-3 text-sm text-danger">
+            タスクを読み込めませんでした
+          </p>
+        ) : (
+          columns.length === 0 && (
+            <p className="px-[18px] py-3 text-sm text-text-muted">ステータスがありません</p>
+          )
         )}
         <div className="divide-y divide-border">
           {columns.map((col, index) => (
@@ -219,35 +254,38 @@ function KanbanStatusSettings() {
               </div>
               <span className="flex-1 text-sm text-text">{col.name}</span>
               {col.role === 'done' && (
-                <span
-                  className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
-                  style={{ background: 'var(--success-tint)', color: 'var(--success)' }}
-                >
+                <Badge variant="success" className="shrink-0">
                   完了列
+                </Badge>
+              )}
+              {taskCounts?.[col.id] !== undefined && (
+                <span className="text-[11px] text-text-muted font-num shrink-0">
+                  {taskCounts[col.id]}件
                 </span>
               )}
-              <span className="text-[11px] text-text-muted font-num shrink-0">
-                {tasks.filter((t) => t.columnId === col.id).length}件
-              </span>
               {isMember && (
                 <div className="flex items-center gap-1">
-                  <button
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
                     onClick={() => handleMoveUp(index)}
                     disabled={index === 0}
-                    className="p-1 rounded-[6px] text-text hover:text-text disabled:opacity-30 transition-colors"
                     aria-label="上へ移動"
                   >
                     <Icon name="keyboard_arrow_up" size={16} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
                     onClick={() => handleMoveDown(index)}
                     disabled={index === columns.length - 1}
-                    className="p-1 rounded-[6px] text-text hover:text-text disabled:opacity-30 transition-colors"
                     aria-label="下へ移動"
                   >
                     <Icon name="keyboard_arrow_down" size={16} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
                     onClick={() => {
                       setEditingColumn(col);
                       setEditName(col.name);
@@ -255,19 +293,20 @@ function KanbanStatusSettings() {
                       setEditIcon(col.icon);
                       setEditIsDone(col.role === 'done');
                     }}
-                    className="p-1 rounded-[6px] text-text hover:text-brand-2 transition-colors"
                     aria-label="編集"
                   >
                     <Icon name="edit" size={16} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
+                    className="hover:bg-danger-tint hover:text-danger"
                     onClick={() => setDeleteConfirmColumn(col)}
                     disabled={columns.length <= 1}
-                    className="p-1 rounded-[6px] text-text hover:text-live disabled:opacity-30 transition-colors"
                     aria-label="削除"
                   >
                     <Icon name="delete" size={16} />
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -293,7 +332,7 @@ function KanbanStatusSettings() {
             <div>
               <p className="text-[12px] font-medium text-text-muted mb-1.5">アイコン（任意）</p>
               <div className="flex gap-1.5 flex-wrap">
-                <button
+                <Pressable
                   type="button"
                   onClick={() => setNewColIcon(null)}
                   className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
@@ -304,9 +343,9 @@ function KanbanStatusSettings() {
                   title="なし"
                 >
                   <span className="text-[10px] text-text-muted font-bold">—</span>
-                </button>
+                </Pressable>
                 {TASK_ICON_OPTIONS.map((icon) => (
-                  <button
+                  <Pressable
                     key={icon}
                     type="button"
                     onClick={() => setNewColIcon(icon)}
@@ -318,7 +357,7 @@ function KanbanStatusSettings() {
                     title={icon}
                   >
                     <span className="material-icons text-[18px] text-text">{icon}</span>
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             </div>
@@ -328,7 +367,7 @@ function KanbanStatusSettings() {
               <p className="text-[12px] font-medium text-text-muted mb-1.5">カラー</p>
               <div className="flex gap-1.5 flex-wrap">
                 {DEFAULT_COLORS.map((color) => (
-                  <button
+                  <Pressable
                     key={color}
                     type="button"
                     onClick={() => setNewColColor(color)}
@@ -393,7 +432,7 @@ function KanbanStatusSettings() {
             <div>
               <p className="text-sm font-medium text-text mb-2">アイコン（任意）</p>
               <div className="flex gap-1.5 flex-wrap">
-                <button
+                <Pressable
                   type="button"
                   onClick={() => setEditIcon(null)}
                   className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
@@ -404,9 +443,9 @@ function KanbanStatusSettings() {
                   title="なし"
                 >
                   <span className="text-[10px] text-text-muted font-bold">—</span>
-                </button>
+                </Pressable>
                 {TASK_ICON_OPTIONS.map((icon) => (
-                  <button
+                  <Pressable
                     key={icon}
                     type="button"
                     onClick={() => setEditIcon(icon)}
@@ -418,7 +457,7 @@ function KanbanStatusSettings() {
                     title={icon}
                   >
                     <span className="material-icons text-[18px] text-text">{icon}</span>
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             </div>
@@ -428,7 +467,7 @@ function KanbanStatusSettings() {
               <p className="text-sm font-medium text-text mb-2">色</p>
               <div className="flex gap-2 flex-wrap">
                 {DEFAULT_COLORS.map((color) => (
-                  <button
+                  <Pressable
                     key={color}
                     type="button"
                     onClick={() => setEditColor(color)}
@@ -488,10 +527,16 @@ function KanbanStatusSettings() {
         >
           <div className="space-y-3 text-sm">
             <p className="text-text">「{deleteConfirmColumn.name}」を削除します。</p>
-            {affectedTaskCount > 0 && (
+            {affectedTaskCount !== undefined && affectedTaskCount > 0 && (
               <p className="text-orange-text bg-warning/10 border border-warning/30 rounded-[8px] p-3">
-                このカラムには {affectedTaskCount} 件のタスクがあります。削除すると「
+                このステータスには {affectedTaskCount}件のタスクがあります。削除すると「
                 {fallbackColumn?.name}」へ移動されます。
+              </p>
+            )}
+            {countError && (
+              <p role="alert" className="text-live">
+                タスクの件数を読み込めませんでした。削除すると、このステータスのタスクは「{fallbackColumn?.name}
+                」へ移動されます。
               </p>
             )}
           </div>
@@ -620,25 +665,28 @@ function CategorySettings() {
               <span className="flex-1 text-sm text-text">{cat.name}</span>
               {isMember && (
                 <div className="flex items-center gap-1">
-                  <button
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
                     onClick={() => {
                       setEditingCat(cat);
                       setEditName(cat.name);
                       setEditColor(cat.color);
                       setEditIcon(cat.icon);
                     }}
-                    className="p-1 rounded-[6px] text-text hover:text-brand-2 transition-colors"
                     aria-label="編集"
                   >
                     <Icon name="edit" size={16} />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="icon-sm"
+                    className="hover:bg-danger-tint hover:text-danger"
                     onClick={() => setDeleteConfirm(cat)}
-                    className="p-1 rounded-[6px] text-text hover:text-live transition-colors"
                     aria-label="削除"
                   >
                     <Icon name="delete" size={16} />
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -664,7 +712,7 @@ function CategorySettings() {
             <div>
               <p className="text-[12px] font-medium text-text-muted mb-1.5">アイコン（任意）</p>
               <div className="flex gap-1.5 flex-wrap">
-                <button
+                <Pressable
                   type="button"
                   onClick={() => setNewIcon(null)}
                   className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
@@ -675,9 +723,9 @@ function CategorySettings() {
                   title="なし"
                 >
                   <span className="text-[10px] text-text-muted font-bold">—</span>
-                </button>
+                </Pressable>
                 {TASK_ICON_OPTIONS.map((icon) => (
-                  <button
+                  <Pressable
                     key={icon}
                     type="button"
                     onClick={() => setNewIcon(icon)}
@@ -689,7 +737,7 @@ function CategorySettings() {
                     title={icon}
                   >
                     <span className="material-icons text-[18px] text-text">{icon}</span>
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             </div>
@@ -699,7 +747,7 @@ function CategorySettings() {
               <p className="text-[12px] font-medium text-text-muted mb-1.5">カラー</p>
               <div className="flex gap-1.5 flex-wrap">
                 {DEFAULT_COLORS.map((color) => (
-                  <button
+                  <Pressable
                     key={color}
                     type="button"
                     onClick={() => setNewColor(color)}
@@ -726,12 +774,12 @@ function CategorySettings() {
                     <span className="w-3 h-3 rounded-full" style={{ backgroundColor: newColor }} />
                   )}
                 </div>
-                <span
-                  className="text-[12px] font-semibold px-2 py-0.5 rounded-full"
+                <Badge
+                  className="text-[12px] normal-case tracking-normal"
                   style={{ background: `${newColor}22`, color: newColor, border: `1px solid ${newColor}44` }}
                 >
                   {newName}
-                </span>
+                </Badge>
               </div>
             )}
 
@@ -771,7 +819,7 @@ function CategorySettings() {
             <div>
               <p className="text-sm font-medium text-text mb-2">アイコン（任意）</p>
               <div className="flex gap-1.5 flex-wrap">
-                <button
+                <Pressable
                   type="button"
                   onClick={() => setEditIcon(null)}
                   className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
@@ -782,9 +830,9 @@ function CategorySettings() {
                   title="なし"
                 >
                   <span className="text-[10px] text-text-muted font-bold">—</span>
-                </button>
+                </Pressable>
                 {TASK_ICON_OPTIONS.map((icon) => (
-                  <button
+                  <Pressable
                     key={icon}
                     type="button"
                     onClick={() => setEditIcon(icon)}
@@ -796,7 +844,7 @@ function CategorySettings() {
                     title={icon}
                   >
                     <span className="material-icons text-[18px] text-text">{icon}</span>
-                  </button>
+                  </Pressable>
                 ))}
               </div>
             </div>
@@ -806,7 +854,7 @@ function CategorySettings() {
               <p className="text-sm font-medium text-text mb-2">カラー</p>
               <div className="flex gap-2 flex-wrap">
                 {DEFAULT_COLORS.map((color) => (
-                  <button
+                  <Pressable
                     key={color}
                     type="button"
                     onClick={() => setEditColor(color)}
@@ -833,12 +881,12 @@ function CategorySettings() {
                     <span className="w-3 h-3 rounded-full" style={{ backgroundColor: editColor }} />
                   )}
                 </div>
-                <span
-                  className="text-[12px] font-semibold px-2.5 py-1 rounded-full"
+                <Badge
+                  className="text-[12px] normal-case tracking-normal"
                   style={{ background: `${editColor}22`, color: editColor, border: `1px solid ${editColor}44` }}
                 >
                   {editName}
-                </span>
+                </Badge>
               </div>
             )}
           </div>

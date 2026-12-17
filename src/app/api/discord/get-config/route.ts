@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { verifyBearerToken } from '@/lib/firebase/verifyBearerToken';
-import type { DiscordTeamConfig } from '@/types/entities';
+import type { DiscordTeamConfig, TaskReminderDay } from '@/types/entities';
 import { toTeamRole } from '@/lib/utils/teamRoles';
 
 /**
@@ -53,6 +53,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     digestChannelId: (data.digestChannelId as string | undefined) ?? undefined,
     digestChannelName: (data.digestChannelName as string | undefined) ?? undefined,
     digestTime: (data.digestTime as string | undefined) ?? '09:00',
+    taskReminderDays: (data.taskReminderDays as TaskReminderDay[] | undefined) ?? [1],
   };
 
   return Response.json({ config });

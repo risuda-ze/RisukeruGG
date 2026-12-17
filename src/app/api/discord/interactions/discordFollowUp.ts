@@ -6,11 +6,11 @@ const DISCORD_API = 'https://discord.com/api/v10';
 export interface TaskSummaryForDiff {
   id: string;
   title: string;
-  columnName?: string;
-  assigneeName?: string;
-  dueDate?: string;
-  description?: string;
-  categoryName?: string;
+  columnName?: string | null;
+  assigneeName?: string | null;
+  dueDate?: string | null;
+  description?: string | null;
+  categoryName?: string | null;
 }
 
 /** task_update の changes フィールドの表示ラベル */
@@ -54,7 +54,7 @@ export async function sendFollowUp(
  * %%PROPOSAL%% 検出時の確認メッセージを送信する（通常投稿）。
  * Embed でプロポーザル内容を表示し、3つのボタン（登録/修正/キャンセル）を添付する。
  * ボタンの custom_id は "{action}:{guildId}" 形式。
- * サーバー内の誰でもボタンを押せる（コマンド実行者への制限なし）。
+ * 登録・修正できるのは提案を出した本人（タスクの登録・更新はメンバーのみ）。
  */
 export async function sendProposalMessage(
   appId: string,
@@ -136,7 +136,7 @@ export async function sendProposalMessage(
           title: 'こんな感じでどう？',
           color: 0x5865f2,
           fields,
-          footer: { text: '確認して登録してね（誰でも操作できます）' },
+          footer: { text: '登録できるのは、提案を出した本人です（タスクはメンバーのみ）' },
         },
       ],
       components: [

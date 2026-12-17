@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth';
 import { switchActiveTeam } from '@/lib/repositories/teams';
 import { getTeam } from '@/lib/repositories/teams';
 import { Icon } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import type { Team } from '@/types/entities';
 
 interface TeamSwitcherProps {
@@ -60,7 +61,7 @@ export function TeamSwitcher({ collapsed = false }: TeamSwitcherProps) {
 
   return (
     <div ref={ref} className="relative">
-      <button
+      <Pressable
         data-testid="team-switcher"
         onClick={() => setOpen((v) => !v)}
         className={`w-full flex items-center gap-2 px-2 py-2 rounded-[8px] text-text-muted hover:text-text hover:bg-primary/8 transition-colors ${
@@ -78,7 +79,7 @@ export function TeamSwitcher({ collapsed = false }: TeamSwitcherProps) {
             <Icon name={open ? 'chevron_down' : 'chevron_right'} size={14} />
           </>
         )}
-      </button>
+      </Pressable>
 
       {switchError && (
         <div className="mt-1 px-2 py-1 text-[10px] text-live bg-live/10 border border-live/30 rounded-[6px]">
@@ -92,7 +93,7 @@ export function TeamSwitcher({ collapsed = false }: TeamSwitcherProps) {
             チームを切替
           </div>
           {teams.map((team) => (
-            <button
+            <Pressable
               key={team.id}
               onClick={() => handleSwitch(team.id)}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-left transition-colors ${
@@ -111,7 +112,7 @@ export function TeamSwitcher({ collapsed = false }: TeamSwitcherProps) {
               {team.id === currentTeamId && (
                 <Icon name="check" size={14} />
               )}
-            </button>
+            </Pressable>
           ))}
         </div>
       )}

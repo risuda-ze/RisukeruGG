@@ -42,11 +42,3 @@
 2. [requirements.md](./requirements.md): プラン管理の規範要件を確認する
 3. [model.md](./model.md): プラン状態と月次カウントの保持方針を確認する
 4. [flows.md](./flows.md): 初期付与、上限制御、参加判定、月次リセットの流れを確認する
-
-## 採用する後続仕様
-
-- 001 のプラン基本要件を統合済み
-- 実装上の保持項目（`plan`, `planUpdatedAt`, `monthlyTaskCount`, `monthlyCollabCount`, `countResetAt`）を反映済み
-- `PlanStatus` は現在ユーザーの実データからプランを判定する前提に合わせる
-- 旧仕様と実装で表現が異なる場合は、現行コードで強制しているバックエンド制約を優先する
-- 以後、プラン管理の更新はこのディレクトリを起点に行う

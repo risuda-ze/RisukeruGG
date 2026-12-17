@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh, ghJson, args, marker, stripMarkers } from './lib.mjs';
+import { sh, ghJson, args, marker, stripMarkers, assertNoSensitive } from './lib.mjs';
 
 const { values: v, positionals } = args({
   kind: { type: 'string' },
@@ -34,6 +34,7 @@ if (!pr.headRefOid.startsWith(v.sha)) {
   process.exit(1);
 }
 const report = stripMarkers(readFileSync(v['body-file'], 'utf8'));
+assertNoSensitive(report, 'レビュー報告の本文');
 const tmp = join(mkdtempSync(join(tmpdir(), 'review-')), 'body.md');
 writeFileSync(tmp, `${report.trim()}\n\n${marker(v.kind, v.verdict, pr.headRefOid, v.scope)}\n`);
 sh('gh', ['pr', 'comment', String(pr.number), '--body-file', tmp]);

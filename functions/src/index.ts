@@ -20,11 +20,6 @@ export * from './unavailability/purgeOldUnavailability';
 
 // Phase 4: US2 — カレンダー同期
 
-// Phase 5: US3 — タスク管理
-export * from './tasks/createTask';
-export * from './tasks/deleteTask';
-export * from './tasks/deleteCompletedTasks';
-
 // スケジュール管理
 export * from './schedules/createSchedule';
 
@@ -39,11 +34,12 @@ export * from './collab/expireCollabSessions';
 
 // Phase 8: US6 — Discord 通知
 export * from './notifications/scheduleReminders';
-export * from './notifications/taskDiscordNotifications';
+export * from './notifications/taskItemNotifications';
 
-// タスク管理 v2（ブリーフ）× Discord: スレッド同期・朝ダイジェスト
-export * from './briefs/discordTriggers';
-export * from './briefs/briefDigest';
+// タスク × Discord: スレッド同期・朝ダイジェスト
+export * from './taskItems/discordTriggers';
+export * from './taskItems/taskItemDigest';
+export * from './taskItems/deleteCompletedTaskItems';
 export * from './videoRequests/videoRequests';
 
 // お問い合わせフォーム
@@ -58,3 +54,4 @@ export * from './stripe/createPortalSession';
 export * from './stripe/stripeWebhook';
 
 export * from './videoRequests/integratedDiscord';
+export * from './videoRequests/taskItemCleanup';

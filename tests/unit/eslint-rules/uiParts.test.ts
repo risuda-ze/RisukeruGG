@@ -3,14 +3,18 @@
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-const eslint = new ESLint();
+const UI_PARTS_RULES = new Set(['no-restricted-syntax', 'no-restricted-imports']);
+
+// 見るのは ui 部品のルールだけ。型情報（プロジェクト全体の読み込み）は使わないので切る
+const eslint = new ESLint({
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+  ruleFilter: ({ ruleId }) => UI_PARTS_RULES.has(ruleId),
+});
 
 /** 指定パスのファイルとして lint し、ui 部品のルールの指摘数を返す */
 async function countUiPartsErrors(code: string, filePath = 'src/components/sample/Sample.tsx') {
   const [result] = await eslint.lintText(code, { filePath });
-  return result.messages.filter(
-    (m) => m.ruleId === 'no-restricted-syntax' || m.ruleId === 'no-restricted-imports'
-  ).length;
+  return result.messages.filter((m) => m.ruleId !== null && UI_PARTS_RULES.has(m.ruleId)).length;
 }
 
 const jsx = (body: string) => `export function Sample({ x }: { x: string }) { return ${body}; }\n`;
@@ -81,13 +85,6 @@ describe('ui 部品を使うルール', () => {
   it('Base UI の import は .ts と、サブパスなしも検出する', async () => {
     const code = `import { mergeProps } from '@base-ui/react';\nexport const m = mergeProps;\n`;
     expect(await countUiPartsErrors(code, 'src/lib/sample.ts')).toBe(1);
-  });
-
-  it('TaskCard.tsx はカードの手書きだけ認める（UI-022 の例外）', async () => {
-    const path = 'src/components/kanban/TaskCard.tsx';
-    const card = jsx('<div className="rounded-lg border bg-card p-4" />');
-    expect(await countUiPartsErrors(card, path)).toBe(0);
-    expect(await countUiPartsErrors(jsx('<button type="button">x</button>'), path)).toBe(1);
   });
 
   it('src/components/ui の中は対象外', async () => {

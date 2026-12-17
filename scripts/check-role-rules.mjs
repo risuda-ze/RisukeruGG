@@ -2,8 +2,20 @@
 // 実行: firebase emulators:exec --only firestore --project demo-risukeru "node scripts/check-role-rules.mjs"
 import assert from 'node:assert/strict';
 
-const HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
+// 既定値を置かない: 開発用 Emulator（pnpm emulators）に向くと、下の全消去で開発データが消える
+const HOST = process.env.FIRESTORE_EMULATOR_HOST;
+if (!HOST) throw new Error('FIRESTORE_EMULATOR_HOST が無い。firebase emulators:exec から実行する');
 const BASE = `http://${HOST}/v1/projects/demo-risukeru/databases/(default)/documents`;
+
+// 前に流したスクリプトのデータが残ると期待が食い違うため、始める前に Emulator のデータを全消去する
+assert.equal(
+  (
+    await fetch(`http://${HOST}/emulator/v1/projects/demo-risukeru/databases/(default)/documents`, {
+      method: 'DELETE',
+    })
+  ).status,
+  200
+);
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = (uid) => `${b64({ alg: 'none' })}.${b64({ sub: uid, user_id: uid, iat: 0, exp: 9999999999 })}.`;
@@ -65,17 +77,14 @@ for (const [id, createdBy] of [['s_discord', 'discord-bot'], ['s_legacy', null],
   ok(await patch(`teams/t1/schedules/${id}`, { title: str('y') }, t.mem), `${id} はメンバーが編集可`);
 }
 
-// ── タスク・コラボ: 更新はメンバーのみ。削除はコラボはメンバーのみ、タスクは deleteTask 経由だけ ──
-for (const col of ['tasks', 'collabSessions']) {
-  assert.equal(await put(`teams/t1/${col}/c1`, { title: str('x'), createdBy: str('st') }, OWNER), 200);
-  ng(await patch(`teams/t1/${col}/c1`, { title: str('y') }, t.st), `${col}: スタッフは作成者でも編集不可`);
-  ng(await del(`teams/t1/${col}/c1`, t.st), `${col}: スタッフは削除不可`);
-  ok(await patch(`teams/t1/${col}/c1`, { title: str('y') }, t.mem), `${col}: メンバーは編集可`);
-}
-ng(await del('teams/t1/tasks/c1', t.mem), 'tasks: メンバーでも直接削除は不可（deleteTask 経由）');
+// ── コラボ: 更新・削除はメンバーのみ ──
+assert.equal(await put('teams/t1/collabSessions/c1', { title: str('x'), createdBy: str('st') }, OWNER), 200);
+ng(await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.st), 'collabSessions: スタッフは作成者でも編集不可');
+ng(await del('teams/t1/collabSessions/c1', t.st), 'collabSessions: スタッフは削除不可');
+ok(await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.mem), 'collabSessions: メンバーは編集可');
 ok(await del('teams/t1/collabSessions/c1', t.mem), 'collabSessions: メンバーは削除可');
 
-// ── 進め方・カテゴリ・カンバン列・Discord・AI 設定: メンバーのみ ──
+// ── 進め方・カテゴリ・状態・Discord・AI 設定: メンバーのみ ──
 for (const path of ['ai/a1', 'discord/d1']) {
   ng(await put(`teams/t1/${path}`, { name: str('x') }, t.st), `${path}: スタッフは書けない`);
   ok(await put(`teams/t1/${path}`, { name: str('x') }, t.mem), `${path}: メンバーは書ける`);
@@ -92,45 +101,6 @@ for (const path of ['playbooks/p1', 'categories/c1', 'taskStatuses/k1']) {
   ng(await patch(`teams/t1/${path}`, { name: str('z') }, t.st), `${path}: スタッフは編集不可`);
   ng(await del(`teams/t1/${path}`, t.st), `${path}: スタッフは削除不可`);
 }
-
-// ── ブリーフ・工程・工程コメント ──
-ok(await put('teams/t1/briefs/b1', { title: str('b'), createdBy: str('st') }, t.st), 'スタッフが自分名義でブリーフ作成');
-ng(await put('teams/t1/briefs/b_fake', { title: str('b'), createdBy: str('mem') }, t.st), '他人名義でのブリーフ作成');
-ok(await patch('teams/t1/briefs/b1', { title: str('c') }, t.st), '作成者がブリーフを編集');
-ng(await patch('teams/t1/briefs/b1', { title: str('d') }, t.st2), '他のスタッフはブリーフを編集不可');
-ok(await patch('teams/t1/briefs/b1', { title: str('e') }, t.mem), 'メンバーはブリーフを編集');
-ng(await del('teams/t1/briefs/b1', t.st), 'ブリーフの削除は作成者のスタッフでも不可');
-// 工程: ブリーフの作成者が触れる。担当者は完了・状態変更だけ
-const step = (assignee, status = 'ready', by = 'st') => ({
-  title: str('s'),
-  status: str(status),
-  assigneeId: str(assignee),
-  createdBy: str(by),
-});
-ok(await put('teams/t1/briefs/b1/steps/s1', step('st2'), t.st), 'ブリーフ作成者が工程を作成');
-ng(await put('teams/t1/briefs/b1/steps/s2', step('st2', 'ready', 'st2'), t.st2), '作成者でも担当者でもないスタッフは工程を作れない');
-ng(await put('teams/t1/briefs/b1/steps/s2', step('st2', 'ready', 'mem'), t.st), '他人名義の工程は作れない');
-ok(await patch('teams/t1/briefs/b1/steps/s1', { status: str('done'), completedBy: str('st2'), updatedBy: str('st2') }, t.st2), '担当者が完了できる（updatedBy を伴う）');
-ng(await patch('teams/t1/briefs/b1/steps/s1', { title: str('t') }, t.st2), '担当者でもタイトルは変更不可');
-ng(await patch('teams/t1/briefs/b1/steps/s1', { assigneeId: str('mem') }, t.st2), '担当者でも担当は変更不可');
-ok(await patch('teams/t1/briefs/b1/steps/s1', { title: str('t') }, t.st), 'ブリーフ作成者は工程を編集');
-assert.equal(await put('teams/t1/briefs/b1/steps/s3', step('mem', 'waiting'), OWNER), 200);
-ok(await patch('teams/t1/briefs/b1/steps/s3', { status: str('ready') }, t.st2), '依存関係の再評価（waiting→ready）');
-ng(await patch('teams/t1/briefs/b1/steps/s3', { status: str('done') }, t.st2), '担当外の工程を完了不可');
-ng(await del('teams/t1/briefs/b1/steps/s3', t.st2), '作成者でないスタッフは工程を削除不可');
-ok(await del('teams/t1/briefs/b1/steps/s3', t.mem), 'メンバーは工程を削除');
-// 工程コメント: 作成は所属者全員、編集・削除は本人かメンバー
-ok(await put('teams/t1/briefs/b1/steps/s1/comments/c1', { authorId: str('st2'), body: str('x') }, t.st2), 'スタッフがコメント作成');
-ng(await patch('teams/t1/briefs/b1/steps/s1/comments/c1', { body: str('y') }, t.st), '他人のコメントは編集不可');
-ok(await patch('teams/t1/briefs/b1/steps/s1/comments/c1', { body: str('y') }, t.st2), '本人はコメントを編集');
-ok(await del('teams/t1/briefs/b1/steps/s1/comments/c1', t.mem), 'メンバーはコメントを削除');
-// 差分: 追記のみ。ブリーフごと消すときのメンバー削除だけ許す
-ok(await put('teams/t1/briefs/b1/briefEvents/e1', { type: str('x') }, t.st2), '所属者は差分を追記できる');
-ng(await patch('teams/t1/briefs/b1/briefEvents/e1', { type: str('y') }, t.mem), '差分は改変不可');
-ng(await del('teams/t1/briefs/b1/briefEvents/e1', t.st), '差分の削除はスタッフ不可');
-ok(await del('teams/t1/briefs/b1/briefEvents/e1', t.mem), 'メンバーは差分を削除できる（ブリーフ削除の連鎖）');
-ok(await patch('teams/t1/briefs/b1', { updatedBy: str('st2') }, t.st2), '所属者はブリーフの updatedAt/updatedBy だけ更新できる');
-ok(await del('teams/t1/briefs/b1', t.mem), 'メンバーはブリーフを削除');
 
 // ── チーム設定: メンバーのみ ──
 assert.equal(await put('teams/t1', { name: str('t') }, OWNER), 200);

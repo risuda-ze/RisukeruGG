@@ -1,6 +1,7 @@
 import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { updatedFields } from '../lib/audit';
+import { getAssignedTaskRefs } from '../lib/assignedTasks';
 import { randomBytes } from 'crypto';
 import { db, requireAuth, getUserDoc } from '../lib/validateAuth';
 import { toTeamRole } from '../lib/role';
@@ -16,6 +17,15 @@ function teamIdsOf(user: Record<string, unknown> | undefined): string[] {
     (user?.teamIds as string[] | undefined) ??
     (user?.currentTeamId ? [user.currentTeamId as string] : [])
   );
+}
+
+/** 退出後のアクティブチーム。user はトランザクション内で読んだ値。currentTeamId が残所属にあれば維持し、なければ先頭にする */
+function nextActiveTeamId(
+  user: Record<string, unknown> | undefined,
+  remainingTeamIds: string[]
+): string {
+  const current = user?.currentTeamId as string | undefined;
+  return current && remainingTeamIds.includes(current) ? current : remainingTeamIds[0];
 }
 
 /** 特定チームから脱退する。アクティブチームから脱退した場合は別チームに自動切替 */
@@ -92,11 +102,8 @@ export const leaveSpecificTeam = onCall(
             });
             newTeamIds = [newActiveTeamId];
           } else {
-            /* 他チームあり: アクティブチームだった場合は最初の残チームに切替 */
-            newActiveTeamId =
-              userData.currentTeamId === teamId
-                ? remainingTeamIds[0]
-                : (userData.currentTeamId as string);
+            /* 他チームあり: アクティブチームが残所属に無ければ最初の残チームに切替 */
+            newActiveTeamId = nextActiveTeamId(userSnap.data(), remainingTeamIds);
           }
 
           tx.update(db.doc(`users/${uid}`), {
@@ -123,9 +130,7 @@ export const leaveSpecificTeam = onCall(
     /* スタッフ、またはほかにメンバーがいるチームのメンバーの退出 */
     const result = await db.runTransaction(async (tx) => {
       // Firestore トランザクションの制約: 読み取りは書き込みより前に実行する必要がある
-      const tasksSnap = await tx.get(
-        db.collection(`teams/${teamId}/tasks`).where('assigneeId', '==', uid)
-      );
+      const assignedRefs = await getAssignedTaskRefs(tx, teamId, uid);
       // teamIds を上書きすることがあるため、同時の参加を消さないようトランザクション内で読む
       const userSnap = await tx.get(db.doc(`users/${uid}`));
 
@@ -134,8 +139,8 @@ export const leaveSpecificTeam = onCall(
 
       tx.delete(db.doc(`teams/${teamId}/members/${uid}`));
 
-      for (const taskDoc of tasksSnap.docs) {
-        tx.update(taskDoc.ref, { assigneeId: null, ...updatedFields(uid) });
+      for (const ref of assignedRefs) {
+        tx.update(ref, { assigneeId: null, ...updatedFields(uid) });
       }
 
       let newActiveTeamId: string;
@@ -166,10 +171,7 @@ export const leaveSpecificTeam = onCall(
         });
         newTeamIds = [newActiveTeamId];
       } else {
-        newActiveTeamId =
-          userData.currentTeamId === teamId
-            ? remainingTeamIds[0]
-            : (userData.currentTeamId as string);
+        newActiveTeamId = nextActiveTeamId(userSnap.data(), remainingTeamIds);
       }
 
       tx.update(db.doc(`users/${uid}`), {

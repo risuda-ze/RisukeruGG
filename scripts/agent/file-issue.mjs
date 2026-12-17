@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh, ghJson, args } from './lib.mjs';
+import { sh, ghJson, args, assertNoSensitive } from './lib.mjs';
 
 const LABELS = {
   task: {
@@ -31,6 +31,8 @@ const prUrl = sh('gh', ['pr', 'view', '--json', 'url', '-q', '.url'], {
   allowFail: true,
 }).stdout.trim();
 const body = `${readFileSync(v['body-file'], 'utf8').trim()}\n\n---\n発見元: ブランチ \`${branch}\`${prUrl ? ` / ${prUrl}` : ''}`;
+assertNoSensitive(v.title, 'Issue のタイトル');
+assertNoSensitive(body, 'Issue の本文');
 // 本文はファイルで渡す。引数で渡すと Windows のコマンドライン長の上限（約 32,000 文字）を超えて失敗する
 const bodyFile = join(mkdtempSync(join(tmpdir(), 'issue-')), 'body.md');
 writeFileSync(bodyFile, body);

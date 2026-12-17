@@ -1,43 +1,18 @@
-import { getAdminFirestore } from '@/lib/firebase/admin';
-import { DISCORD_ACTOR, createdFields } from '@/lib/firebase/auditAdmin';
+import { registerTaskProposal, type AiTaskLookups } from '@/lib/ai/taskItemProposals';
 import type { TaskProposal } from '@/lib/ai/parseProposal';
+import type { TaskItemContext, TaskItemsPort } from '@/lib/taskItems/operations';
 
 /**
- * Discord Bot 経由のタスク登録。
- * Admin SDK で Firestore に直接書き込む（Security Rules をバイパス）。
- * 個人ユーザーは特定しないため createdBy は 'discord-bot' とする。
+ * Discord Bot 経由のタスク登録。タスクに単発タスクを作る。
+ * 操作層を通すため、権限・検証・変更の記録は画面と同じ。項目の対応は Web の AI 相談と同じ。
+ * @returns 作ったタスクの ID
  */
 export async function registerTask(
-  teamId: string,
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
   proposal: TaskProposal,
-  members: Array<{ userId: string; displayName: string }>,
-  columns: Array<{ id: string; name: string }>
-): Promise<string> {
-  const db = getAdminFirestore();
-
-  // assigneeName を userId に解決する
-  const assigneeId =
-    proposal.assigneeName
-      ? (members.find((m) => m.displayName === proposal.assigneeName)?.userId ?? null)
-      : null;
-
-  // columnName を columnId に解決する（見つからなければ最初のカラム）
-  const targetColumn =
-    (proposal.columnName ? columns.find((c) => c.name === proposal.columnName) : null) ??
-    columns[0];
-
-  const taskRef = db.collection(`teams/${teamId}/tasks`).doc();
-
-  await taskRef.set({
-    title: proposal.title,
-    columnId: targetColumn?.id ?? '',
-    categoryId: null,
-    description: proposal.description ?? null,
-    assigneeId,
-    dueDate: proposal.dueDate ? new Date(proposal.dueDate) : null,
-    linkedScheduleId: null,
-    ...createdFields(DISCORD_ACTOR), // 個人ユーザーを追跡しないため固定値
-  });
-
-  return taskRef.id;
+  lookups: AiTaskLookups
+): Promise<string | null> {
+  const { id } = await registerTaskProposal(port, ctx, proposal, lookups);
+  return id;
 }

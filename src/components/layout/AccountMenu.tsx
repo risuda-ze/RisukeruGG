@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { Modal } from '@/components/ui/Modal';
 import { TeamSwitcher } from '@/components/layout/TeamSwitcher';
 
@@ -55,7 +56,7 @@ export function AccountMenu() {
     <>
       <div ref={ref} className="relative">
         {/* トリガーボタン */}
-        <button
+        <Pressable
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-1.5 px-1.5 py-1 rounded-full border transition-colors"
           style={{
@@ -81,7 +82,7 @@ export function AccountMenu() {
               transition: 'transform 150ms',
             } as React.CSSProperties}
           />
-        </button>
+        </Pressable>
 
         {/* ドロップダウンメニュー */}
         {open && (
@@ -113,7 +114,7 @@ export function AccountMenu() {
             </div>
 
             {/* チーム変更 */}
-            <button
+            <Pressable
               onClick={handleTeamChange}
               className="w-full flex items-center gap-2 px-2 py-2 rounded-[8px] text-[13px] transition-colors"
               style={{ color: 'var(--text-2)' }}
@@ -128,10 +129,10 @@ export function AccountMenu() {
             >
               <Icon name="groups" size={16} />
               <span>チーム変更</span>
-            </button>
+            </Pressable>
 
             {/* 個人設定 */}
-            <button
+            <Pressable
               onClick={handleProfile}
               className="w-full flex items-center gap-2 px-2 py-2 rounded-[8px] text-[13px] transition-colors"
               style={{ color: 'var(--text-2)' }}
@@ -146,13 +147,13 @@ export function AccountMenu() {
             >
               <Icon name="manage_accounts" size={16} />
               <span>個人設定</span>
-            </button>
+            </Pressable>
 
             {/* 区切り線 */}
             <div className="my-1.5 mx-1" style={{ borderTop: '1px solid var(--border)' }} />
 
             {/* ログアウト */}
-            <button
+            <Pressable
               onClick={handleLogout}
               className="w-full flex items-center gap-2 px-2 py-2 rounded-[8px] text-[13px] transition-colors"
               style={{ color: 'var(--danger)' }}
@@ -165,7 +166,7 @@ export function AccountMenu() {
             >
               <Icon name="logout" size={16} />
               <span>ログアウト</span>
-            </button>
+            </Pressable>
           </div>
         )}
       </div>

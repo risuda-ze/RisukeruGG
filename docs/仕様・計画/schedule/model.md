@@ -61,4 +61,3 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 ## 今後詳細化する項目
 
 - コラボ由来のスケジュール関連フィールド
-- 動画投稿予定におけるタスク進捗保持方法

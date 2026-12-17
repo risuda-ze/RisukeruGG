@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
+    // アプリは JST 基準（NFR-010）。CI の UTC に依らず JST のブラウザで動かす
+    timezoneId: 'Asia/Tokyo',
   },
   projects: [
     // CIで実行するスモークテスト（Firebase Emulator不要）
@@ -21,11 +23,10 @@ export default defineConfig({
       testMatch: [
         '**/e2e/login.spec.ts',
         '**/e2e/schedule.spec.ts',
-        '**/e2e/tasks.spec.ts',
-        '**/e2e/tasks/task-control-bar.spec.ts',
         '**/e2e/privacy-policy.spec.ts',
         '**/e2e/contact.spec.ts',
         '**/e2e/unavailability.spec.ts',
+        '**/e2e/redirects.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
     },
@@ -36,7 +37,6 @@ export default defineConfig({
       testMatch: [
         '**/e2e/visual.spec.ts',
         '**/e2e/video-requests.spec.ts',
-        '**/e2e/tasks/task-settings-icon.spec.ts',
         '**/e2e/collabs/collab-ui-redesign.spec.ts',
         '**/e2e/collabs/collab-delete-permission.spec.ts',
         '**/e2e/theme-toggle.spec.ts',
@@ -44,6 +44,14 @@ export default defineConfig({
         '**/e2e/unavailability/unavailability-edit.spec.ts',
         '**/e2e/schedule/schedule-duplicate.spec.ts',
         '**/e2e/settings/delete-account-assignment.spec.ts',
+        '**/e2e/settings/discord-thread-settings.spec.ts',
+        '**/e2e/settings/playbooks.spec.ts',
+        '**/e2e/settings/categories.spec.ts',
+        '**/e2e/navigation.spec.ts',
+        '**/e2e/gantt/gantt.spec.ts',
+        '**/e2e/gantt/list.spec.ts',
+        '**/e2e/gantt/status-subscribe-error.spec.ts',
+        '**/e2e/team/leave-team-subscription.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、

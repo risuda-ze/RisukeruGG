@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
+import { Switch } from '@/components/ui/Switch';
 import { Input } from '@/components/ui/Input';
 import { updateDiscordSettings } from '@/lib/repositories/teams';
 import { DiscordBriefSettings } from '@/components/team/DiscordBriefSettings';
@@ -14,6 +16,18 @@ import type { DiscordTeamConfig } from '@/types/entities';
 interface DiscordSettingsSectionProps {
   teamId: string;
   isMember: boolean;
+}
+
+// Bot 招待後、保存前のサーバーのチャンネル一覧を取る
+async function fetchPendingChannels(nonce: string, idToken: string) {
+  const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  if (!res.ok) throw new Error(`pending-channels: ${res.status}`);
+  return (await res.json()) as {
+    guildId: string;
+    channels: Array<{ id: string; name: string }>;
+  };
 }
 
 /**
@@ -123,7 +137,17 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   // URL クエリパラメータから Bot 招待フローの状態を読み取る
   useEffect(() => {
     if (pendingNonce) {
-      void fetchPendingChannels(pendingNonce);
+      // idToken の取得前は待つ（取得後に fetchConfig が変わってこの effect が再実行される）
+      if (!idToken) return;
+      fetchPendingChannels(pendingNonce, idToken)
+        .then((data) => {
+          setPendingGuildId(data.guildId);
+          setAvailableChannels(data.channels);
+          if (data.channels[0]) {
+            setSelectedChannelId(data.channels[0].id);
+          }
+        })
+        .catch(() => setError('チャンネル一覧の取得に失敗しました'));
       return;
     }
 
@@ -144,30 +168,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       };
       showToast('error', messages[reason ?? ''] ?? 'エラーが発生しました');
     }
-  }, [discordParam, pendingNonce, searchParams, teamId, fetchConfig]);
-
-  async function fetchPendingChannels(nonce: string) {
-    if (!idToken) {
-      setError('ログイン状態を確認できません。再度ログインしてください。');
-      return;
-    }
-    const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    if (!res.ok) {
-      setError('チャンネル一覧の取得に失敗しました');
-      return;
-    }
-    const data = (await res.json()) as {
-      guildId: string;
-      channels: Array<{ id: string; name: string }>;
-    };
-    setPendingGuildId(data.guildId);
-    setAvailableChannels(data.channels);
-    if (data.channels[0]) {
-      setSelectedChannelId(data.channels[0].id);
-    }
-  }
+  }, [discordParam, pendingNonce, searchParams, teamId, idToken, fetchConfig]);
 
   function showToast(type: 'success' | 'error', message: string) {
     toast[type](message);
@@ -421,12 +422,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   {config.channelName ? `#${config.channelName}` : `ID: ${config.channelId}`}
                 </p>
               </div>
-              <span
-                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                style={{ background: 'var(--success-tint)', color: 'var(--success)' }}
-              >
+              <Badge variant="success">
                 接続済み
-              </span>
+              </Badge>
             </div>
 
             {/* ── 通知チャンネル変更フォーム ── */}
@@ -453,29 +451,33 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   >
                     保存する
                   </Button>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setChannelEditOpen(false)}
-                    className="text-[12px] text-text-muted hover:text-text transition-colors"
                   >
                     キャンセル
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-4">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={handleOpenChannelEdit}
                   disabled={loadingGuildChannels}
-                  className="text-[12px] text-text-muted hover:text-text transition-colors disabled:opacity-50"
                 >
                   {loadingGuildChannels ? 'チャンネル取得中...' : '通知チャンネルを変更する'}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="hover:bg-danger-tint hover:text-danger"
                   onClick={handleDisconnect}
-                  className="text-[12px] text-text-muted hover:text-live transition-colors"
                 >
                   登録を解除する
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -591,7 +593,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
           </div>
         )}
 
-        {/* ── タスク管理 v2（ブリーフ）連携: スレッド・ダイジェスト（IN-023 / IN-027） ── */}
+        {/* ── タスクのスレッドとダイジェスト（IN-023 / IN-027） ── */}
         {isConnected && idToken && config && (
           <DiscordBriefSettings
             key={`${config.briefChannelId ?? ''}:${config.digestChannelId ?? ''}:${config.digestTime ?? ''}`}
@@ -718,21 +720,6 @@ function ToggleRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between cursor-pointer">
-      <span className="text-[13px] text-text">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className="relative shrink-0 w-10 h-6 rounded-full transition-colors focus:outline-none p-0 overflow-hidden"
-        style={{ background: checked ? 'var(--primary)' : 'var(--border)' }}
-      >
-        <span
-          className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
-          style={{ transform: checked ? 'translateX(16px)' : 'translateX(0px)' }}
-        />
-      </button>
-    </label>
+    <Switch label={label} checked={checked} onCheckedChange={onChange} className="flex justify-between" />
   );
 }

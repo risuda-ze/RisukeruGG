@@ -10,6 +10,7 @@ import { TopBar } from '@/components/layout/TopBar';
 import { CollabDetailModal } from '@/components/collab/CollabDetailModal';
 import { Spinner } from '@/components/ui/Spinner';
 import { Icon } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -364,14 +365,16 @@ function CollabBoard({
             コラボ調整開始
           </Button>
         )}
-        <button
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={() => setHintVisible((v) => !v)}
-          className="w-8 h-8 rounded-full flex items-center justify-center border border-border bg-surface text-text-muted hover:text-text transition-colors"
           aria-label="使い方を表示"
           title="使い方を表示"
+          className="rounded-full"
         >
           <span className="text-[13px] font-bold">?</span>
-        </button>
+        </Button>
       </div>
 
       {/* ヒントパネル */}
@@ -385,13 +388,15 @@ function CollabBoard({
               <li>・参加者が日程に回答後、日程を確定できます</li>
             </ul>
           </div>
-          <button
+          <Button
+            variant="subtle"
+            size="icon-sm"
             onClick={() => setHintVisible(false)}
-            className="shrink-0 text-text-muted hover:text-text transition-colors mt-0.5"
             aria-label="閉じる"
+            className="size-7 text-text-muted hover:text-text"
           >
             <Icon name="close" size={14} />
-          </button>
+          </Button>
         </div>
       )}
 
@@ -401,10 +406,10 @@ function CollabBoard({
           {zonePills.map((p) => {
             const isOn = activeZone === p.zone;
             return (
-              <button
+              <Pressable
                 key={p.zone}
                 className={cn(
-                  'inline-flex min-h-11 cursor-pointer items-center gap-1.75 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
+                  'inline-flex min-h-11 items-center gap-1.75 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-(--duration-fast) ease-out',
                   isOn
                     ? 'border-primary bg-surface-2 text-text'
                     : 'border-border bg-surface text-text-2 hover:bg-surface-2 hover:text-text'
@@ -421,7 +426,7 @@ function CollabBoard({
                 >
                   {p.count}
                 </span>
-              </button>
+              </Pressable>
             );
           })}
         </div>
@@ -460,14 +465,16 @@ function CollabBoard({
 
       {/* モバイル固定 FAB: コラボ作成（タスク画面の FAB と同型・同位置） */}
       {canEdit && isMobile && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
           onClick={onStartNew}
-          className="fixed right-4 bottom-20 z-10 flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-[13px] font-semibold text-text-on-primary transition-colors duration-(--duration-instant) hover:bg-primary-hover active:bg-primary-active"
           aria-label="コラボ作成"
+          className="fixed right-4 bottom-20 z-10 rounded-full px-4 text-[13px]"
         >
           <Icon name="add" size={16} />
           コラボ作成
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -15,7 +15,7 @@
  *   - テストユーザー: 6人（member×2・staff×4）
  *   - 複数チーム所属: 2チーム（teamAlpha / teamBeta）
  *   - スケジュール: 先月・当月・来月（週1回配信＋毎週土曜動画）
- *   - タスク: ステータス・担当・期限・連携有無の組み合わせを網羅
+ *   - タスク: 担当・親子の確認用（ガントチャート・一覧）。動画依頼のタスクもタスクに作る
  *   - 動画依頼: Discord送信待ち・作業中・確認待ち・完了の4状態
  *   - コラボセッション: 2件
  *   - 対応不可時間: teamAlpha の 5 人ぶん（実行日基準。1 人は未入力）
@@ -80,6 +80,15 @@ async function clearAuthUsers() {
   });
   if (!res.ok && res.status !== 200) {
     console.warn('  Auth clear warning:', res.status);
+  }
+}
+
+// 消去で動く削除トリガー（動画依頼のタスクの片付け）が、続けて書くシードの動画依頼・サムネのタスクを後から消さないよう止める
+async function setBackgroundTriggers(enabled) {
+  const action = enabled ? 'enableBackgroundTriggers' : 'disableBackgroundTriggers';
+  const res = await fetch(`http://localhost:4400/functions/${action}`, { method: 'PUT' });
+  if (!res.ok) {
+    console.warn(`  ${action} warning:`, res.status);
   }
 }
 
@@ -166,6 +175,11 @@ function d(y, m, day, h = 0, min = 0) {
 
 const NOW = d(2026, 5, 16, 12, 0);
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** JST の日の 00:00:00（UTC Date） */
+const jstDayStart = (date) =>
+  new Date(Math.floor((date.getTime() + 9 * 3600 * 1000) / DAY_MS) * DAY_MS - 9 * 3600 * 1000);
+
 // ─────────────────────────────────────────────────────────────
 //  メイン
 // ─────────────────────────────────────────────────────────────
@@ -177,7 +191,9 @@ async function main() {
   // ── Step 1: 既存データをクリア ───────────────────────────
   console.log('Step 1: 既存データをクリア中...');
   await clearAuthUsers();
+  await setBackgroundTriggers(false);
   await clearFirestore();
+  await setBackgroundTriggers(true);
   console.log('  ✓ クリア完了\n');
 
   // ── Step 2: Auth ユーザーを作成 (6人) ────────────────────
@@ -436,7 +452,7 @@ async function main() {
   });
   console.log('  ✓ categories (統合: 7件)');
 
-  // ── カンバンカラム ────────────────────────────────────────
+  // ── タスクの状態 ────────────────────────────────────────
   await setDoc(`teams/${TEAM_ID}/taskStatuses/col001`, {
     name: '未着手',
     order: 0,
@@ -467,152 +483,45 @@ async function main() {
   });
   console.log('  ✓ taskStatuses (4件)');
 
-  // ── タスク (14件) ─────────────────────────────────────────
-  //   col001 = 未着手 (6件)
-  //   col002 = 進行中 (4件)
-  //   col004 = 確認待ち（動画納品確認用） / col003 = 完了 (4件)
-  //   追加網羅: assignee=null, linkedScheduleIdあり, descriptionあり, dueDate=null
-  const tasks = [
-    // 未着手
+  // ── タスク（ガント β。日時なし） ──
+  //   item001: 担当者なし（スタッフの閲覧確認用）
+  //   item002: スタッフ（UID3）が担当、子なし（スタッフによる状態の変更の確認用）
+  //   item003: スタッフ（UID3）が担当、子 item004 を持つ（スタッフに状態の入力欄が出ないことの確認用）
+  const taskItems = [
+    { id: 'item001', title: 'シードのタスク', description: 'スタッフの閲覧確認用' },
+    { id: 'item002', title: 'シードのスタッフ担当タスク', assigneeId: UID3 },
+    { id: 'item003', title: 'シードのスタッフ担当の親タスク', assigneeId: UID3 },
     {
-      id: 'task001',
-      title: '6月コラボ告知サムネイル制作',
-      col: 'col001',
-      catId: 'tcat002',
-      uid: UID2,
-      due: d(2026, 5, 28),
-    },
-    {
-      id: 'task002',
-      title: '6月配信スケジュール確定・告知',
-      col: 'col001',
-      catId: 'tcat004',
-      uid: UID3,
-      due: d(2026, 5, 25),
-    },
-    {
-      id: 'task003',
-      title: 'SEOタイトル・概要欄テンプレート更新',
-      col: 'col001',
-      catId: null,
-      uid: UID3,
-      due: null,
-    },
-    {
-      id: 'task004',
-      title: 'Discord サーバー告知テンプレート作成',
-      col: 'col001',
-      catId: 'tcat004',
-      uid: UID4,
-      due: d(2026, 5, 30),
-    },
-    // 進行中
-    {
-      id: 'task005',
-      title: '5月週次配信 動画編集（第4回）',
-      col: 'col002',
-      catId: 'tcat001',
-      uid: UID2,
-      due: d(2026, 5, 20),
-    },
-    {
-      id: 'task006',
-      title: 'コラボ企画 台本作成',
-      col: 'col002',
-      catId: 'tcat003',
-      uid: UID1,
-      due: d(2026, 5, 18),
-    },
-    {
-      id: 'task007',
-      title: '5月振り返り動画 サムネイル制作',
-      col: 'col002',
-      catId: 'tcat002',
-      uid: UID2,
-      due: d(2026, 5, 24),
-    },
-    // 完了
-    {
-      id: 'task008',
-      title: '4月月次レポート作成',
-      col: 'col003',
-      catId: null,
-      uid: UID3,
-      due: d(2026, 5, 5),
-    },
-    {
-      id: 'task009',
-      title: '5月第2回配信 サムネ素材集め',
-      col: 'col003',
-      catId: 'tcat002',
-      uid: UID2,
-      due: d(2026, 5, 8),
-    },
-    {
-      id: 'task010',
-      title: 'コラボ打診メッセージ送付',
-      col: 'col003',
-      catId: null,
-      uid: UID1,
-      due: d(2026, 5, 10),
-    },
-    // 追加パターン
-    {
-      id: 'task011',
-      title: '【未アサイン】アーカイブ整理',
-      col: 'col001',
-      catId: null,
-      uid: null,
-      due: null,
-      desc: '担当未定のバックログタスク',
-      linkedScheduleId: null,
-    },
-    {
-      id: 'task012',
-      title: '配信#19 サムネ最終調整',
-      col: 'col002',
-      catId: 'tcat001',
-      uid: UID5,
-      due: d(2026, 5, 21),
-      desc: '配信前に文字可読性を確認して書き出す',
-      linkedScheduleId: 'sched_may_w3',
-    },
-    {
-      id: 'task013',
-      title: '6月第1回動画 公開設定',
-      col: 'col001',
-      catId: 'tcat004',
-      uid: UID3,
-      due: d(2026, 6, 3),
-      desc: null,
-      linkedScheduleId: 'sched_jun_s1',
-    },
-    {
-      id: 'task014',
-      title: 'コラボ候補日程の棚卸し',
-      col: 'col003',
-      catId: 'tcat003',
-      uid: UID2,
-      due: null,
-      desc: '確定済み/期限切れセッションの整理',
-      linkedScheduleId: null,
+      id: 'item004',
+      title: 'シードの子タスク',
+      parentId: 'item003',
+      ancestorIds: ['item003'],
+      order: 1000,
     },
   ];
-  for (const t of tasks) {
-    await setDoc(`teams/${TEAM_ID}/tasks/${t.id}`, {
-      title: t.title,
-      columnId: t.col,
-      categoryId: t.catId,
-      description: t.desc ?? null,
-      assigneeId: t.uid,
-      dueDate: t.due,
-      linkedScheduleId: t.linkedScheduleId ?? null,
-      updatedAt: NOW,
+  for (const { id, ...t } of taskItems) {
+    await setDoc(`teams/${TEAM_ID}/taskItems/${id}`, {
+      columnId: 'col001',
+      categoryId: null,
+      description: null,
+      assigneeId: null,
+      startAt: null,
+      dueAt: null,
+      allDay: false,
+      parentId: null,
+      ancestorIds: [],
+      order: 0,
+      playbookId: null,
+      playbookVersion: null,
+      linkedScheduleId: null,
       createdBy: UID1,
-      createdAt: d(2026, 5, 1),
+      updatedBy: UID1,
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...t,
     });
   }
-  console.log(`  ✓ tasks (${tasks.length}件)`);
+  console.log(`  ✓ taskItems (${taskItems.length}件)`);
 
   // ── 動画依頼 (4件) ───────────────────────────────────────
   // Discord連携前後と、納品・修正・完了までの画面表示を確認するためのデータ。
@@ -748,24 +657,40 @@ async function main() {
         : request.status === 'review_requested'
           ? request.reviewTaskColumnId
           : request.taskColumnId;
-    await setDoc(`teams/${TEAM_ID}/tasks/${request.taskId}`, {
-      title: `動画依頼: ${request.title}`,
+    // 動画依頼のタスクは taskItems に作る。日時は createVideoRequest と同じく、開始日〜最終納品日の終日
+    const videoTask = {
       columnId,
-      categoryId: 'tcat001',
-      description: request.summary,
+      categoryId: null,
       assigneeId: null,
-      dueDate: request.finalPackageDueAt,
-      dueDateAllDay: true,
+      startAt: jstDayStart(request.startAt ?? request.finalPackageDueAt),
+      dueAt: new Date(jstDayStart(request.finalPackageDueAt).getTime() + DAY_MS),
+      allDay: true,
+      parentId: null,
+      ancestorIds: [],
+      order: 0,
+      playbookId: null,
+      playbookVersion: null,
       linkedScheduleId: null,
-      videoRequestId: request.id,
-      updatedAt: NOW,
+      discord: null,
       createdBy: UID1,
+      updatedBy: UID1,
       createdAt: d(2026, 11, 20),
+      updatedAt: NOW,
+    };
+    await setDoc(`teams/${TEAM_ID}/taskItems/${request.taskId}`, {
+      ...videoTask,
+      title: `動画依頼: ${request.title}`,
+      description: request.summary,
+      videoRequestId: request.id,
+      thumbnailRequestId: null,
     });
     const thumbnailTaskId = `thumb_${request.id}`;
-    await setDoc(`teams/${TEAM_ID}/tasks/${thumbnailTaskId}`, {
-      title: `サムネイル制作: ${request.title}`, columnId, thumbnailRequestId: request.id,
-      dueDate: request.finalPackageDueAt, createdBy: UID1, createdAt: NOW, updatedAt: NOW,
+    await setDoc(`teams/${TEAM_ID}/taskItems/${thumbnailTaskId}`, {
+      ...videoTask,
+      title: `サムネイル制作: ${request.title}`,
+      description: null,
+      videoRequestId: null,
+      thumbnailRequestId: request.id,
     });
     await setDoc(`teams/${TEAM_ID}/videoRequests/${request.id}`, {
       thumbnailTaskId,
@@ -1205,7 +1130,7 @@ async function main() {
       start: d(2026, 5, 26, 20, 0),
       end: d(2026, 5, 26, 21, 0),
       pIds: [UID1, UID5],
-      linkedTaskIds: ['task012', 'task013'],
+      linkedTaskIds: [],
       collabPartnerName: '外部ストリーマーZ',
     },
   ];
@@ -1339,7 +1264,10 @@ async function main() {
 
   // ── 対応不可時間 ──────────────────────────────────────────
   // 画面は実行時点の JST 当日を基準に前月〜翌月を表示するため、ここだけ固定の基準日ではなく実行日からの相対で作る
-  const jstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  // E2E がブラウザの時計を合わせるため、基準にした時刻を残す（日付をまたいで実行しても当日がずれない）
+  const seededAt = new Date();
+  await setDoc('e2eSeed/meta', { seededAt });
+  const jstNow = new Date(seededAt.getTime() + 9 * 60 * 60 * 1000);
   /** JST の当日から offset 日後の `yyyy-mm-dd` */
   const day = (offset) =>
     new Date(Date.UTC(jstNow.getUTCFullYear(), jstNow.getUTCMonth(), jstNow.getUTCDate() + offset))
@@ -1356,7 +1284,7 @@ async function main() {
         month,
         days: Object.fromEntries(Object.entries(days).filter(([date]) => date.startsWith(month))),
         notes: notes.filter((n) => n.date.startsWith(month)),
-        updatedAt: new Date(Date.now() - updatedDaysAgo * 24 * 60 * 60 * 1000),
+        updatedAt: new Date(seededAt.getTime() - updatedDaysAgo * 24 * 60 * 60 * 1000),
       });
     }
     return months.size;
@@ -1416,7 +1344,7 @@ async function main() {
   console.log('    6/24 (水) — 複数日バー 3件（+1件 表示）');
   console.log('    6/25 (木) — 複数日バー 4件（+2件 表示）');
   console.log(
-    `  タスク       : ${tasks.length + videoRequests.length * 2}件 (通常${tasks.length}件 + 動画${videoRequests.length}件 + サムネ${videoRequests.length}件)`
+    `  タスク       : ${taskItems.length + videoRequests.length * 2}件 (通常${taskItems.length}件 + 動画${videoRequests.length}件 + サムネ${videoRequests.length}件)`
   );
   console.log('  動画依頼     : 4件 (Discord送信待ち / 作業中 / 確認待ち / 完了)');
   console.log('  コラボ       : 5件 (open/confirmed/expired/cancelled を含む)');

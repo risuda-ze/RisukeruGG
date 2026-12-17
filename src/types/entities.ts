@@ -151,31 +151,6 @@ export interface ScheduleEntry {
   allDay?: boolean;
 }
 
-export interface Task {
-  id: string;
-  title: string;
-  columnId: string;
-  /** Firestore カテゴリID。Category インターフェース参照。未設定は null */
-  categoryId: string | null;
-  /** タスク詳細説明。既存ドキュメントは null にフォールバック */
-  description: string | null;
-  assigneeId: string | null;
-  dueDate: Date | null;
-  /**
-   * 締切日が終日かどうか。
-   * true（またはフィールド未設定）: 日付のみ（時刻無視）
-   * false: 日時で指定（dueDate の時刻を使用）
-   * 後方互換のため optional — 未設定は true として扱う
-   */
-  dueDateAllDay?: boolean;
-  linkedScheduleId: string | null;
-  updatedAt: Date;
-  /** 最終更新者の uid。記録のない既存データは未設定 */
-  updatedBy?: string | null;
-  createdBy: string;
-  createdAt: Date;
-}
-
 // コラボ調整の参加者（チームメンバーまたは外部）
 export interface CollabParticipant {
   id: string;
@@ -234,15 +209,20 @@ export interface DiscordTeamConfig {
   notifyOnCollabResponse: boolean; // コラボ調整への回答時に通知
   notifyBefore1h: boolean;        // スケジュール開始1時間前にリマインダー通知
   notifyBefore15min: boolean;     // スケジュール開始15分前にリマインダー通知
-  /* ── タスク管理 v2（ブリーフ）連携（IN-023〜） ── */
-  briefThreadsEnabled?: boolean;  // ブリーフごとにスレッドを立てる（既定 true）
+  /* ── タスクのスレッドとダイジェスト（IN-023〜） ── */
+  briefThreadsEnabled?: boolean;  // 進め方から生成した親タスクにスレッドを立てる（既定 true）
   briefChannelId?: string;        // スレッドの親チャンネル。未設定は channelId
   briefChannelName?: string;
   digestEnabled?: boolean;        // 朝ダイジェスト（既定 true）
   digestChannelId?: string;       // ダイジェスト送信先。未設定は channelId
   digestChannelName?: string;
   digestTime?: string;            // 'HH:00'（JST）。既定 '09:00'
+  taskReminderDays?: TaskReminderDay[]; // 締切前リマインドを送る日（締切の何日前か）。既定 [1]
 }
+
+/** 締切前リマインドを送る日の選択肢（当日・1 日前・3 日前） */
+export const TASK_REMINDER_DAYS = [0, 1, 3] as const;
+export type TaskReminderDay = (typeof TASK_REMINDER_DAYS)[number];
 
 /** チームの定型指示（AI 設定。AI-023）。Web ではチップ、Discord では /risukerugg の preset 候補になる */
 export interface AiPreset {

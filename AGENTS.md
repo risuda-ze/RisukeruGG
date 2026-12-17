@@ -8,6 +8,7 @@
 1. Issue またはユーザー指示を orchestrator が受け、仕様変更の要否を判定する
 2. 仕様変更あり: spec-author が `docs/変更仕様/<変更名>.md` と、必要に応じて正本 `docs/仕様・計画/*`・共通用語を更新した仕様だけの PR を作る → レビューセット。
 3. 実装:仕様書をレビューした PR で実装を行う。実装 → レビューセット → マージ。
+   - エージェントがマージするのは、仕様 PR と、`bug` ラベル付き Issue を閉じる PR だけ。Bug 以外の実装 PR は、最終レポートを読んで人間がマージする
 4. マージ後、review-auditor が共通指摘を `review-finding` Issue に記録する。2回以上出た指摘は lint-from-findings で機械検査に変える
 
 ## レビューセット
@@ -65,7 +66,7 @@ pnpm dev          # 開発サーバー起動 (localhost:3000)
 pnpm build        # プロダクションビルド
 pnpm verify       # push 前検証（lint + typecheck + functions build + unit test）。hook と CI が使う
 pnpm typecheck    # TypeScript 型チェック (tsc --noEmit)
-pnpm lint         # ESLint (src/ 対象)
+pnpm lint         # ESLint（リポジトリ全体。警告 1 件でも失敗）
 pnpm lint:fix     # ESLint 自動修正
 pnpm format       # Prettier フォーマット
 
@@ -83,6 +84,9 @@ node scripts/agent/file-issue.mjs    # 範囲外の課題・共通指摘の起�
 - アプリ要件は `docs/仕様・計画/基本設計書.md`
 - 基本仕様は `docs/仕様・計画/*`
 - 変更仕様・実装計画は `docs/変更仕様/*`
+- 正本（`docs/仕様・計画/*` と `docs/共通用語/共通用語.md`）には、今の仕様だけを書く。次の 2 つは書かない。書く場所は変更仕様（`docs/変更仕様/*`）と Issue・PR
+  - Issue 番号・PR 番号（`#123`、Issue・PR の URL）
+  - 経緯（いつ・どの変更で決めたか、以前はどうだったか。例: 「2026-12 改定」「spec 003 で追加」「旧仕様では〜」「〜を反映済み」）
 
 ## コーディング規約
 

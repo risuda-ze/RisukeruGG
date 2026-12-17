@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useSidebarStore } from '@/stores/sidebar';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Pressable } from '@/components/ui/Pressable';
 import { TeamSwitcher } from '@/components/layout/TeamSwitcher';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { badgeVariants } from '@/components/ui/Badge';
@@ -34,8 +35,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: '/chat',         label: 'AIに相談',  icon: 'auto_awesome' },
       { href: '/schedule',     label: 'スケジュール', icon: 'calendar_month' },
       { href: '/unavailability', label: '対応不可時間', icon: 'person_off' },
-      { href: '/tasks',        label: 'タスク管理', icon: 'list_bullet' },
-      { href: '/briefs',       label: 'タスク管理 v2', icon: 'event_available', badge: 'β' },
+      { href: '/gantt',        label: 'ガントチャート', icon: 'event', badge: 'β' },
       { href: '/video-requests', label: '動画依頼', icon: 'event_available' },
       { href: '/collabs',      label: 'コラボ調整', icon: 'handshake' },
     ],
@@ -46,6 +46,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: '/team',              label: 'チーム管理',   icon: 'groups' },
       { href: '/settings/categories', label: 'カテゴリ設定', icon: 'task_alt' },
+      { href: '/settings/playbooks', label: '進め方設定', icon: 'list_bullet' },
       { href: '/settings/ai',       label: 'AI設定',       icon: 'auto_awesome' },
       { href: '/settings/profile',  label: '個人設定',     icon: 'manage_accounts' },
     ],
@@ -105,7 +106,7 @@ export function Sidebar() {
           リスケるGG
         </span>
 
-        <button
+        <Pressable
           onClick={toggleCollapsed}
           className="shrink-0 p-1 rounded-[6px] transition-colors"
           style={{ color: 'var(--text-muted)' }}
@@ -120,7 +121,7 @@ export function Sidebar() {
           aria-label={collapsed ? 'サイドバーを展開' : 'サイドバーを折りたたむ'}
         >
           <Icon name={collapsed ? 'menu' : 'menu_open'} size={20} />
-        </button>
+        </Pressable>
       </div>
 
       {/* ── ナビゲーション ───────────────────────────────── */}
@@ -133,7 +134,7 @@ export function Sidebar() {
               key={section.label}
               style={idx > 0 ? { borderTop: '1px solid var(--border)', paddingTop: '4px', marginTop: '4px' } : undefined}
             >
-              <button
+              <Pressable
                 onClick={() => toggleSection(section.label)}
                 className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] transition-colors"
                 style={{ color: 'var(--text-muted)' }}
@@ -155,7 +156,7 @@ export function Sidebar() {
                 >
                   <Icon name="chevron_right" size={15} />
                 </span>
-              </button>
+              </Pressable>
 
               {isOpen && !collapsed && (
                 <ul className="mt-0.5 space-y-0.5">

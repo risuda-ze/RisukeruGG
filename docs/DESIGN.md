@@ -300,6 +300,7 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 - 角丸 `--radius-lg`、高さ 44px（sm: 36px、lg: 52px）、padding 12px 24px、ウェイト 600。
 - active は `scale(0.97)`。focus は `2px solid var(--brand)` + 2px offset。
 - 塗りは primary と danger だけ。success の塗りボタンは作らない（成功は結果表示であって操作ではない）。
+- カレンダーのマス・一覧の行・タブ・メニュー項目・選択チップなど、上の形（高さ固定・中央寄せ・1 行）に合わない押下領域は `Pressable`（見た目なし。見た目は呼び出し側の className）を使う。アクションのボタンには使わない。
 
 ### Card
 
@@ -349,7 +350,7 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 ### Toast
 
 - 面 `--card`、左 3px のステータス色レール、角丸 `--radius-lg`。出現 `slide-in-right`（base / spring）。
-- 文言は `docs/仕様・計画/ui/requirements.md` の UI-044・UI-045 に従う。
+- 文言は `docs/仕様・計画/ui/requirements.md` の UI-049・UI-050 に従う。
 
 ### Table / List
 

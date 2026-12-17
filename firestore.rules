@@ -107,11 +107,6 @@ service cloud.firestore {
       return request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null);
     }
 
-    // 更新後のブリーフの作成者が自分か（同じバッチでブリーフと工程を作る場合に備え getAfter を使う）
-    function isBriefCreator(teamId, briefId) {
-      return getAfter(/databases/$(database)/documents/teams/$(teamId)/briefs/$(briefId)).data.get('createdBy', null) == request.auth.uid;
-    }
-
     // ユーザードキュメント（自分のみ読み書き）
     // plan / planUpdatedAt / stripeCustomerId はサーバー（Stripe Webhook / Admin SDK）専用フィールド。
     // クライアントからの書き換えを禁止し、課金状態の不正操作を防ぐ（T4 / PL-009）。
@@ -147,13 +142,6 @@ service cloud.firestore {
     // Discord Bot 招待フロー用チャンネル一覧一時保存 — Admin SDK のみ
     match /discord_bot_invite_pending/{nonce} {
       allow read, write: if false;
-    }
-
-    // タスク管理 v2 の工程をチーム横断で読むために必要
-    // （subscribeTeamSteps が collectionGroup('steps') を teamId で絞って使用する）
-    // write は /teams/{teamId}/briefs/{briefId}/steps/{stepId} のネストルールが担保する
-    match /{path=**}/steps/{stepId} {
-      allow read: if request.auth != null && isTeamMember(resource.data.teamId);
     }
 
     match /teams/{teamId} {
@@ -223,14 +211,6 @@ service cloud.firestore {
         allow delete: if isMemberRole(teamId) || (isTeamMember(teamId) && isCreator(resource.data));
       }
 
-      match /tasks/{taskId} {
-        allow read: if isTeamMember(teamId);
-          allow update: if isMemberRole(teamId) && createdByUnchanged();
-          // 関連する動画依頼も整合させるため、削除は deleteTask 経由に限定する。
-          allow delete: if false;
-        allow create: if false;
-      }
-
       match /collabSessions/{sessionId} {
         // URLトークン（UUID v4）が事実上の認証となるため公開読み取りOK
         allow read: if true;
@@ -271,7 +251,6 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // ── タスク管理 v2（1枚紙） ─────────────────────────────
       // 進め方（工程の型）。閲覧は所属者全員、編集はメンバー
       match /playbooks/{playbookId} {
         allow read: if isTeamMember(teamId);
@@ -280,61 +259,33 @@ service cloud.firestore {
         allow delete: if isMemberRole(teamId);
       }
 
-      // ブリーフ（動画1本）。書き込みは操作層（writeBatch）経由
-      // 作成は所属者全員、編集はメンバーか作成者、削除はメンバーのみ。
-      // 工程の変更でブリーフの updatedAt だけを進める操作（担当者の完了など）は所属者全員に許す。
-      match /briefs/{briefId} {
+      // ── タスク（親子タスク・ガントチャート β） ────────────
+      // 作成・編集・削除はメンバーのみ。スタッフは、自分が担当者のタスクの状態だけ変えられる
+      // （変わるのは columnId と最終更新だけ）。子を持つかどうかは rules では見ない
+      // （親から子を引けないため。画面と操作層が確認する）。
+      // 書き込みは操作層（writeBatch）経由。配下に及ぶ操作は 200 件余りを 1 回で書く
+      match /taskItems/{itemId} {
         allow read: if isTeamMember(teamId);
-        allow create: if isTeamMember(teamId) && createdByIsMe();
-        allow update: if (isMemberRole(teamId) || (isTeamMember(teamId) && isCreator(resource.data)) ||
-                          (isTeamMember(teamId) &&
-                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt', 'updatedBy']))) &&
-                         createdByUnchanged();
+        allow create: if isMemberRole(teamId) && createdByIsMe();
+        allow update: if (isMemberRole(teamId) && createdByUnchanged()) ||
+                         (isTeamMember(teamId) &&
+                          resource.data.assigneeId == request.auth.uid &&
+                          request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['columnId', 'updatedAt', 'updatedBy']));
         allow delete: if isMemberRole(teamId);
+      }
 
-        // 工程。コレクショングループ読み取りは下の /{path=**}/steps ルールが担う
-        // 作成・削除はブリーフの作成者かメンバー。更新は作成者・メンバーに加え、
-        //  - 担当者本人による完了・状態変更（status / completedAt / completedBy）
-        //  - 依存関係の再評価による waiting と ready の自動遷移（status のみ）
-        // を所属者に許す。
-        match /steps/{stepId} {
-          allow read: if isTeamMember(teamId);
-          allow create: if (isMemberRole(teamId) || (isTeamMember(teamId) && isBriefCreator(teamId, briefId))) &&
-                           createdByIsMe();
-          allow delete: if isMemberRole(teamId) || (isTeamMember(teamId) && isBriefCreator(teamId, briefId));
-          allow update: if ((isMemberRole(teamId) ||
-                            (isTeamMember(teamId) && isBriefCreator(teamId, briefId))) &&
-                            createdByUnchanged()) ||
-                           (isTeamMember(teamId) &&
-                            resource.data.assigneeId == request.auth.uid &&
-                            request.resource.data.diff(resource.data).affectedKeys()
-                              .hasOnly(['status', 'completedAt', 'completedBy', 'updatedAt', 'updatedBy'])) ||
-                           (isTeamMember(teamId) &&
-                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedBy']) &&
-                            resource.data.status in ['waiting', 'ready'] &&
-                            request.resource.data.status in ['waiting', 'ready']);
-
-          // 工程のやり取り: 作成は所属者全員（親の工程があるときだけ）、編集・削除は本人かメンバー。
-          // 工程の削除に伴う削除（同じバッチで工程が消える）は、工程を削除できるブリーフの作成者にも許す
-          match /comments/{commentId} {
-            allow read: if isTeamMember(teamId);
-            allow create: if isTeamMember(teamId) &&
-                             exists(/databases/$(database)/documents/teams/$(teamId)/briefs/$(briefId)/steps/$(stepId));
-            allow update, delete: if isMemberRole(teamId) ||
-                                    (isTeamMember(teamId) && resource.data.authorId == request.auth.uid);
-            allow delete: if isTeamMember(teamId) && isBriefCreator(teamId, briefId) &&
-                             !existsAfter(/databases/$(database)/documents/teams/$(teamId)/briefs/$(briefId)/steps/$(stepId));
-          }
-        }
-
-        // 差分（追記のみ。改変は不可。削除はブリーフの削除に伴うメンバーのみ）
-        match /briefEvents/{eventId} {
-          allow read: if isTeamMember(teamId);
-          allow create: if isTeamMember(teamId);
-          // 改変は不可。削除はブリーフごと消すとき（メンバーのみ）だけ
-          allow update: if false;
-          allow delete: if isMemberRole(teamId);
-        }
+      // タスクの変更の記録（追記のみ。タスクを削除しても残す）。
+      // スタッフが追記できるのは、自分が担当者のタスクの、本人名義の状態の変更の記録だけ
+      match /taskItemEvents/{eventId} {
+        allow read: if isTeamMember(teamId);
+        allow create: if isMemberRole(teamId) ||
+                         (isTeamMember(teamId) &&
+                          request.resource.data.actorId == request.auth.uid &&
+                          request.resource.data.type == 'item.status_changed' &&
+                          get(/databases/$(database)/documents/teams/$(teamId)/taskItems/$(request.resource.data.itemId))
+                            .data.assigneeId == request.auth.uid);
+        allow update, delete: if false;
       }
 
       // 動画依頼。作成・更新は Cloud Functions、Bot は Admin SDK で処理する。
