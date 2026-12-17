@@ -1,7 +1,7 @@
 import type { Category, TaskStatus, TeamMember } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
-import { toJstDateString } from '@/lib/googleCalendar/export';
-import { rangeOf, startOfDayJst } from '@/lib/taskItems/dates';
+import { format } from 'date-fns';
+import { deadlineDayOf, rangeOf, startOfDayJst } from '@/lib/taskItems/dates';
 import { doneStatusIds, sortByDue } from '@/lib/taskItems/list';
 import {
   applyTaskItemUpdate,
@@ -46,20 +46,15 @@ export function toAiTaskSummary(
   rootTitles: ReadonlyMap<string, string>
 ): AiTaskSummary {
   const rootId = item.ancestorIds[0];
-  // 締切の日は dueAt の時刻を含まない日（lastDayOf と同じ規則）を JST で数える
   const r = rangeOf(item);
-  const last = !r
-    ? null
-    : r.startAt.getTime() === r.dueAt.getTime()
-      ? r.startAt
-      : new Date(r.dueAt.getTime() - 1);
+  const dueDay = r ? deadlineDayOf(r) : null;
   return {
     id: item.id,
     title: item.title,
     parentTitle: rootId ? (rootTitles.get(rootId) ?? null) : null,
     columnName: lookups.statuses.find((s) => s.id === item.columnId)?.name ?? null,
     assigneeName: lookups.members.find((m) => m.userId === item.assigneeId)?.displayName ?? null,
-    dueDate: last ? toJstDateString(last).replaceAll('-', '/') : null,
+    dueDate: dueDay ? format(dueDay, 'yyyy/MM/dd') : null,
     description: item.description,
     categoryName: lookups.categories.find((c) => c.id === item.categoryId)?.name ?? null,
   };
