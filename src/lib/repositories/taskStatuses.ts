@@ -10,6 +10,7 @@ import {
   query,
   where,
   getDocs,
+  getCountFromServer,
   type FirestoreError,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
@@ -32,13 +33,28 @@ function toColumn(id: string, data: Record<string, unknown>): TaskStatus {
   };
 }
 
+/** チームの状態の数の上限（Firestore の in クエリが 30 値までのため） */
+export const TASK_STATUS_LIMIT = 30;
+
+/** 状態が上限に達していて追加できないときの例外 */
+export class TaskStatusLimitError extends Error {
+  constructor() {
+    super(`状態は最大${TASK_STATUS_LIMIT}個までです`);
+    this.name = 'TaskStatusLimitError';
+  }
+}
+
+/** 状態を追加する。件数が上限以上なら書き込まずに TaskStatusLimitError を投げる（集計の失敗はそのまま投げる） */
 export async function createColumn(
   teamId: string,
   data: Omit<TaskStatus, 'id' | 'role' | 'createdAt' | 'icon' | 'createdBy' | 'updatedAt' | 'updatedBy'> & {
     icon?: string | null;
   }
 ): Promise<string> {
-  const ref = await addDoc(collection(db, 'teams', teamId, 'taskStatuses'), {
+  const col = collection(db, 'teams', teamId, 'taskStatuses');
+  const snap = await getCountFromServer(col);
+  if (snap.data().count >= TASK_STATUS_LIMIT) throw new TaskStatusLimitError();
+  const ref = await addDoc(col, {
     ...data,
     role: null,
     ...createdFields(),

@@ -99,3 +99,57 @@ test('AC-42: タスクが 3 件ある状態は一覧と削除の確認に「3件
     await remove(request, `teams/${TEAM}/taskStatuses/${STATUS_ID}`);
   }
 });
+
+test('AC-5/AC-6: 状態が 30 件なら「追加する」が無効で上限の文言が出て、29 件に減ると有効になる', async ({
+  page,
+  request,
+}) => {
+  // 前の実行が途中で止まって残した分を消してから、ちょうど 30 件になるまでテスト用の状態を足す（最後に消す）
+  for (let i = 0; i < 30; i++)
+    await remove(request, `teams/${TEAM}/taskStatuses/e2eLimitStatus${i}`);
+  const listRes = await request.get(`${FIRESTORE}/teams/${TEAM}/taskStatuses?pageSize=100`, {
+    headers: OWNER,
+  });
+  const existing: { documents?: unknown[] } = await listRes.json();
+  const toAdd = 30 - (existing.documents?.length ?? 0);
+  expect(toAdd).toBeGreaterThan(0);
+  const ids = Array.from({ length: toAdd }, (_, i) => `e2eLimitStatus${i}`);
+
+  try {
+    for (const [i, id] of ids.entries()) {
+      await put(request, `teams/${TEAM}/taskStatuses/${id}`, {
+        name: str(`E2E上限${i}`),
+        order: { integerValue: String(100 + i) },
+        color: str('#3b82f6'),
+        role: nul,
+        icon: nul,
+        createdAt: time,
+      });
+    }
+
+    await page.goto('/');
+    await page.waitForFunction(
+      () =>
+        (window as Window & { __firebaseEmulatorsConnected?: boolean })
+          .__firebaseEmulatorsConnected === true,
+      { timeout: 10000 }
+    );
+    await signInWithEmulator(page, 'taro@example.com', 'password123');
+    await page.goto('/settings/categories');
+
+    const form = page.locator('form').filter({ has: page.getByPlaceholder('ステータス名') });
+    await expect(
+      page.locator('span').getByText(`E2E上限${toAdd - 1}`, { exact: true })
+    ).toBeVisible({ timeout: 15000 });
+    await form.getByPlaceholder('ステータス名').fill('31件目');
+    await expect(form.getByRole('button', { name: '追加する' })).toBeDisabled();
+    await expect(form).toContainText('ステータスは最大30個までです');
+
+    // 1 件消して 29 件にすると、購読で反映されて追加できるようになる
+    await remove(request, `teams/${TEAM}/taskStatuses/${ids.pop()}`);
+    await expect(form.getByRole('button', { name: '追加する' })).toBeEnabled();
+    await expect(form).not.toContainText('ステータスは最大30個までです');
+  } finally {
+    for (const id of ids) await remove(request, `teams/${TEAM}/taskStatuses/${id}`);
+  }
+});

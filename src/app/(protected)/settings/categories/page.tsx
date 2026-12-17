@@ -7,6 +7,8 @@ import { useCategoryStore } from '@/stores/categories';
 import type { TaskStatus, Category } from '@/types/entities';
 import {
   createColumn,
+  TASK_STATUS_LIMIT,
+  TaskStatusLimitError,
   updateColumn,
   deleteColumn,
   reorderColumns,
@@ -37,6 +39,8 @@ const DEFAULT_COLORS = [
   '#3b82f6',
   '#a855f7',
 ];
+
+const STATUS_LIMIT_MESSAGE = `ステータスは最大${TASK_STATUS_LIMIT}個までです`;
 
 const TASK_ICON_OPTIONS = [
   'pending',
@@ -119,6 +123,7 @@ function KanbanStatusSettings() {
   const [newColIcon, setNewColIcon] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const atStatusLimit = columns.length >= TASK_STATUS_LIMIT;
 
   const [editingColumn, setEditingColumn] = useState<TaskStatus | null>(null);
   const [editName, setEditName] = useState('');
@@ -152,8 +157,10 @@ function KanbanStatusSettings() {
       });
       setNewColName('');
       setNewColIcon(null);
-    } catch {
-      setAddError('カラムの追加に失敗しました');
+    } catch (err) {
+      setAddError(
+        err instanceof TaskStatusLimitError ? STATUS_LIMIT_MESSAGE : 'カラムの追加に失敗しました'
+      );
     } finally {
       setAdding(false);
     }
@@ -396,7 +403,16 @@ function KanbanStatusSettings() {
               </div>
             )}
 
-            <Button type="submit" size="sm" loading={adding} disabled={!newColName.trim()}>
+            {atStatusLimit && (
+              <p className="text-[12px] text-text-muted">{STATUS_LIMIT_MESSAGE}</p>
+            )}
+
+            <Button
+              type="submit"
+              size="sm"
+              loading={adding}
+              disabled={!newColName.trim() || atStatusLimit}
+            >
               追加する
             </Button>
           </form>

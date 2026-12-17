@@ -57,7 +57,7 @@ export async function loadAiTaskContext(
 ): Promise<AiTaskSummary[]> {
   const doneIds = doneStatusIds(lookups.statuses);
   const openIds = lookups.statuses.filter((s) => !doneIds.has(s.id)).map((s) => s.id);
-  // 状態は最大 10 個のため in で読める。未完了の状態が 0 個なら読まない
+  // 状態は最大 30 個のため in で読める。未完了の状態が 0 個なら読まない
   const items =
     openIds.length === 0
       ? []
