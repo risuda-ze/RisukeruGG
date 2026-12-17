@@ -1,0 +1,32 @@
+---
+name: patch-spec-scan
+description: パッチバージョンアップ時に、正本仕様（docs/仕様・計画/* と docs/共通用語/共通用語.md）を一斉走査し、仕様書内の不統一・規約違反・仕様書とコードの不一致を検出して Issue に起票するときに使う。観点は reference/viewpoints.md、起票形式は reference/issue-format.md にある。
+---
+
+# patch-spec-scan
+
+仕様もコードも直さない。検出と起票だけを行う。
+
+## 準備
+
+1. `git fetch origin && git switch --detach origin/develop` で走査対象を固定し、`git rev-parse HEAD` を記録する（Issue 本文に書く）
+2. `reference/viewpoints.md` の「機械検査」を先に実行し、ヒットを指摘候補に入れる
+
+## 走査単位
+
+1 単位 = 1 エージェント（Agent ツールで並列に起動してよい）。各単位は単位内のファイルと `docs/共通用語/共通用語.md` をすべて読み、`reference/viewpoints.md` の S・R・C を上から順に確認する。
+
+| 単位                | 対象                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| カテゴリ（12 単位） | `docs/仕様・計画/<カテゴリ>/` の README・requirements・model・flows。カテゴリは `ls docs/仕様・計画` のディレクトリ |
+| 横断                | `基本設計書.md`・`画面遷移.md`・`事業計画.md`・`docs/共通用語/共通用語.md`                                          |
+| 境界                | 各カテゴリ README の「他カテゴリとの境界」と、そこから参照する相手側の節。全単位の結果がそろってから行う            |
+
+各単位は指摘候補を `reference/issue-format.md` の項目（分類・該当箇所・現象・根拠・想定対応）で返す。根拠（行の引用、コード位置）を示せない候補は捨てる。
+
+## 起票
+
+1. 候補をまとめ、同じ現象（同じ事柄の食い違いが複数ファイルにあるもの）は 1 件にする
+2. `gh issue list --state open --search "<要約の語> in:title"` で既存 Issue を探し、同じ内容があれば起票しない
+3. 1 件ずつ本文を一時ファイルに書き、`node scripts/agent/file-issue.mjs --kind task --title "<タイトル>" --body-file <本文>` で起票する（file-issue スキル）
+4. 起票した URL を分類ごとに並べて報告する。0 件なら「指摘なし」と走査した SHA を報告する
