@@ -153,8 +153,6 @@ export const deleteAccount = httpsCallable<
   { success: boolean }
 >(functions, 'deleteAccount');
 
-export const dissolveTeam = httpsCallable<void, { success: boolean }>(functions, 'dissolveTeam');
-
 export const leaveSpecificTeam = httpsCallable<
   { teamId: string },
   { success: boolean; newActiveTeamId: string }
