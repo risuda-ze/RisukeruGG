@@ -1,7 +1,7 @@
 name: Release
 
 # main へのマージ（develop → main のリリース PR）で、package.json の version に対応する
-# タグ v{version} が無いときだけ Release を公開する。タグがあれば何もしない（version 未更新のマージ）
+# タグ v{version} が無いときだけ、リリース PR の本文で Release を公開する。タグがあれば何もしない（version 未更新のマージ）
 on:
   push:
     branches: [main]
@@ -13,6 +13,8 @@ concurrency:
 
 permissions:
   contents: write
+  # コミットに結び付く PR（リリース PR）の本文を読む
+  pull-requests: read
 
 jobs:
   release:
@@ -20,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Publish draft or create Release
+      - name: Publish Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -41,22 +43,14 @@ jobs:
             *) echo "::error::タグ $tag の確認に失敗した（git ls-remote exit $rc）"; exit 1 ;;
           esac
 
-          # 次回分の下書き Release（1 件だけ持つ運用）があれば、それを公開する
-          # --paginate で全ページを見る（--jq はページごとに適用されるため、id を 1 行ずつ出して全行を読む）
-          draft_ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft) | .id')
-          read -r -d '' -a drafts <<< "$draft_ids" || true
-          case ${#drafts[@]} in
-            0)
-              gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
-              echo "下書きが無いため、$tag を自動生成のノートで作成した"
-              ;;
-            1)
-              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/${drafts[0]}" \
-                -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" -f name="$tag" -F draft=false >/dev/null
-              echo "下書き Release を $tag として公開した"
-              ;;
-            *)
-              echo "::error::下書き Release が ${#drafts[@]} 件ある。1 件に整理してから、このジョブを再実行する"
-              exit 1
-              ;;
-          esac
+          # push されたコミットに結び付く、main へマージ済みの PR（リリース PR）の本文を Release の本文にする。
+          # 見つからない・本文が空なら失敗させる（自動生成のノートで代用しない）
+          notes=$(mktemp)
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.base.ref == "main" and .merged_at != null)][0].body // ""' > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::$GITHUB_SHA に結び付く main へのマージ済み PR が無い、または本文が空。リリース PR の本文を確かめてから、このジョブを再実行する"
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$notes"
+          echo "リリース PR の本文で $tag を公開した"

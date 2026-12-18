@@ -164,3 +164,28 @@ describe('guard.mjs の gh pr merge の PR 指定', () => {
     expect(r.stderr).not.toContain('ARGS=');
   });
 });
+
+describe('guard.mjs の gh pr create の base', () => {
+  it.each([
+    ['--base develop', 'gh pr create --base develop --title x --body-file a.md'],
+    ['develop → main', 'gh pr create --base main --head develop --title v0.3.0 --body-file a.md'],
+    ['短いオプション', 'gh pr create -B main -H develop --title v0.3.0 --body-file a.md'],
+    ['= と引用符', 'gh pr create --head="develop" --base=main --title v0.3.0 --body-file a.md'],
+  ])('%s は拒否しない', (_, command) => {
+    const r = guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    ['develop 以外の head', 'gh pr create --base main --head feature/x --title x'],
+    ['head なし', 'gh pr create --base main --title x'],
+    ['develop で始まる別ブランチ', 'gh pr create --base main --head develop-x --title x'],
+    ['base なし', 'gh pr create --head develop --title x'],
+    ['main 以外の base', 'gh pr create --base release --head develop --title x'],
+  ])('%s は拒否する', (_, command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('PR の base は develop');
+  });
+});

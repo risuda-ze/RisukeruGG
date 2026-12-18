@@ -86,5 +86,5 @@ Google ログインの OAuth クライアントシークレットは、Firebase 
 | 担当 | 作業 |
 | --- | --- |
 | 開発者 | リリース準備の指示（バージョンの指定は任意）、パッチノートの確認、リリース準備 PR の `develop` へのマージ、リリース PR の `main` へのマージ、リリースフローのデプロイ・キーの入れ替え |
-| AI | マージされた PR の一覧の取得（`scripts/agent/release-prep.mjs`）、`package.json` の現在の `version` からの次のバージョンの決定、`version` の更新と原稿の追加（リリース準備 PR）、パッチノートの作成、リリース PR の作成・本文の更新 |
+| AI | マージされた PR の一覧の取得（`scripts/agent/release-prep.mjs`）、`package.json` の現在の `version` からの次のバージョンの決定、`version` の更新と原稿の追加・書き換え（リリース準備 PR の作成・更新）、パッチノートの作成、リリース PR の作成・本文の更新 |
 | CI | ユニットテストでのバージョンの一致の確認（PF-011）、`main` へのマージ時のタグと Release の公開（`.github/workflows/release.yml`） |

@@ -1,5 +1,5 @@
 // リリースノートの原稿（公開ページ /release-notes に表示する）
-// リリース時に GitHub Releases の下書きの本文を先頭に 1 件として移す。
+// リリースの準備（リリース準備 PR）で先頭に 1 件足す。公開前なら先頭の 1 件を書き換える。
 // 手順とテンプレートは docs/仕様・計画/platform/ と docs/変更仕様/release-notes.md を参照。
 
 export type ReleaseNote = {
