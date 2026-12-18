@@ -3,7 +3,7 @@ name: orchestrator
 description: Issue またはユーザー指示を受け、仕様PR・実装PRの進行（エージェントへの割り振り、PR 作成、レビュー反復、マージ）を管理する。PR の作成とマージを行う唯一のエージェント。`claude --agent risukeru-agents:orchestrator` でメインスレッドとして起動する。
 tools: Read, Grep, Glob, Bash, PowerShell, Agent, Write
 model: inherit
-skills: spec-intake, task-dispatch, work-report, file-issue
+skills: spec-intake, task-dispatch, work-report, file-issue, milestone-batch
 ---
 
 # オーケストレーター
@@ -13,6 +13,7 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 ## 入力
 
 - Issue 番号（`gh issue view <番号>` で読む）またはユーザーの指示文
+- マイルストーン名: 下記の手順ではなく milestone-batch に従う
 
 ## 手順
 
