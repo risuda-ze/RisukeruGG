@@ -263,7 +263,7 @@ export const createVideoRequest = onCall(
         startAt: parseDate(input.startAt),
         firstDraftDueAt: parseDate(input.firstDraftDueAt),
         finalPackageDueAt: parseDate(input.finalPackageDueAt),
-        ownerResourceUrls: [],
+        memberResourceUrls: [],
         deliveryUrls: [],
         status: 'pending_discord',
         taskId: taskRef.id,
@@ -558,8 +558,8 @@ export const approveVideoRequest = onCall(
   }
 );
 
-/** オーナーがプロジェクトファイル・素材などの共有URLを追加する。納品状態は変更しない。 */
-export const addVideoOwnerResourceUrl = onCall(
+/** メンバーがプロジェクトファイル・素材などのメンバー共有資料のURLを追加する。納品状態は変更しない。 */
+export const addVideoMemberResourceUrl = onCall(
   { region: REGION },
   async (request: CallableRequest<{ teamId: string; videoRequestId: string; url: string }>) => {
     const { teamId, videoRequestId, url } = request.data;
@@ -584,7 +584,7 @@ export const addVideoOwnerResourceUrl = onCall(
     const now = FieldValue.serverTimestamp();
     await db.runTransaction(async (tx) => {
       tx.update(ref, {
-        ownerResourceUrls: FieldValue.arrayUnion(deliveryUrl.toString()),
+        memberResourceUrls: FieldValue.arrayUnion(deliveryUrl.toString()),
         updatedAt: now,
       });
     });

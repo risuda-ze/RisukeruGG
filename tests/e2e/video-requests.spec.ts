@@ -94,7 +94,7 @@ test('AC-5: 92 文字以上の既存の依頼は、タイトルを変えずに�
 // 動画もサムネも確認待ちの依頼で、メンバーのみの操作がすべて出る状態にする
 const MEMBER_ONLY_BUTTONS = [
   '依頼内容を編集',
-  'オーナー用資料URLを追加',
+  'メンバー共有資料URLを追加',
   '動画の修正を依頼',
   '動画を承認して完了',
   'サムネの修正を依頼',
@@ -156,3 +156,56 @@ for (const user of [
     }
   });
 }
+
+test('AC-1・AC-2a: メンバーがメンバー共有資料URLを登録すると、見出しと共有資料1のリンクが出る', async ({
+  page,
+  request,
+}) => {
+  const path = 'teams/teamAlpha/videoRequests/e2eMemberResource';
+  const title = 'E2Eメンバー共有資料';
+  const url = 'https://drive.google.com/x';
+  const str = (v: string) => ({ stringValue: v });
+  const time = (v: string) => ({ timestampValue: v });
+  // 未完了で共有資料 0 件の依頼。discord.status が created なので Discord 送信のトリガーは何もしない
+  const res = await request.patch(`${FIRESTORE}/${path}`, {
+    headers: OWNER,
+    data: {
+      fields: {
+        teamId: str('teamAlpha'),
+        title: str(title),
+        editorDiscordIds: { arrayValue: { values: [str('400000000000000001')] } },
+        videoType: str('long'),
+        summary: str('E2E用'),
+        projectManagementUrl: str('https://example.com/pm'),
+        titleIdea: str('仮'),
+        firstDraftDueAt: time('2026-12-14T15:00:00Z'),
+        finalPackageDueAt: time('2026-12-19T15:00:00Z'),
+        memberResourceUrls: { arrayValue: {} },
+        status: str('in_progress'),
+        discordTransport: str('integrated'),
+        discord: { mapValue: { fields: { status: str('created') } } },
+        createdBy: str('e2e'),
+        createdAt: time('2026-12-01T00:00:00Z'),
+        updatedAt: time('2026-12-01T00:00:00Z'),
+      },
+    },
+  });
+  expect(res.ok()).toBe(true);
+  try {
+    await page.goto('/login');
+    await signInWithEmulator(page, 'taro@example.com', 'password123');
+    await page.goto('/video-requests');
+    const card = page.locator('.space-y-3', { has: page.getByRole('heading', { name: title }) });
+    const add = card.getByRole('button', { name: 'メンバー共有資料URLを追加' });
+    await expect(add).toBeVisible();
+    await expect(card.getByText('オーナー')).toHaveCount(0);
+
+    await add.click();
+    await card.getByLabel('共有資料URL（プロジェクトファイル・素材など）').fill(url);
+    await card.getByRole('button', { name: '登録する' }).click();
+    await expect(card.getByText('メンバー共有資料（1件）')).toBeVisible();
+    await expect(card.getByRole('link', { name: /共有資料1/ })).toHaveAttribute('href', url);
+  } finally {
+    await request.delete(`${FIRESTORE}/${path}`, { headers: OWNER });
+  }
+});

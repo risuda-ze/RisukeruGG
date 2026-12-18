@@ -50,7 +50,7 @@ function toVideoRequest(id: string, data: Record<string, unknown>): VideoRequest
     startAt: date(data.startAt),
     firstDraftDueAt: date(data.firstDraftDueAt),
     finalPackageDueAt: date(data.finalPackageDueAt),
-    ownerResourceUrls: (data.ownerResourceUrls as string[] | undefined) ?? [],
+    memberResourceUrls: (data.memberResourceUrls as string[] | undefined) ?? [],
     deliveryUrls: (data.deliveryUrls as string[] | undefined) ?? [],
     deliveries: deliveries(data),
     status: (data.status as VideoRequest['status']) ?? 'pending_discord',
@@ -149,10 +149,10 @@ export const approveVideoRequest = httpsCallable<{ teamId: string; videoRequestI
   'approveVideoRequest'
 );
 
-export const addVideoOwnerResourceUrl = httpsCallable<
+export const addVideoMemberResourceUrl = httpsCallable<
   { teamId: string; videoRequestId: string; url: string },
   void
->(functions, 'addVideoOwnerResourceUrl');
+>(functions, 'addVideoMemberResourceUrl');
 
 export const retryVideoRequestDiscord = httpsCallable<
   { teamId: string; videoRequestId: string },
