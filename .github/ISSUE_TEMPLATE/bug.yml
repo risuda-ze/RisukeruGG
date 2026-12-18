@@ -1,0 +1,46 @@
+name: Bug
+description: 期待と違う動きの報告。bug ラベルが付く
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issue だけでバグかどうかを判断できるように書く。マイルストーンはフォームで設定できないため、対象バージョン欄に書く
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 根拠
+      description: 再現手順または実際に観測した出力（画面・エラー文）。分かれば該当箇所（ファイルと行）
+      placeholder: |
+        1. ○○画面を開く
+        2. ○○を押す
+        3. ○○と表示される
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待する挙動の出典
+      description: 期待する挙動と、正本仕様（docs/仕様・計画/*）の該当記述。記述が無ければ「仕様に記載なし」と書く
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 対象範囲
+      description: 起きる画面・機能・利用者の種類。直す範囲と直さない範囲
+    validations:
+      required: true
+  - type: textarea
+    id: unverified
+    attributes:
+      label: 確認していないこと
+      description: 試していない条件・推測で書いた部分。無ければ「なし」
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 対象バージョン
+      description: 直すマイルストーン（例 v0.2.6）
+    validations:
+      required: true
