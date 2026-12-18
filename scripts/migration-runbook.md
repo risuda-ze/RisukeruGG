@@ -25,6 +25,7 @@
 | コマンド | スクリプト | 目的 | 実行のタイミング |
 | --- | --- | --- | --- |
 | `node scripts/migrate-task-items/index.mjs` | `migrate-task-items/index.mjs`（計画は `plan.mjs`） | 旧データ（`tasks`・`briefs`・`steps`）を新タスク（`taskItems`）へ移す（`docs/変更仕様/task-items-migration.md`）。`--rollback` で移行で作った新タスクを消す | v0.2.4 のリリース当日、Firebase へのデプロイ（rules・索引・Functions）の直後。前日までに本番で dry-run |
+| `node scripts/migrate-member-resource-urls.mjs` | `migrate-member-resource-urls.mjs` | 動画依頼の `ownerResourceUrls` を `memberResourceUrls` へ移し、旧項目を消す（`docs/変更仕様/member-resource-urls.md`） | この変更を含むリリースの当日、Functions のデプロイの直後。前日までに本番で dry-run |
 
 適用後（戻す判断の期限を過ぎてから）、スクリプト・テスト（`tests/unit/scripts/migrateTaskItemsPlan.test.ts`・`tests/emulator/migrateTaskItems.test.ts`）とこの節の行を削除する。旧データ（`tasks`・`briefs` とその配下、`teams/*/migrations`）は次のリリースの削除スクリプトで消す。
 
@@ -102,6 +103,30 @@ node scripts/migrate-task-items/index.mjs --rollback --apply --with-descendants
 3. スクリプトを直す PR をマージし、`--apply` で流し直す。この間、旧データ由来のタスクはガントと一覧から消え、移行の後に利用者が変えた内容は失われる
 
 **最後の手段**: 旧データを消した後は、2 のエクスポートからの取り込み（`gcloud firestore import`）だけが戻す手段になる。取り込みは同じ ID のドキュメントを上書きし、ほかのドキュメントは消さない。
+
+
+### migrate-member-resource-urls — 動画依頼のメンバー共有資料の項目名の移行
+
+- 既定は dry-run。`--apply` を付けたときだけ書き込む。**同時に 2 つ流さない**
+- `teams/{teamId}/videoRequests/{id}` のうち `ownerResourceUrls` を持つものが対象。空でない配列は `memberResourceUrls` へ `arrayUnion` で足して旧項目を消し、空の配列は旧項目を消すだけ。配列でない値は書き換えずにパスと値を出す
+- 終了コード 1: 配列でない値がある
+- 鍵の設定と `project_id` の確認は「前提条件」の節のとおり。出力の 1 行目の「接続先」が本番のプロジェクトであることを確かめる
+
+利用の少ない時間帯に、2 から 4 を間を空けずに行う。
+
+1. 前日まで: 本番で dry-run し、対象件数と「配列でない」件数を人が確かめる。「配列でない」が 1 件以上あれば、リリースを止めて扱いを決める
+2. リリース PR をマージ（Vercel）し、すぐに Firebase へ Functions をデプロイする。CLI が `addVideoOwnerResourceUrl` の削除を確かめるので、削除を選ぶ
+3. 移行を流す
+
+```powershell
+node scripts/migrate-member-resource-urls.mjs            # dry-run
+node scripts/migrate-member-resource-urls.mjs --apply    # 移行
+node scripts/migrate-member-resource-urls.mjs            # 対象 0 件であること
+```
+
+4. 代表のチームで、既存のメンバー共有資料が依頼カードに出ることを確かめる
+
+適用後、スクリプト・テスト（`tests/emulator/migrateMemberResourceUrls.test.ts`）とこの節・表の行を削除する。戻し方は変更仕様の「戻し方」のとおり。
 
 ---
 

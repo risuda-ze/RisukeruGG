@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useAuthStore } from '@/stores/auth';
 import {
   approveVideoRequest,
-  addVideoOwnerResourceUrl,
+  addVideoMemberResourceUrl,
   createVideoRequest,
   requestVideoRevision,
   retryVideoRequestDiscord,
@@ -350,8 +350,8 @@ function VideoRequestCard({
       setBusy(false);
     }
   }
-  const [ownerResourceUrl, setOwnerResourceUrl] = useState('');
-  const [showOwnerResourceForm, setShowOwnerResourceForm] = useState(false);
+  const [memberResourceUrl, setMemberResourceUrl] = useState('');
+  const [showMemberResourceForm, setShowMemberResourceForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function revise() {
@@ -378,18 +378,18 @@ function VideoRequestCard({
       setBusy(false);
     }
   }
-  async function addOwnerResourceUrl() {
-    if (!ownerResourceUrl.trim()) return;
+  async function addMemberResourceUrl() {
+    if (!memberResourceUrl.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await addVideoOwnerResourceUrl({
+      await addVideoMemberResourceUrl({
         teamId,
         videoRequestId: request.id,
-        url: ownerResourceUrl.trim(),
+        url: memberResourceUrl.trim(),
       });
-      setOwnerResourceUrl('');
-      setShowOwnerResourceForm(false);
+      setMemberResourceUrl('');
+      setShowMemberResourceForm(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : '共有資料URLの登録に失敗しました');
     } finally {
@@ -531,13 +531,13 @@ function VideoRequestCard({
           </div>
         </div>
       )}
-      {request.ownerResourceUrls.length > 0 && (
+      {request.memberResourceUrls.length > 0 && (
         <div className="rounded-md border border-brand/40 bg-brand/10 p-3">
           <p className="mb-2 text-xs font-bold text-brand">
-            オーナー共有資料（{request.ownerResourceUrls.length}件）
+            メンバー共有資料（{request.memberResourceUrls.length}件）
           </p>
           <div className="space-y-1.5">
-            {request.ownerResourceUrls.map((url, index) => (
+            {request.memberResourceUrls.map((url, index) => (
               <a
                 key={url}
                 href={url}
@@ -575,25 +575,25 @@ function VideoRequestCard({
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => setShowOwnerResourceForm((shown) => !shown)}
+                onClick={() => setShowMemberResourceForm((shown) => !shown)}
               >
-                オーナー用資料URLを追加
+                メンバー共有資料URLを追加
               </Button>
-              {showOwnerResourceForm && (
+              {showMemberResourceForm && (
                 <div className="flex flex-col gap-2 rounded-sm bg-surface p-3 sm:flex-row sm:items-end">
                   <div className="min-w-0 flex-1">
                     <Input
                       label="共有資料URL（プロジェクトファイル・素材など）"
-                      value={ownerResourceUrl}
-                      onChange={(event) => setOwnerResourceUrl(event.target.value)}
+                      value={memberResourceUrl}
+                      onChange={(event) => setMemberResourceUrl(event.target.value)}
                       type="url"
                       placeholder="https://drive.google.com/..."
                     />
                   </div>
                   <Button
                     size="sm"
-                    disabled={!ownerResourceUrl.trim() || busy}
-                    onClick={addOwnerResourceUrl}
+                    disabled={!memberResourceUrl.trim() || busy}
+                    onClick={addMemberResourceUrl}
                   >
                     登録する
                   </Button>
