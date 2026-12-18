@@ -209,9 +209,16 @@ for (const [i, { seg, body }] of segments.entries()) {
     }
   }
 
-  if (isGh('pr\\s+create') && !/(--base|-B)[\s=]+develop\b/.test(seg)) {
+  // base は develop。main へは develop からのリリース PR（--base main --head develop）だけを許す
+  const opt = (names, value) =>
+    new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
+  if (
+    isGh('pr\\s+create') &&
+    !/(--base|-B)[\s=]+develop\b/.test(seg) &&
+    !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
+  ) {
     deny(
-      'PR の base は develop を明示する（--base develop）。main への PR はリリース時に人が作る。'
+      'PR の base は develop を明示する（--base develop）。main への PR は develop からのリリース PR（--base main --head develop）だけ。'
     );
   }
 
