@@ -19,12 +19,12 @@ export interface EmulatorUser {
   expiresIn: string;
 }
 
-/** Auth Emulator の REST API 経由でサインインしトークンを取得する */
+/** Auth Emulator の REST API 経由でサインインしトークンを取得する。サインインしたユーザーの uid を返す */
 export async function signInWithEmulator(
   page: Page,
   email: string,
   password: string
-): Promise<void> {
+): Promise<string> {
   // Step 1: Auth Emulator からトークンを取得
   const res = await page.request.post(
     `${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`,
@@ -114,4 +114,5 @@ export async function signInWithEmulator(
   // 接続フラグは認証の復元前に立つため、保護されたアプリシェルの表示を待つ。
   await page.goto('/dashboard');
   await page.locator('main').waitFor({ state: 'visible' });
+  return user.localId;
 }
