@@ -1,0 +1,35 @@
+name: 機能
+description: 機能の追加・変更の依頼。enhancement ラベルが付く
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: 質問なしで着手できるように書く。マイルストーンはフォームで設定できないため、対象バージョン欄に書く
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 目的
+      description: 誰の何を解決するか
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 受入条件
+      description: 完了を確かめる操作と結果を箇条書きで
+      placeholder: |
+        - ○○画面で○○を押すと、○○が表示される
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 対象範囲
+      description: 変える画面・機能。変えない範囲
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 対象バージョン
+      description: 入れるマイルストーン（例 v0.2.6）
+    validations:
+      required: true
