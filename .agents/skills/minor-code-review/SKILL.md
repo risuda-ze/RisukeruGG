@@ -45,7 +45,7 @@ description: マイナーバージョンアップ（v0.n）の前に、コード
 ## 4. 起票
 
 1. 全単位の指摘表を合わせ、単位をまたいで同じ原因のものを 1 件にまとめる
-2. 1 件ごとに `reference/issue-format.md` の手順で既存 Issue を確認し、`node scripts/agent/file-issue.mjs --kind task` で起票する
+2. 1 件ごとに `reference/issue-format.md` の手順で既存 Issue を確認し、`node scripts/agent/file-issue.mjs` で起票する（分類 バグ は `--kind bug`、それ以外は `--kind task`）
 3. 悪用できるセキュリティ指摘（重大度 高 の セキュリティ）は公開 Issue にしない（リポジトリは公開）。起票せず、結果報告の「未起票」にユーザーへ渡す
 
 ## 5. 結果報告
