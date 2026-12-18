@@ -122,7 +122,7 @@ function changeField(e: TaskItemNoticeEvent, names: NoticeNames): DiscordEmbedFi
   const member = (uid: unknown) => names.members[uid as string] ?? 'なし';
   switch (e.type) {
     case 'item.title_changed':
-      return { name: 'タイトル', value: `${e.before} → ${e.after}`, inline: false };
+      return { name: 'タイトル', value: `${String(e.before)} → ${String(e.after)}`, inline: false };
     case 'item.status_changed': {
       const after = e.after as { columnId: string };
       const count = descendants(e);

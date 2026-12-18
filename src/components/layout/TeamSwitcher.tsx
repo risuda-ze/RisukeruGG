@@ -25,7 +25,7 @@ export function TeamSwitcher({ collapsed = false }: TeamSwitcherProps) {
   /* 所属チームの情報を取得 */
   useEffect(() => {
     if (!open || teamIds.length === 0) return;
-    Promise.all(teamIds.map((id) => getTeam(id))).then((results) => {
+    void Promise.all(teamIds.map((id) => getTeam(id))).then((results) => {
       setTeams(results.filter((t): t is Team => t !== null));
     });
   }, [open, teamIds]);

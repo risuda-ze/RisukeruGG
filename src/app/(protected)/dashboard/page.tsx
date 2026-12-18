@@ -108,7 +108,7 @@ export default function DashboardPage() {
   }, [taskItems, statuses, statusesLoading]);
 
   /* チーム作成ハンドラ */
-  const handleCreateTeam = async (e: React.FormEvent) => {
+  const handleCreateTeam = async (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!teamName.trim()) return;
     setCreating(true);
@@ -119,14 +119,8 @@ export default function DashboardPage() {
       setShowCreateTeam(false);
       setTeamName('');
     } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code: unknown }).code)
-          : 'unknown';
-      const message =
-        err && typeof err === 'object' && 'message' in err
-          ? String((err as { message: unknown }).message)
-          : '';
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : 'unknown';
+      const message = err && typeof err === 'object' && 'message' in err ? String(err.message) : '';
 
       if (code === 'functions/not-found' && message.includes('ユーザー')) {
         setCreateError('ユーザー初期化データが見つかりません（functions/not-found）');

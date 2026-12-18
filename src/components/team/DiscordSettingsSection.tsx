@@ -153,7 +153,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 
     if (discordParam === 'connected') {
       showToast('success', 'Discord Botを接続しました！');
-      fetchConfig().then(setConfig).catch(() => {});
+      fetchConfig()
+        .then(setConfig)
+        .catch(() => setError('設定の読み込みに失敗しました'));
     } else if (discordParam === 'cancelled') {
       showToast('error', 'Bot招待がキャンセルされました');
     } else if (discordParam === 'error') {
@@ -333,7 +335,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     }
   }
 
-  async function handleWebhookSave(e: React.FormEvent) {
+  async function handleWebhookSave(e: React.SubmitEvent) {
     e.preventDefault();
     setSavingWebhook(true);
     setError(null);
@@ -369,7 +371,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       teamId,
       webhookUrl: config?.webhookUrl ?? '',
       ...next,
-    }).catch(() => {});
+    }).catch(() => showToast('error', '保存に失敗しました。もう一度お試しください。'));
   }
 
   // メンバー以外には表示しない

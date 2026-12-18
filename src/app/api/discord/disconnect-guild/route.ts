@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { verifyBearerToken } from '@/lib/firebase/verifyBearerToken';
 import { deleteGuildCommands, leaveGuild } from '@/lib/discord/guildTeardown';

@@ -1,4 +1,5 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
@@ -87,7 +88,7 @@ export const requestBetaAccess = onCall(
       await db
         .doc(`beta_requests/${uid}`)
         .set({ mailNotified: false }, { merge: true })
-        .catch(() => {});
+        .catch((flagErr: unknown) => console.error('mailNotified=false の記録に失敗:', flagErr));
       throw new HttpsError(
         'internal',
         '申請は記録されましたが、運営への通知メールの送信に失敗しました。時間をおいて再度お試しください'
@@ -97,7 +98,7 @@ export const requestBetaAccess = onCall(
     await db
       .doc(`beta_requests/${uid}`)
       .set({ mailNotified: true }, { merge: true })
-      .catch(() => {});
+      .catch((err: unknown) => console.error('mailNotified=true の記録に失敗:', err));
 
     return { success: true };
   }

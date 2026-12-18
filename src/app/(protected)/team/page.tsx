@@ -3,8 +3,6 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/client';
 import { useAuthStore } from '@/stores/auth';
 import { TopBar } from '@/components/layout/TopBar';
 import { Modal } from '@/components/ui/Modal';
@@ -20,7 +18,7 @@ import { RemoveMemberDialog } from '@/components/team/RemoveMemberDialog';
 import { DiscordUsernameDialog } from '@/components/team/DiscordUsernameDialog';
 import { LeaveTeamDialog } from '@/components/team/LeaveTeamDialog';
 import { TeamJoinForm } from '@/components/team/TeamJoinForm';
-import { createTeam } from '@/lib/repositories/teams';
+import { createTeam, updateTeamName } from '@/lib/repositories/teams';
 import { trackEvent } from '@/lib/analytics';
 import { Icon } from '@/components/ui/Icon';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -106,13 +104,13 @@ function TeamPageInner() {
         (m.discordUsername ?? '').toLowerCase().includes(q))
   );
 
-  async function handleSaveName(e: React.FormEvent) {
+  async function handleSaveName(e: React.SyntheticEvent) {
     e.preventDefault();
     if (!editNameValue.trim() || !teamId) return;
     setSavingName(true);
     setEditNameError(null);
     try {
-      await updateDoc(doc(db, 'teams', teamId), { name: editNameValue.trim() });
+      await updateTeamName(teamId, editNameValue.trim());
       setShowEditName(false);
     } catch {
       setEditNameError('チーム名の更新に失敗しました');
@@ -127,7 +125,7 @@ function TeamPageInner() {
     }
   }
 
-  async function handleCreateTeam(e: React.FormEvent) {
+  async function handleCreateTeam(e: React.SyntheticEvent) {
     e.preventDefault();
     if (!teamName.trim()) return;
     setCreating(true);
@@ -138,14 +136,8 @@ function TeamPageInner() {
       setShowCreateTeam(false);
       setTeamName('');
     } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code: unknown }).code)
-          : 'unknown';
-      const message =
-        err && typeof err === 'object' && 'message' in err
-          ? String((err as { message: unknown }).message)
-          : '';
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : 'unknown';
+      const message = err && typeof err === 'object' && 'message' in err ? String(err.message) : '';
 
       if (code === 'functions/not-found' && message.includes('ユーザー')) {
         setCreateError('ユーザー初期化データが見つかりません（functions/not-found）');

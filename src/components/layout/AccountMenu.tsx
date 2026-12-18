@@ -82,7 +82,7 @@ export function AccountMenu() {
               color: open ? 'var(--brand-2)' : 'var(--text-muted)',
               transform: open ? 'rotate(180deg)' : '',
               transition: 'transform 150ms',
-            } as React.CSSProperties}
+            }}
           />
         </Pressable>
 

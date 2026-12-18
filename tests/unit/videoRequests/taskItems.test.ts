@@ -256,7 +256,7 @@ describe('依頼の作成', () => {
     // 記録は各 1 件の item.created。タスクごとに別の opId
     const created = [taskId, thumbnailTaskId].map((id) => eventsOf(id));
     expect(created.map((e) => e.length)).toEqual([1, 1]);
-    expect(created[0]![0]).toMatchObject({
+    expect(created[0][0]).toMatchObject({
       rootId: taskId,
       type: 'item.created',
       before: null,
@@ -265,7 +265,7 @@ describe('依頼の作成', () => {
       source: 'web',
       seq: 0,
     });
-    expect(created[0]![0]!.opId).not.toBe(created[1]![0]!.opId);
+    expect(created[0][0].opId).not.toBe(created[1][0].opId);
   });
 
   it('AC-63: 編集開始日が無ければ、開始は完パケ納期の日になる', async () => {
@@ -334,7 +334,7 @@ describe('依頼の編集', () => {
         seq: 1,
       }),
     ]);
-    expect(changes[0]!.opId).toBe(changes[1]!.opId);
+    expect(changes[0].opId).toBe(changes[1].opId);
   });
 
   it('AC-66: 子を持つタスクは、タイトル・説明だけが変わり、日時は変わらない', async () => {
@@ -505,7 +505,7 @@ describe('タスクの削除のトリガー', () => {
     failures.commits = 1;
     await expect(trigger()).rejects.toThrow('commit failed');
     expect(consoleError).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(consoleError.mock.calls[0]![0] as string)).toMatchObject({
+    expect(JSON.parse(consoleError.mock.calls[0][0] as string)).toMatchObject({
       severity: 'ERROR',
       teamId: TEAM,
       requestId: videoRequestId,

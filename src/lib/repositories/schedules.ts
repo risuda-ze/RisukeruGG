@@ -1,12 +1,5 @@
-import {
-  collection,
-  doc,
-  deleteDoc,
-  onSnapshot,
-  Unsubscribe,
-  Timestamp,
-  runTransaction,
-} from 'firebase/firestore';
+import type { Unsubscribe, Timestamp } from 'firebase/firestore';
+import { collection, doc, deleteDoc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase/client';
 import { updatedFields } from '@/lib/firebase/audit';

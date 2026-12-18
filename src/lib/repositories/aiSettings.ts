@@ -24,7 +24,7 @@ const settingsDoc = (teamId: string) => doc(db, 'teams', teamId, 'ai', 'settings
 /** teams/{teamId}/ai/settings を購読する（未作成なら既定値） */
 export function subscribeTeamAiSettings(teamId: string, callback: (settings: TeamAiSettings) => void): Unsubscribe {
   return onSnapshot(settingsDoc(teamId), (snap) => {
-    callback(toAiSettings(snap.exists() ? (snap.data() as Record<string, unknown>) : undefined));
+    callback(toAiSettings(snap.exists() ? (snap.data()) : undefined));
   });
 }
 

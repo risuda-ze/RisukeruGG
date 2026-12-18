@@ -10,11 +10,13 @@ import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 type Data = Record<string, unknown>;
 const ts = (date: Date) => ({ toDate: () => date });
 
-const state = vi.hoisted(() => ({
-  collections: {} as Record<string, Array<{ id: string; data: Record<string, unknown> }>>,
-  port: null as unknown,
-  aiReply: '',
-}));
+const state = vi.hoisted(
+  (): {
+    collections: Record<string, Array<{ id: string; data: Record<string, unknown> }>>;
+    port: unknown;
+    aiReply: string;
+  } => ({ collections: {}, port: null, aiReply: '' })
+);
 const generateText = vi.hoisted(() =>
   vi.fn(async (_args: { system: string }) => ({ text: state.aiReply }))
 );
@@ -150,7 +152,7 @@ const run = (message: string) => handleAiConversation('g1', message, '42', 'app'
 describe('/risukerugg のコンテキスト', () => {
   it('AC-51: AI に渡すタスク一覧に、未完了のタスクだけが入り、子には最上位タスクのタイトルが添えられる', async () => {
     await run('今のタスクを教えて');
-    const system = generateText.mock.calls[0]![0].system;
+    const system = generateText.mock.calls[0][0].system;
     expect(system).toContain(
       '- 動画編集（ID: open_task、ステータス: 未着手、担当: 田中、期限: 2026/12/15、カテゴリ: なし）'
     );
@@ -207,7 +209,7 @@ describe('/risukerugg の日時（サーバーが UTC で動いても JST）', (
       },
     ];
     await run('明日の予定を入れて');
-    const system = generateText.mock.calls[0]![0].system;
+    const system = generateText.mock.calls[0][0].system;
     expect(system).toContain('今日: 2026年12月14日月曜日（ISO: 2026-12-14）');
     expect(system).toContain('- 配信（2026/12/14 20:00 ～ 2026/12/14 22:00）');
     expect(system).toContain('- 遠征（2026/12/15 ～ 2026/12/16 終日）');

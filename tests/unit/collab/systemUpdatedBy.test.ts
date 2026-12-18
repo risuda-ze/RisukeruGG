@@ -68,6 +68,6 @@ describe('操作者がいないコラボの更新', () => {
     const request = { data: { teamId: 't1', sessionId: 's1', respondentName: 'ゲスト', dates: { d1: 'ok' } } };
     await respondToCollab.run(request as never);
     expect(state.updates).toHaveLength(1);
-    expect(state.updates[0]!.data).toMatchObject(SYSTEM);
+    expect(state.updates[0].data).toMatchObject(SYSTEM);
   });
 });

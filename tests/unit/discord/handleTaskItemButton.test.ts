@@ -10,11 +10,13 @@ import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
 type Status = { id: string; order: number; role: 'done' | null };
 
-const state = vi.hoisted(() => ({
-  port: null as unknown,
-  config: { guildId: 'g1' } as { guildId: string } | null,
-  statuses: [] as Status[],
-}));
+const state = vi.hoisted(
+  (): { port: unknown; config: { guildId: string } | null; statuses: Status[] } => ({
+    port: null,
+    config: { guildId: 'g1' },
+    statuses: [],
+  })
+);
 const resolveDiscordActor = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/firebase/admin', () => ({
@@ -105,7 +107,7 @@ describe('完了ボタン', () => {
     const { replies, edits } = discordCalls();
     expect(replies).toEqual([]);
     expect(edits).toEqual([{ content: '✅ **【撮影】** 完了しました', components: [] }]);
-    expect(fetchMock.mock.calls[0]![0]).toBe(
+    expect(fetchMock.mock.calls[0][0]).toBe(
       'https://discord.com/api/v10/webhooks/app/tok/messages/@original'
     );
   });

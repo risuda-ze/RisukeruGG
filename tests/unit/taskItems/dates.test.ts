@@ -130,8 +130,8 @@ describe('widenToFit / planWiden', () => {
       { startAt: d(18), dueAt: d(23), allDay: true }
     );
     expect(changes.map((c) => c.id)).toEqual(['p', 'gp']);
-    expect(changes[1]!.before).toBeNull();
-    expect(changes[1]!.after).toEqual({ startAt: d(10), dueAt: d(23), allDay: true });
+    expect(changes[1].before).toBeNull();
+    expect(changes[1].after).toEqual({ startAt: d(10), dueAt: d(23), allDay: true });
   });
 });
 

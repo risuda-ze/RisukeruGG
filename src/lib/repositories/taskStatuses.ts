@@ -1,11 +1,10 @@
+import type { Unsubscribe, Timestamp } from 'firebase/firestore';
 import {
   doc,
   collection,
   addDoc,
   updateDoc,
   onSnapshot,
-  Unsubscribe,
-  Timestamp,
   writeBatch,
   query,
   where,

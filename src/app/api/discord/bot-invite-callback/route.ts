@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { fetchGuildTextChannels } from '@/lib/discord/sendBotMessage';
@@ -80,7 +80,7 @@ async function handleCallback(baseUrl: string, state: string, guildId: string): 
     );
   }
   if (!existingSnap.empty) {
-    const existingTeamId = existingSnap.docs[0]!.ref.parent.parent?.id;
+    const existingTeamId = existingSnap.docs[0].ref.parent.parent?.id;
     if (existingTeamId && existingTeamId !== teamId) {
       await db.doc(`discord_bot_invite_requests/${state}`).delete();
       return Response.redirect(

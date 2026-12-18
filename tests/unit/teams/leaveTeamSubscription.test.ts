@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   calls: [] as string[],
-  authCallback: null as null | ((user: unknown) => Promise<void>),
+  authCallback: null as null | ((user: unknown) => void),
   userSnapshot: null as null | ((snap: unknown) => void),
   leave: vi.fn(),
 }));
 
 vi.mock('@/lib/firebase/client', () => ({ auth: {}, db: {} }));
 vi.mock('firebase/auth', () => ({
-  onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => Promise<void>) => {
+  onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => void) => {
     h.authCallback = cb;
     return () => {};
   },
@@ -50,8 +50,11 @@ const pushUserDoc = (currentTeamId: string, teamIds: string[]) =>
 describe('leaveTeam の購読解除', () => {
   beforeEach(async () => {
     useAuthStore.setState({ currentTeamId: null, teamIds: [] });
+    h.userSnapshot = null;
     initAuthListener();
-    await h.authCallback?.({ uid: 'u1' });
+    // リスナーは戻り値を待たないので、users/{uid} の購読が張られるまで待つ
+    h.authCallback?.({ uid: 'u1' });
+    await vi.waitFor(() => expect(h.userSnapshot).not.toBeNull());
     pushUserDoc('teamA', ['teamA']);
     h.calls.length = 0;
     h.leave.mockReset();

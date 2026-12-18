@@ -142,7 +142,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
     fs.doc = structuredClone(STORED);
     let loaded: Playbook[] = [];
     subscribePlaybooks('t1', (p) => (loaded = p));
-    const playbook = loaded[0]!;
+    const playbook = loaded[0];
 
     render(playbook, (input) => updatePlaybook('t1', playbook.id, input));
     typeInto(
@@ -152,7 +152,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
     await act(async () => buttonByText('保存する').click());
 
     expect(fs.updateDoc).toHaveBeenCalledTimes(1);
-    const written = fs.updateDoc.mock.calls[0]![1] as Record<string, unknown> & {
+    const written = fs.updateDoc.mock.calls[0][1] as Record<string, unknown> & {
       steps: Record<string, unknown>[];
     };
     expect(written.name).toBe('動画（編集あり）改');
@@ -189,7 +189,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
     await act(async () => buttonByText('作成する').click());
 
     expect(fs.addDoc).toHaveBeenCalledTimes(1);
-    const written = fs.addDoc.mock.calls[0]![1] as Record<string, unknown> & {
+    const written = fs.addDoc.mock.calls[0][1] as Record<string, unknown> & {
       steps: Record<string, unknown>[];
     };
     expect(written).not.toHaveProperty('headerFields');
@@ -202,9 +202,9 @@ describe('進め方の保存で、型から外した項目を消す', () => {
     fs.doc = structuredClone(STORED);
     let loaded: Playbook[] = [];
     subscribePlaybooks('t1', (p) => (loaded = p));
-    render(loaded[0]!, async () => {});
+    render(loaded[0], async () => {});
     act(() =>
-      container.querySelectorAll<HTMLButtonElement>('button[aria-label="詳細"]')[1]!.click()
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label="詳細"]')[1].click()
     );
 
     const text = container.textContent ?? '';

@@ -1,6 +1,6 @@
 import { streamText, type ModelMessage } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import {
   generateSystemPrompt,
   type AiChatContext,

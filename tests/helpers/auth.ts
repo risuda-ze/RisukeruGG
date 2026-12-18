@@ -5,7 +5,7 @@
  * Firebase Auth SDK が管理する IndexedDB にトークンを直接注入することで
  * Google サインインポップアップなしに認証状態を確立する。
  */
-import { Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 const FIREBASE_API_KEY = 'demo-api-key';
 const AUTH_EMULATOR = 'http://localhost:9098';

@@ -64,7 +64,7 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
       const j = i + dir;
       if (j < 0 || j >= prev.length) return prev;
       const next = [...prev];
-      [next[i], next[j]] = [next[j]!, next[i]!];
+      [next[i], next[j]] = [next[j], next[i]];
       return next;
     });
   }

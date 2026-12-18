@@ -7,7 +7,7 @@ import type { CollabSession } from '@/types/entities';
 /* CO-031: 一覧の削除ボタンはメンバーだけ。削除の失敗はトーストで出す */
 
 const mocks = vi.hoisted(() => ({
-  role: 'member' as 'member' | 'staff',
+  role: 'member',
   cancel: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -93,7 +93,7 @@ describe('コラボ一覧の削除（CO-031）', () => {
     mocks.role = 'member';
     mocks.cancel.mockRejectedValue({ code: 'functions/permission-denied', message: 'メンバー権限が必要です' });
     act(() => root.render(<CollabsPage />));
-    await act(async () => deleteButtons()[0]!.click());
+    await act(async () => deleteButtons()[0].click());
     expect(mocks.cancel).toHaveBeenCalledWith({ teamId: 't1', sessionId: 's1' });
     expect(mocks.toastError).toHaveBeenCalledWith('この操作を行う権限がありません');
     expect(container.textContent).toContain('コラボ配信');

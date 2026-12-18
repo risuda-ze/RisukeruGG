@@ -12,14 +12,16 @@ import { FieldValue } from 'firebase-admin/firestore';
 const UID = 'u1';
 const TEAM = 'teamAlpha';
 
-const state = vi.hoisted(() => ({
-  role: 'staff',
-  user: {} as Record<string, unknown>,
-  // トランザクション内で読む users/{uid}。null なら user と同じ
-  userInTx: null as Record<string, unknown> | null,
-  members: [] as { id: string; role: string }[],
-  updates: [] as { path: string; data: Record<string, unknown> }[],
-}));
+const state = vi.hoisted(
+  (): {
+    role: string;
+    user: Record<string, unknown>;
+    // トランザクション内で読む users/{uid}。null なら user と同じ
+    userInTx: Record<string, unknown> | null;
+    members: { id: string; role: string }[];
+    updates: { path: string; data: Record<string, unknown> }[];
+  } => ({ role: 'staff', user: {}, userInTx: null, members: [], updates: [] })
+);
 
 vi.mock('../../../functions/src/unavailability/cleanup', () => ({
   deleteUserUnavailability: vi.fn(async () => {}),

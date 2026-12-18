@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/client';
+import { useEffect, useState, type SubmitEvent } from 'react';
+import {
+  getVideoRequestSettings,
+  saveVideoRequestSettings,
+} from '@/lib/repositories/videoRequests';
 import type { TaskStatus } from '@/types/entities';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -47,10 +49,9 @@ export function VideoRequestSettings({
   const available = columns.filter((col) => col.role !== 'done');
   useEffect(() => {
     let active = true;
-    getDoc(doc(db, 'teams', teamId, 'settings', 'videoRequests'))
-      .then((snapshot) => {
+    getVideoRequestSettings(teamId)
+      .then((data) => {
         if (active) {
-          const data = snapshot.data();
           const stored = { ...defaults, ...data, routing: { ...defaults.routing, ...data?.routing } };
           setSettings(stored);
           setLongIds(stored.routing.thumbnailLongIds.join(', '));
@@ -71,7 +72,7 @@ export function VideoRequestSettings({
     };
   }, [teamId]);
 
-  async function save(event: FormEvent) {
+  async function save(event: SubmitEvent) {
     event.preventDefault();
     setSaving(true);
     try {
@@ -107,7 +108,7 @@ export function VideoRequestSettings({
         setMessage('DiscordのIDは17〜20桁の半角数字で入力してください');
         return;
       }
-      await setDoc(doc(db, 'teams', teamId, 'settings', 'videoRequests'), { ...settings, routing });
+      await saveVideoRequestSettings(teamId, { ...settings, routing });
       setMessage('保存しました。次の動画依頼から適用されます。');
     } catch {
       setMessage('設定を保存できませんでした');
