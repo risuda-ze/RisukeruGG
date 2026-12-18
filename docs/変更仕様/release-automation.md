@@ -1,7 +1,7 @@
 # リリース作業の自動化 変更仕様
 
 **作成日**: 2026-12-18
-**状態**: 仕様のみ（Issue #380、親 #374）
+**状態**: 仕様のみ（Issue #380、親 #374）。未決事項はすべて決定済み
 **正本**: [platform/requirements.md](../仕様・計画/platform/requirements.md)（PF-004・PF-010・PF-011・PF-023〜PF-025）、[platform/flows.md](../仕様・計画/platform/flows.md)「リリース準備フロー」「リリースフロー」
 
 ## 変更名
@@ -21,7 +21,7 @@
   - `.github/workflows/release.yml` の Release 本文をリリース PR の本文に変える（下書き Release の扱いを廃止）
   - guard hook で、エージェントが `develop` → `main` の PR を作れるようにする
 - 含まない:
-  - リリース準備 PR・リリース PR のエージェントによるマージ（どちらも開発者がマージする。未決事項 1）
+  - リリース準備 PR・リリース PR のエージェントによるマージ（どちらも開発者がマージする。決定事項 1）
   - リリースフローのうち、Firebase へのデプロイ・キーの入れ替え・移行スクリプトの実行・片付け（手作業のまま）
   - マイナー・パッチのバージョンアップ時のレビュー（#381・#382）
   - ruleset の定義と実際のマージ方式の不一致（#527 に起票）
@@ -42,7 +42,7 @@
 
 - 参照: `docs/仕様・計画/platform/requirements.md` PF-004・PF-010・PF-011、`platform/flows.md`「リリースノートの原稿更新フロー」「リリースフロー」、`platform/model.md` の `ReleaseNote.body`
 - 仕様変更の有無: あり。この PR で次の正本を更新した
-  - `docs/仕様・計画/platform/requirements.md`: PF-004 に `functions/package.json` の `version` を同じ値にすることを追加。PF-010 を指示 1 回の準備・下書き廃止・Release 本文をリリース PR の本文にする内容に書き換え。PF-011 に `functions/package.json` との一致を追加。「リリースの自動化」節（PF-023 パッチノート、PF-024 前回のリリース以降の定義、PF-025 開発者・AI・CI の分担表）を追加
+  - `docs/仕様・計画/platform/requirements.md`: PF-004 に `functions/package.json` の `version` を同じ値にすることを追加。PF-010 を指示 1 回の準備・AI が `package.json` の現在の `version` から次の値を決める・リリース準備 PR とリリース PR のマージは開発者・リリース準備 PR はレビューを経る・下書き廃止・Release 本文をリリース PR の本文にする内容に書き換え。PF-011 に `functions/package.json` との一致を追加。「リリースの自動化」節（PF-023 パッチノート、PF-024 前回のリリース以降の定義、PF-025 開発者・AI・CI の分担表）を追加
   - `docs/仕様・計画/platform/flows.md`: 「リリースノートの原稿更新フロー」を「リリース準備フロー」と「Release の公開」に置き換え。「リリースフロー」の 1・2・5・6・11 を新しいフローに合わせて変更
   - `docs/仕様・計画/platform/model.md`: `ReleaseNote.body` の説明から下書きを除く
   - `docs/仕様・計画/platform/README.md`: 対象範囲から下書きを除き、リリースの準備と公開を追加
@@ -61,10 +61,11 @@
      - `git fetch origin --tags` の後、`X.Y.Z` 形式のタグ `v*` のうち semver で最大のものを前回のタグとし、そのコミット時刻（`git log -1 --format=%cI`）を基準時刻にする
      - `gh pr list --base develop --state merged --json number,title,labels,closingIssuesReferences,mergedAt,url` を取得し、`mergedAt` が基準時刻より後の PR を `mergedAt` の古い順に並べる。`--limit` は取得件数が上限に達したら失敗にする値で呼ぶ（取りこぼしを成功扱いにしない）
      - `git diff --name-only <前回のタグ> origin/develop` のうち `firestore.rules`・`firestore.indexes.json`・`functions/` 配下・`scripts/migration-runbook.md` を「デプロイ・移行」として出す
+     - `origin/develop` の `package.json` の `version` を `currentVersion` として読む
      - 出力は JSON 1 つ（`previousTag`・`since`・`developHead`・`currentVersion`・`pulls[]`・`deployFiles[]`）を標準出力へ。`gh`・`git` の失敗、タグが 1 つも無いときは非 0 で終了し、PR は作らない
   3. PR が 0 件なら、orchestrator は PR を作らずに「リリースする変更が無い」と報告して終える
-  4. バージョンの決定（PF-010）: 指示に指定があればその値。無ければ、一覧の PR（タイトル・ラベル・閉じた Issue）からリリースノートに載せる変更を分け、追加・変更があれば minor、修正・セキュリティだけなら patch、どちらも無ければ上げない。依存の更新・仕様だけの PR・エージェント基盤の変更は、利用者に見える変化が無ければ「載せない」に分ける
-  5. 上げるとき: orchestrator が implementer を起動し、`origin/develop` から `feature/release-v{version}` を切って、`package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009、公開日は作業日の JST）だけを変える。orchestrator が `--base develop` でリリース準備 PR を作り、通常のレビューループを行う（一次は code-reviewer）。マージは開発者に依頼する
+  4. バージョンの決定（PF-010、決定事項 2）: 指示に指定があればその値。無ければ、コード内（`package.json`）の現在の `version`（スクリプトの `currentVersion`）を読み、PF-010 の規則で次の `version` を決める。規則の当てはめは、一覧の PR（タイトル・ラベル・閉じた Issue）からリリースノートに載せる変更を分け、追加・変更があれば minor、修正・セキュリティだけなら patch を `currentVersion` から上げ、どちらも無ければ上げない。依存の更新・仕様だけの PR・エージェント基盤の変更は、利用者に見える変化が無ければ「載せない」に分ける
+  5. 上げるとき: orchestrator が implementer を起動し、`origin/develop` から `feature/release-v{version}` を切って、`package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009、公開日はリリース準備 PR を作る当日の JST。決定事項 4）だけを変える。orchestrator が `--base develop` でリリース準備 PR を作り、通常のレビューセット（一次・二次・最終セット・最終レポート。一次は code-reviewer。決定事項 5）を行う。マージは開発者に依頼する（決定事項 1）
   6. パッチノート（PF-023）を本文にして、orchestrator が `gh pr create --base main --head develop --title "v{version}"` でリリース PR を作る。バージョンを上げないときのタイトルは `release: {develop の HEAD の短い SHA}`。open の `develop` → `main` の PR が既にあれば、作らずに `gh pr edit --body-file` で本文を書き換える。本文はスクラッチのファイルに書き、`--body-file` で渡す
   7. orchestrator が開発者に、リリース準備 PR とリリース PR の URL、マージの順（リリース準備 PR → リリース PR）を報告する
 - パッチノートの書式（リリース PR の本文）:
@@ -114,32 +115,32 @@
   - 既存のレビューループ・implementer・code-reviewer
   - 新規: `scripts/agent/release-prep.mjs`（一覧の取得は毎回同じ結果になるべき機械的な処理のため、AI に任せずスクリプトにする）。`node scripts/agent/*` は既に許可済み
 - 互換性:
-  - Release の本文が、利用者向けの原稿から開発者向けのパッチノート（PR 番号・タイトルを含む）に変わる。リポジトリは public で、PR 番号・タイトルは既に公開されている。利用者向けの `/release-notes`（PF-007・PF-009）は変わらない
+  - Release の本文が、利用者向けの原稿から開発者向けのパッチノート（PR 番号・タイトルを含む）に変わる（決定事項 3）。リポジトリは public で、PR 番号・タイトルは既に公開されている。利用者向けの `/release-notes`（PF-007・PF-009）は変わらない
   - 下書き Release が残っていても `release.yml` は見ない（今は 0 件）
   - 既存のタグ・Release は書き換えない
 
 ## 受入条件
 
-| ID    | 入力・操作                                                                                                                    | 期待結果                                                                                                                                                                                                                                          |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1  | 最新のタグのコミット時刻より後に `develop` へ 3 件の PR がマージされた状態で `node scripts/agent/release-prep.mjs` を実行する | 終了コード 0。JSON の `pulls` が 3 件で、各要素に `number`・`title`・`labels`・`closingIssues`・`mergedAt` があり、`mergedAt` の古い順。基準時刻以前にマージされた PR は含まれない                                                                |
-| AC-2  | AC-1 の状態で、前回のタグと `origin/develop` の間に `functions/src/` と `firestore.rules` の変更がある                        | JSON の `deployFiles` にその 2 つのパスが含まれ、`src/` だけの変更は含まれない                                                                                                                                                                    |
-| AC-3  | `gh` が失敗する状態（未認証など）で `release-prep.mjs` を実行する                                                             | 非 0 で終了し、標準出力に JSON を出さない                                                                                                                                                                                                         |
-| AC-4  | 基準時刻より後のマージが 0 件の状態で、orchestrator にリリースの準備を指示する                                                | PR は作られず、「リリースする変更が無い」と報告される                                                                                                                                                                                             |
-| AC-5  | 追加（feat）の PR を含む状態で、バージョンを指定せずに指示する（現在 `0.2.4`）                                                | `feature/release-v0.3.0` の `develop` 向け PR と、タイトル `v0.3.0` の `develop` → `main` の PR が作られる。追加の指示は要らない                                                                                                                  |
-| AC-6  | 修正（fix）の PR だけの状態で、バージョンを指定せずに指示する（現在 `0.2.4`）                                                 | リリース準備 PR とリリース PR のバージョンが `0.2.5`                                                                                                                                                                                              |
-| AC-7  | 「v0.3.0 でリリースの準備」と指示する（修正だけの状態）                                                                       | バージョンは `0.3.0`                                                                                                                                                                                                                              |
-| AC-8  | AC-5 のリリース準備 PR の差分を見る                                                                                           | 変更ファイルは `package.json`・`functions/package.json`・`src/lib/releaseNotes.ts` の 3 つだけ。両方の `version` が新しい値で、`RELEASE_NOTES[0]` の `version` が同じ値・`date` が作業日（JST）・本文が PF-009 の見出しで書かれ PR 番号を含まない |
-| AC-9  | AC-5 のリリース PR の本文を見る                                                                                               | 「要約」「バージョン」「マージされた PR」「デプロイ・移行」「対象範囲」「マージの順」の見出しがある。「マージされた PR」の行数がスクリプトの `pulls` の件数と一致し、各行に PR 番号・タイトル・閉じた Issue がある                                |
-| AC-10 | 依存の更新・仕様だけの PR しか無い状態で指示する                                                                              | リリース準備 PR は作られない。リリース PR が作られ、本文の「バージョン」に上げない理由がある                                                                                                                                                      |
-| AC-11 | open のリリース PR がある状態で、`develop` に PR を 1 件マージしてから、もう一度指示する                                      | 新しいリリース PR は作られず、既存の PR の本文が書き換わり、「マージされた PR」に追加した PR が載る                                                                                                                                               |
-| AC-12 | `functions/package.json` の `version` を `package.json` と違う値にして `pnpm test` を実行する                                 | `tests/unit/releaseNotes.test.ts` が失敗する。同じ値に戻すと通る                                                                                                                                                                                  |
-| AC-13 | 実装後のリポジトリで `functions/package.json` の `version` を見る                                                             | `package.json` の `version` と同じ値                                                                                                                                                                                                              |
-| AC-14 | タグ `v{version}` が無い `version` を持つリリース PR を `main` へマージする                                                   | `release.yml` が成功し、タグ `v{version}` がマージで作られたコミットを指し、Release `v{version}` が下書きでなく公開され、本文がリリース PR の本文と一致する                                                                                       |
-| AC-15 | タグ `v{version}` が既にある状態で `main` へ push される                                                                      | `release.yml` は Release を作らずに成功する                                                                                                                                                                                                       |
-| AC-16 | タグが無い `version` で、push されたコミットに `main` へマージされた PR が結び付かない（または本文が空）                      | `release.yml` が `::error::` を出して失敗し、タグも Release も作られない                                                                                                                                                                          |
-| AC-17 | エージェント（orchestrator）が `gh pr create --base main --head develop ...` を実行する                                       | guard hook が拒否しない                                                                                                                                                                                                                           |
-| AC-18 | エージェントが `gh pr create --base main --head feature/x ...`、または `--head` 無しで `--base main` を実行する               | guard hook が拒否する                                                                                                                                                                                                                             |
+| ID    | 入力・操作                                                                                                                    | 期待結果                                                                                                                                                                                                                                                    |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-1  | 最新のタグのコミット時刻より後に `develop` へ 3 件の PR がマージされた状態で `node scripts/agent/release-prep.mjs` を実行する | 終了コード 0。JSON の `pulls` が 3 件で、各要素に `number`・`title`・`labels`・`closingIssues`・`mergedAt` があり、`mergedAt` の古い順。基準時刻以前にマージされた PR は含まれない                                                                          |
+| AC-2  | AC-1 の状態で、前回のタグと `origin/develop` の間に `functions/src/` と `firestore.rules` の変更がある                        | JSON の `deployFiles` にその 2 つのパスが含まれ、`src/` だけの変更は含まれない                                                                                                                                                                              |
+| AC-3  | `gh` が失敗する状態（未認証など）で `release-prep.mjs` を実行する                                                             | 非 0 で終了し、標準出力に JSON を出さない                                                                                                                                                                                                                   |
+| AC-4  | 基準時刻より後のマージが 0 件の状態で、orchestrator にリリースの準備を指示する                                                | PR は作られず、「リリースする変更が無い」と報告される                                                                                                                                                                                                       |
+| AC-5  | 追加（feat）の PR を含む状態で、バージョンを指定せずに指示する（現在 `0.2.4`）                                                | `feature/release-v0.3.0` の `develop` 向け PR と、タイトル `v0.3.0` の `develop` → `main` の PR が作られる。追加の指示は要らない                                                                                                                            |
+| AC-6  | 修正（fix）の PR だけの状態で、バージョンを指定せずに指示する（現在 `0.2.4`）                                                 | リリース準備 PR とリリース PR のバージョンが `0.2.5`                                                                                                                                                                                                        |
+| AC-7  | 「v0.3.0 でリリースの準備」と指示する（修正だけの状態）                                                                       | バージョンは `0.3.0`                                                                                                                                                                                                                                        |
+| AC-8  | AC-5 のリリース準備 PR の差分を見る                                                                                           | 変更ファイルは `package.json`・`functions/package.json`・`src/lib/releaseNotes.ts` の 3 つだけ。両方の `version` が新しい値で、`RELEASE_NOTES[0]` の `version` が同じ値・`date` が PR を作った当日（JST）・本文が PF-009 の見出しで書かれ PR 番号を含まない |
+| AC-9  | AC-5 のリリース PR の本文を見る                                                                                               | 「要約」「バージョン」「マージされた PR」「デプロイ・移行」「対象範囲」「マージの順」の見出しがある。「マージされた PR」の行数がスクリプトの `pulls` の件数と一致し、各行に PR 番号・タイトル・閉じた Issue がある                                          |
+| AC-10 | 依存の更新・仕様だけの PR しか無い状態で指示する                                                                              | リリース準備 PR は作られない。リリース PR が作られ、本文の「バージョン」に上げない理由がある                                                                                                                                                                |
+| AC-11 | open のリリース PR がある状態で、`develop` に PR を 1 件マージしてから、もう一度指示する                                      | 新しいリリース PR は作られず、既存の PR の本文が書き換わり、「マージされた PR」に追加した PR が載る                                                                                                                                                         |
+| AC-12 | `functions/package.json` の `version` を `package.json` と違う値にして `pnpm test` を実行する                                 | `tests/unit/releaseNotes.test.ts` が失敗する。同じ値に戻すと通る                                                                                                                                                                                            |
+| AC-13 | 実装後のリポジトリで `functions/package.json` の `version` を見る                                                             | `package.json` の `version` と同じ値                                                                                                                                                                                                                        |
+| AC-14 | タグ `v{version}` が無い `version` を持つリリース PR を `main` へマージする                                                   | `release.yml` が成功し、タグ `v{version}` がマージで作られたコミットを指し、Release `v{version}` が下書きでなく公開され、本文がリリース PR の本文と一致する                                                                                                 |
+| AC-15 | タグ `v{version}` が既にある状態で `main` へ push される                                                                      | `release.yml` は Release を作らずに成功する                                                                                                                                                                                                                 |
+| AC-16 | タグが無い `version` で、push されたコミットに `main` へマージされた PR が結び付かない（または本文が空）                      | `release.yml` が `::error::` を出して失敗し、タグも Release も作られない                                                                                                                                                                                    |
+| AC-17 | エージェント（orchestrator）が `gh pr create --base main --head develop ...` を実行する                                       | guard hook が拒否しない                                                                                                                                                                                                                                     |
+| AC-18 | エージェントが `gh pr create --base main --head feature/x ...`、または `--head` 無しで `--base main` を実行する               | guard hook が拒否する                                                                                                                                                                                                                                       |
 
 ## 影響ファイル（想定）
 
@@ -158,9 +159,9 @@
 
 - 権限: `gh pr merge` はユーザー設定で拒否されているため、リリース準備 PR・リリース PR とも開発者がマージする。`release-prep.mjs` は `gh api` を使わない（`gh pr list` と `git` だけ）。`release.yml` の `gh api` は Actions の `GITHUB_TOKEN` で動き、エージェントの権限とは関係ない
 - リリース PR は CI が作らない。`GITHUB_TOKEN` が作った PR では `pull_request` のワークフローが動かず、`main` の必須チェックが揃わないため
-- JST: 原稿の `date` は作業日の JST（NFR-010）。リリース PR のマージが別の日になると公開日とずれる（未決事項 4）
+- JST: 原稿の `date` はリリース準備 PR を作る当日の JST（NFR-010）。リリース PR のマージが別の日になっても直さない（決定事項 4）
 - PF-018: パッチノート・Release にキーの値を書かない
-- リリース PR は個々の PR のレビュー済みの内容を束ねるだけなので、レビューセットの対象にしない。リリース準備 PR は通常の実装 PR と同じくレビューセットを行う
+- リリース PR は個々の PR のレビュー済みの内容を束ねるだけなので、レビューセットの対象にしない。リリース準備 PR は通常の実装 PR と同じくレビューセットを行う（決定事項 5）
 
 ## 根拠・仮定
 
@@ -174,12 +175,14 @@
   - 案 C: 今の下書き Release の運用を AI に続けさせる（マージごとに下書きへ 1 行足す）。下書きの更新に `gh release`・`gh api` が要りエージェントでは確認・拒否になる、実際に下書きは保たれていない、マージ時点の追記はリリース時の一覧取得より取りこぼしやすい、の理由で採らない
 - パッチノートの置き場をリリース PR の本文とした: 開発者が `main` へマージする時に必ず見る場所で、マージ後は Release としてバージョンごとに残るため
 - 「前回のリリース以降」をタグのコミット時刻で区切った: squash の履歴ではタグが `develop` の祖先にならず、コミットの範囲で PR を拾えないため（PF-024）
-- バージョンは AI が PF-010 の既存の規則で決め、指示での指定を優先するとした（仮定。未決事項 2）
+- バージョンは AI がコード内（`package.json`）の現在の `version` を読み、PF-010 の既存の規則で次の `version` を決め、指示での指定があればそれを優先するとした（決定事項 2）
 
-## 未決事項（ユーザー確認が必要）
+## 決定事項
 
-1. リリース準備 PR のマージを開発者が行う（今回の設計）か、エージェントのマージ対象に加えるか。加える場合は `check-review.mjs` の許可範囲・AGENTS.md の「エージェントがマージするのは仕様 PR と bug の PR だけ」の変更と、ユーザー設定の `gh pr merge` の拒否の扱いが要る
-2. バージョンを AI が決めてよいか、毎回開発者が指示で指定するか（今回の設計は AI が決め、指定があれば優先）
-3. Release の本文を、利用者向けの原稿から開発者向けのパッチノート（PR 番号・タイトル入り）に変えてよいか
-4. 原稿の公開日を、リリース準備の作業日にする（今回の設計）か、`main` へのマージ日にするか。後者は `main` へのマージ後に `develop` への修正 PR が要る
-5. リリース準備 PR を通常のレビューセット（一次・二次・最終セット・最終レポート）にかける（今回の設計）か、軽くするか
+PR #540 のコメントでリポジトリ所有者が回答した。
+
+1. リリース準備 PR・リリース PR とも開発者（人間）がマージする。`check-review.mjs` の許可範囲と AGENTS.md の「エージェントがマージする PR」は変えない
+2. バージョンは AI が決める。コード内（`package.json`）の現在の `version` を読み、PF-010 の規則で次の `version` を決める
+3. Release の本文を、利用者向けの原稿から開発者向けのパッチノート（PR 番号・タイトル入り）に変える
+4. 原稿の公開日（`RELEASE_NOTES[0].date`）は、リリース準備 PR を作る当日（JST）とする
+5. リリース準備 PR は通常のレビューセット（一次・二次・最終セット・最終レポート）にかける
