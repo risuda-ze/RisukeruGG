@@ -29,8 +29,8 @@
 
 1. 開発者が orchestrator に、リリースの準備を指示する。上げるバージョンを指定してもよい
 2. AI が `node scripts/agent/release-prep.mjs` を実行する。スクリプトは、最新のタグ `v{version}` のコミット時刻より後に `develop` へマージされた PR の一覧（番号・タイトル・ラベル・閉じた Issue）と、そのタグと `origin/develop` の間で変わったファイルのうち Firebase へのデプロイ・移行に関わるもの（`firestore.rules`・`firestore.indexes.json`・`functions/`・`scripts/migration-runbook.md`）を出力する。PR が 0 件なら、AI は PR を作らずに「リリースする変更が無い」と報告して終える
-3. AI が一覧からバージョンを決める（[requirements.md](./requirements.md) PF-010）
-4. バージョンを上げるとき、AI が `develop` から `feature/release-v{version}` を切り、`package.json` と `functions/package.json` の `version` を上げ、`src/lib/releaseNotes.ts` の先頭に 1 件足す（PF-009。公開日は作業した日の JST）。`develop` 向けのリリース準備 PR を作り、レビューセットを行う
+3. AI が `package.json` の現在の `version` を読み、一覧から次のバージョンを決める（[requirements.md](./requirements.md) PF-010）。開発者が指定したときはその値にする
+4. バージョンを上げるとき、AI が `develop` から `feature/release-v{version}` を切り、`package.json` と `functions/package.json` の `version` を上げ、`src/lib/releaseNotes.ts` の先頭に 1 件足す（PF-009。公開日はリリース準備 PR を作る当日の JST）。`develop` 向けのリリース準備 PR を作り、レビューセットを行う
 5. AI がパッチノート（PF-023）を書き、それを本文にした `develop` → `main` のリリース PR を作る。open のリリース PR が既にあれば、新しく作らずに本文を書き換える
 6. 開発者がパッチノートで変更内容を確認し、リリース準備 PR を `develop` へマージする
 7. 「リリースフロー」へ進む
