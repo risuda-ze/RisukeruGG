@@ -2,7 +2,7 @@
 
 **作成日**: 2026-12-18
 **状態**: 仕様のみ（Issue #472）
-**正本**: [video-request/flows.md](../仕様・計画/video-request/flows.md)、[video-request/requirements.md](../仕様・計画/video-request/requirements.md)（VR-004）、[video-request/model.md](../仕様・計画/video-request/model.md)
+**正本**: [video-request/flows.md](../仕様・計画/video-request/flows.md)、[video-request/requirements.md](../仕様・計画/video-request/requirements.md)（VR-004）、[video-request/model.md](../仕様・計画/video-request/model.md)、[task/flows.md](../仕様・計画/task/flows.md)、[team/model.md](../仕様・計画/team/model.md)
 
 ## 変更名
 
@@ -78,7 +78,7 @@
 
 デプロイ順（この変更を含むリリースの当日、利用の少ない時間帯に間を空けずに行う）:
 
-1. 前日まで: 本番で dry-run し、対象件数と「配列でない」件数を人が確かめる
+1. 前日まで: 本番で dry-run し、対象件数と「配列でない」件数を人が確かめる。「配列でない」が 1 件以上見つかった場合は、リリースを止めて扱いを決める
 2. リリース PR をマージ（Vercel）し、すぐに Firebase へ Functions をデプロイする。CLI が `addVideoOwnerResourceUrl` の削除を確かめるので、削除を選ぶ
 3. 移行を流す: dry-run → `--apply` → dry-run（対象 0 件を確かめる）
 4. 代表のチームで、既存のメンバー共有資料が依頼カードに出ることを確かめる
