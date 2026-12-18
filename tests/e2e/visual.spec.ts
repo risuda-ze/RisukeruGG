@@ -55,11 +55,23 @@ test.beforeEach(async ({ page }) => {
 test.describe('各ページ表示確認 (シードデータ)', () => {
   // ── ダッシュボード ─────────────────────────────────────────
   test('ダッシュボードが表示される', async ({ page }) => {
+    // チームメンバー欄の確認は 6 人の配信チームαが前提
+    await switchToTeam(page, '配信チームα', 'ALPHA001');
     await page.goto('/dashboard');
     /* StatCard はチームデータ読み込み後に描画されるため、タイムアウトを長めに設定 */
     await expect(page.getByText('今月の配信数')).toBeVisible({ timeout: 25000 });
-    await expect(page.getByText('チームメンバー')).toBeVisible();
-    // チームメンバー欄は 6 人中の先頭 5 人で、並びは uid 順（シードのたびに変わる）。特定の名前は確かめない
+    // 欄の確認はチームメンバーカード内に限定する（他の欄に同じ表示名が出ても揺れないように）
+    await expect(page.getByText('チームメンバー', { exact: true })).toBeVisible();
+    const memberCard = page.getByTestId('dashboard-members');
+    await expect(memberCard.locator('li')).toHaveText([
+      /配信太郎/,
+      /運営花子/,
+      /マネージャー健太/,
+      /ROM三郎/,
+      /サポート里奈/,
+    ]);
+    await expect(memberCard.getByText('ROM美香')).toHaveCount(0);
+    await expect(memberCard.getByText('他 1 人', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '締切が近いタスク' })).toBeVisible();
     await page.screenshot({ path: 'screenshots/dashboard.png', fullPage: true });
   });

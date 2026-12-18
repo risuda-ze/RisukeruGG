@@ -25,7 +25,7 @@ import { LegalUpdateNotice } from '@/components/dashboard/LegalUpdateNotice';
 import { isPartyPlan } from '@/lib/plan';
 import { TeamJoinForm } from '@/components/team/TeamJoinForm';
 import { TopBar } from '@/components/layout/TopBar';
-import { ROLE_BADGE, ROLE_LABELS } from '@/lib/utils/teamRoles';
+import { ROLE_BADGE, ROLE_LABELS, sortMembersForDashboard } from '@/lib/utils/teamRoles';
 import type { CollabSession } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 
@@ -54,6 +54,8 @@ export default function DashboardPage() {
   const teamId = currentTeam?.id;
   const myMember = members.find((m) => m.userId === currentUser?.uid);
   const isSoloTeam = members.length <= 1;
+  /** チームメンバー欄の並び（TE-026） */
+  const sortedMembers = useMemo(() => sortMembersForDashboard(members), [members]);
 
   /* データ購読 */
   useEffect(() => {
@@ -321,9 +323,9 @@ export default function DashboardPage() {
                   </Link>
                 }
               />
-              <div className="px-[18px] py-[14px]">
+              <div className="px-[18px] py-[14px]" data-testid="dashboard-members">
                 <ul className="space-y-2">
-                  {members.slice(0, 5).map((m) => (
+                  {sortedMembers.slice(0, 5).map((m) => (
                     <li key={m.userId} className="flex items-center gap-2.5">
                       <Avatar
                         initials={m.displayName.slice(0, 2)}
@@ -337,6 +339,9 @@ export default function DashboardPage() {
                     </li>
                   ))}
                 </ul>
+                {members.length > 5 && (
+                  <p className="mt-2 text-[12px] text-text-muted">他 {members.length - 5} 人</p>
+                )}
               </div>
             </Card>
           </div>
