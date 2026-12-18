@@ -45,7 +45,10 @@ export function assertNotTruncated(list, what) {
     );
 }
 
+/** @typedef {{ number: number, title: string, labels: string[], closingIssues: number[], mergedAt: string, url: string, headRefName: string }} Pull */
+
 // mergedAt が since より後の PR を古い順に並べ、リリース準備 PR（PF-023）を prepPulls に分ける
+/** @returns {{ pulls: Pull[], prepPulls: Pull[] }} */
 export function splitPulls(raw, since) {
   const t = Date.parse(since);
   const all = raw
