@@ -12,30 +12,14 @@
  *   pnpm test:e2e --project=emulator tests/e2e/visual.spec.ts
  */
 import { test, expect } from '@playwright/test';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { signInWithEmulator } from '../helpers/auth';
+import { setActiveTeam } from '../helpers/activeTeam';
 
 const TEST_USER = {
   email: 'taro@example.com',
   password: 'password123',
 };
-
-const FIRESTORE = 'http://localhost:8080/v1/projects/demo-risukeru/databases/(default)/documents';
-const OWNER = { Authorization: 'Bearer owner' };
-
-/**
- * アクティブチームを users/{uid}.currentTeamId に直接置く（Emulator は Bearer owner でルールを迂回できる）。
- * 前の実行が途中で止まると別のチームのまま残るため、各テストの開始時に揃える。
- * 前提づくりに切替の UI を使うと、switchActiveTeam の Functions Emulator の初回起動と再読み込みを
- * 切替を確かめないテストの時間に含めてしまう。
- */
-async function setActiveTeam(request: APIRequestContext, uid: string, teamId: string) {
-  const res = await request.patch(`${FIRESTORE}/users/${uid}?updateMask.fieldPaths=currentTeamId`, {
-    headers: OWNER,
-    data: { fields: { currentTeamId: { stringValue: teamId } } },
-  });
-  expect(res.ok()).toBe(true);
-}
 
 /** /team?tab=team を開いた状態から、チームスイッチャーで別のチームへ切り替える */
 async function switchToTeam(page: Page, targetTeamName: string, expectedTeamCode: string) {
@@ -65,7 +49,8 @@ test.beforeEach(async ({ page, request }) => {
     { timeout: 10000 }
   );
   const uid = await signInWithEmulator(page, TEST_USER.email, TEST_USER.password);
-  // 各テストは 6 人の配信チームαがアクティブな状態を前提にする
+  // 各テストは 6 人の配信チームαがアクティブな状態を前提にする。同じ実行の中で切替のテストが
+  // 途中で止まっても他のテストの開始時に揃える（実行の開始時は emulator-setup が揃える）
   await setActiveTeam(request, uid, 'teamAlpha');
 });
 
