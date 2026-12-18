@@ -54,6 +54,7 @@ export default defineConfig({
         '**/e2e/team/leave-team-subscription.spec.ts',
         '**/e2e/team/member-filter.spec.ts',
         '**/e2e/team/account-menu-team-switch.spec.ts',
+        '**/e2e/team/team-tab.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、

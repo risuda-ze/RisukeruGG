@@ -20,7 +20,7 @@ import { RemoveMemberDialog } from '@/components/team/RemoveMemberDialog';
 import { DiscordUsernameDialog } from '@/components/team/DiscordUsernameDialog';
 import { LeaveTeamDialog } from '@/components/team/LeaveTeamDialog';
 import { TeamJoinForm } from '@/components/team/TeamJoinForm';
-import { createTeam, dissolveTeam } from '@/lib/repositories/teams';
+import { createTeam } from '@/lib/repositories/teams';
 import { trackEvent } from '@/lib/analytics';
 import { Icon } from '@/components/ui/Icon';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -92,10 +92,6 @@ function TeamPageInner() {
   const [editNameValue, setEditNameValue] = useState('');
   const [savingName, setSavingName] = useState(false);
   const [editNameError, setEditNameError] = useState<string | null>(null);
-  const [showDissolve, setShowDissolve] = useState(false);
-  const [dissolving, setDissolving] = useState(false);
-  const [dissolveError, setDissolveError] = useState<string | null>(null);
-  const [dissolveConfirmName, setDissolveConfirmName] = useState('');
 
   const teamId = currentTeam?.id;
   const myMember = members.find((m) => m.userId === currentUser?.uid);
@@ -122,29 +118,6 @@ function TeamPageInner() {
       setEditNameError('チーム名の更新に失敗しました');
     } finally {
       setSavingName(false);
-    }
-  }
-
-  function openDissolveModal() {
-    setDissolveConfirmName('');
-    setDissolveError(null);
-    setShowDissolve(true);
-  }
-
-  async function handleDissolve() {
-    setDissolving(true);
-    setDissolveError(null);
-    try {
-      await dissolveTeam();
-      setShowDissolve(false);
-    } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code: unknown }).code)
-          : 'unknown';
-      setDissolveError(`チームの解散に失敗しました（${code}）`);
-    } finally {
-      setDissolving(false);
     }
   }
 
@@ -519,20 +492,6 @@ function TeamPageInner() {
               現在のチームから退出する
             </Button>
           </section>
-
-          {/* チームを解散する（メンバーのみ） */}
-          {isMember && (
-            <section className="px-4 py-6 md:px-7">
-              <h2 className={cn(fieldLabelClass, 'mb-1 text-danger')}>危険ゾーン</h2>
-              <p className="mb-4 text-sm text-text-2">
-                この操作は元に戻せません。チームを解散すると全メンバーがソロ状態に戻ります。
-              </p>
-              <Button variant="danger" size="sm" onClick={openDissolveModal}>
-                <Icon name="group_remove" size={18} />
-                チームを解散する
-              </Button>
-            </section>
-          )}
         </div>
       )}
 
@@ -562,59 +521,6 @@ function TeamPageInner() {
             error={editNameError ?? undefined}
           />
         </form>
-      </Modal>
-
-      {/* ── チーム解散確認モーダル ───────────────────────────── */}
-      <Modal
-        open={showDissolve}
-        onClose={() => setShowDissolve(false)}
-        title="チームを解散する"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setShowDissolve(false)}>
-              キャンセル
-            </Button>
-            <Button
-              loading={dissolving}
-              onClick={handleDissolve}
-              disabled={dissolveConfirmName !== currentTeam?.name}
-              style={
-                dissolveConfirmName === currentTeam?.name
-                  ? { background: 'var(--live)', color: '#fff' }
-                  : undefined
-              }
-            >
-              解散する
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div
-            className="rounded-[10px] p-3 border text-[12px]"
-            style={{
-              background: 'color-mix(in oklab, var(--danger) 8%, transparent)',
-              borderColor: 'color-mix(in oklab, var(--danger) 30%, transparent)',
-              color: 'var(--live)',
-            }}
-          >
-            <strong>注意：</strong>
-            この操作は元に戻せません。チーム内のすべてのデータが削除され、全メンバーがソロ状態に戻ります。
-          </div>
-          <div>
-            <p className="text-[12px] text-text-muted mb-1.5">
-              確認のため、チーム名「<strong className="text-text">{currentTeam?.name}</strong>
-              」を入力してください。
-            </p>
-            <Input
-              label=""
-              value={dissolveConfirmName}
-              onChange={(e) => setDissolveConfirmName(e.target.value)}
-              placeholder={currentTeam?.name ?? ''}
-              error={dissolveError ?? undefined}
-            />
-          </div>
-        </div>
       </Modal>
 
       {/* ── ダイアログ ─────────────────────────────────────── */}
