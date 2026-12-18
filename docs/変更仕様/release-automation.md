@@ -46,7 +46,7 @@
   - `docs/仕様・計画/platform/flows.md`: 「リリースノートの原稿更新フロー」を「リリース準備フロー」と「Release の公開」に置き換え。リリース準備フローに準備済み・open のリリース準備 PR があるときの扱いを追加。「リリースフロー」の 1・2・5・6・11 を新しいフローに合わせて変更し、5 にマージ前の比較リンクの確認を追加
   - `docs/仕様・計画/platform/model.md`: `ReleaseNote.body` の説明から下書きを除く
   - `docs/仕様・計画/platform/README.md`: 対象範囲から下書きを除き、リリースの準備と公開を追加
-- 共通用語: `docs/共通用語/共通用語.md` に「リリース PR」「リリース準備 PR」「パッチノート」（リリース準備 PR を除く PR の一覧）を追加
+- 共通用語: `docs/共通用語/共通用語.md` に「リリース PR」「リリース準備 PR」（ブランチ名 `feature/release-v` で判定。未公開の原稿の書き換えだけの場合を含む）「パッチノート」（リリース準備 PR を除く PR の一覧）を追加
 
 ## 設計
 
@@ -70,9 +70,9 @@
   4. バージョンの決定（PF-010、決定事項 2）: コード内（`package.json`）の現在の `version`（スクリプトの `currentVersion`）を読み、PF-010 の規則で次の `version` を決める。規則の当てはめは、一覧の PR（タイトル・ラベル・閉じた Issue）からリリースノートに載せる変更を分け、追加・変更があれば minor、修正・セキュリティだけなら patch、どちらも無ければ上げない。依存の更新・仕様だけの PR・エージェント基盤の変更は、利用者に見える変化が無ければ「載せない」に分ける。上げ幅は前回のタグからの全 PR で決めるため、次のとおり当てはめる
      - `currentVersion` = `tagVersion`（未準備）: 指示に指定があればその値、無ければ `currentVersion` から規則の上げ幅で上げた値
      - `currentVersion` > `tagVersion`（準備済み。リリース準備 PR がマージ済み、または open）: 必要な値 = 指示の指定値、無ければ `tagVersion` から規則の上げ幅で上げた値。必要な値が `currentVersion` より大きいとき（例: `0.2.5` を準備した後に追加の PR が入り `0.3.0` が要る）だけ、その値へ上げ直す。そうでなければ `currentVersion` のまま出し、`package.json` を変えない（二重に上げない）
-  5. `version` か準備済みの原稿を変えるとき: orchestrator が implementer を起動し、`package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009、公開日はリリース準備 PR を作る当日の JST。決定事項 4）だけを変える。ブランチと原稿の扱いは次のとおり
+  5. `version` か準備済みの原稿を変えるとき: orchestrator が implementer を起動し、`package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009、公開日は原稿を足す・書き換える当日の JST。決定事項 4）だけを変える。ブランチと原稿の扱いは次のとおり
      - `openPrepPull` が無い: `origin/develop` から `feature/release-v{version}` を切り（同名のブランチが origin に残っていれば `-2`・`-3` と末尾に足す）、`--base develop` でリリース準備 PR を作る。準備済み（マージ済み）なら原稿は 1 件足さず、先頭の未公開の 1 件（`version` = `currentVersion`）の `version`・`date`・本文を書き換える
-     - `openPrepPull` がある: 新しいブランチ・PR を作らず、その PR のブランチ（`origin/develop` にリベースしてから）へコミットを足し、`gh pr edit --title "v{version}"` でタイトルを合わせる。原稿はそのブランチの先頭の 1 件を書き換える。ブランチ名は作成時の `version` のまま
+     - `openPrepPull` がある: 新しいブランチ・PR を作らず、その PR のブランチ（`origin/develop` にリベースしてから）へコミットを足し、`gh pr edit --title "v{version}"` でタイトルを合わせる。原稿はそのブランチの先頭の 1 件を書き換え、`date` は更新した当日（JST）にする（PR の作成日のままにしない）。ブランチ名は作成時の `version` のまま
      - どちらも、通常のレビューセット（一次・二次・最終セット・最終レポート。一次は code-reviewer。決定事項 5）を行う。マージは開発者に依頼する（決定事項 1）
      - `version` は変えず、準備済みの原稿の本文に新しく入った変更を足すとき（例: 準備済みの patch の後に修正が 1 件増えた）も同じ扱いで、原稿の本文と `date` だけを書き換える
      - `version` も原稿も変えないとき（例: リリース準備 PR のマージだけが増えた）は、リリース準備 PR を作らない
@@ -163,8 +163,8 @@
 | AC-21 | `release-prep.mjs` で、open のリリース準備 PR が 2 件ある状態、または `origin/develop` の `package.json` の `version` が最新のタグより小さい状態で実行する                               | 非 0 で終了し、標準出力に JSON を出さない                                                                                                                                                                                                                                                                                                                                                        |
 | AC-22 | タグ `v0.2.4`、リリース準備 PR（`0.2.5`）を `develop` へマージ済み、open のリリース PR（`v0.2.5`）がある状態で、修正（fix）の PR を 1 件マージしてから、バージョンを指定せずに再指示する | ブランチ名が `feature/release-v0.2.5` で始まるリリース準備 PR が作られ、差分は `src/lib/releaseNotes.ts` の `RELEASE_NOTES[0]` の本文・`date` だけ（`package.json`・`functions/package.json` の差分なし、`RELEASE_NOTES[0].version` は `0.2.5`、件数は増えない）。既存のリリース PR のタイトルは `v0.2.5`、本文の「マージされた PR」に追加した PR が載り、マージ済みのリリース準備 PR は載らない |
 | AC-23 | AC-22 の状態で、修正ではなく追加（feat）の PR を 1 件マージしてから、バージョンを指定せずに再指示する                                                                                    | `feature/release-v0.3.0` のリリース準備 PR が作られ、差分で `package.json`・`functions/package.json` が `0.2.5` → `0.3.0`、`RELEASE_NOTES[0].version` が `0.2.5` → `0.3.0` に変わり、`RELEASE_NOTES` の件数は増えず `0.2.5` の原稿は残らない。既存のリリース PR のタイトルが `v0.3.0` に変わる                                                                                                   |
-| AC-24 | open のリリース準備 PR（`feature/release-v0.2.5`、`0.2.5`）とリリース PR がある状態で、追加（feat）の PR を 1 件マージしてから、バージョンを指定せずに再指示する                         | 新しいリリース準備 PR・ブランチは作られない。既存のリリース準備 PR のブランチにコミットが足され、`version` が `0.3.0`、PR タイトルが `v0.3.0` になり、`RELEASE_NOTES` の件数はそのブランチの作成時と同じ                                                                                                                                                                                         |
-| AC-25 | AC-24 の状態で、追加ではなく修正（fix）の PR を 1 件マージしてから再指示する                                                                                                             | 新しいリリース準備 PR は作られず、既存のリリース準備 PR の `version` は `0.2.5` のまま（二重に上がらない）                                                                                                                                                                                                                                                                                       |
+| AC-24 | open のリリース準備 PR（`feature/release-v0.2.5`、`0.2.5`）とリリース PR がある状態で、追加（feat）の PR を 1 件マージしてから、バージョンを指定せずに再指示する                         | 新しいリリース準備 PR・ブランチは作られない。既存のリリース準備 PR のブランチにコミットが足され、`version` が `0.3.0`、PR タイトルが `v0.3.0` になり、`RELEASE_NOTES` の件数はそのブランチの作成時と同じ。リリース準備 PR を作った日と再指示の日が別の日（JST）のとき、`RELEASE_NOTES[0].date` は再指示した当日（JST）                                                                           |
+| AC-25 | AC-24 の状態で、追加ではなく修正（fix）の PR を 1 件マージしてから再指示する                                                                                                             | 新しいリリース準備 PR は作られず、既存のリリース準備 PR の `version` は `0.2.5` のまま（二重に上がらない）。`RELEASE_NOTES[0].version` は `0.2.5` のまま本文に追加した PR の変更が足され、リリース準備 PR を作った日と再指示の日が別の日（JST）のとき、`RELEASE_NOTES[0].date` は再指示した当日（JST）                                                                                           |
 | AC-26 | 実装後の `.github/workflows/release.yml` の `permissions` を見る                                                                                                                         | `contents: write` と `pull-requests: read` がある                                                                                                                                                                                                                                                                                                                                                |
 | AC-27 | AC-5 のリリース PR の本文の「対象範囲」を見る                                                                                                                                            | 前回のタグとその時刻、`developHead` の短い SHA、`compare/{developHead}...develop` の比較リンクがある                                                                                                                                                                                                                                                                                             |
 
@@ -185,7 +185,7 @@
 
 - 権限: `gh pr merge` はユーザー設定で拒否されているため、リリース準備 PR・リリース PR とも開発者がマージする。`release-prep.mjs` は `gh api` を使わない（`gh pr list` と `git` だけ）。`release.yml` の `gh api` は Actions の `GITHUB_TOKEN` で動き、エージェントの権限とは関係ない
 - リリース PR は CI が作らない。`GITHUB_TOKEN` が作った PR では `pull_request` のワークフローが動かず、`main` の必須チェックが揃わないため
-- JST: 原稿の `date` はリリース準備 PR を作る当日の JST（NFR-010）。リリース PR のマージが別の日になっても直さない（決定事項 4）
+- JST: 原稿の `date` は原稿を足す・書き換える当日の JST（NFR-010）。open のリリース準備 PR を更新するときも更新した当日にする。リリース PR のマージが別の日になっても直さない（決定事項 4）
 - PF-018: パッチノート・Release にキーの値を書かない
 - リリース PR は個々の PR のレビュー済みの内容を束ねるだけなので、レビューセットの対象にしない。リリース準備 PR は通常の実装 PR と同じくレビューセットを行う（決定事項 5）
 
@@ -203,6 +203,7 @@
 - 「前回のリリース以降」をタグのコミット時刻で区切った: squash の履歴ではタグが `develop` の祖先にならず、コミットの範囲で PR を拾えないため（PF-024）
 - バージョンは AI がコード内（`package.json`）の現在の `version` を読み、PF-010 の既存の規則で次の `version` を決め、指示での指定があればそれを優先するとした（決定事項 2）
 - 再指示（準備済み）の扱い: 上げ幅は前回のタグからの全 PR で決まるため、必要な値を `tagVersion` から計算し、準備済みの `currentVersion` より大きいときだけ上げ直すとした。`currentVersion` から毎回上げると、リリース準備 PR のマージ後の再指示（「リリースフロー」5 の確認で毎回起こりうる）で `0.2.6` へ二重に上がる。patch → minor の上げ直しは PF-010 の規則（追加・変更があれば minor）から決まり、未公開の原稿の書き換えは「公開済みの原稿は書き換えない」に当たらない。open の準備 PR の値を `currentVersion` とみなすのは、未マージのまま再指示したときに、開発者が先に指定した値を下げないため。open の準備 PR はブランチ名を変えずに更新する（閉じて作り直すとレビューの履歴が分かれる）
+- 未公開の原稿を書き換えるときの `date`: 決定事項 4 の「作る当日」を原稿を作り直した日と読み、書き換えた当日（JST）にした。open のリリース準備 PR を更新するときも PR の作成日ではなく更新した当日にする。PF-010 の「公開日を書き換える」と合わせるためで、決定事項 4 の趣旨（準備した日を公開日にし、`main` へのマージ日には合わせない）の範囲（AC-24・AC-25）
 - 一覧の取得: `--search "merged:>..."` で取得側を基準時刻以降に絞った。全件取得は `develop` への merged PR（現時点で約 230 件）が増え続け、`--limit` の値によりいずれ失敗し続ける。検索の上限 1000 件に達したら失敗にし、取りこぼしを成功扱いにしない。`merged:>` の日時指定は 2026-12-18 時点で `gh pr list` で動くことを確認した（v0.2.4 の基準時刻で 55 件、最古の `mergedAt` が基準時刻より後）
 - リリース準備 PR をパッチノートから除いた: 準備 PR はリリース PR の作成後にマージされ、`mergedAt` がタグのコミット時刻より前になるため、含める定義にすると次回の一覧からも外れて PF-023 と矛盾する。内容（`version` と原稿）は「バージョン」で表せる。除外の判定はブランチ名 `feature/release-v` の接頭辞で、スクリプトで機械的に行う。準備 PR 以外のマージ漏れは、リリースフロー 5 の比較リンクの確認で防ぐ（再指示の回数を増やさずに済むよう、準備 PR のマージだけの差は許す）
 - `release.yml` の `permissions`: `GET /repos/{owner}/{repo}/commits/{sha}/pulls` は Pull requests の読み取りを要する可能性があり、`permissions` を明示したワークフローでは書いていない権限は none になる。誤りは `main` への実際の push でしか分からないため、確実に通る側（`pull-requests: read` を足す）を採った
