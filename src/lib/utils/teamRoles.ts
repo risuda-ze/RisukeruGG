@@ -1,4 +1,4 @@
-import type { TeamRole } from '@/types/entities';
+import type { TeamMember, TeamRole } from '@/types/entities';
 
 export const ROLE_LABELS: Record<TeamRole, string> = {
   member: 'メンバー',
@@ -62,4 +62,27 @@ export function canManageCreated(
   uid: string | null | undefined
 ): boolean {
   return isMemberRole(role) || (!!uid && !!createdBy && createdBy === uid);
+}
+
+/**
+ * ダッシュボードの「チームメンバー」欄の並び（TE-026-1）。
+ * ロール（メンバー → スタッフ）→ 参加日時の古い順 → 表示名（'ja'）→ ユーザー ID（コード単位順。一意化のみ）。
+ */
+export function compareMembersForDashboard(
+  a: Pick<TeamMember, 'userId' | 'role' | 'displayName' | 'joinedAt'>,
+  b: Pick<TeamMember, 'userId' | 'role' | 'displayName' | 'joinedAt'>
+): number {
+  return (
+    Number(!isMemberRole(a.role)) - Number(!isMemberRole(b.role)) ||
+    a.joinedAt.getTime() - b.joinedAt.getTime() ||
+    a.displayName.localeCompare(b.displayName, 'ja') ||
+    (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0)
+  );
+}
+
+/** TE-026-1 の順に並べたコピーを返す。渡した配列（ストアの配列）は変えない */
+export function sortMembersForDashboard<T extends Parameters<typeof compareMembersForDashboard>[0]>(
+  members: ReadonlyArray<T>
+): T[] {
+  return [...members].sort(compareMembersForDashboard);
 }

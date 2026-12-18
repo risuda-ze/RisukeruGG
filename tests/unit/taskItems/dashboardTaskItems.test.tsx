@@ -18,6 +18,8 @@ const { mocks, select, noop, member } = vi.hoisted(() => ({
     avatarUrl: null,
     role: 'member',
     plan: 'party',
+    // ダッシュボードのチームメンバー欄が参加日時で並べるため必須（TE-026）
+    joinedAt: new Date('2026-04-01T00:00:00Z'),
   }),
 }));
 
