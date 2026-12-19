@@ -1,3 +1,4 @@
+import type { Unsubscribe, Timestamp } from 'firebase/firestore';
 import {
   collection,
   doc,
@@ -7,8 +8,6 @@ import {
   query,
   where,
   getDocs,
-  Unsubscribe,
-  Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { createdFields, updatedFields } from '@/lib/firebase/audit';

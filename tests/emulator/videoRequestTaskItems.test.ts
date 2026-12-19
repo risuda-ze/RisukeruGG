@@ -7,7 +7,7 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 const PROJECT = 'demo-risukeru';
-const admin = vi.hoisted(() => ({ db: null as unknown }));
+const admin = vi.hoisted((): { db: unknown } => ({ db: null }));
 vi.mock('@/lib/firebase/admin', () => ({ getAdminFirestore: () => admin.db }));
 
 import {

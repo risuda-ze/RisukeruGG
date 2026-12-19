@@ -40,8 +40,8 @@ const statuses: TaskStatus[] = [
   ['todo', '未着手'],
   ['done', '完了'],
 ].map(([id, name], order) => ({
-  id: id!,
-  name: name!,
+  id: id,
+  name: name,
   order,
   color: '#000',
   role: null,
@@ -161,7 +161,7 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
       '親タスク: 動画A',
     ]);
 
-    await updateTaskItemDates(port, ctx, children[0]!, {
+    await updateTaskItemDates(port, ctx, children[0], {
       startAt: d(1),
       dueAt: d(15),
       allDay: true,
@@ -188,7 +188,7 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
       await create({ title: '撮影', parentId: parent }),
       await create({ title: '編集', parentId: parent }),
     ];
-    await changeTaskItemStatus(port, ctx, children[0]!, 'done');
+    await changeTaskItemStatus(port, ctx, children[0], 'done');
     await notices();
 
     await changeTaskItemStatus(port, ctx, parent, 'done');

@@ -30,7 +30,7 @@ export function MemberProfileDialog({ teamId, member, onClose }: Props) {
     setDuties((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
     const parsed = memberProfileSchema.safeParse({ duties, note });
     if (!parsed.success) {

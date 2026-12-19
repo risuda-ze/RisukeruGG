@@ -243,9 +243,9 @@ export function Sidebar() {
                       pathname === '/settings/contact' ? 'var(--brand-2)' : 'var(--text-muted)';
                   }}
                 >
-                  <Icon name="mail_outline" size={14} style={{ opacity: 0.7, flexShrink: 0 } as React.CSSProperties} />
+                  <Icon name="mail_outline" size={14} style={{ opacity: 0.7, flexShrink: 0 }} />
                   <span className="flex-1">お問い合わせ</span>
-                  <Icon name="chevron_right" size={14} style={{ color: 'var(--text-disabled)' } as React.CSSProperties} />
+                  <Icon name="chevron_right" size={14} style={{ color: 'var(--text-disabled)' }} />
                 </Link>
               )}
               {/* 折りたたみ時のお問い合わせアイコン */}

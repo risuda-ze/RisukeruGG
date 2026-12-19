@@ -625,7 +625,7 @@ export function AIChatPage() {
   }
 
   // ── フォーム送信 ─────────────────────────────────────────────
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || isLoading || proposalStatus === 'loading') return;
@@ -634,20 +634,20 @@ export function AIChatPage() {
     if (CONFIRM_PATTERN.test(trimmed) && pendingProposals.length > 0 && proposalStatus === 'pending') {
       addMessage({ id: crypto.randomUUID(), role: 'user', content: trimmed });
       setInput('');
-      handleRegister();
+      void handleRegister();
       return;
     }
 
     if (!tasksReady) return;
     setInput('');
-    sendMessage(trimmed);
+    void sendMessage(trimmed);
   }
 
   // ── textarea キー操作（Enter送信 / Shift+Enter改行）──────────
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit(e as unknown as React.FormEvent);
+      handleSubmit(e);
     }
   }
 

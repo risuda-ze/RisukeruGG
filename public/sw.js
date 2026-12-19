@@ -32,7 +32,9 @@ self.addEventListener('activate', (event) => {
       const clients = await self.clients.matchAll({ type: 'window' });
       for (const client of clients) {
         if ('navigate' in client) {
-          client.navigate(client.url).catch(() => {});
+          client
+            .navigate(client.url)
+            .catch((err) => console.warn('[sw] リロードに失敗しました', err));
         }
       }
     })()

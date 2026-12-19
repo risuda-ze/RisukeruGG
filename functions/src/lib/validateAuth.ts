@@ -1,4 +1,5 @@
-import { HttpsError, CallableRequest } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { HttpsError } from 'firebase-functions/v2/https';
 import { db } from './admin';
 import { toTeamRole, type TeamRole } from './role';
 

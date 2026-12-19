@@ -1,3 +1,4 @@
+import type { Timestamp } from 'firebase/firestore';
 import {
   addDoc,
   collection,
@@ -8,7 +9,6 @@ import {
   onSnapshot,
   orderBy,
   query,
-  Timestamp,
   updateDoc,
   type FirestoreError,
   type Unsubscribe,

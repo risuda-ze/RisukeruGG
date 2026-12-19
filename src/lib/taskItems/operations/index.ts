@@ -206,7 +206,7 @@ async function applyWiden(
 ): Promise<boolean> {
   const changes = planWiden(ancestors, range);
   if (changes.length === 0) return true;
-  if (confirm && !(await confirm({ before: changes[0]!.before, after: changes[0]!.after })))
+  if (confirm && !(await confirm({ before: changes[0].before, after: changes[0].after })))
     return false;
   for (const c of changes) {
     const a = ancestors.find((x) => x.id === c.id)!;

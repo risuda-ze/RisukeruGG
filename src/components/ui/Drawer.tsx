@@ -72,7 +72,7 @@ function DrawerOverlay({ className, ...props }: DrawerPrimitive.Backdrop.Props) 
       data-slot="drawer-overlay"
       className={cn(
         'fixed inset-0 z-[400] min-h-dvh bg-(--scrim) opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] select-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute',
-        className as string
+        className
       )}
       {...props}
     />
@@ -134,7 +134,7 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
             'data-[swipe-direction=left]:left-0 data-[swipe-direction=left]:origin-left data-[swipe-direction=left]:[--closed-transform:translate3d(calc(-100%-var(--drawer-inset,0px)-2px),0,0)] data-[swipe-direction=left]:[--translate-x:calc(var(--drawer-swipe-movement-x)+var(--stack-peek-offset)+(var(--stack-shrink)*100%))]',
             // Direction: right.
             'data-[swipe-direction=right]:right-0 data-[swipe-direction=right]:origin-right data-[swipe-direction=right]:[--closed-transform:translate3d(calc(100%+var(--drawer-inset,0px)+2px),0,0)] data-[swipe-direction=right]:[--translate-x:calc(var(--drawer-swipe-movement-x)-var(--stack-peek-offset)-(var(--stack-shrink)*100%))]',
-            className as string
+            className
           )}
           {...props}
         >
@@ -170,14 +170,14 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
-  return <DrawerPrimitive.Title data-slot="drawer-title" className={cn('text-h3 text-text', className as string)} {...props} />;
+  return <DrawerPrimitive.Title data-slot="drawer-title" className={cn('text-h3 text-text', className)} {...props} />;
 }
 
 function DrawerDescription({ className, ...props }: DrawerPrimitive.Description.Props) {
   return (
     <DrawerPrimitive.Description
       data-slot="drawer-description"
-      className={cn('text-sm text-text-2', className as string)}
+      className={cn('text-sm text-text-2', className)}
       {...props}
     />
   );

@@ -133,7 +133,7 @@ describe('buildGanttRows', () => {
     ];
     const rows = buildGanttRows(items, { collapsedIds: new Set(['p']) });
     expect(ids(rows)).toEqual(['p']);
-    expect(rows[0]!.hasChildren).toBe(true);
+    expect(rows[0].hasChildren).toBe(true);
     expect(ids(buildGanttRows(items))).toEqual(['p', 'c', 'g']);
   });
 

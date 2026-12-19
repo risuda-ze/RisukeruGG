@@ -22,9 +22,9 @@ const status = (id: string, name: string, order: number): TaskStatus => ({
   createdAt: new Date(0),
 });
 
-const state = vi.hoisted(() => ({
-  port: null as unknown,
-  session: null as Record<string, unknown> | null,
+const state = vi.hoisted((): { port: unknown; session: Record<string, unknown> | null } => ({
+  port: null,
+  session: null,
 }));
 const resolveDiscordActor = vi.hoisted(() => vi.fn());
 const registerSchedule = vi.hoisted(() => vi.fn(async () => 'sch_1'));
@@ -149,7 +149,7 @@ describe('/risukerugg の登録', () => {
     expect(port.events).toEqual([
       expect.objectContaining({ type: 'item.created', actorId: 'u_member', source: 'discord' }),
     ]);
-    expect(replies()).toEqual([`✅ タスク「サムネ作成」を登録したよ！（ID: ${item!.id}）`]);
+    expect(replies()).toEqual([`✅ タスク「サムネ作成」を登録したよ！（ID: ${item.id}）`]);
     expect(deleteSession).toHaveBeenCalledWith('g1');
   });
 
@@ -158,9 +158,9 @@ describe('/risukerugg の登録', () => {
     propose({ ...TASK, dueDate: '2026-12-20' });
     await confirm();
     const [item] = [...port.items.values()];
-    expect(item!.allDay).toBe(true);
-    expect(item!.startAt!.toISOString()).toBe('2026-12-19T15:00:00.000Z');
-    expect(item!.dueAt!.toISOString()).toBe('2026-12-20T15:00:00.000Z');
+    expect(item.allDay).toBe(true);
+    expect(item.startAt!.toISOString()).toBe('2026-12-19T15:00:00.000Z');
+    expect(item.dueAt!.toISOString()).toBe('2026-12-20T15:00:00.000Z');
   });
 
   it('AC-45: task_update で締切と担当者を変えると、1 回の保存で両方が変わり、記録 2 件の opId が同じ', async () => {

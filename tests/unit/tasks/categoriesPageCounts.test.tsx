@@ -58,7 +58,7 @@ describe('状態の設定画面のタスク件数', () => {
 
   const render = () => act(async () => root.render(<CategorySettingsPage />));
   const openDelete = (index: number) =>
-    act(() => container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index]!.click());
+    act(() => container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index].click());
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

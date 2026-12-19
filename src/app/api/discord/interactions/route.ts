@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { verifyKey } from 'discord-interactions';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';

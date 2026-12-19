@@ -85,7 +85,7 @@ describe('AdminTaskItemsPort（トランザクションなし）', () => {
         [parent, 1],
       ].sort()
     );
-    expect(dates[0]!.opId).toBe(dates[1]!.opId);
+    expect(dates[0].opId).toBe(dates[1].opId);
 
     await changeTaskItemStatus(port, system, parent, 'col_done');
     expect(await item(parent)).toMatchObject({ columnId: 'col_done', updatedBy: 'discord-bot' });

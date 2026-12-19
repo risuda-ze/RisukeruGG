@@ -1,13 +1,5 @@
-import {
-  doc,
-  collection,
-  getDoc,
-  updateDoc,
-  onSnapshot,
-  runTransaction,
-  Unsubscribe,
-  Timestamp,
-} from 'firebase/firestore';
+import type { Unsubscribe, Timestamp } from 'firebase/firestore';
+import { doc, collection, getDoc, updateDoc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase/client';
 import { updatedFields } from '@/lib/firebase/audit';
@@ -69,7 +61,7 @@ export async function getCollabSession(
 ): Promise<CollabSession | null> {
   const snap = await getDoc(doc(db, 'teams', teamId, 'collabSessions', sessionId));
   if (!snap.exists()) return null;
-  return toCollabSession(snap.id, snap.data() as Record<string, unknown>);
+  return toCollabSession(snap.id, snap.data());
 }
 
 export function subscribeCollabSessions(

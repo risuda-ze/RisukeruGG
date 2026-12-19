@@ -77,12 +77,7 @@ function BetaWaitingScreen() {
       setRequestState('success');
     } catch (err: unknown) {
       setRequestState('error');
-      if (
-        err &&
-        typeof err === 'object' &&
-        'message' in err &&
-        typeof (err as { message: unknown }).message === 'string'
-      ) {
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string') {
         setErrorMessage((err as { message: string }).message);
       } else {
         setErrorMessage('申請の送信に失敗しました。しばらくしてからお試しください');

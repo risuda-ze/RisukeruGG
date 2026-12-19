@@ -39,7 +39,7 @@ export function DiscordUsernameDialog({ teamId, member, onClose }: DiscordUserna
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
     const normalized = normalizeDiscordUsername(value);
     if (normalized === null) {

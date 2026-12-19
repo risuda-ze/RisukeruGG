@@ -1,7 +1,8 @@
-import { onRequest, Request } from 'firebase-functions/v2/https';
+import type { Request } from 'firebase-functions/v2/https';
+import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { FieldValue } from 'firebase-admin/firestore';
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 import { db } from '../lib/admin';
 import {
   getStripeClient,
@@ -10,7 +11,8 @@ import {
   STRIPE_FUNCTION_REGION,
 } from '../lib/stripeConfig';
 import { applyPlanToUser } from '../plan/applyPlan';
-import { handleStripeEvent, StripeEventLike, StripeWebhookPort } from './webhookLogic';
+import type { StripeEventLike, StripeWebhookPort } from './webhookLogic';
+import { handleStripeEvent } from './webhookLogic';
 
 /**
  * Stripe Webhook 受信エンドポイント（v2 onRequest）。

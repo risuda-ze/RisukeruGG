@@ -19,7 +19,7 @@ export function TeamJoinForm({ onSuccess }: TeamJoinFormProps) {
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const teamIds = useAuthStore((s) => s.teamIds);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!teamCode.trim()) return;
     if (currentTeamId && teamIds.length > 0) {

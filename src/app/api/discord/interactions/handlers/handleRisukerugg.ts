@@ -96,7 +96,7 @@ async function runAiConversation(
     return;
   }
 
-  const configDoc = discordConfigSnap.docs[0]!;
+  const configDoc = discordConfigSnap.docs[0];
   // サブコレクション（discord）の親（teams/{teamId}）のIDを取得
   const teamId = configDoc.ref.parent.parent?.id;
   if (!teamId) {
@@ -123,7 +123,7 @@ async function runAiConversation(
     composedMessage = [preset.body, sanitizedMessage].filter(Boolean).join('\n').slice(0, 2000);
   }
   const teamInstructions =
-    typeof aiSettings.teamInstructions === 'string' ? (aiSettings.teamInstructions as string) : undefined;
+    typeof aiSettings.teamInstructions === 'string' ? (aiSettings.teamInstructions) : undefined;
 
   // ─── セッション取得 / タイムアウト確認 ─────────────────────
   let session = await getSession(guildId);
@@ -215,7 +215,7 @@ async function runAiConversation(
       guildId,
       teamId,
       messages: trimmedMessages,
-      pendingProposals: proposals as unknown as Array<Record<string, unknown>>,
+      pendingProposals: proposals,
       initiatorDiscordUserId: discordUserId,
     });
     // テキスト部分があれば先に送信

@@ -1,4 +1,5 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, getAuthContext, requireMemberRole } from '../lib/validateAuth';
 import type { TeamRole } from '../lib/role';
 

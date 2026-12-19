@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { getAdminAuth } from '@/lib/firebase/admin';
 
 /**

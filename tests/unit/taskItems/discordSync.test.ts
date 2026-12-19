@@ -190,7 +190,7 @@ describe('スレッドの作成', () => {
       ['thread1', '**【公開】** 担当未定'],
     ]);
     // 要約ではメンションの通知を飛ばさない
-    expect(rest.sendMessage.mock.calls[0]![1]).toMatchObject({ allowed_mentions: { parse: [] } });
+    expect(rest.sendMessage.mock.calls[0][1]).toMatchObject({ allowed_mentions: { parse: [] } });
     expect(stored('root').discord).toEqual({
       threadId: 'thread1',
       summaryMessageId: 'msg1',
@@ -211,7 +211,7 @@ describe('スレッドの作成', () => {
           components: { components: { label: string; custom_id?: string; url?: string }[] }[];
         }
     );
-    expect(notices[0]!.components[0]!.components).toEqual([
+    expect(notices[0].components[0].components).toEqual([
       { type: 2, style: 3, label: '完了', custom_id: 'item_done:t1:c1' },
       { type: 2, style: 5, label: 'Web で開く', url: 'https://app.test/gantt?item=c1' },
     ]);
@@ -278,7 +278,7 @@ describe('スレッドの作成', () => {
     const buttons = rest.sendMessage.mock.calls
       .slice(1)
       .map(([, p]) =>
-        (p as { components: { components: { label: string }[] }[] }).components[0]!.components.map(
+        (p as { components: { components: { label: string }[] }[] }).components[0].components.map(
           (b) => b.label
         )
       );
@@ -310,7 +310,7 @@ describe('要約の更新', () => {
       await sync({ type, itemId: 'c1', rootId: 'root', seq: 0 });
     }
     expect(rest.editMessage).toHaveBeenCalledTimes(4);
-    expect(rest.editMessage.mock.calls[0]!.slice(0, 2)).toEqual(['thread1', 'sum1']);
+    expect(rest.editMessage.mock.calls[0].slice(0, 2)).toEqual(['thread1', 'sum1']);
     expect(edits()[0]).toContain('進捗 1/3');
     expect(edits()[0]).toContain('✅ [完了] 撮影（屋外） — 佐藤 ・ 未設定');
     expect(rest.sendMessage).not.toHaveBeenCalled();
@@ -476,16 +476,16 @@ describe('AC-136: 要約の投稿だけが失敗する', () => {
 
     expect(rest.editMessage).not.toHaveBeenCalled();
     expect(sent()).toHaveLength(1);
-    expect(sent()[0]![0]).toBe('thread1');
-    expect(sent()[0]![1]).toContain('📋 **動画A**（未着手）');
-    expect(rest.sendMessage.mock.calls[0]![1]).toMatchObject({ allowed_mentions: { parse: [] } });
+    expect(sent()[0][0]).toBe('thread1');
+    expect(sent()[0][1]).toContain('📋 **動画A**（未着手）');
+    expect(rest.sendMessage.mock.calls[0][1]).toMatchObject({ allowed_mentions: { parse: [] } });
     expect(stored('root').discord).toEqual({ ...LINK, summaryMessageId: 'msg1' });
     expect(stored('root').updatedAt).toBe(UPDATED_AT);
     expect(warn).not.toHaveBeenCalled();
 
     await sync(titleChanged);
     expect(rest.sendMessage).toHaveBeenCalledTimes(1);
-    expect(rest.editMessage.mock.calls[0]!.slice(0, 2)).toEqual(['thread1', 'msg1']);
+    expect(rest.editMessage.mock.calls[0].slice(0, 2)).toEqual(['thread1', 'msg1']);
   });
 
   it('投稿し直しも失敗したら、null のままログに残し、次の同期でまた試す', async () => {

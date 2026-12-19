@@ -21,7 +21,7 @@ describe('extractProposals - スケジュール', () => {
     expect(hasProposal(text)).toBe(true);
     const proposals = extractProposals(text);
     expect(proposals).toHaveLength(1);
-    expect(proposals[0]!.type).toBe('schedule');
+    expect(proposals[0].type).toBe('schedule');
     expect((proposals[0] as ScheduleProposal).title).toBe('ショート撮影');
   });
 
@@ -143,8 +143,8 @@ describe('extractProposals - タスク更新（task_update）', () => {
     ].join('\n');
     const proposals = extractProposals(text);
     expect(proposals).toHaveLength(2);
-    expect(proposals[0]!.type).toBe('task');
-    expect(proposals[1]!.type).toBe('task_update');
+    expect(proposals[0].type).toBe('task');
+    expect(proposals[1].type).toBe('task_update');
   });
 });
 

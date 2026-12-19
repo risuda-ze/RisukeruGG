@@ -200,7 +200,7 @@ describe('buildChildNotice', () => {
   });
 
   it('AC-93: 完了の状態が無いチームでは「Web で開く」だけを付ける', () => {
-    const buttons = notice({}, '田中', false).components[0]!.components;
+    const buttons = notice({}, '田中', false).components[0].components;
     expect(buttons.map((b) => b.label)).toEqual(['Web で開く']);
   });
 });

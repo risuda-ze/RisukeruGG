@@ -241,18 +241,18 @@ describe('定期実行', () => {
       seedRequest('completed', 'completed');
       // 定期実行のトランザクション 1 件ごとの直後に、削除のトリガーを動かす
       let inTrigger = false;
-      vi.spyOn(db, 'runTransaction').mockImplementation((async (
-        fn: Parameters<typeof realRunTransaction>[0]
-      ) => {
-        const before = docsIn(items());
-        const result = await realRunTransaction(fn);
-        if (!inTrigger) {
-          inTrigger = true;
-          await runTriggers(before);
-          inTrigger = false;
+      vi.spyOn(db, 'runTransaction').mockImplementation(
+        async (fn: Parameters<typeof realRunTransaction>[0]) => {
+          const before = docsIn(items());
+          const result = await realRunTransaction(fn);
+          if (!inTrigger) {
+            inTrigger = true;
+            await runTriggers(before);
+            inTrigger = false;
+          }
+          return result;
         }
-        return result;
-      }) as typeof db.runTransaction);
+      );
 
       await deleteCompletedTaskItemsAt(NOW);
 
@@ -345,21 +345,21 @@ describe('定期実行', () => {
     put('B', {});
     put('B1', { parentId: 'B' });
     let call = 0;
-    vi.spyOn(db, 'runTransaction').mockImplementation((async (
-      fn: Parameters<typeof realRunTransaction>[0]
-    ) => {
-      call += 1;
-      // A: 候補を読んだ後、トランザクションの前に配下が「作業中」に変わる
-      if (call === 1)
-        store.set(`${items()}/A1`, {
-          ...store.get(`${items()}/A1`),
-          columnId: 'doing',
-          updatedAt: Timestamp.fromDate(NOW),
-        });
-      // B: 書き込みを失敗させる
-      if (call === 2) failures.commits = 1;
-      return realRunTransaction(fn);
-    }) as typeof db.runTransaction);
+    vi.spyOn(db, 'runTransaction').mockImplementation(
+      async (fn: Parameters<typeof realRunTransaction>[0]) => {
+        call += 1;
+        // A: 候補を読んだ後、トランザクションの前に配下が「作業中」に変わる
+        if (call === 1)
+          store.set(`${items()}/A1`, {
+            ...store.get(`${items()}/A1`),
+            columnId: 'doing',
+            updatedAt: Timestamp.fromDate(NOW),
+          });
+        // B: 書き込みを失敗させる
+        if (call === 2) failures.commits = 1;
+        return realRunTransaction(fn);
+      }
+    );
 
     await expect(deleteCompletedTaskItemsAt(NOW)).rejects.toThrow('commit failed');
     expect(docsIn(items()).map((d) => d.id)).toEqual(['A', 'A1', 'B', 'B1']);
@@ -373,12 +373,12 @@ describe('定期実行', () => {
 
   it('候補を読んだ後に最上位が削除されていれば、何も書かない', async () => {
     put('A', {});
-    vi.spyOn(db, 'runTransaction').mockImplementation((async (
-      fn: Parameters<typeof realRunTransaction>[0]
-    ) => {
-      store.delete(`${items()}/A`);
-      return realRunTransaction(fn);
-    }) as typeof db.runTransaction);
+    vi.spyOn(db, 'runTransaction').mockImplementation(
+      async (fn: Parameters<typeof realRunTransaction>[0]) => {
+        store.delete(`${items()}/A`);
+        return realRunTransaction(fn);
+      }
+    );
 
     expect(await deleteCompletedTaskItemsAt(NOW)).toEqual({ roots: 0, items: 0 });
     expect(docsIn(events())).toHaveLength(0);

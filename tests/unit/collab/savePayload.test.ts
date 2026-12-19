@@ -51,7 +51,7 @@ describe('buildCollabSavePayload', () => {
   });
 
   it('候補日程を削除した保存は候補日程と再インデックス後の回答を書き、ロックが要る', () => {
-    const proposedDates = [session.proposedDates[1]!];
+    const proposedDates = [session.proposedDates[1]];
     const participantResponses = { ext_b: { '0': 'ng' as const } };
     const { payload, needsLock } = buildCollabSavePayload(session, {
       ...unedited(),

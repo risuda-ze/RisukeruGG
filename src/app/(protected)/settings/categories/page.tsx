@@ -143,7 +143,7 @@ function KanbanStatusSettings() {
     );
   }
 
-  async function handleAddColumn(e: React.FormEvent) {
+  async function handleAddColumn(e: React.SubmitEvent) {
     e.preventDefault();
     if (!newColName.trim() || !teamId) return;
     setAdding(true);
@@ -602,7 +602,7 @@ function CategorySettings() {
     );
   }
 
-  async function handleAdd(e: React.FormEvent) {
+  async function handleAdd(e: React.SubmitEvent) {
     e.preventDefault();
     if (!newName.trim() || !teamId) return;
     setAdding(true);
