@@ -85,6 +85,10 @@ export async function deleteSchedule(teamId: string, scheduleId: string): Promis
   await deleteDoc(doc(db, 'teams', teamId, 'schedules', scheduleId));
 }
 
+/**
+ * スケジュールを購読する。この端末の書き込みがサーバーに届いてから確定値が届くまでは、updatedAt が直前の値のままなので、
+ * その値を updateSchedule に渡すと CONFLICT になる（確定すると更新が届き、確定値に置き換わる）
+ */
 export function subscribeSchedules(
   teamId: string,
   callback: (schedules: ScheduleEntry[]) => void

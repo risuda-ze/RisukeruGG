@@ -43,7 +43,8 @@ const rule = {
           if (comment.type === 'Line' && isOwnLine(comment)) {
             if (run?.end.line !== start.line - 1) closeRun();
             run = { start: run?.start ?? start, end };
-          } else if (comment.type === 'Block' && !comment.value.startsWith('*')) {
+          } else if (comment.type === 'Block' && !/^\*(?!\*)/.test(comment.value)) {
+            // JSDoc は /** だけ。/*** 以上で始まる見出しは対象にする
             check(start, end);
           }
         }

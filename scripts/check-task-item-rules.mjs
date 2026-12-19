@@ -1,4 +1,4 @@
-// taskItems・taskItemEvents の Rules とクエリ、旧コレクション（tasks・briefs・steps）を読めないことの自己チェック（変更仕様 task-items-gantt）
+// taskItems・taskItemEvents の Rules とクエリ（変更仕様 task-items-gantt）、旧コレクションを読めないこと（task-items-migration）の自己チェック
 // 実行: firebase emulators:exec --only firestore --project demo-risukeru "node scripts/check-task-item-rules.mjs"
 import assert from 'node:assert/strict';
 
