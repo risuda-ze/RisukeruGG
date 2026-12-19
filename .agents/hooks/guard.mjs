@@ -98,7 +98,7 @@ function words(seg) {
   );
 }
 
-// gh pr merge の値を取るオプション（gh pr merge --help の FLAGS と継承の -R/--repo）と値を取らないオプション
+// gh pr merge の値を取るオプション（gh pr merge --help の FLAGS）と値を取らないオプション。継承の -R/--repo は別に拒否する
 const MERGE_VALUE_OPTS = [
   '-A',
   '--author-email',
@@ -109,8 +109,6 @@ const MERGE_VALUE_OPTS = [
   '--match-head-commit',
   '-t',
   '--subject',
-  '-R',
-  '--repo',
 ];
 const MERGE_BOOL_OPTS = [
   '--admin',
@@ -129,6 +127,11 @@ const MERGE_BOOL_OPTS = [
 ];
 
 const MERGE_FORM = 'gh pr merge <番号> --squash --delete-branch の形で実行する。';
+const REPO_REASON = `check-review は現在のリポジトリの PR を検査するので、マージのコマンドに別のリポジトリの指定（-R / --repo / GH_REPO / GH_HOST）を書けない。${MERGE_FORM}`;
+// gh と pr、pr と merge の間のオプション（- で始まる語と、続く値 1 語。値の前の = の語も含む）の並び
+// ponytail: 並びは 20 個まで。上限が無いと `gh -a` の繰り返しで長さの 2 乗の時間がかかる。超える形が実際に出たら上限を上げる
+const GH_OPTS = '(?:\\s+-\\S+(?:\\s+(?:=+\\s+)*[^\\s-]\\S*)?){0,20}';
+const MERGE_CMD = new RegExp(`\\bgh${GH_OPTS}\\s+pr${GH_OPTS}\\s+merge\\b`);
 
 /**
  * gh pr merge の引数。pr は PR 指定（オプションとその値を除いた位置引数）で、無ければ null（= 現在のブランチの PR）。
@@ -159,6 +162,7 @@ function mergeArgs(seg) {
       continue;
     }
     const name = w.startsWith('--') ? w.split('=')[0] : w.slice(0, 2);
+    if (name === '-R' || name === '--repo') deny(REPO_REASON);
     if (MERGE_VALUE_OPTS.includes(name)) {
       // --opt=value・-Xvalue・-X=value は値が同じ語に入っている。それ以外は次の語が値
       if (w === name) i++;
@@ -236,14 +240,16 @@ for (const [i, { seg, body }] of segments.entries()) {
     );
   }
 
-  // gh pr -R owner/repo merge の形も対象にする（mergeArgs が判定できない形として拒否する）
-  if (isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge')) {
+  // gh -R owner/repo pr --admin merge の形も対象にする（mergeArgs が判定できない形として拒否する）。空白を含む引用符の値も 1 語と数える
+  if (MERGE_CMD.test(seg) || MERGE_CMD.test(seg.replace(QUOTED, "''"))) {
     if (agent !== 'orchestrator') {
       deny(
         `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
       );
     }
     const { pr, opts } = mergeArgs(seg);
+    // 前後のセグメントの export や $env: も効くので、コマンド全体を見る。PowerShell の環境変数名は大文字・小文字を区別しない
+    if (segments.some((s) => /\bGH_(?:REPO|HOST)\b/i.test(s.seg))) deny(REPO_REASON);
     if (opts.includes('--auto') || opts.includes('--admin')) {
       deny(
         '--auto / --admin は禁止。auto-merge 中の追加 push が再レビューなしでマージされるため。CI 完了を待ってから --squash する。'

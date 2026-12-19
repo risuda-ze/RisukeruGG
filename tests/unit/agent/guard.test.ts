@@ -148,9 +148,6 @@ describe('guard.mjs の gh pr merge の引数', () => {
   it.each([
     ['gh pr merge 372 --squash --delete-branch', ['372']],
     ['gh pr merge --squash 372 --delete-branch', ['372']],
-    ['gh pr merge -R owner/repo --squash 372', ['372']],
-    ['gh pr merge --repo=owner/repo --squash 372', ['372']],
-    ['gh pr merge -Rowner/repo --squash 372', ['372']],
     ['gh pr merge --squash -b "本文 372 以外" -t 件名 372', ['372']],
     ['gh pr merge --squash --match-head-commit abc123 -d 372', ['372']],
     ['gh pr merge --squash --subject="Merge 999 now" 372', ['372']],
@@ -189,11 +186,49 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['\\ での行の継続', 'gh pr merge 372 --squash -t "x" \\\n --admin'],
     ['` での行の継続', 'gh pr merge 372 --squash -t "x" `\n --admin'],
     ['merge の前の -R', 'gh pr -R owner/repo merge 372 --squash'],
+    ['pr の前の -R', 'gh -R o/r pr merge 372 --merge --admin'],
+    ['pr の前の --repo=', 'gh --repo=o/r pr merge 372 --merge --admin'],
+    ['merge の前の = 付きのオプション', 'gh pr --admin=true merge 372'],
+    ['merge の前の値なしのオプション', 'gh pr --admin merge 372'],
+    ['merge の前の値付きのオプション', 'gh pr -t x merge 372'],
+    ['merge の前の空白を含む値', 'gh pr -t "x y" merge 372'],
+    ['pr と merge の前の複数のオプション', 'gh -R o/r --foo pr -t x --admin merge 372'],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('判定できない');
     expect(r.stderr).not.toContain('ARGS=');
+    expect(merge(command, 'lane-owner').status).toBe(2);
+  });
+
+  it.each([
+    'gh pr merge -R owner/repo --squash 372',
+    'gh pr merge --repo=owner/repo --squash 372',
+    'gh pr merge -Rowner/repo --squash 372',
+    'gh pr merge 372 --squash -R=owner/repo',
+    'gh pr merge 372 --squash --repo owner/repo',
+    'GH_REPO=o/r gh pr merge 372 --squash',
+    'export GH_REPO=o/r && gh pr merge 372 --squash',
+    "$env:GH_REPO = 'o/r'; gh pr merge 372 --squash",
+    'GH_HOST=example.com gh pr merge 372 --squash',
+  ])('%s は別のリポジトリの指定なので拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('現在のリポジトリの PR を検査する');
+    expect(r.stderr).toContain('gh pr merge <番号> --squash --delete-branch');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'gh pr view 1 --json mergeStateStatus',
+    'gh pr -R o/r view 1 -q merge',
+    'gh pr list --search merge',
+    'gh -R o/r pr list --search "pr merge"',
+    'GH_REPO=o/r gh pr view 1',
+  ])('%s はマージではないので通す', (command) => {
+    const r = merge(command, 'lane-owner');
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
   });
 
   it.each([
