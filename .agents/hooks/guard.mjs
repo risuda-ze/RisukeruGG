@@ -132,6 +132,10 @@ const REPO_REASON = `check-review は現在のリポジトリの PR を検査す
 // ponytail: 並びは 20 個まで。上限が無いと `gh -a` の繰り返しで長さの 2 乗の時間がかかる。超える形が実際に出たら上限を上げる
 const GH_OPTS = '(?:\\s+-\\S+(?:\\s+(?:=+\\s+)*[^\\s-]\\S*)?){0,20}';
 const MERGE_CMD = new RegExp(`\\bgh${GH_OPTS}\\s+pr${GH_OPTS}\\s+merge\\b`);
+// -R / --repo だけの並び（個数の上限なし）。値が同じ語にある形と、= だけの語をはさんで次の語が値になる形（値は無くてもよい）
+// どの語も 1 通りにしか読めない形に分け、繰り返しても後戻りが増えないようにする
+const REPO_OPTS =
+  '(?:\\s+(?:-R|--repo)(?:=*[^\\s=]\\S*|=*(?:\\s+=+)*(?!\\S)(?:\\s+(?!-R|--repo|=+(?!\\S))\\S+)?))*';
 
 /**
  * gh pr merge の引数。pr は PR 指定（オプションとその値を除いた位置引数）で、無ければ null（= 現在のブランチの PR）。
@@ -243,7 +247,7 @@ for (const [i, { seg, body }] of segments.entries()) {
   // gh -R owner/repo pr --admin merge の形も対象にする（mergeArgs が判定できない形として拒否する）。空白を含む引用符の値も 1 語と数える
   // pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
   if (
-    isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge') ||
+    isGh(`pr${REPO_OPTS}\\s+merge`) ||
     MERGE_CMD.test(seg) ||
     MERGE_CMD.test(seg.replace(QUOTED, "''"))
   ) {

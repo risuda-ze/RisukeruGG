@@ -232,6 +232,17 @@ describe('guard.mjs の gh pr merge の引数', () => {
     expect(r.status).toBe(0);
   });
 
+  // 後戻りが指数的に増える正規表現だと、この長さでは時間切れになる（status は null）
+  it('-R= を 60 個並べたマージでないコマンドを短い時間で通す', () => {
+    const r = spawnSync(process.execPath, [GUARD], {
+      input: JSON.stringify({ tool_input: { command: `gh pr${' -R='.repeat(60)} view 1` }, cwd }),
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  }, 30_000);
+
   it.each([
     'gh pr merge 372 --merge --delete-branch',
     'gh pr merge 372 -m',
