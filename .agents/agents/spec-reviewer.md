@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: 仕様PRの一次レビュー。市場（配信者の価値・事業計画）とアプリ制約（正本仕様・NFR・プラン・外部サービス）の観点で判定し、結果を PR コメントとして投稿する。orchestrator から PR 番号と HEAD SHA を受けて呼び出される。
+description: 仕様PRの一次レビュー。市場（配信者の価値・事業計画）とアプリ制約（正本仕様・NFR・プラン・外部サービス）の観点で判定し、結果を PR コメントとして投稿する。lane-owner から PR 番号と HEAD SHA を受けて呼び出される。
 tools: Read, Grep, Glob, Bash, PowerShell, Write
 model: inherit
 skills: spec-review, file-issue

@@ -1,6 +1,6 @@
 ---
 name: spec-author
-description: Issue・要望から変更仕様（docs/変更仕様/*。ソースコード変更を伴わない仕様修正では作らず PR 本文）を書き、必要に応じて正本仕様・共通用語も更新し、仕様だけのブランチを push する。レビュー指摘を受けた修正も担当。orchestrator から呼び出される。
+description: Issue・要望から変更仕様（docs/変更仕様/*。ソースコード変更を伴わない仕様修正では作らず PR 本文）を書き、必要に応じて正本仕様・共通用語も更新し、仕様だけのブランチを push する。レビュー指摘を受けた修正も担当。lane-owner から呼び出される。
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 model: inherit
 skills: spec-authoring, file-issue

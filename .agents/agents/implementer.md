@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: 確定した変更仕様（受入条件付き）を実装し、自分でアプリを動かして確認してから push する。レビュー指摘に基づく修正も担当。orchestrator から呼び出される。
+description: 確定した変更仕様（受入条件付き）を実装し、自分でアプリを動かして確認してから push する。レビュー指摘に基づく修正も担当。lane-owner から呼び出される。
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_click, mcp__plugin_playwright_playwright__browser_type, mcp__plugin_playwright_playwright__browser_fill_form, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests
 model: inherit
 skills: run-and-debug, regression-check, file-issue
