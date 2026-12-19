@@ -193,7 +193,17 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['merge の前の値なしのオプション', 'gh pr --admin merge 372'],
     ['merge の前の値付きのオプション', 'gh pr -t x merge 372'],
     ['merge の前の空白を含む値', 'gh pr -t "x y" merge 372'],
+    ["\\' の後ろの、merge の前の空白を含む値", 'echo \\\' & gh pr -t "x y" merge 372'],
     ['pr と merge の前の複数のオプション', 'gh -R o/r --foo pr -t x --admin merge 372'],
+    // 後ろに正規の形があっても、その引数で合格させない
+    [
+      '& の前の、間にオプションがあるマージ',
+      'gh pr --admin merge 1 & gh pr merge 372 --squash --delete-branch',
+    ],
+    [
+      '& の前の、21 個の -R があるマージ',
+      `gh pr${' -R o/r'.repeat(21)} merge 1 & gh pr merge 372 --squash`,
+    ],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);

@@ -131,11 +131,14 @@ const REPO_REASON = `check-review は現在のリポジトリの PR を検査す
 // gh と pr、pr と merge の間のオプション（- で始まる語と、続く値 1 語。値の前の = の語も含む）の並び
 // ponytail: 並びは 20 個まで。上限が無いと `gh -a` の繰り返しで長さの 2 乗の時間がかかる。超える形が実際に出たら上限を上げる
 const GH_OPTS = '(?:\\s+-\\S+(?:\\s+(?:=+\\s+)*[^\\s-]\\S*)?){0,20}';
-const MERGE_CMD = new RegExp(`\\bgh${GH_OPTS}\\s+pr${GH_OPTS}\\s+merge\\b`);
+// 間にオプションが 1 つ以上あるマージ
+const MERGE_CMD = new RegExp(`\\bgh(?!\\s+pr\\s+merge\\b)${GH_OPTS}\\s+pr${GH_OPTS}\\s+merge\\b`);
+// 引用符の塊。QUOTED と違い、閉じない引用符は末尾まで 1 回で読む（引用符ごとに読み直すと長さの 2 乗の時間になる）。\ の後ろの引用符では始まらない
+const QUOTED_OR_OPEN = /\\["']|"(?:\\[^]|[^"\\])*(?:"|\\?$)|'[^']*(?:'|$)/g;
 // -R / --repo だけの並び（個数の上限なし）。値が同じ語にある形と、= だけの語をはさんで次の語が値になる形（値は無くてもよい）
 // どの語も 1 通りにしか読めない形に分け、繰り返しても後戻りが増えないようにする
 const REPO_OPTS =
-  '(?:\\s+(?:-R|--repo)(?:=*[^\\s=]\\S*|=*(?:\\s+=+)*(?!\\S)(?:\\s+(?!-R|--repo|=+(?!\\S))\\S+)?))*';
+  '(?:\\s+(?:-R|--repo)(?:=*[^\\s=]\\S*|=*(?:\\s+=+)*(?!\\S)(?:\\s+(?!-R|--repo|=+(?!\\S))\\S+)?))+';
 
 /**
  * gh pr merge の引数。pr は PR 指定（オプションとその値を除いた位置引数）で、無ければ null（= 現在のブランチの PR）。
@@ -244,18 +247,20 @@ for (const [i, { seg, body }] of segments.entries()) {
     );
   }
 
-  // gh -R owner/repo pr --admin merge の形も対象にする（mergeArgs が判定できない形として拒否する）。空白を含む引用符の値も 1 語と数える
+  // gh -R owner/repo pr --admin merge のように間にオプションがある形。空白を含む引用符の値も 1 語と数える
   // pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
-  if (
+  const split =
     isGh(`pr${REPO_OPTS}\\s+merge`) ||
     MERGE_CMD.test(seg) ||
-    MERGE_CMD.test(seg.replace(QUOTED, "''"))
-  ) {
+    MERGE_CMD.test(seg.replace(QUOTED_OR_OPEN, "''"));
+  if (split || isGh('pr\\s+merge')) {
     if (agent !== 'orchestrator') {
       deny(
         `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
       );
     }
+    // & の後ろなどに正規の形があると mergeArgs はそちらを読むので、先に拒否する
+    if (split) deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
     const { pr, opts } = mergeArgs(seg);
     // 前後のセグメントの export や $env: も効くので、コマンド全体を見る。PowerShell の環境変数名は大文字・小文字を区別しない
     if (segments.some((s) => /\bGH_(?:REPO|HOST)\b/i.test(s.seg))) deny(REPO_REASON);
