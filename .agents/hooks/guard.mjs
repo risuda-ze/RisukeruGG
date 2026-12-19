@@ -241,7 +241,12 @@ for (const [i, { seg, body }] of segments.entries()) {
   }
 
   // gh -R owner/repo pr --admin merge の形も対象にする（mergeArgs が判定できない形として拒否する）。空白を含む引用符の値も 1 語と数える
-  if (MERGE_CMD.test(seg) || MERGE_CMD.test(seg.replace(QUOTED, "''"))) {
+  // pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
+  if (
+    isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge') ||
+    MERGE_CMD.test(seg) ||
+    MERGE_CMD.test(seg.replace(QUOTED, "''"))
+  ) {
     if (agent !== 'orchestrator') {
       deny(
         `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`

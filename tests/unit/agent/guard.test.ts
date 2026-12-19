@@ -186,6 +186,7 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['\\ での行の継続', 'gh pr merge 372 --squash -t "x" \\\n --admin'],
     ['` での行の継続', 'gh pr merge 372 --squash -t "x" `\n --admin'],
     ['merge の前の -R', 'gh pr -R owner/repo merge 372 --squash'],
+    ['merge の前の 21 個の -R', `gh pr${' -R o/r'.repeat(21)} merge 372 --squash`],
     ['pr の前の -R', 'gh -R o/r pr merge 372 --merge --admin'],
     ['pr の前の --repo=', 'gh --repo=o/r pr merge 372 --merge --admin'],
     ['merge の前の = 付きのオプション', 'gh pr --admin=true merge 372'],
