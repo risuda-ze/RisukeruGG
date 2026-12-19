@@ -62,15 +62,15 @@ Google ログインの OAuth クライアントシークレットは、Firebase 
 
 - **PF-020**: リリースのたびに、役目を終えたブランチ・ワークツリー・作業用ファイルを下表のとおり片付ける。片付けはリリースの公開まで終えた後に行う
 - **PF-021**: `main`・`develop`・`review-reports` と、オープン中の PR があるブランチは削除しない
-- **PF-022**: `develop` へ未マージのコミットを持つブランチ、未コミットの変更があるワークツリーは、一覧を見て不要と判断したものだけを削除する。機械的には削除しない
+- **PF-022**: `develop` へマージ済みでないブランチ、未コミットの変更があるワークツリーは、一覧を見て不要と判断したものだけを削除する。機械的には削除しない。「`develop` へマージ済み」は、先頭のコミットが `develop` に含まれるか、`develop` へのマージ済み PR とブランチ名・先頭のコミット（PR の `headRefOid`）がともに一致することを指す
 
 ### 片付ける対象
 
 | 対象 | 削除するもの | 確認方法 |
 | --- | --- | --- |
-| リモートのブランチ | `develop` へマージ済みのブランチ（`feature/`・`dependabot/`・`copilot/` など） | `git branch -r --merged origin/develop` |
+| リモートのブランチ | `develop` へマージ済みのブランチ（`feature/`・`dependabot/`・`copilot/` など） | `git fetch --prune` の後に `git branch -r --merged origin/develop`。加えて、`gh pr list --state merged --base develop --limit 1000 --json headRefName,headRefOid` と `git ls-remote --heads origin` の照合 |
 | ワークツリー | 作業が済んだもの（エージェントやセッションが作ったものを含む）。削除後に `git worktree prune` を実行する | `git worktree list` |
-| ローカルのブランチ | `develop` へマージ済みのもの、追跡先のリモートブランチが消えたもの、作業が済んだ `claude/`・`worktree-agent-` のもの。ワークツリーを先に削除する | `git branch -vv`（追跡先が消えたものは `gone` と表示される） |
+| ローカルのブランチ | `develop` へマージ済みのもの、追跡先のリモートブランチが消えたもの、作業が済んだ `claude/`・`worktree-agent-` のもの。ワークツリーを先に削除する | `git branch --merged origin/develop`。加えて、上の `gh pr list` と `git branch -vv --no-abbrev`（追跡先が消えたものは `gone` と表示される）の照合 |
 | リモート追跡の参照 | リモートで削除済みのブランチの参照 | `git fetch --prune` |
 | レビュー素材 | マージ済み PR の `review-artifacts/pr-<番号>/` | — |
 | 鍵ファイル | 運用スクリプトの実行のために端末へ置いたサービスアカウントの鍵ファイルのうち、入れ替え前の古いもの | — |
