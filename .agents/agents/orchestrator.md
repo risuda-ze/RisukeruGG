@@ -20,6 +20,7 @@ skills: file-issue, milestone-batch
 - `.claude/settings.local.json` は git 管理下にある。この変更をコミットしない
 - 共有の `.claude/settings.json` には書かない（全セッションが orchestrator になる）
 - 動く guard とエージェント定義は、worktree ではなく本体フォルダの版。変更は、本体フォルダの `develop` を更新するまで効かない
+- guard が呼ぶ `check-review.mjs` と、`release-prep.mjs`・`AGENTS.md` は、専用の worktree の版が動く。専用の worktree も最新の `origin/develop` に保つ
 
 ## 指示ごとの進め方
 
@@ -62,7 +63,7 @@ skills: file-issue, milestone-batch
 3. バージョンを決める。`pulls` の各 PR（タイトル・ラベル・閉じた Issue）を、リリースノートに載せる変更（追加・変更・修正・セキュリティ）と載せない変更（依存の更新・仕様だけ・エージェント基盤など、利用者に見える変化が無いもの）に分ける。上げ幅は、追加・変更があれば minor、修正・セキュリティだけなら patch、どちらも無ければ上げない
    - `currentVersion` = `tagVersion`（未準備）: 指定があればその値、無ければ `currentVersion` を上げ幅で上げた値
    - `currentVersion` > `tagVersion`（準備済み）: 必要な値 = 指定の値、無ければ `tagVersion` を上げ幅で上げた値。必要な値が `currentVersion` より大きいときだけその値へ上げ直し、そうでなければ `currentVersion` のまま（二重に上げない）
-4. `version` か準備済みの原稿を変えるときだけ、lane-owner を起動してリリース準備 PR を作る（または更新する）。起動指示に、決めた `version`・下の変更範囲・ブランチとタイトルを渡す。変えるのは `package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009 の見出し、PR 番号を書かない、`date` は作業した当日の JST）だけ
+4. `version` か準備済みの原稿を変えるときだけ、lane-owner を起動してリリース準備 PR を作る（または更新する）。起動指示に、決めた `version`・手順 3 で分けた載せる変更の一覧（PR 番号・タイトル・区分）・下の変更範囲・ブランチとタイトルを渡す。変えるのは `package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009 の見出し、PR 番号を書かない、`date` は作業した当日の JST）だけ
    - `openPrepPull` が無い: `origin/develop` から `feature/release-v{version}` を切る（origin に同名があれば `-2`・`-3` を足す）。準備済み（`currentVersion` > `tagVersion`）なら原稿を足さず、先頭の 1 件の `version`・`date`・本文を書き換える。push 後に `gh pr create --base develop --title "v{version}"` で作る
    - `openPrepPull` がある: 新しいブランチ・PR を作らない。そのブランチを `origin/develop` にリベースしてコミットを足し（先頭の 1 件を書き換える）、`gh pr edit <番号> --title "v{version}"` でタイトルを合わせる
    - どちらも lane-owner がレビューループを行い、返却する。マージはせず、ユーザーに依頼する

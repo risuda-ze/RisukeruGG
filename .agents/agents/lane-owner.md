@@ -66,7 +66,7 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 競合・CI 失敗・レビュー合格の不足が理由なら、次を行う。
 
 1. `git fetch origin` の後、PR のブランチに切り替え、origin の同じブランチに合わせる（orchestrator が最新の `develop` を取り込んでいることがある）
-2. 作成者エージェントに、最新の `origin/develop` をマージで取り込ませて直させる。force push はしない
+2. 作成者エージェントに、最新の `origin/develop` をマージで取り込ませて直させる。リベースと force push はしない。push 済み・レビュー済みの PR なので、AGENTS.md「push前に`develop`でリベースを行う」の例外であることも指示に書く
 3. push 後、レビューループの 1 からやり直す。変更内容が変わらなければ再レビューは不要（AGENTS.md「最終レポート」）で、CI の成功を確かめて返却する
 
 ## 返却
