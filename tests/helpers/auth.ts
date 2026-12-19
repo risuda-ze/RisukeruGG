@@ -5,7 +5,7 @@
  * Firebase Auth SDK が管理する IndexedDB にトークンを直接注入することで
  * Google サインインポップアップなしに認証状態を確立する。
  */
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 
 const FIREBASE_API_KEY = 'demo-api-key';
 const AUTH_EMULATOR = 'http://localhost:9098';
@@ -20,13 +20,12 @@ export interface EmulatorUser {
 }
 
 /** Auth Emulator の REST API 経由でサインインしトークンを取得する */
-export async function signInWithEmulator(
-  page: Page,
+export async function fetchEmulatorUser(
+  request: APIRequestContext,
   email: string,
   password: string
-): Promise<void> {
-  // Step 1: Auth Emulator からトークンを取得
-  const res = await page.request.post(
+): Promise<EmulatorUser> {
+  const res = await request.post(
     `${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY}`,
     {
       data: { email, password, returnSecureToken: true },
@@ -37,6 +36,17 @@ export async function signInWithEmulator(
   if (user.error || !user.idToken) {
     throw new Error(`Auth Emulator サインイン失敗: ${JSON.stringify(user.error ?? user)}`);
   }
+  return user;
+}
+
+/** Auth Emulator のユーザーとしてページにサインインする。サインインしたユーザーの uid を返す */
+export async function signInWithEmulator(
+  page: Page,
+  email: string,
+  password: string
+): Promise<string> {
+  // Step 1: Auth Emulator からトークンを取得
+  const user = await fetchEmulatorUser(page.request, email, password);
 
   // SDKの初期化とテスト用トークンの保存が競合しないよう、同一オリジンの空ページで書き込む。
   const appUrl = page.url();
@@ -114,4 +124,5 @@ export async function signInWithEmulator(
   // 接続フラグは認証の復元前に立つため、保護されたアプリシェルの表示を待つ。
   await page.goto('/dashboard');
   await page.locator('main').waitFor({ state: 'visible' });
+  return user.localId;
 }
