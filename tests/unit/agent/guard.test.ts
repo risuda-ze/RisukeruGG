@@ -148,9 +148,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
   it.each([
     ['gh pr merge 372 --squash --delete-branch', ['372']],
     ['gh pr merge --squash 372 --delete-branch', ['372']],
-    ['gh pr merge -R owner/repo --squash 372', ['372']],
-    ['gh pr merge --repo=owner/repo --squash 372', ['372']],
-    ['gh pr merge -Rowner/repo --squash 372', ['372']],
+    ['gh "pr" merge --squash 372', ['372']],
+    ['gh pr merge --squash -t -R 372', ['372']],
     ['gh pr merge --squash -b "本文 372 以外" -t 件名 372', ['372']],
     ['gh pr merge --squash --match-head-commit abc123 -d 372', ['372']],
     ['gh pr merge --squash --subject="Merge 999 now" 372', ['372']],
@@ -194,6 +193,90 @@ describe('guard.mjs の gh pr merge の引数', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('判定できない');
     expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'gh pr merge -R owner/repo --squash 372',
+    'gh pr merge --repo owner/repo --squash 372',
+    'gh pr merge --repo=owner/repo --squash 372',
+    'gh pr merge -Rowner/repo --squash 372',
+    'gh pr merge -R=owner/repo --squash 372',
+    'gh pr merge 372 --squash "-R" owner/repo',
+    'gh pr merge 372 --squash --delete-branch --repo "owner/repo"',
+    'GH_REPO=owner/repo gh pr merge 372 --squash',
+    'export GH_REPO=owner/repo; gh pr merge 372 --squash',
+    "$env:GH_REPO = 'owner/repo'; gh pr merge 372 --squash",
+    'GH_HOST=example.com gh pr merge 372 --squash',
+  ])('リポジトリ指定のある %s は check-review を呼ばずに拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('は使えない');
+    expect(r.stderr).toContain('gh pr merge <番号> --squash --delete-branch');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  describe.each(['orchestrator', 'lane-owner', null])('実行者 %s', (agent) => {
+    it.each([
+      'gh -R o/r pr merge 372 --squash',
+      'gh --repo o/r pr merge 372 --squash',
+      'gh --repo=o/r pr merge 372 --squash',
+      'gh -Ro/r pr merge 372 --squash',
+      'gh "-R" "o/r" pr merge 372 --squash',
+      'gh -R gh pr merge 372 --squash',
+      'gh --admin pr merge 372 --squash',
+      'gh -R o/r --admin --subject="a b" pr merge 372 --squash',
+      'gh pr --admin=true merge 372',
+      'gh pr --admin merge 372 --squash',
+      'gh pr -t "a b" merge 372 --squash',
+      'gh pr -t "" merge 372 --squash',
+      'gh -R o/r pr -t x --admin merge 372 --squash',
+      'gh pr -t "a; b" merge 372 --squash',
+      'gh pr -t "a | b" merge 372 --squash',
+      'gh "pr" -t "a\nb" merge 372 --squash',
+      'gh -t "a && b" pr merge 372 --squash',
+      'gh.exe pr merge 372 --squash',
+      'GH.EXE -R o/r pr merge 372 --squash',
+      '& "C:\\Program Files\\GitHub CLI\\gh.exe" pr merge 372 --squash',
+      '(gh -R o/r pr merge 372)',
+      'echo "$(gh -R o/r pr merge 372)"',
+      'gh pr merge 372 --squash -t "$(gh -R o/r pr merge 373)"',
+      'bash -c "gh pr merge 372 --squash"',
+      'bash -c "gh -R o/r pr merge 372 --squash"',
+      "pwsh -Command 'gh.exe pr --admin merge 372'",
+    ])('%s は check-review を呼ばずに拒否する', (command) => {
+      const r = merge(command, agent);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toMatch(/判定できない|orchestrator だけ/);
+      expect(r.stderr).not.toContain('ARGS=');
+    });
+  });
+
+  it('引用符付きのサブコマンドのマージも orchestrator 以外なら拒否する', () => {
+    const r = merge('gh "pr" \'merge\' 372 --squash', 'lane-owner');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+  });
+
+  it.each([
+    'gh pr view 1 --json mergeStateStatus',
+    'gh pr -R o/r view 1 --json mergeStateStatus',
+    'gh -R o/r pr view 1 -q merge',
+    'gh pr list --search "merge"',
+    'gh pr list --search "a | merge"',
+    'gh pr comment 1 --body "merge した"',
+    'gh pr comment 1 --body "a; pr merge"',
+    'gh issue create --title "pr merge の件" --body-file a.md',
+    'gh issue create --title "gh -R o/r pr merge の件" --body-file a.md',
+    "gh issue create --title '`gh --repo=o/r pr merge` の件' --body-file a.md",
+    'gh search prs merge',
+    'gh --version',
+    'rg gh "pr|merge"',
+    'rg gh -e "pr|merge"',
+    'git merge origin/develop',
+  ])('マージを実行しない %s は通す', (command) => {
+    const r = merge(command, null);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
   });
 
   it.each([
@@ -322,6 +405,8 @@ describe('guard.mjs の gh pr create の base', () => {
     ['--base develop', 'gh pr create --base develop --title x --body-file a.md'],
     ['develop → main', 'gh pr create --base main --head develop --title v0.3.0 --body-file a.md'],
     ['短いオプション', 'gh pr create -B main -H develop --title v0.3.0 --body-file a.md'],
+    ['pr の前の -R', 'gh -R o/r pr create --base develop --title x --body-file a.md'],
+    ['gh.exe', 'gh.exe pr create --base develop --title x --body-file a.md'],
     ['= と引用符', 'gh pr create --head="develop" --base=main --title v0.3.0 --body-file a.md'],
   ])('%s は拒否しない', (_, command) => {
     const r = guard(command);
@@ -335,6 +420,11 @@ describe('guard.mjs の gh pr create の base', () => {
     ['develop で始まる別ブランチ', 'gh pr create --base main --head develop-x --title x'],
     ['base なし', 'gh pr create --head develop --title x'],
     ['main 以外の base', 'gh pr create --base release --head develop --title x'],
+    ['pr の前の -R', 'gh -R o/r pr create --title x'],
+    ['pr の後ろの --repo', 'gh pr --repo=o/r create --title x'],
+    ['gh.exe', 'gh.exe pr create --title x'],
+    ['引用符付きのサブコマンド', 'gh "pr" "create" --title x'],
+    ['別名の new', 'gh pr new --title x'],
   ])('%s は拒否する', (_, command) => {
     const r = guard(command);
     expect(r.status).toBe(2);

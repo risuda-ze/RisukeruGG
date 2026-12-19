@@ -98,7 +98,53 @@ function words(seg) {
   );
 }
 
-// gh pr merge の値を取るオプション（gh pr merge --help の FLAGS と継承の -R/--repo）と値を取らないオプション
+// コマンド名の gh（gh.exe・/usr/bin/gh・$(gh なども）
+const GH = /(?:^|[^\w.-])gh(?:\.exe)?$/i;
+// サブコマンドの前に書けるオプションの並び。値を取るかは区別せず、次の語が値の場合も値でない場合も認める
+const GH_OPTS = '(?:-\\S* (?:[^-]\\S* )??)*';
+// 引数の文字列をコマンドとして実行するもの
+const SHELL =
+  /(?:^|[\\/(&])(?:(?:ba|z|da)?sh|pwsh|powershell|cmd|eval|iex|invoke-expression)(?:\.exe)?$/i;
+// 単一引用符の外にコマンド置換があるか（二重引用符の中は実行される）
+const unquoteSingle = (seg) => seg.replace(QUOTED, (q) => (q[0] === "'" ? "''" : q));
+const hasSubst = (seg) => /\$\(|`/.test(unquoteSingle(seg));
+
+// 語の並びに gh [オプション] pr [オプション] <sub> があるか。語の中の空白は _ にして 1 語のまま比べる
+function callsPr(ws, sub) {
+  const re = new RegExp(`^${GH_OPTS}pr ${GH_OPTS}${sub}(?![\\w-])`);
+  const flat = ws.map((w) => w.replace(/\s/g, '_') || '_');
+  return ws.some((w, i) => GH.test(w) && re.test(`${flat.slice(i + 1).join(' ')} `));
+}
+
+// seg が gh pr <sub> を実行するか。引用符の中は、シェルに渡す文字列とコマンド置換のときだけ見る
+function runsPr(seg, sub) {
+  if (callsPr(words(seg), sub)) return true;
+  const inner = words(seg).some((w) => SHELL.test(w)) ? seg : hasSubst(seg) && unquoteSingle(seg);
+  return (
+    !!inner &&
+    callsPr(
+      inner
+        .replace(/[\\"'`]/g, ' ')
+        .trim()
+        .split(/\s+/),
+      sub
+    )
+  );
+}
+
+// サブコマンドの前のオプションの値が ; | && 改行 を含み、サブコマンドを読む前にセグメントが切れているか（gh pr -t "a; b" merge 1）
+function cutBeforeSub(seg) {
+  const at = seg.replace(QUOTED, (q) => '_'.repeat(q.length)).search(/["']/);
+  if (at < 0) return false;
+  const ws = words(seg.slice(0, at));
+  const start = ws.findIndex((w) => !/^(?:\w+=.*|[&({!]|env|time|command|then|do|else)$/.test(w));
+  const rest = ws.slice(start + 1).map((w) => `${w.replace(/\s/g, '_') || '_'} `);
+  return (
+    GH.test(ws[start] ?? '') && new RegExp(`^${GH_OPTS}(?:pr ${GH_OPTS})?$`).test(rest.join(''))
+  );
+}
+
+// gh pr merge の値を取るオプション（gh pr merge --help の FLAGS。-R/--repo は別に拒否する）と値を取らないオプション
 const MERGE_VALUE_OPTS = [
   '-A',
   '--author-email',
@@ -109,8 +155,6 @@ const MERGE_VALUE_OPTS = [
   '--match-head-commit',
   '-t',
   '--subject',
-  '-R',
-  '--repo',
 ];
 const MERGE_BOOL_OPTS = [
   '--admin',
@@ -142,9 +186,15 @@ function mergeArgs(seg) {
     deny(
       `gh pr merge の引数の範囲を判定できない。引用符の外に \\ と \` を、値に ; | & 改行を含めず、${MERGE_FORM}`
     );
+  if (hasSubst(seg)) deny(`コマンド置換を含む gh pr merge は判定できない。${MERGE_FORM}`);
   const ws = words(seg);
-  const start = ws.findIndex((w, i) => w === 'merge' && ws[i - 1] === 'pr' && ws[i - 2] === 'gh');
-  if (start < 0) deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
+  // 最初の gh だけを見る。後ろから探すと gh -R gh pr merge 1 の値の gh をコマンドと取り違える
+  const gh = ws.findIndex((w) => GH.test(w));
+  const start = gh + 2;
+  if (ws[gh] !== 'gh' || ws[gh + 1] !== 'pr' || ws[start] !== 'merge')
+    deny(
+      `gh pr merge の形を判定できない。gh・pr・merge の間にオプション（-R / --repo など）を書かず、${MERGE_FORM}`
+    );
   const targets = [];
   const opts = [];
   for (let i = start + 1; i < ws.length; i++) {
@@ -159,7 +209,11 @@ function mergeArgs(seg) {
       continue;
     }
     const name = w.startsWith('--') ? w.split('=')[0] : w.slice(0, 2);
-    if (MERGE_VALUE_OPTS.includes(name)) {
+    if (name === '-R' || name === '--repo') {
+      deny(
+        `gh pr merge にリポジトリ指定（${name}）は使えない。マージ前検査は現在のリポジトリの PR を見るため、別の PR の判定で通ってしまう。${MERGE_FORM}`
+      );
+    } else if (MERGE_VALUE_OPTS.includes(name)) {
       // --opt=value・-Xvalue・-X=value は値が同じ語に入っている。それ以外は次の語が値
       if (w === name) i++;
     } else if (MERGE_BOOL_OPTS.includes(w)) {
@@ -227,7 +281,7 @@ for (const [i, { seg, body }] of segments.entries()) {
   const opt = (names, value) =>
     new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
   if (
-    isGh('pr\\s+create') &&
+    (isGh('pr\\s+create') || runsPr(seg, '(?:create|new)')) &&
     !/(--base|-B)[\s=]+develop\b/.test(seg) &&
     !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
   ) {
@@ -236,13 +290,22 @@ for (const [i, { seg, body }] of segments.entries()) {
     );
   }
 
-  // gh pr -R owner/repo merge の形も対象にする（mergeArgs が判定できない形として拒否する）
-  if (isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge')) {
+  // gh・pr・merge の間にオプションがある形も対象にする（mergeArgs が判定できない形として拒否する）
+  if (
+    isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge') ||
+    runsPr(seg, 'merge') ||
+    cutBeforeSub(seg)
+  ) {
     if (agent !== 'orchestrator') {
       deny(
         `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
       );
     }
+    // 環境変数でのリポジトリ指定は check-review に渡らない（export GH_REPO=... を先に書く形も含む）
+    if (segments.some((s) => /\bGH_(?:REPO|HOST)\b/.test(s.seg)))
+      deny(
+        `gh pr merge に GH_REPO / GH_HOST は使えない。マージ前検査は現在のリポジトリの PR を見るため、別の PR の判定で通ってしまう。${MERGE_FORM}`
+      );
     const { pr, opts } = mergeArgs(seg);
     if (opts.includes('--auto') || opts.includes('--admin')) {
       deny(
