@@ -128,39 +128,49 @@ const MERGE_BOOL_OPTS = [
   '--help',
 ];
 
+const MERGE_FORM = 'gh pr merge <番号> --squash --delete-branch の形で実行する。';
+
 /**
- * gh pr merge の PR 指定（オプションとその値を除いた最初の位置引数）。無ければ null（= 現在のブランチの PR）。
- * 知らないオプションなど確実に判定できない形は、別の PR を検査しないよう拒否する。
- * ponytail: 引用符だけ扱う簡易な語分割。変数展開・エスケープは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
+ * gh pr merge の引数。pr は PR 指定（オプションとその値を除いた位置引数）で、無ければ null（= 現在のブランチの PR）。
+ * opts は値を取らないオプションの一覧（値の中の文字列は含まない）。
+ * 知らないオプション・2 つ目の位置引数など確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
+ * ponytail: 引用符だけ扱う簡易な語分割。変数展開と、値の位置に書いたリダイレクトは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
  */
-function mergeTarget(seg) {
-  // 閉じていない引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。値の範囲を判定できない
-  if (/["']/.test(seg.replace(QUOTED, '')))
+function mergeArgs(seg) {
+  // 引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。\ と ` が残る = エスケープか、次の行へ続く引数がある
+  if (/["'\\`]/.test(seg.replace(QUOTED, '')))
     deny(
-      'gh pr merge の引用符の範囲を判定できない。値に ; | & 改行を含めず、gh pr merge <番号> --merge --delete-branch の形で実行する。'
+      `gh pr merge の引数の範囲を判定できない。引用符の外に \\ と \` を、値に ; | & 改行を含めず、${MERGE_FORM}`
     );
   const ws = words(seg);
   const start = ws.findIndex((w, i) => w === 'merge' && ws[i - 1] === 'pr' && ws[i - 2] === 'gh');
-  if (start < 0)
-    deny(
-      'gh pr merge の形を判定できない。gh pr merge <番号> --merge --delete-branch の形で実行する。'
-    );
+  if (start < 0) deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
+  const targets = [];
+  const opts = [];
   for (let i = start + 1; i < ws.length; i++) {
     const w = ws[i];
-    if (w === '--') return ws[i + 1] ?? null;
-    if (!w.startsWith('-') || w === '-') return w;
+    if (w === '2>&1') continue;
+    if (w === '--') {
+      targets.push(...ws.slice(i + 1));
+      break;
+    }
+    if (!w.startsWith('-') || w === '-') {
+      targets.push(w);
+      continue;
+    }
     const name = w.startsWith('--') ? w.split('=')[0] : w.slice(0, 2);
-    // --opt=value・-Xvalue・-X=value は値が同じ語に入っている
-    const inline = w.startsWith('--') ? w.includes('=') : w.length > 2;
     if (MERGE_VALUE_OPTS.includes(name)) {
-      if (!inline) i++;
-    } else if (!MERGE_BOOL_OPTS.includes(name) || (inline && !w.startsWith('--'))) {
-      deny(
-        `gh pr merge の引数 ${w} を判定できない。gh pr merge <番号> --merge --delete-branch の形で実行する。`
-      );
+      // --opt=value・-Xvalue・-X=value は値が同じ語に入っている。それ以外は次の語が値
+      if (w === name) i++;
+    } else if (MERGE_BOOL_OPTS.includes(w)) {
+      opts.push(w);
+    } else {
+      // --squash=false や -dm（連結）もここで拒否する
+      deny(`gh pr merge の引数 ${w} を判定できない。${MERGE_FORM}`);
     }
   }
-  return null;
+  if (targets.length > 1) deny(`gh pr merge の引数 ${targets[1]} を判定できない。${MERGE_FORM}`);
+  return { pr: targets[0] ?? null, opts };
 }
 
 /**
@@ -226,21 +236,25 @@ for (const [i, { seg, body }] of segments.entries()) {
     );
   }
 
-  if (isGh('pr\\s+merge')) {
+  // gh pr -R owner/repo merge の形も対象にする（mergeArgs が判定できない形として拒否する）
+  if (isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge')) {
     if (agent !== 'orchestrator') {
       deny(
         `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
       );
     }
-    if (/--squash|--rebase|\s-[sr](\s|$)/.test(seg) || !/--merge|\s-m(\s|$)/.test(seg)) {
-      deny('マージは --merge（merge commit）だけ。squash は main/develop 間の競合原因になる。');
-    }
-    if (/--auto|--admin/.test(seg)) {
+    const { pr, opts } = mergeArgs(seg);
+    if (opts.includes('--auto') || opts.includes('--admin')) {
       deny(
-        '--auto / --admin は禁止。auto-merge 中の追加 push が再レビューなしでマージされるため。CI 完了を待ってから --merge する。'
+        '--auto / --admin は禁止。auto-merge 中の追加 push が再レビューなしでマージされるため。CI 完了を待ってから --squash する。'
       );
     }
-    const pr = mergeTarget(seg);
+    const method = opts.filter((o) =>
+      ['-s', '--squash', '-m', '--merge', '-r', '--rebase'].includes(o)
+    );
+    if (!method.length || method.some((o) => o !== '-s' && o !== '--squash')) {
+      deny(`develop へのマージは --squash だけ。${MERGE_FORM}`);
+    }
     const check = resolve(cwd, 'scripts/agent/check-review.mjs');
     const r = run(process.execPath, [check, ...(pr ? [pr] : [])]);
     if (r.status !== 0) deny(`${r.stdout}${r.stderr}`.trim());

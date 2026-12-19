@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // guard を hook と同じく stdin の JSON で起動する。cwd は git 管理外なので現在のブランチは空になる
 const GUARD = resolve('.agents/hooks/guard.mjs');
@@ -86,10 +87,7 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     // PowerShell では ` で引用符をエスケープしても、行末の @' / @" から here-string が始まる
     ["`' の後の @'", "Write-Host `'; @'\n" + MARK + "\n'@ | gh pr comment 1 --body-file -"],
     ['`" の後の @"', 'Write-Host `"; @"\n' + MARK + '\n"@ | gh pr comment 1 --body-file -'],
-    [
-      '"a`"" の後の @\'',
-      'Write-Host "a`""; @\'\n' + MARK + "\n'@ | gh pr comment 1 --body-file -",
-    ],
+    ['"a`"" の後の @\'', 'Write-Host "a`""; @\'\n' + MARK + "\n'@ | gh pr comment 1 --body-file -"],
     ['"a`"" の後の @"', 'Write-Host "a`""; @"\n' + MARK + '\n"@ | gh pr comment 1 --body-file -'],
   ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
     const r = guard(command);
@@ -116,7 +114,7 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
   });
 });
 
-describe('guard.mjs の gh pr merge の PR 指定', () => {
+describe('guard.mjs の gh pr merge の引数', () => {
   // check-review.mjs のスタブ。受け取った引数を出力して拒否させる（gh を呼ばない）
   const dir = mkdtempSync(join(tmpdir(), 'guard-merge-'));
   mkdirSync(join(dir, 'scripts/agent'), { recursive: true });
@@ -131,18 +129,25 @@ describe('guard.mjs の gh pr merge の PR 指定', () => {
     });
 
   it.each([
-    ['gh pr merge 372 --merge --delete-branch', ['372']],
-    ['gh pr merge --merge 372 --delete-branch', ['372']],
-    ['gh pr merge -R owner/repo --merge 372', ['372']],
-    ['gh pr merge --repo=owner/repo --merge 372', ['372']],
-    ['gh pr merge -Rowner/repo --merge 372', ['372']],
-    ['gh pr merge --merge -b "本文 372 以外" -t 件名 372', ['372']],
-    ['gh pr merge --merge --match-head-commit abc123 -d 372', ['372']],
-    ['gh pr merge --merge --subject="Merge 999 now" 372', ['372']],
-    ['gh pr merge --merge -t"Merge 999 now" 372', ['372']],
-    ["gh pr merge --merge --body='x 999 y' 372", ['372']],
-    ['gh pr merge --merge -- 372', ['372']],
-    ['gh pr merge --merge --delete-branch', []],
+    ['gh pr merge 372 --squash --delete-branch', ['372']],
+    ['gh pr merge --squash 372 --delete-branch', ['372']],
+    ['gh pr merge -R owner/repo --squash 372', ['372']],
+    ['gh pr merge --repo=owner/repo --squash 372', ['372']],
+    ['gh pr merge -Rowner/repo --squash 372', ['372']],
+    ['gh pr merge --squash -b "本文 372 以外" -t 件名 372', ['372']],
+    ['gh pr merge --squash --match-head-commit abc123 -d 372', ['372']],
+    ['gh pr merge --squash --subject="Merge 999 now" 372', ['372']],
+    ['gh pr merge --squash -t"Merge 999 now" 372', ['372']],
+    ["gh pr merge --squash --body='x 999 y' 372", ['372']],
+    ['gh pr merge --squash -- 372', ['372']],
+    ['gh pr merge --squash --delete-branch', []],
+    ['gh pr merge 372 -s -d', ['372']],
+    ['gh pr merge -d 372 -s', ['372']],
+    ['gh pr merge 372 "--squash"', ['372']],
+    ['gh pr merge 372 --squash --delete-branch 2>&1 | tail -5', ['372']],
+    // 値の中の文字列は方式・オプションの指定ではない
+    ['gh pr merge 372 --squash --subject "--merge -m --rebase --auto --admin"', ['372']],
+    ['gh pr merge 372 --squash --body=--merge -t --admin', ['372']],
   ])('%s は check-review に %j を渡す', (command, expected) => {
     const r = merge(command);
     expect(r.status).toBe(2);
@@ -150,18 +155,148 @@ describe('guard.mjs の gh pr merge の PR 指定', () => {
   });
 
   it.each([
-    ['知らないオプション', 'gh pr merge --merge --foo 372'],
-    ['短いオプションの連結', 'gh pr merge --merge -dm 372'],
-    ['gh 以外のパス', '/usr/bin/gh pr merge --merge 372'],
-    ['引用符の中の ;', 'gh pr merge --merge -b "a; 999" 372'],
-    ['引用符の中の |', 'gh pr merge --merge -b "a | 999" 372'],
-    ['引用符の中の &&', 'gh pr merge --merge -b "a && b" 372'],
-    ['引用符の中の改行', 'gh pr merge --merge -b "a\nb" 372'],
+    ['知らないオプション', 'gh pr merge --squash --foo 372'],
+    ['短いオプションの連結', 'gh pr merge --squash -dm 372'],
+    ['gh 以外のパス', '/usr/bin/gh pr merge --squash 372'],
+    ['引用符の中の ;', 'gh pr merge --squash -b "a; 999" 372'],
+    ['引用符の中の |', 'gh pr merge --squash -b "a | 999" 372'],
+    ['引用符の中の &&', 'gh pr merge --squash -b "a && b" 372'],
+    ['引用符の中の改行', 'gh pr merge --squash -b "a\nb" 372'],
+    ['番号の後ろの値付きの --squash と連結', 'gh pr merge 372 --squash=false -dm'],
+    ['値付きの --squash', 'gh pr merge 372 --squash=false'],
+    ['値付きの --admin', 'gh pr merge 372 --squash --admin=true'],
+    ['番号の後ろの連結', 'gh pr merge 372 --squash -dr'],
+    ['2 つ目の位置引数', 'gh pr merge 372 --squash 373'],
+    ['& でつないだ 2 つ目のマージ', 'gh pr merge 372 --squash & gh pr merge 373 --squash'],
+    ['-- の後ろのオプション', 'gh pr merge --squash -- 372 --admin'],
+    ['\\ での行の継続', 'gh pr merge 372 --squash -t "x" \\\n --admin'],
+    ['` での行の継続', 'gh pr merge 372 --squash -t "x" `\n --admin'],
+    ['merge の前の -R', 'gh pr -R owner/repo merge 372 --squash'],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('判定できない');
     expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'gh pr merge 372 --merge --delete-branch',
+    'gh pr merge 372 -m',
+    'gh pr merge -m 372',
+    'gh pr merge 372 "-m"',
+    'gh pr merge 372 --rebase',
+    'gh pr merge -r 372',
+    'gh pr merge 372 --squash --merge',
+    'gh pr merge --rebase 372 -s',
+    'gh pr merge 372',
+    'gh pr merge 372 --delete-branch',
+    // 値の中の --squash は方式の指定ではない
+    'gh pr merge 372 --subject "use --squash"',
+    'gh pr merge 372 -b --squash',
+    'gh pr merge 372 --body=--squash',
+    'gh pr merge 372 -t"x --squash" -d',
+  ])('%s は squash の指定ではないので拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('develop へのマージは --squash だけ');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'gh pr merge 372 --squash --auto',
+    'gh pr merge --auto -s 372',
+    'gh pr merge 372 --squash "--admin"',
+    'gh pr merge --admin --squash 372',
+  ])('%s は拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('--auto / --admin は禁止');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+});
+
+describe('guard.mjs と check-review.mjs をつないだ gh pr merge', () => {
+  // 本物の check-review.mjs を、gh だけ差し替えて起動する。GH_STUB が無ければ gh は失敗する。git など他のコマンドは起動させない
+  const dir = mkdtempSync(join(tmpdir(), 'guard-check-'));
+  mkdirSync(join(dir, 'scripts/agent'), { recursive: true });
+  for (const f of ['check-review.mjs', 'lib.mjs'])
+    copyFileSync(resolve('scripts/agent', f), join(dir, 'scripts/agent', f));
+  const stub = join(dir, 'stub.mjs');
+  writeFileSync(
+    stub,
+    `import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+if (process.argv[1]?.endsWith('check-review.mjs')) {
+  cp.spawnSync = (cmd, args) => {
+    const out = cmd === 'gh' && JSON.parse(process.env.GH_STUB)[args[0]];
+    return out
+      ? { status: 0, stdout: JSON.stringify(out), stderr: '' }
+      : { status: 1, stdout: '', stderr: 'stub: ' + cmd + ' failed' };
+  };
+  syncBuiltinESMExports();
+}
+`
+  );
+  const sha = 'a'.repeat(40);
+  const passed = [
+    `<!-- review:primary pass sha=${sha} scope=full -->`,
+    `<!-- review:audit pass sha=${sha} scope=full -->`,
+    `<!-- review:report sha=${sha} -->`,
+  ];
+  const pull = (over = {}) => ({
+    number: 372,
+    headRefOid: sha,
+    baseRefName: 'develop',
+    comments: passed.map((body) => ({ body })),
+    closingIssuesReferences: [{ number: 1 }],
+    files: [{ path: 'src/a.ts' }],
+    changedFiles: 1,
+    ...over,
+  });
+  const issue = { labels: [{ name: 'bug' }] };
+  const merge = (gh: object) =>
+    spawnSync(process.execPath, ['--import', pathToFileURL(stub).href, GUARD], {
+      input: JSON.stringify({
+        tool_input: { command: 'gh pr merge 372 --squash --delete-branch' },
+        cwd: dir,
+        agent_type: 'orchestrator',
+      }),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GH_STUB: JSON.stringify(gh),
+        NODE_OPTIONS: `--import=${pathToFileURL(stub).href}`,
+      },
+    });
+
+  it('develop 向けで、レビュー合格・レポート投稿済みの Bug 対応の PR は通す', () => {
+    const r = merge({ pr: pull(), issue });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    ['main 向け', { pr: pull({ baseRefName: 'main' }), issue }, 'base は main'],
+    ['develop 以外の base', { pr: pull({ baseRefName: 'develop-x' }), issue }, 'base は develop-x'],
+    ['base を取得できない', { pr: pull({ baseRefName: undefined }), issue }, 'base は undefined'],
+    ['PR の取得に失敗', {}, 'stub: gh failed'],
+    ['Issue の取得に失敗', { pr: pull() }, 'stub: gh failed'],
+    ['レビュー・レポートなし', { pr: pull({ comments: [] }), issue }, 'レビューの合格がない'],
+    [
+      '別の SHA へのレビュー',
+      { pr: pull({ headRefOid: 'b'.repeat(40) }), issue },
+      'レビューの合格がない',
+    ],
+    [
+      'レポートなし',
+      { pr: pull({ comments: passed.slice(0, 2).map((body) => ({ body })) }), issue },
+      '最終レポート',
+    ],
+    ['Bug 以外の実装 PR', { pr: pull(), issue: { labels: [] } }, '人間にマージを依頼'],
+  ])('%s なら拒否する', (_, gh, reason) => {
+    const r = merge(gh);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain(reason);
   });
 });
 

@@ -1,5 +1,5 @@
-// 使い方: node scripts/agent/check-review.mjs [PR番号]。guard hook が gh pr merge の前に呼ぶ。exit 0 の条件は、HEAD への最終レビューセット
-// （一次・二次とも scope=full で pass）とレポートが揃い、仕様 PR（docs/ 配下だけの変更）か bug ラベル付き Issue を閉じる PR であること
+// 使い方: node scripts/agent/check-review.mjs [PR番号]。guard hook が gh pr merge の前に呼ぶ。exit 0 の条件は、base が develop で、
+// HEAD への最終レビューセット（一次・二次とも scope=full で pass）とレポートが揃い、仕様 PR（docs/ 配下だけの変更）か bug ラベル付き Issue を閉じる PR であること
 import { sh, ghJson, args, patchId, closesBug, isSpecOnly, MARKER_RE, REPORT_RE } from './lib.mjs';
 
 const { positionals } = args({});
@@ -10,6 +10,12 @@ const pr = ghJson([
   '--json',
   'number,headRefOid,baseRefName,comments,closingIssuesReferences,files,changedFiles',
 ]);
+if (pr.baseRefName !== 'develop') {
+  console.log(
+    `PR #${pr.number} の base は ${pr.baseRefName}。エージェントがマージできるのは develop 向けの PR だけ。main へのリリース PR は人間がマージする。`
+  );
+  process.exit(1);
+}
 const head = pr.headRefOid;
 const base = `origin/${pr.baseRefName}`;
 
