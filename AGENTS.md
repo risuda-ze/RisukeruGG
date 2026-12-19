@@ -5,13 +5,13 @@
 
 ## 開発フロー
 
-1. Issue またはユーザー指示を orchestrator が受け、仕様変更の要否を判定する
+1. Issue またはユーザー指示を orchestrator（最上位セッション。起動方法は `.agents/agents/orchestrator.md`）が受け、レーン担当（lane-owner）に割り振る。lane-owner が仕様変更の要否を判定し、PR ごとに 2〜4 をマージの手前まで進める
 2. 仕様変更あり: spec-author が `docs/変更仕様/<変更名>.md` と、必要に応じて正本 `docs/仕様・計画/*`・共通用語を更新した仕様だけの PR を作る → レビューセット。
    - ソースコード（`src/` `functions/src/` など）の変更を伴わない仕様修正では、変更仕様ファイルを作らない。PR 本文に `.agents/skills/spec-authoring/reference/spec-template.md` の「PR 本文に書く項目」を書く。実装 PR は作らない
 3. 実装:仕様書をレビューした PR で実装を行う。実装 → レビューセット → 最終レポート → 共通指摘の記録（4） → マージ。
-   - エージェントがマージするのは、仕様 PR と、`bug` ラベル付き Issue を閉じる PR だけ。Bug 以外の実装 PR は、最終レポートを読んで人間がマージする
+   - エージェントがマージするのは、仕様 PR と、`bug` ラベル付き Issue を閉じる PR だけ。実行するのは orchestrator だけ。Bug 以外の実装 PR は、最終レポートを読んで人間がマージする
 4. 最終レポート投稿の後（マージ前）、review-auditor が共通指摘を `review-finding` Issue に記録する。マージする人（エージェント／人間）によらず記録する。2回以上出た指摘は lint-from-findings で機械検査に変える
-5. リリース: 開発者の「リリースの準備」の指示で、orchestrator がリリース準備 PR（`develop` 向け、レビューセットあり）とリリース PR（`develop` → `main`、本文はパッチノート）を作る（`.agents/agents/orchestrator.md`「リリースの準備」）。どちらも人間がマージする
+5. リリース: 開発者の「リリースの準備」の指示で、lane-owner がリリース準備 PR（`develop` 向け、レビューセットあり）を、orchestrator がリリース PR（`develop` → `main`、本文はパッチノート）を作る（`.agents/agents/orchestrator.md`「リリースの準備」）。どちらも人間がマージする
 
 ## レビューセット
 

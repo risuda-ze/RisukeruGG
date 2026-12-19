@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: 実装PRの一次レビュー。負債ゼロ基準での判定、受入条件からのテスト設計、アプリを実際に動かしての確認を行い、結果を PR コメントとして投稿する。orchestrator から PR 番号と HEAD SHA を受けて呼び出される。
+description: 実装PRの一次レビュー。負債ゼロ基準での判定、受入条件からのテスト設計、アプリを実際に動かしての確認を行い、結果を PR コメントとして投稿する。lane-owner から PR 番号と HEAD SHA を受けて呼び出される。
 tools: Read, Grep, Glob, Bash, PowerShell, Write, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_click, mcp__plugin_playwright_playwright__browser_type, mcp__plugin_playwright_playwright__browser_fill_form, mcp__plugin_playwright_playwright__browser_wait_for, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_network_requests
 model: inherit
 skills: pt-test-design, run-and-debug, file-issue

@@ -8,9 +8,9 @@ import { pathToFileURL } from 'node:url';
 // guard を hook と同じく stdin の JSON で起動する。cwd は git 管理外なので現在のブランチは空になる
 const GUARD = resolve('.agents/hooks/guard.mjs');
 const cwd = mkdtempSync(join(tmpdir(), 'guard-'));
-const guard = (command: string) =>
+const guard = (command: string, agent_type?: string) =>
   spawnSync(process.execPath, [GUARD], {
-    input: JSON.stringify({ tool_input: { command }, cwd }),
+    input: JSON.stringify({ tool_input: { command }, cwd, agent_type }),
     encoding: 'utf8',
   });
 
@@ -122,11 +122,28 @@ describe('guard.mjs の gh pr merge の引数', () => {
     join(dir, 'scripts/agent/check-review.mjs'),
     "process.stdout.write('ARGS=' + JSON.stringify(process.argv.slice(2))); process.exit(1);\n"
   );
-  const merge = (command: string) =>
+  const merge = (command: string, agent_type: string | null = 'orchestrator') =>
     spawnSync(process.execPath, [GUARD], {
-      input: JSON.stringify({ tool_input: { command }, cwd: dir, agent_type: 'orchestrator' }),
+      input: JSON.stringify({ tool_input: { command }, cwd: dir, agent_type }),
       encoding: 'utf8',
     });
+
+  // null は agent_type 無し（通常のセッション）と同じ扱い
+  it.each(['risukeru-agents:lane-owner', 'lane-owner', null])(
+    '実行者 %s のマージは check-review を呼ばずに拒否する',
+    (agent) => {
+      const r = merge('gh pr merge 372 --squash --delete-branch', agent);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+      expect(r.stderr).not.toContain('ARGS=');
+    }
+  );
+
+  it('プラグイン形式の orchestrator のマージは check-review に進む', () => {
+    const r = merge('gh pr merge 372 --squash --delete-branch', 'risukeru-agents:orchestrator');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('ARGS=["372"]');
+  });
 
   it.each([
     ['gh pr merge 372 --squash --delete-branch', ['372']],
@@ -322,5 +339,22 @@ describe('guard.mjs の gh pr create の base', () => {
     const r = guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');
+  });
+});
+
+describe('guard.mjs のエージェントごとに必要な操作', () => {
+  it.each([
+    ['lane-owner', 'gh pr create --base develop --title x --body-file a.md'],
+    ['lane-owner', 'gh pr comment 1 --body 本文'],
+    ['lane-owner', 'gh pr checks 1 --watch'],
+    ['lane-owner', 'gh issue comment 1 --body 本文'],
+    ['lane-owner', 'node scripts/agent/file-issue.mjs --kind task --title x --body-file a.md'],
+    ['lane-owner', 'git switch -c feature/1-x origin/develop'],
+    ['lane-owner', 'git switch --detach'],
+    ['orchestrator', 'gh pr update-branch 372'],
+  ])('%s の %s は通す', (agent, command) => {
+    const r = guard(command, `risukeru-agents:${agent}`);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
   });
 });
