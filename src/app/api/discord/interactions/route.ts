@@ -74,10 +74,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   const timestamp = req.headers.get('x-signature-timestamp') ?? '';
   const rawBody = await req.text();
 
-  // discord-interactions v4 で verifyKey は非同期（Promise<boolean>）になった。
-  // await しないと Promise が常に truthy 扱いになり署名検証がバイパスされ、
-  // 無効署名にも 200 を返してしまう → Discord がエンドポイントを不正と判断し無効化 →
-  // 「アプリケーションが応答しませんでした」の原因になる。必ず await する。
+  // discord-interactions v4 の verifyKey は非同期。await しないと Promise が常に truthy で署名検証がバイパスされ、無効署名にも 200 を返す
+  // → Discord がエンドポイントを不正と判断して無効化し、「アプリケーションが応答しませんでした」になる
   let isValid = false;
   try {
     isValid = await verifyKey(rawBody, signature, timestamp, publicKey);

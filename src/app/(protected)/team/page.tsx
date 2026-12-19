@@ -293,10 +293,8 @@ function TeamPageInner() {
             </div>
           </div>
 
-          {/*
-            所属者の一覧（DESIGN.md Table / List）。行は交互に canvas / surface、hover で surface-2。
-            幅に余裕があるときは列をそろえた表、狭いときは項目名つきの縦積みにする（コンテナ幅で切り替え）
-          */}
+          {/* 所属者の一覧（DESIGN.md Table / List）。行は交互に canvas / surface、hover で surface-2。
+              コンテナ幅に余裕があるときは列をそろえた表、狭いときは項目名つきの縦積みにする */}
           <div className="@container flex-1 overflow-y-auto">
             {filteredMembers.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-text-2 md:px-7">

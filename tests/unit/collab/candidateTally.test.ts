@@ -131,8 +131,7 @@ describe('候補日時集計ロジック', () => {
         user1: { '0': 'ok' as Response,   '1': 'maybe' as Response },
         user2: { '0': 'maybe' as Response, '1': 'ok' as Response },
       };
-      // 日付0: ok=1 maybe=1 score=2
-      // 日付1: ok=1 maybe=1 score=2 (同点)
+      // 日付0・日付1 とも ok=1 maybe=1 score=2（同点）
       // → ok 数が同じ、pending も同じ → 先に評価した 0 を返す
       expect(findBestDate(responses, 2, 2)).toBe(0);
     });

@@ -1,5 +1,4 @@
-// teams/{teamId}/taskItems・taskItemEvents の Security Rules とクエリの自己チェック（変更仕様 task-items-gantt）。
-// 旧コレクション（tasks・briefs・steps）がクライアントから読めないことも確かめる（変更仕様 task-items-migration）。
+// taskItems・taskItemEvents の Rules とクエリ、旧コレクション（tasks・briefs・steps）を読めないことの自己チェック（変更仕様 task-items-gantt）
 // 実行: firebase emulators:exec --only firestore --project demo-risukeru "node scripts/check-task-item-rules.mjs"
 import assert from 'node:assert/strict';
 

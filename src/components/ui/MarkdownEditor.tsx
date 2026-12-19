@@ -20,10 +20,8 @@ interface MarkdownEditorProps {
 const textareaClass =
   'w-full bg-canvas border border-border text-text px-3.5 py-2.5 rounded-[12px] text-[14px] outline-none transition-colors focus:border-primary resize-y';
 
-/* ── コードブロックコンテキスト ──────────────────────────────────
- * pre コンポーネントが true を流すことで、内側の code がブロックか否かを判定。
- * react-markdown v10 では children の型だけでは区別できないため Context を使用。
- */
+/* ── コードブロックコンテキスト: pre が true を流し、内側の code がブロックか否かを判定する ──
+   react-markdown v10 では children の型だけでは区別できないため Context を使う */
 const InsidePreCtx = createContext(false);
 
 /* ── コードコンポーネント ──────────────────────────────────────── */

@@ -163,11 +163,8 @@ export default function ProfileSettingsPage() {
   // チームごとに選び直した新しいメンバー（teamId → userId）。選んでいないチームは先頭の候補
   const [newMemberIds, setNewMemberIds] = useState<Record<string, string>>({});
 
-  /*
-   * 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）。アクティブかどうかを問わず、
-   * 所属する全チーム（teamIds と currentTeamId。サーバーの deleteAccount と同じ範囲）を読んで求める。
-   * 読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る。
-   */
+  /* 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）を、所属する全チーム（サーバーの deleteAccount と同じ範囲）から求める。
+     読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る */
   const teamsLoadKey = Array.from(
     new Set([...teamIds, ...(currentTeamId ? [currentTeamId] : [])])
   ).join(',');

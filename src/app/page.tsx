@@ -54,11 +54,8 @@ const dotGothic16 = DotGothic16({
   preload: false,
 });
 
-/* ============================================================
-   リスケるGG LP — "配信待機画面" コンセプト
-   display(和文): M PLUS 1 / display(英字アクセント): Zen Kaku Gothic New(900) / body: Zen Kaku Gothic New
-   utility(HUD): DotGothic16（日本語ピクセルフォント）
-   ============================================================ */
+/* リスケるGG LP — "配信待機画面" コンセプト。display(和文): M PLUS 1 / display(英字アクセント): Zen Kaku Gothic New(900)
+   body: Zen Kaku Gothic New / utility(HUD): DotGothic16（日本語ピクセルフォント） */
 const LP_CSS = `
   #lp-root {
     --bg: #06061c;

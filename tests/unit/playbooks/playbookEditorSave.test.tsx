@@ -3,11 +3,8 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/*
- * 進め方の型から外した項目（見出し項目・役割・先行工程・必要情報・リマインド日数・任意工程）は、
- * 保存すると消える（AC-30-2）。見出し項目は deleteField() で消し、工程の項目は配列ごと書き直して落とす。
- * 読み込み（subscribePlaybooks）→ 編集フォーム → 保存（updatePlaybook / createPlaybook）の値を Firestore のモックで確かめる。
- */
+/* 型から外した項目（見出し項目・役割・先行工程・必要情報・リマインド日数・任意工程）は保存すると消える（AC-30-2）。見出し項目は deleteField()、
+   工程の項目は配列の書き直しで落とす。読み込み → 編集フォーム → 保存の値を Firestore のモックで確かめる */
 
 const fs = vi.hoisted(() => ({
   doc: null as Record<string, unknown> | null,

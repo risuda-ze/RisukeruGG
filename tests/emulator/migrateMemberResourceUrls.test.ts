@@ -1,6 +1,5 @@
-// ownerResourceUrls → memberResourceUrls の移行スクリプト（scripts/migrate-member-resource-urls.mjs）を
-// Firestore Emulator で確かめる（変更仕様 member-resource-urls の AC-6〜AC-8）。実行方法は vitest.emulator.config.ts を参照。
-// 本番適用が済んだら、スクリプトと一緒に削除する。
+// 移行スクリプト（scripts/migrate-member-resource-urls.mjs）を Firestore Emulator で確かめる（変更仕様 member-resource-urls の AC-6〜AC-8）。
+// 実行方法は vitest.emulator.config.ts を参照。本番適用が済んだら、スクリプトと一緒に削除する。
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';

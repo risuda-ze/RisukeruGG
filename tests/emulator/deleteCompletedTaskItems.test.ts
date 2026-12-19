@@ -1,6 +1,5 @@
-// 完了したタスクの自動削除を Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR J）。
-// 実物のトランザクションの中での ancestorIds array-contains のクエリと、最上位と配下 201 件の削除が 1 回に収まることを対象にする。
-// 実行方法は vitest.emulator.config.ts を参照。
+// 完了したタスクの自動削除を Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR J）。実行方法は vitest.emulator.config.ts を参照。
+// 対象は、実物のトランザクションの中での ancestorIds array-contains のクエリと、最上位と配下 201 件の削除が 1 回に収まること
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';

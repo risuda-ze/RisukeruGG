@@ -1,13 +1,11 @@
 // 使い方: node scripts/agent/file-issue.mjs --kind task|finding|bug --title <タイトル> --body-file <本文.md>
-// 同じタイトルの open Issue があればコメント追記、なければ作成する。発見元のブランチ・PR を本文に付ける。
-//   task:    作業中に見つけた範囲外の課題（ラベル agent-found）
-//   bug:     作業中に見つけたバグ（ラベル bug と agent-found）。本文に必須見出し（BUG_SECTIONS）が無いと起票しない
-//   finding: レビューで出た共通指摘（ラベル review-finding）。コメント数 = 発生回数
+// 同じタイトルの open Issue があればコメント追記、なければ作成する。発見元のブランチ・PR を本文に付ける
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sh, ghJson, args, assertNoSensitive, missingBugSections } from './lib.mjs';
 
+/** task: 作業中に見つけた範囲外の課題 / finding: レビューで出た共通指摘（コメント数 = 発生回数） */
 const LABELS = {
   task: {
     name: 'agent-found',
@@ -16,6 +14,7 @@ const LABELS = {
   },
   finding: { name: 'review-finding', color: 'D93F0B', desc: 'レビューの共通指摘（lint 化候補）' },
 };
+// bug: 作業中に見つけたバグ。本文に必須見出し（BUG_SECTIONS）が無いと起票しない。
 // bug は agent-found に加えて既存の bug ラベルを付ける（bug は作り直さず、色・説明を上書きしない）
 LABELS.bug = { ...LABELS.task, extra: 'bug' };
 const { values: v } = args({

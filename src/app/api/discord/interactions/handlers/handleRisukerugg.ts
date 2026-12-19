@@ -26,9 +26,8 @@ export async function handleAiConversation(
   try {
     await runAiConversation(guildId, userMessage, discordUserId, appId, token, presetId);
   } catch (err) {
-    // waitUntil() から呼ばれるため、ここで例外を握り潰すと Discord には
-    // フォローアップが届かず「アプリケーションが応答しませんでした」になる。
-    // 必ずログに残し、ユーザーにもエラーを返して沈黙タイムアウトを防ぐ。
+    // waitUntil() から呼ばれるため、例外を握り潰すとフォローアップが届かず「アプリケーションが応答しませんでした」になる。
+    // 必ずログに残し、ユーザーにもエラーを返して沈黙タイムアウトを防ぐ
     console.error('[discord] handleAiConversation で例外:', err);
     await sendFollowUp(
       appId,

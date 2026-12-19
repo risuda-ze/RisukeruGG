@@ -1,8 +1,5 @@
-// docs/DESIGN.md の frontmatter（colors.dark / colors.light）から
-// src/app/tokens.css（[data-theme] ブロック）を生成する。
-//
-//   node scripts/generate-design-tokens.mjs          … tokens.css を書き出す
-//   node scripts/generate-design-tokens.mjs --check  … 同期していなければ exit 1
+// docs/DESIGN.md の frontmatter（colors.dark / colors.light）から src/app/tokens.css（[data-theme] ブロック）を生成する。
+// 使い方: node scripts/generate-design-tokens.mjs [--check]（--check は書き出さず、同期していなければ exit 1）
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

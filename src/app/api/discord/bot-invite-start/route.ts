@@ -55,18 +55,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     createdAt: FieldValue.serverTimestamp(),
   });
 
-  // Bot 招待用 Discord OAuth2 URL を組み立て
-  // scope: bot（サーバーへの Bot 参加）+ applications.commands（ギルドコマンド登録）
-  // permissions（IN-026）:
-  //   VIEW_CHANNEL (1<<10) + SEND_MESSAGES (1<<11) + READ_MESSAGE_HISTORY (1<<16)
-  //   + CREATE_PUBLIC_THREADS (1<<35) + SEND_MESSAGES_IN_THREADS (1<<38)
-  //   = 309237713920。進め方から生成した親タスクのスレッド（IN-024）に必要。
-  //   以前（2048 = SEND_MESSAGES のみ）で招待済みのサーバーは再招待で権限を更新する
+  // Bot 招待用 Discord OAuth2 URL。scope: bot（サーバーへの Bot 参加）+ applications.commands（ギルドコマンド登録）
+  // 以前の権限（2048 = SEND_MESSAGES のみ）で招待済みのサーバーは、再招待で権限を更新する
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: callbackUrl,
     response_type: 'code',
     scope: 'bot applications.commands',
+    // IN-026: VIEW_CHANNEL (1<<10) + SEND_MESSAGES (1<<11) + READ_MESSAGE_HISTORY (1<<16) + CREATE_PUBLIC_THREADS (1<<35)
+    // + SEND_MESSAGES_IN_THREADS (1<<38)。進め方から生成した親タスクのスレッド（IN-024）に必要
     permissions: '309237713920',
     state: nonce,
   });
