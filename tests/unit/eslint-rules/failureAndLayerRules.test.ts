@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 空の .catch(() => {}) の禁止と「firebase/firestore は src/lib の中だけ」が、ui 部品のルールと重なるファイルでも上書きされずに効くことを確かめる
+// 空の .catch(() => {}) の禁止と「firebase/firestore は src/lib の中だけ」が、ui 部品のルールと重なるファイルでも上書きされずに効くことと、説明付きの @ts-expect-error の禁止を確かめる
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -7,7 +7,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const eslint = new ESLint({
   overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
   ruleFilter: ({ ruleId }) =>
-    ruleId === 'no-restricted-syntax' || ruleId === 'no-restricted-imports',
+    ruleId === 'no-restricted-syntax' ||
+    ruleId === 'no-restricted-imports' ||
+    ruleId === '@typescript-eslint/ban-ts-comment',
 });
 
 /** 指定パスのファイルとして lint し、指摘のメッセージを返す */
@@ -84,4 +86,11 @@ describe('firebase/firestore は src/lib の中だけ', () => {
     const code = `${FIRESTORE}import { mergeProps } from '@base-ui/react';\nexport const m = mergeProps;\n`;
     expect(await messages(code, 'src/app/sample/page.tsx')).toHaveLength(2);
   });
+});
+
+it('説明付きの @ts-expect-error も検出する', async () => {
+  const code = "// @ts-expect-error 型の都合\nexport const n: number = 'x';\n";
+  expect(await messages(code, 'src/lib/sample.ts')).toEqual([
+    expect.stringContaining('@typescript-eslint/ban-ts-comment'),
+  ]);
 });
