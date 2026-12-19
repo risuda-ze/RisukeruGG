@@ -109,39 +109,208 @@ const SHELL =
 const unquoteSingle = (seg) => seg.replace(QUOTED, (q) => (q[0] === "'" ? "''" : q));
 const hasSubst = (seg) => /\$\(|`/.test(unquoteSingle(seg));
 
-// 語の並びに gh [オプション] pr [オプション] <sub> があるか。語の中の空白は _ にして 1 語のまま比べる
-function callsPr(ws, sub) {
+// 語の並びで gh [オプション] pr [オプション] <sub> が始まる位置（gh の添字）の一覧。語の中の空白は _ にして 1 語のまま比べる
+function prCalls(ws, sub) {
   const re = new RegExp(`^${GH_OPTS}pr ${GH_OPTS}${sub}(?![\\w-])`);
   const flat = ws.map((w) => w.replace(/\s/g, '_') || '_');
-  return ws.some((w, i) => GH.test(w) && re.test(`${flat.slice(i + 1).join(' ')} `));
+  return ws.flatMap((w, i) =>
+    GH.test(w) && re.test(`${flat.slice(i + 1).join(' ')} `) ? [i] : []
+  );
 }
 
 // seg が gh pr <sub> を実行するか。引用符の中は、シェルに渡す文字列とコマンド置換のときだけ見る
 function runsPr(seg, sub) {
-  if (callsPr(words(seg), sub)) return true;
+  if (prCalls(words(seg), sub).length) return true;
   const inner = words(seg).some((w) => SHELL.test(w)) ? seg : hasSubst(seg) && unquoteSingle(seg);
   return (
     !!inner &&
-    callsPr(
+    prCalls(
       inner
         .replace(/[\\"'`]/g, ' ')
         .trim()
         .split(/\s+/),
       sub
-    )
+    ).length > 0
   );
 }
 
-// サブコマンドの前のオプションの値が ; | && 改行 を含み、サブコマンドを読む前にセグメントが切れているか（gh pr -t "a; b" merge 1）
-function cutBeforeSub(seg) {
-  const at = seg.replace(QUOTED, (q) => '_'.repeat(q.length)).search(/["']/);
-  if (at < 0) return false;
-  const ws = words(seg.slice(0, at));
-  const start = ws.findIndex((w) => !/^(?:\w+=.*|[&({!]|env|time|command|then|do|else)$/.test(w));
-  const rest = ws.slice(start + 1).map((w) => `${w.replace(/\s/g, '_') || '_'} `);
-  return (
-    GH.test(ws[start] ?? '') && new RegExp(`^${GH_OPTS}(?:pr ${GH_OPTS})?$`).test(rest.join(''))
-  );
+const CLOSE = { '(': ')', '{': '}', '[': ']' };
+const OPEN_CASE = /(?:^|[\s;&|(])case\s[^;]*?\sin\s(?![^]*\besac\b)/;
+const CONTROL = { n: '\n', r: '\r', t: '\t' };
+
+/**
+ * text をコマンドごとの語の並びに分ける。引用符・エスケープ・括弧・置換は、中に空白や区切りがあっても 1 語の一部にする。
+ * ps は PowerShell の読み方（エスケープは `）、それ以外は bash の読み方（エスケープは \）。
+ * cmds は { ws: 引用符を外した語, at: 各語の開始位置, end: 終了位置, text }。括弧と $(...) の中のコマンドも入る。
+ * nested は別に読み直す文字列（bash の `...` の中身）。閉じていない引用符・括弧は普通の文字として読み続け、
+ * その後ろにサブコマンドの名前があれば、そこまでの語に続けた形を open に入れる。
+ * ponytail: $'\x6d' などの文字コードと変数の値は解釈しない。迂回が起きたら、gh を専用スクリプト経由に限る
+ */
+function parse(text, ps) {
+  const esc = ps ? '`' : '\\';
+  const space = ps ? /\s/ : /[ \t\r\n]/;
+  const cmds = [];
+  const open = [];
+  const nested = [];
+  const memo = new Map();
+
+  // i で始まる引用符・括弧・置換の { end, value }。始まらなければ undefined、閉じていなければ null
+  function chunk(i, word, inQuote) {
+    const c = text[i];
+    const next = text[i + 1];
+    const expands = c === '$' && (next === '(' || next === '{' || (next === '[' && !ps));
+    const groups =
+      !inQuote && (c === '(' || (ps && (c === '{' || (c === '[' && word.startsWith('$')))));
+    const quote = !inQuote && /["']/.test(c);
+    const dollarQuote = !inQuote && !ps && c === '$' && /["']/.test(next);
+    const tick = !ps && c === '`';
+    const here = !inQuote && ps && c === '@' && /["']/.test(next);
+    if (!(expands || groups || quote || dollarQuote || tick || here)) return undefined;
+    const key = `${i} ${inQuote}`;
+    if (!memo.has(key)) memo.set(key, read());
+    return memo.get(key);
+
+    function read() {
+      if (expands || groups) {
+        const at = expands ? i + 1 : i;
+        const end = commands(at + 1, CLOSE[text[at]], expands && next !== '(');
+        return end < 0 ? null : { end, value: text.slice(i, end) };
+      }
+      if (here) {
+        const m = text.slice(i).match(/^@(["'])[ \t\r]*\n([^]*?)\n[ \t]*\1@/);
+        // here-string でなければ @ は普通の文字
+        return m ? { end: i + m[0].length, value: m[2] } : { end: i + 1, value: '@' };
+      }
+      if (tick)
+        return string(i + 1, '`', (n) => n === '`' || /[$\\]/.test(n) || (inQuote && n === '"'));
+      if (c === '"') return string(i + 1, '"', (n) => ps || /[$`"\\\n]/.test(n));
+      if (dollarQuote && next === '"') return chunk(i + 1, '', false);
+      if (dollarQuote) return string(i + 2, "'", () => true);
+      return string(i + 1, "'", () => false);
+    }
+  }
+
+  // from から quote までの文字列。escapes は esc の次の文字がエスケープになるか
+  function string(from, quote, escapes) {
+    let i = from;
+    let value = '';
+    while (i < text.length) {
+      const c = text[i];
+      // PowerShell の "" と '' は引用符 1 文字
+      if (ps && c === quote && text[i + 1] === quote) {
+        value += quote;
+        i += 2;
+        continue;
+      }
+      if (c === quote) {
+        if (quote === '`') nested.push(value);
+        return { end: i + 1, value };
+      }
+      if (c === esc && i + 1 < text.length && escapes(text[i + 1])) {
+        const n = text[i + 1];
+        if (n !== '\n') value += ((ps || quote === "'") && CONTROL[n]) || n;
+        i += 2;
+        continue;
+      }
+      const part = quote === '"' ? chunk(i, '', true) : null;
+      value += part ? part.value : c;
+      i = part ? part.end : i + 1;
+    }
+    return null;
+  }
+
+  // from からのコマンドを cmds に加え、close の次の位置（閉じていなければ -1）を返す。expansion は ${...} の中で、# はコメントではない
+  function commands(from, close, expansion) {
+    let i = from;
+    let ws = [];
+    let at = [];
+    let word = null;
+    const endWord = () => {
+      if (word !== null) ws.push(word);
+      word = null;
+    };
+    const endCommand = (end) => {
+      endWord();
+      if (ws.length) cmds.push({ ws, at, end, text });
+      ws = [];
+      at = [];
+    };
+    const add = (value, start) => {
+      if (word === null) at.push(start);
+      word = (word ?? '') + value;
+    };
+    while (i < text.length) {
+      const c = text[i];
+      // case の「a)」は閉じ括弧ではない
+      if (c === close && !(!ps && c === ')' && OPEN_CASE.test(text.slice(from, i)))) {
+        endCommand(i);
+        return i + 1;
+      }
+      if (c === esc) {
+        const n = text[i + 1] ?? '';
+        if (n !== '\n') add((ps && CONTROL[n]) || n, i);
+        else if (ps) endWord();
+        i += 2;
+        continue;
+      }
+      if (ps && text.startsWith('<#', i) && text.includes('#>', i + 2)) {
+        endWord();
+        i = text.indexOf('#>', i + 2) + 2;
+        continue;
+      }
+      if (c === '#' && !expansion && (word === null || /^\([^]*\)$/.test(word))) {
+        const eol = text.indexOf('\n', i);
+        i = eol < 0 ? text.length : eol;
+        continue;
+      }
+      // 2>&1 と &> の & は区切りではない
+      const redirect = c === '&' && (/[<>]/.test(text[i - 1] ?? '') || text[i + 1] === '>');
+      if (/[;|&\n]/.test(c) && !redirect) {
+        endCommand(i++);
+        continue;
+      }
+      if (space.test(c)) {
+        endWord();
+        i++;
+        continue;
+      }
+      const part = chunk(i, word ?? '', false);
+      if (part === null) {
+        const head = word === null ? ws : [...ws, word];
+        const starts = word === null ? [...at, i] : at;
+        for (const sub of new Set(text.slice(i).match(/\b(?:merge|create|new)\b/g)))
+          for (const tail of [[sub], ['pr', sub]])
+            open.push({ ws: [...head, ...tail], at: starts, end: text.length, text });
+      }
+      add(part ? part.value : c, i);
+      i = part ? part.end : i + 1;
+    }
+    endCommand(i);
+    return close ? -1 : i;
+  }
+
+  commands(0);
+  return { cmds, open, nested };
+}
+
+// text が実行するコマンドを、bash と PowerShell の両方の読み方で集める。シェルに渡す文字列の中も読む
+function allCommands(text, seen = new Set()) {
+  if (seen.has(text)) return [];
+  seen.add(text);
+  // PowerShell は “ ” ‘ ’ も引用符として扱う
+  const reads = [
+    parse(text, false),
+    parse(text.replace(/[“”„]/g, '"').replace(/[‘’‚‛]/g, "'"), true),
+  ];
+  const cmds = reads.flatMap((r) => r.cmds);
+  // 片方の読み方で閉じていれば、閉じていないのは読み違い（# don't や "C:\dir\" など）
+  if (reads.every((r) => r.open.length)) cmds.push(...reads.flatMap((r) => r.open));
+  const nested = reads.flatMap((r) => r.nested);
+  for (const { ws } of cmds) {
+    const sh = ws.findIndex((w) => SHELL.test(w));
+    if (sh >= 0) nested.push(...ws.slice(sh + 1), ws.slice(sh + 1).join(' '));
+  }
+  return [...cmds, ...nested.flatMap((t) => allCommands(t, seen))];
 }
 
 // gh pr merge の値を取るオプション（gh pr merge --help の FLAGS。-R/--repo は別に拒否する）と値を取らないオプション
@@ -232,9 +401,10 @@ function mergeArgs(seg) {
  * （行頭のセグメントには直前に閉じた here-string の本文も）と、直前の区切りがパイプか（piped。行末の | は次の行へつながる）を持たせる。
  * 引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
  */
+const lines = stripHeredocs(command);
 const segments = [];
 let piped = false;
-for (const { line, bodies, lead } of stripHeredocs(command)) {
+for (const { line, bodies, lead } of lines) {
   const parts = line.split(/(&&|\|\||[;|])/);
   const counts = parts.map((p, k) => (k % 2 ? 0 : heredocTags(p).length));
   const exact = counts.reduce((a, b) => a + b, 0) === bodies.length;
@@ -249,6 +419,52 @@ for (const { line, bodies, lead } of stripHeredocs(command)) {
       piped = false;
     }
     if (k + 1 < parts.length) piped = parts[k + 1] === '|';
+  }
+}
+
+const isMerge = (seg) =>
+  /\bgh\s+pr(?:\s+(?:-R|--repo)[\s=]*\S+)*\s+merge\b/.test(seg) || runsPr(seg, 'merge');
+
+function denyOthersMerge() {
+  if (agent !== 'orchestrator')
+    deny(
+      `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
+    );
+}
+
+// base は develop。main へは develop からのリリース PR（--base main --head develop）だけを許す
+function checkBase(text) {
+  const opt = (names, value) =>
+    new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(text);
+  if (
+    !/(--base|-B)[\s=]+develop\b/.test(text) &&
+    !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
+  )
+    deny(
+      'PR の base は develop を明示する（--base develop）。main への PR は develop からのリリース PR（--base main --head develop）だけ。'
+    );
+}
+
+// セグメントに切ると値の途中で切れる形（gh pr -t "a; b" merge 1）があるので、切る前の全体でも判定する。
+// 正規の並び（gh・pr・merge が続く形）は、下のループがそのセグメントをマージとして検査するときだけ任せ、それ以外は拒否する
+let commands;
+try {
+  commands = allCommands(lines.map((l) => l.line).join('\n'));
+} catch (e) {
+  deny(`コマンドを解析できない: ${e.message}`);
+}
+for (const { ws, at, end, text } of commands) {
+  for (const i of prCalls(ws, '(?:create|new)')) checkBase(text.slice(at[i], end));
+  for (const i of prCalls(ws, 'merge')) {
+    const head = text
+      .slice(at[i], end)
+      .match(/^gh[ \t]+(["']?)pr\1[ \t]+(["']?)merge\2(?=\s|$)/)?.[0];
+    const owners = segments.filter((s) => head && s.seg.includes(head));
+    if (owners.length && owners.every((s) => isMerge(s.seg))) continue;
+    denyOthersMerge();
+    deny(
+      `gh pr merge の形を判定できない。gh・pr・merge の間にオプション（-R / --repo など）を書かず、${MERGE_FORM}`
+    );
   }
 }
 
@@ -277,30 +493,11 @@ for (const [i, { seg, body }] of segments.entries()) {
     }
   }
 
-  // base は develop。main へは develop からのリリース PR（--base main --head develop）だけを許す
-  const opt = (names, value) =>
-    new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
-  if (
-    (isGh('pr\\s+create') || runsPr(seg, '(?:create|new)')) &&
-    !/(--base|-B)[\s=]+develop\b/.test(seg) &&
-    !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
-  ) {
-    deny(
-      'PR の base は develop を明示する（--base develop）。main への PR は develop からのリリース PR（--base main --head develop）だけ。'
-    );
-  }
+  if (isGh('pr\\s+create') || runsPr(seg, '(?:create|new)')) checkBase(seg);
 
   // gh・pr・merge の間にオプションがある形も対象にする（mergeArgs が判定できない形として拒否する）
-  if (
-    isGh('pr(?:\\s+(?:-R|--repo)[\\s=]*\\S+)*\\s+merge') ||
-    runsPr(seg, 'merge') ||
-    cutBeforeSub(seg)
-  ) {
-    if (agent !== 'orchestrator') {
-      deny(
-        `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
-      );
-    }
+  if (isMerge(seg)) {
+    denyOthersMerge();
     // 環境変数でのリポジトリ指定は check-review に渡らない（export GH_REPO=... を先に書く形も含む）
     if (segments.some((s) => /\bGH_(?:REPO|HOST)\b/.test(s.seg)))
       deny(
