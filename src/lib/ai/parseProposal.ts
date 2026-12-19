@@ -17,9 +17,8 @@ const TASK_TITLE_MAX = 100;
 const ScheduleProposalSchema = z.object({
   type: z.literal('schedule'),
   title: z.string().min(1).max(STR_MAX),
-  // AI（およびシステムプロンプトの例）はタイムゾーン無しのローカル日時
-  // （例: 2026-07-11T00:00:00）を出力する。offset/local を許可しないと Zod 検証に
-  // 失敗して %%PROPOSAL%% が無効化され、登録ボタンが出ず「登録した」と誤応答する原因になる。
+  // AI（とシステムプロンプトの例）は、タイムゾーン無しのローカル日時（例: 2026-07-11T00:00:00）を出力する。offset / local を許可しないと
+  // 検証に失敗して %%PROPOSAL%% が無効化され、登録ボタンが出ず「登録した」と誤応答する
   startAt: z.iso.datetime({
     offset: true,
     local: true,

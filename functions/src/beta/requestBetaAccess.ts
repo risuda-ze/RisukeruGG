@@ -6,11 +6,10 @@ import { getAuth } from 'firebase-admin/auth';
 import * as nodemailer from 'nodemailer';
 import { db, requireAuth } from '../lib/validateAuth';
 
-// クローズドベータ利用申請（T11）。
-// 既存のお問い合わせメール基盤（Gmail SMTP）と同じ Secret を再利用する:
-//   GMAIL_USER         : 送受信に使う Gmail アドレス
-//   GMAIL_APP_PASSWORD : Google アカウントで発行した App パスワード（16文字）
+// クローズドベータ利用申請（T11）。Secret は既存のお問い合わせメール基盤（Gmail SMTP）と同じものを再利用する
+/** 送受信に使う Gmail アドレス */
 const gmailUser = defineSecret('GMAIL_USER');
+/** Google アカウントで発行した App パスワード（16文字） */
 const gmailAppPassword = defineSecret('GMAIL_APP_PASSWORD');
 
 /**

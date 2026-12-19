@@ -1,6 +1,5 @@
 // @vitest-environment node
-// eslint.config.mjs の「空の .catch(() => {}) を禁止」と「firebase/firestore は src/lib の中だけ」が、
-// ui 部品のルールと重なるファイルでも上書きされずに効くことを確かめる
+// 空の .catch(() => {}) の禁止と「firebase/firestore は src/lib の中だけ」が、ui 部品のルールと重なるファイルでも上書きされずに効くことを確かめる
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 

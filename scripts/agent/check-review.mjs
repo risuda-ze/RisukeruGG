@@ -1,7 +1,5 @@
-// 使い方: node scripts/agent/check-review.mjs [PR番号]
-// 現在の HEAD に対して、PR 全体を対象にした最終レビューセット（一次・二次とも scope=full で pass）と
-// 人間向けレポートが揃い、PR が仕様 PR（docs/ 配下だけの変更）か bug ラベル付き Issue を閉じるなら exit 0。guard hook が gh pr merge の前に呼ぶ。
-// リベースなどで SHA だけが変わり、変更内容（patch-id）が同じコミットへの判定は、現在の HEAD への判定として扱う。
+// 使い方: node scripts/agent/check-review.mjs [PR番号]。guard hook が gh pr merge の前に呼ぶ。exit 0 の条件は、HEAD への最終レビューセット
+// （一次・二次とも scope=full で pass）とレポートが揃い、仕様 PR（docs/ 配下だけの変更）か bug ラベル付き Issue を閉じる PR であること
 import { sh, ghJson, args, patchId, closesBug, isSpecOnly, MARKER_RE, REPORT_RE } from './lib.mjs';
 
 const { positionals } = args({});
@@ -15,6 +13,7 @@ const pr = ghJson([
 const head = pr.headRefOid;
 const base = `origin/${pr.baseRefName}`;
 
+// リベースなどで SHA だけが変わり、変更内容（patch-id）が同じコミットへの判定は、現在の HEAD への判定として扱う。
 // SHA ごとに 1 回だけ比較する。コミットを取得できない・差分を取れないときは別物として扱う（従来どおり拒否になる）
 const same = new Map([[head, true]]);
 function isHead(sha) {

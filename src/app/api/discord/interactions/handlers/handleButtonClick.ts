@@ -95,9 +95,8 @@ export async function handleButtonClick({
   const db = getAdminFirestore();
   const teamId = session.teamId;
 
-  // タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。
-  // 拒否したら、同じ確定に含まれるスケジュール・コラボも登録せず、セッションは残す。
-  // 状態・カテゴリはタスクの提案があるときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）
+  // タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。拒否したら同じ確定のスケジュール・コラボも登録せず、セッションは残す。
+  // 状態・カテゴリもこのときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）
   let taskCtx: TaskItemContext | null = null;
   let lookups: DiscordTaskLookups | null = null;
   if (proposals.some((p) => p.type === 'task' || p.type === 'task_update')) {

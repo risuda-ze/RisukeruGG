@@ -1,6 +1,5 @@
 // 使い方: node scripts/agent/post-review.mjs --kind primary|audit --verdict pass|fail --scope delta|full --sha <レビューしたSHA> --body-file <報告.md> [PR番号]
-// レビュー報告を PR コメントとして投稿し、判定マーカーを付ける。
-// guard hook によりレビュアーエージェントだけが実行できる。
+// レビュー報告に判定マーカーを付け、PR コメントとして投稿する。guard hook によりレビュアーエージェントだけが実行できる
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

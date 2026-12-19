@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-// リリースの準備に使う一覧を JSON で標準出力へ出す（読み取りだけ。PR・ブランチは作らない）。
-// 前回のリリース以降 = X.Y.Z 形式のタグ v* のうち最大のもののコミット時刻より後に develop へマージされた PR（PF-024）。
-// 使い方: node scripts/agent/release-prep.mjs
-// gh・git の失敗、タグが無い、取りこぼしの可能性、open のリリース準備 PR が 2 件以上、version がタグより小さいときは
-// JSON を出さずに非 0 で終了する
+// 使い方: node scripts/agent/release-prep.mjs。前回のリリース（最大の X.Y.Z 形式のタグ v*）のコミット時刻より後に develop へマージされた PR（PF-024）
+// などの一覧を JSON で標準出力へ出す（読み取りだけ）。gh・git の失敗や、一覧・version が正しいと言えないときは JSON を出さずに非 0 で終了する
 import { pathToFileURL } from 'node:url';
 import { sh } from './lib.mjs';
 

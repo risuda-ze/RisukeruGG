@@ -32,9 +32,8 @@ const SENSITIVE = [
     'プライベート IP',
     /(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?!\d|\.\d)/,
   ],
-  // Windows（`C:\Users`）、Git Bash（`/c/Users`）、WSL（`/mnt/c/Users`）、macOS・Linux の形。ドライブ・Git Bash・WSL の形は `users` の大文字小文字を区別しない。macOS・Linux の形だけ区別する（`/users/…` は API のパスに出る）。
-  // URL やリポジトリ内のパスの途中の /home/ は当てない（直前が語・`.`・`-`・`}` のものを除く）。
-  // CI のランナー（/home/runner）と、`<名前>` のような説明用の書き方も当てない
+  // Windows・Git Bash・WSL の形（`users` の大文字小文字を区別しない）と、macOS・Linux の形（区別する。`/users/…` は API のパスに出る）。
+  // URL などの途中の /home/（直前が語・`.`・`-`・`}`）、CI のランナー（/home/runner）、`<名前>` のような説明用の書き方は当てない
   [
     'ユーザーのホームのパス',
     /(?:[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss]|(?<![\w.}-])\/(?:(?:mnt\/)?[A-Za-z]\/[Uu][Ss][Ee][Rr][Ss]|Users|home))[\\/]+(?!runner\b)[^\\/\s"'`)<>{}]+/,
@@ -52,9 +51,11 @@ const SENSITIVE = [
   ['Discord Webhook の URL', /discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+/],
 ];
 
-// 本文に機密に当たる記述があれば、行番号と種類を返す（値そのものは返さない。エラー出力がログに残るため）
-// ponytail: 正規表現の決め打ち。画像の中身と、上の形に当てはまらない機密（形の決まっていないパスワードなど）は検出できない。
-// すり抜けか誤検知が review-finding に 2 回出たら、秘密検査の専用ツール（gitleaks など）に置き換える
+/**
+ * 本文に機密に当たる記述があれば、行番号と種類を返す（値そのものは返さない。エラー出力がログに残るため）
+ * ponytail: 正規表現の決め打ち。画像の中身と、上の形に当てはまらない機密（形の決まっていないパスワードなど）は検出できない。
+ * すり抜けか誤検知が review-finding に 2 回出たら、秘密検査の専用ツール（gitleaks など）に置き換える
+ */
 export function findSensitive(text) {
   return text
     .split('\n')
@@ -73,10 +74,12 @@ export function assertNoSensitive(text, what) {
   process.exit(1);
 }
 
-// srcDir の中身を、ブランチ branch の destName/ に置いて origin へ push する。
-// branch がリモートに無ければ、履歴を共有しない orphan ブランチとして作る。repo は作業するリポジトリ。
-// include（ファイル名 → 真偽）を渡すと、srcDir 直下の該当するファイルだけを置く
-/** @param {{ repo?: string, branch: string, srcDir: string, destName: string, message: string, include?: (name: string) => boolean }} opts */
+/**
+ * srcDir の中身を、ブランチ branch の destName/ に置いて origin へ push する。
+ * branch がリモートに無ければ、履歴を共有しない orphan ブランチとして作る。repo は作業するリポジトリ。
+ * include（ファイル名 → 真偽）を渡すと、srcDir 直下の該当するファイルだけを置く
+ * @param {{ repo?: string, branch: string, srcDir: string, destName: string, message: string, include?: (name: string) => boolean }} opts
+ */
 export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message, include }) {
   const git = (a, opts) => sh('git', ['-C', repo, ...a], opts);
   const wt = mkdtempSync(join(tmpdir(), `${branch}-`));
@@ -86,10 +89,8 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
       git(['worktree', 'add', '--force', '-B', branch, wt, `origin/${branch}`]);
     } else {
       git(['worktree', 'add', '--force', '--detach', wt]);
-      // 前回 commit 後に push だけ失敗すると、ローカルに同名ブランチが残り switch --orphan が失敗する。
-      // リモートに無いブランチは未公開なので作り直す（中身は srcDir から毎回コピーし直す）。
-      // 前回の一時ワークツリーが後始末に失敗して残っていると branch -D できないので、先に外す。
-      // 外すのはこの関数が作る一時ワークツリー（tmpdir 直下の `${branch}-*`）だけ。それ以外は branch -D の失敗で知らせる
+      // 前回 push だけ失敗すると未公開のローカルブランチが残り、switch --orphan が失敗するので作り直す（中身は srcDir からコピーし直す）。
+      // 一時ワークツリーが残っていると branch -D できないので先に外す。外すのはこの関数が作ったもの（tmpdir 直下の `${branch}-*`）だけ
       const ours = (p) =>
         dirname(resolve(p)) === resolve(tmpdir()) && basename(p).startsWith(`${branch}-`);
       for (const block of git(['worktree', 'list', '--porcelain']).stdout.split(/\n\n/)) {
@@ -102,6 +103,7 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
         git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { allowFail: true })
           .status === 0
       ) {
+        // ほかのワークツリーが使っているブランチなら、ここで失敗して知らせる
         git(['branch', '-D', branch]);
       }
       sh('git', ['-C', wt, 'switch', '--orphan', branch]);

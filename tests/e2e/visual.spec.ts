@@ -28,10 +28,8 @@ async function switchToTeam(page: Page, targetTeamName: string, expectedTeamCode
   // 切替先が既にアクティブだと押しても再読み込みされず、下の待ちが終わらない。先に確かめる
   await expect(info.getByText(expectedTeamCode, { exact: true })).toHaveCount(0);
   await page.getByTestId('team-switcher').press('Enter');
-  // 切替は switchActiveTeam の完了後にページを再読み込みする。チームコードは users/{uid} の購読で
-  // 再読み込みより先に変わることがあるため、次の操作の前に再読み込みの完了を待つ。
-  // switchActiveTeam の最初の呼び出しは Functions Emulator のワーカー起動を含み数秒かかるので、
-  // 待つのはコードの表示（既定 5 秒）ではなく再読み込み（テストのタイムアウトまで）にする。
+  // 切替の完了後にページが再読み込みされる。チームコードは users/{uid} の購読で先に変わることがあるため、再読み込みの完了を待つ。
+  // 初回の switchActiveTeam は Functions Emulator のワーカー起動で数秒かかるので、コードの表示（既定 5 秒）の待ちでは足りない
   const reloaded = page.waitForEvent('load');
   await page.getByRole('button', { name: new RegExp(targetTeamName) }).last().click();
   await reloaded;

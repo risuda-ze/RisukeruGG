@@ -80,6 +80,7 @@ const eslintConfig = defineConfig([
     rules: {
       eqeqeq: ['error', 'smart'],
       'local/todo-needs-issue': 'error',
+      'local/max-comment-lines': 'warn',
       // src/**/*.tsx では下の ui 部品のブロックが上書きするので、そちらにも emptyCatchRules を並べる
       'no-restricted-syntax': ['error', ...emptyCatchRules],
       'no-empty': ['error', { allowEmptyCatch: false }],

@@ -1,7 +1,5 @@
-// PreToolUse(Bash|PowerShell) ガード。違反コマンドを exit 2 で拒否し、理由と正しい手順を返す。
-// ルールの正本はこのファイル。AGENTS.md には「hooks が拒否する」とだけ書く。
-// ponytail: コマンド文字列の正規表現判定。エイリアスやスクリプト経由の迂回は防げない。最終防衛線は GitHub ruleset。
-// main / develop への push の拒否は GitHub ruleset に任せ、ここでは判定しない。
+// PreToolUse(Bash|PowerShell) ガード。違反を exit 2 で拒否し、理由と正しい手順を返す。ルールの正本はこのファイル（AGENTS.md には書かない）
+// ponytail: 正規表現判定なので、エイリアス・スクリプト経由の迂回は防げない。最終防衛線と main / develop への push の拒否は GitHub ruleset
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -43,15 +41,17 @@ function currentBranch() {
 // deny ではなくユーザーに許可を求める理由（null なら確認不要）
 let askReason = null;
 
-// ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
-// 戻り値は行ごとの { line, bodies, lead }。bodies はその行で始まったヒアドキュメントの本文（<< の出現順）、
-// lead はその行で閉じた PowerShell の here-string（@' 〜 '@ / @" 〜 "@）の本文（gh へ標準入力で渡す本文の検査に使う）。
-// here-string の本文の行はコマンドとしても判定する（@"..."@ の中の $(...) は実行されるため。従来どおり拒否側に倒す）。
-// 引用符の中・コメントの中の << は演算子ではないので無視する。終端行は前後の空白を除いて比べる（bash より早く本文を終える側に倒し、
-// 本文の後ろのコマンドを判定から外さない）。終端が無ければ bash と同じく最後まで本文として扱う。
-// 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
-// ponytail: 行単位の引用符判定。複数行にまたがる引用符の中の << や算術式 $(( a << b )) はヒアドキュメントと誤認し、
-// 後続行を判定から外す。エージェントが書く形では起きない前提。必要になったら字句解析にする
+/**
+ * ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
+ * 戻り値は行ごとの { line, bodies, lead }。bodies はその行で始まったヒアドキュメントの本文（<< の出現順）、
+ * lead はその行で閉じた PowerShell の here-string（@' 〜 '@ / @" 〜 "@）の本文（gh へ標準入力で渡す本文の検査に使う）。
+ * here-string の本文の行はコマンドとしても判定する（@"..."@ の中の $(...) は実行されるため。従来どおり拒否側に倒す）。
+ * 引用符の中・コメントの中の << は演算子ではないので無視する。終端行は前後の空白を除いて比べる（bash より早く本文を終える側に倒し、
+ * 本文の後ろのコマンドを判定から外さない）。終端が無ければ bash と同じく最後まで本文として扱う。
+ * 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
+ * ponytail: 行単位の引用符判定。複数行にまたがる引用符の中の << や算術式 $(( a << b )) はヒアドキュメントと誤認し、
+ * 後続行を判定から外す。エージェントが書く形では起きない前提。必要になったら字句解析にする
+ */
 function stripHeredocs(cmd) {
   const out = [];
   const pending = [];
@@ -128,9 +128,11 @@ const MERGE_BOOL_OPTS = [
   '--help',
 ];
 
-// gh pr merge の PR 指定（オプションとその値を除いた最初の位置引数）。無ければ null（= 現在のブランチの PR）。
-// 知らないオプションなど確実に判定できない形は、別の PR を検査しないよう拒否する。
-// ponytail: 引用符だけ扱う簡易な語分割。変数展開・エスケープは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
+/**
+ * gh pr merge の PR 指定（オプションとその値を除いた最初の位置引数）。無ければ null（= 現在のブランチの PR）。
+ * 知らないオプションなど確実に判定できない形は、別の PR を検査しないよう拒否する。
+ * ponytail: 引用符だけ扱う簡易な語分割。変数展開・エスケープは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
+ */
 function mergeTarget(seg) {
   // 閉じていない引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。値の範囲を判定できない
   if (/["']/.test(seg.replace(QUOTED, '')))
@@ -161,9 +163,11 @@ function mergeTarget(seg) {
   return null;
 }
 
-// && || ; | 改行 で分割して1コマンドずつ判定する。各セグメントには、そのセグメントの << で始まったヒアドキュメントの本文
-// （行頭のセグメントには直前に閉じた here-string の本文も）と、直前の区切りがパイプか（piped。行末の | は次の行へつながる）を持たせる。
-// 引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
+/**
+ * && || ; | 改行 で分割して1コマンドずつ判定する。各セグメントには、そのセグメントの << で始まったヒアドキュメントの本文
+ * （行頭のセグメントには直前に閉じた here-string の本文も）と、直前の区切りがパイプか（piped。行末の | は次の行へつながる）を持たせる。
+ * 引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
+ */
 const segments = [];
 let piped = false;
 for (const { line, bodies, lead } of stripHeredocs(command)) {
@@ -259,15 +263,13 @@ for (const [i, { seg, body }] of segments.entries()) {
   } else if (/\bgh\b/.test(seg)) {
     if (MARKER.test(seg) || MARKER.test(body))
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
-    // gh が標準入力から本文を読むときは、標準入力につながるセグメント（gh 自身と、パイプで直前につながるセグメント）の
-    // 文字列・ヒアドキュメント・here-string の本文と、cat / Get-Content / gc / type の引数・< のリダイレクト先のファイルを検査する。
-    // 複合コマンド（{ } / ( ) / if / for / while / case）を含むコマンドは、標準入力につながるセグメントを特定できない
-    // （{ cat m.md; } | gh・{ gh ...; } < m.md）ので、コマンド全体のセグメントを検査する（拒否側に倒す）
-    // ponytail: 検査できるのはコマンドに書いた文字列とファイルだけ。任意プログラムの出力（node gen.mjs | gh ... --body-file -）や
-    // 変数（$body | gh ...）は検査できず、最終防衛線は ruleset とレビュー者の目視。迂回が実際に起きたら gh の呼び出しを専用スクリプト経由に限る
+    // gh が標準入力から本文を読むときは、つながるセグメントの文字列・本文と、cat などの引数・< のリダイレクト先のファイルを検査する。
+    // ponytail: 任意プログラムの出力や変数（$body | gh ...）は検査できず、ruleset と目視に頼る。迂回が起きたら gh を専用スクリプト経由に限る
     if (/(?:--body-file|-F|--input)[\s=]+-(?=[\s)]|$)|=@-(?=[\s)]|$)/.test(seg)) {
+      // gh 自身と、パイプで直前につながるセグメント
       let sources = [segments[i]];
       for (let j = i; j > 0 && segments[j].piped; j--) sources.push(segments[j - 1]);
+      // 複合コマンド（{ cat m.md; } | gh・{ gh ...; } < m.md）はつながるセグメントを特定できないので、全体を検査する（拒否側に倒す）
       if (segments.some((s) => COMPOUND.test(s.seg))) sources = segments;
       for (const s of sources) {
         if (MARKER.test(s.seg) || MARKER.test(s.body))

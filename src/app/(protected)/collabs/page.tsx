@@ -43,9 +43,7 @@ function avatarClass(name: string) {
 // カードの出現アニメーション
 const POP_IN = 'animate-[pop-scale_var(--duration-base)_var(--ease-spring)_both]';
 
-// ============================================================
-// CollabBadge
-// ============================================================
+// ── CollabBadge ──
 function CollabBadge({ status }: { status: CollabStatus }) {
   return (
     <Badge variant={STATUS_BADGE[status]} dot className="shrink-0">
@@ -54,9 +52,7 @@ function CollabBadge({ status }: { status: CollabStatus }) {
   );
 }
 
-// ============================================================
-// PartyAvatars
-// ============================================================
+// ── PartyAvatars ──
 interface PartyAvatarsProps {
   participants: { id: string; name: string }[];
   max?: number;
@@ -99,9 +95,7 @@ function countResponded(collab: CollabSession): number {
   ).length;
 }
 
-// ============================================================
-// ZoneEmpty（ゾーンが空のときの表示）
-// ============================================================
+// ── ZoneEmpty（ゾーンが空のときの表示） ──
 function ZoneEmpty({ isFixed }: { isFixed: boolean }) {
   return (
     <Card
@@ -119,9 +113,7 @@ function ZoneEmpty({ isFixed }: { isFixed: boolean }) {
   );
 }
 
-// ============================================================
-// CollabRow（横長カード・デスクトップ）
-// ============================================================
+// ── CollabRow（横長カード・デスクトップ） ──
 interface CollabRowProps {
   collab: CollabSession;
   onOpen: (s: CollabSession) => void;
@@ -226,9 +218,7 @@ function CollabRow({ collab, onOpen, onDelete }: CollabRowProps) {
   );
 }
 
-// ============================================================
-// MCollabCard（コンパクトカード・モバイル）
-// ============================================================
+// ── MCollabCard（コンパクトカード・モバイル） ──
 function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
   const isFixed = collab.status === 'confirmed';
   const participants = collab.participants ?? [];
@@ -285,9 +275,7 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
   );
 }
 
-// ============================================================
-// CollabZone（デスクトップ専用。モバイルはCollabBoard内で直接レンダリング）
-// ============================================================
+// ── CollabZone（デスクトップ専用。モバイルはCollabBoard内で直接レンダリング） ──
 interface CollabZoneProps {
   zone: 'adjust' | 'fixed';
   sessions: CollabSession[];
@@ -328,9 +316,7 @@ function CollabZone({ zone, sessions, onOpen, onDelete }: CollabZoneProps) {
   );
 }
 
-// ============================================================
-// CollabBoard
-// ============================================================
+// ── CollabBoard ──
 interface CollabBoardProps {
   adjustSessions: CollabSession[];
   fixedSessions: CollabSession[];
@@ -480,9 +466,7 @@ function CollabBoard({
   );
 }
 
-// ============================================================
-// CollabsPage
-// ============================================================
+// ── CollabsPage ──
 export default function CollabsPage() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const currentTeam = useAuthStore((s) => s.currentTeam);

@@ -1,6 +1,5 @@
-// タスクの作成・変更の通知を、操作層が Firestore Emulator に書いた実物の記録で確かめる（変更仕様 briefs-to-task-items の PR F）。
-// 操作層（Admin SDK のポート）で書く → 記録を 1 件ずつ通知の処理に渡す（トリガーと同じ入力）→ 送る Embed を見る。
-// Discord への送信だけを差し替える。実行方法は vitest.emulator.config.ts を参照。
+// タスクの作成・変更の通知（変更仕様 briefs-to-task-items の PR F）を、操作層が Firestore Emulator に書いた記録を 1 件ずつ処理に渡し（トリガーと同じ入力）、
+// 送る Embed を見て確かめる。差し替えるのは Discord への送信だけ。実行方法は vitest.emulator.config.ts を参照。
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';

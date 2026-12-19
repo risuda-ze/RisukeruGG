@@ -230,7 +230,7 @@ export function CollabDetailModal({
     setEditingContent(false);
   }
 
-  /*
+  /**
    * ローカル編集内容を Firestore へ書き込む（CO-032）。未編集のフィールドは書かない。
    * 候補日程・回答を書くときは、開いた後に届いた回答を開いた時点の値で上書きしないよう、
    * updatedAt が開いた時点と同じときだけ書く（違えば Error('CONFLICT')）。
@@ -345,10 +345,8 @@ export function CollabDetailModal({
     return { okNames: ok, ngNames: ng, pendingNames: pending };
   }
 
-  /*
-   * 「回答」の欄の行。集計と同じく、モーダルを開いた時点の値（ローカル state と session.comments）を使う。
-   * 開いている間に届いた回答は、開き直すと表示される。
-   */
+  /* 「回答」の欄の行。集計と同じく、モーダルを開いた時点の値（ローカル state と session.comments）を使う。
+     開いている間に届いた回答は、開き直すと表示される */
   const responseRows = isNew
     ? []
     : buildResponseRows({ participants, proposedDates, participantResponses, comments: session.comments ?? [] });
