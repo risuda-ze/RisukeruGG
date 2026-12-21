@@ -1,8 +1,5 @@
-// 使い方: node scripts/agent/publish-report.mjs --sha <SHA> --dir <レポートディレクトリ> [--stdin] [PR番号]
-//   --stdin: 標準入力の本文を <dir>/report.md に保存してから投稿する（Bash のヒアドキュメントで渡す）
-// 最終二次レビュー後の人間向けレポート（<dir>/report.md と画像）を review-reports ブランチに置き、
-// PR コメントとして投稿する。guard hook により review-auditor だけが実行できる。
-// 変更内容に応じた必須節が無ければ投稿しない（画面の変更 → スクリーンショット、lint/E2E 定義の変更 → 変更レポート）。
+// 使い方: node scripts/agent/publish-report.mjs --sha <SHA> --dir <レポートディレクトリ> [--stdin] [PR番号]（review-auditor だけ。guard hook が判定）
+// 最終二次レビュー後の人間向けレポート（<dir>/report.md と画像）を review-reports ブランチに置き、PR コメントとして投稿する
 import { readFileSync, writeFileSync, mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +20,7 @@ const UI_RE = /^(src\/(app|components|hooks|stores)\/|src\/.*\.css$|public\/)/;
 // lint / E2E / CI の定義
 const DEF_RE =
   /^(eslint\.config\.mjs|eslint-rules\/|playwright\.config\.ts|tests\/e2e\/|\.github\/workflows\/|\.github\/rulesets\/)/;
+// 変更内容に応じた必須節。無ければ投稿しない（画面の変更 → スクリーンショット、lint/E2E 定義の変更 → 変更レポート）
 const SECTIONS = { ui: '## 画面の変更', def: '## lint / E2E 定義の変更' };
 
 const { values: v, positionals } = args({
@@ -30,6 +28,7 @@ const { values: v, positionals } = args({
   dir: { type: 'string' },
   stdin: { type: 'boolean' },
 });
+// --stdin: 標準入力の本文（Bash のヒアドキュメント）を <dir>/report.md に保存してから投稿する
 if (v.sha && v.dir && v.stdin) saveReportFromStdin(v.dir);
 if (!v.sha || !v.dir || !existsSync(join(v.dir, 'report.md'))) {
   console.error(

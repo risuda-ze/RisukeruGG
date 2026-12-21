@@ -1,5 +1,4 @@
-// 旧データ → 新タスクの移行スクリプト（scripts/migrate-task-items/index.mjs）を Firestore Emulator で確かめる
-// （変更仕様 task-items-migration の受入条件「移行（PR A）」の Emulator の分）。実行方法は vitest.emulator.config.ts を参照。
+// scripts/migrate-task-items/index.mjs を Emulator で確かめる（変更仕様 task-items-migration の PR A。実行方法は vitest.emulator.config.ts）。
 // 動画依頼の片付けのトリガーは、削除の書き込みの直前に読んだ値でトリガーと同じ処理を呼んで再現する。
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

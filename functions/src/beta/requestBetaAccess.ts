@@ -1,15 +1,15 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import * as nodemailer from 'nodemailer';
 import { db, requireAuth } from '../lib/validateAuth';
 
-// クローズドベータ利用申請（T11）。
-// 既存のお問い合わせメール基盤（Gmail SMTP）と同じ Secret を再利用する:
-//   GMAIL_USER         : 送受信に使う Gmail アドレス
-//   GMAIL_APP_PASSWORD : Google アカウントで発行した App パスワード（16文字）
+// クローズドベータ利用申請（T11）。Secret は既存のお問い合わせメール基盤（Gmail SMTP）と同じものを再利用する
+/** 送受信に使う Gmail アドレス */
 const gmailUser = defineSecret('GMAIL_USER');
+/** Google アカウントで発行した App パスワード（16文字） */
 const gmailAppPassword = defineSecret('GMAIL_APP_PASSWORD');
 
 /**
@@ -87,7 +87,7 @@ export const requestBetaAccess = onCall(
       await db
         .doc(`beta_requests/${uid}`)
         .set({ mailNotified: false }, { merge: true })
-        .catch(() => {});
+        .catch((flagErr: unknown) => console.error('mailNotified=false の記録に失敗:', flagErr));
       throw new HttpsError(
         'internal',
         '申請は記録されましたが、運営への通知メールの送信に失敗しました。時間をおいて再度お試しください'
@@ -97,7 +97,7 @@ export const requestBetaAccess = onCall(
     await db
       .doc(`beta_requests/${uid}`)
       .set({ mailNotified: true }, { merge: true })
-      .catch(() => {});
+      .catch((err: unknown) => console.error('mailNotified=true の記録に失敗:', err));
 
     return { success: true };
   }

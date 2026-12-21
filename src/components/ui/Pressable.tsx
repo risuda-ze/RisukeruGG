@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonHTMLAttributes, Ref } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export interface PressableProps extends ButtonHTMLAttributes<HTMLButtonElement> {

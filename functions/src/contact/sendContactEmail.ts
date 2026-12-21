@@ -1,14 +1,14 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import * as nodemailer from 'nodemailer';
 import { db, requireAuth } from '../lib/validateAuth';
 
-// Firebase Secret に登録する値:
-//   GMAIL_USER         : 送受信に使う Gmail アドレス（例: yourapp@gmail.com）
-//   GMAIL_APP_PASSWORD : Google アカウントで発行した App パスワード（16文字）
+/** 送受信に使う Gmail アドレス（例: yourapp@gmail.com）。Firebase Secret に登録する */
 const gmailUser = defineSecret('GMAIL_USER');
+/** Google アカウントで発行した App パスワード（16文字）。Firebase Secret に登録する */
 const gmailAppPassword = defineSecret('GMAIL_APP_PASSWORD');
 
 /** お問い合わせ種別 */

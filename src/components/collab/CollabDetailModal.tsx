@@ -190,7 +190,7 @@ export function CollabDetailModal({
   /* 調整を確定で保存だけ済んだ。自分の保存で updatedAt が変わり、この画面から保存し直すと必ず競合になるため、保存・確定を止めて開き直してもらう */
   const [savedBeforeConfirmFailed, setSavedBeforeConfirmFailed] = useState(false);
   const shareUrl = !isNew && typeof window !== 'undefined'
-    ? `${window.location.origin}/collab/${teamId}__${session!.id}`
+    ? `${window.location.origin}/collab/${teamId}__${session.id}`
     : '';
 
   const titleRef = useRef<HTMLInputElement>(null);
@@ -230,7 +230,7 @@ export function CollabDetailModal({
     setEditingContent(false);
   }
 
-  /*
+  /**
    * ローカル編集内容を Firestore へ書き込む（CO-032）。未編集のフィールドは書かない。
    * 候補日程・回答を書くときは、開いた後に届いた回答を開いた時点の値で上書きしないよう、
    * updatedAt が開いた時点と同じときだけ書く（違えば Error('CONFLICT')）。
@@ -345,13 +345,11 @@ export function CollabDetailModal({
     return { okNames: ok, ngNames: ng, pendingNames: pending };
   }
 
-  /*
-   * 「回答」の欄の行。集計と同じく、モーダルを開いた時点の値（ローカル state と session.comments）を使う。
-   * 開いている間に届いた回答は、開き直すと表示される。
-   */
+  /* 「回答」の欄の行。集計と同じく、モーダルを開いた時点の値（ローカル state と session.comments）を使う。
+     開いている間に届いた回答は、開き直すと表示される */
   const responseRows = isNew
     ? []
-    : buildResponseRows({ participants, proposedDates, participantResponses, comments: session!.comments ?? [] });
+    : buildResponseRows({ participants, proposedDates, participantResponses, comments: session.comments ?? [] });
 
   /* 候補日程を追加（ローカル状態のみ。保存ボタンで永続化） */
   function handleAddDate() {
@@ -377,7 +375,7 @@ export function CollabDetailModal({
     try {
       await confirmCollabDate({
         teamId,
-        sessionId: session!.id,
+        sessionId: session.id,
         confirmedDate: proposedDates[idx].toISOString(),
       });
       trackEvent('collab_confirm');
@@ -457,7 +455,7 @@ export function CollabDetailModal({
     setReopening(true);
     setActionError(null);
     try {
-      await reopenCollabSession({ teamId, sessionId: session!.id });
+      await reopenCollabSession({ teamId, sessionId: session.id });
       onReopen?.();
       onClose();
     } catch (err) {
@@ -576,7 +574,7 @@ export function CollabDetailModal({
                   <option value="open">募集中</option>
                 </select>
               ) : (
-                <StatusBadge status={session!.status} />
+                <StatusBadge status={session.status} />
               )}
             </div>
             <Button
@@ -598,14 +596,14 @@ export function CollabDetailModal({
           {/* コラボ情報 */}
           <div className="flex-1 overflow-y-auto px-5 md:px-8 py-4 md:py-6 flex flex-col gap-6">
             {/* 確定日 */}
-            {!isNew && session!.status === 'confirmed' && session!.confirmedDate && (
+            {!isNew && session.status === 'confirmed' && session.confirmedDate && (
               <div
                 className="rounded-[12px] p-4 border"
                 style={{ background: 'rgba(74,222,128,0.1)', borderColor: 'rgba(74,222,128,0.3)' }}
               >
                 <div className="text-[11px] font-semibold text-success mb-1">確定日時</div>
                 <div className="text-[16px] font-bold text-text font-num">
-                  {format(session!.confirmedDate, 'M月d日（E） HH:mm', { locale: ja })}
+                  {format(session.confirmedDate, 'M月d日（E） HH:mm', { locale: ja })}
                 </div>
               </div>
             )}
@@ -1063,13 +1061,13 @@ export function CollabDetailModal({
               </Button>
             )}
             {/* confirmed ステータス: 再調整・複製ボタン (既存モードのみ) */}
-            {!isNew && canEdit && session!.status === 'confirmed' && (
+            {!isNew && canEdit && session.status === 'confirmed' && (
                   <>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        onDuplicate?.(session!);
+                        onDuplicate?.(session);
                         onClose();
                       }}
                     >

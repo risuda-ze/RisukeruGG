@@ -13,9 +13,8 @@ import { createRequire } from 'node:module';
 
 const DATA_DIR = '.emulator-data';
 
-// devDependency の firebase-tools を node で直接実行する。
-// firebase.cmd 経由にすると Windows で Ctrl+C 時に「バッチ ジョブを終了しますか」が
-// 余分に出るため、シェルを介さない
+// devDependency の firebase-tools を、シェルを介さず node で直接実行する。
+// firebase.cmd 経由にすると、Windows で Ctrl+C 時に「バッチ ジョブを終了しますか」が余分に出るため
 const firebaseBin = createRequire(import.meta.url).resolve('firebase-tools/lib/bin/firebase.js');
 
 const args = [

@@ -1,14 +1,14 @@
 import { create } from 'zustand';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   onAuthStateChanged,
   onIdTokenChanged,
   signInWithPopup,
   GoogleAuthProvider,
   signOut as firebaseSignOut,
-  User as FirebaseUser,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
-import { subscribeTeam, subscribeMembers } from '@/lib/repositories/teams';
+import { subscribeTeam, subscribeMembers, leaveSpecificTeam } from '@/lib/repositories/teams';
 import { parseGoogleCalendarExports } from '@/lib/repositories/googleCalendarExports';
 import { useGoogleCalendarExportStore } from '@/stores/googleCalendarExport';
 import { parseThemePreference } from '@/lib/utils/theme';
@@ -68,79 +68,104 @@ let unsubUser: (() => void) | null = null;
 let unsubTeam: (() => void) | null = null;
 let unsubMembers: (() => void) | null = null;
 
+function subscribeTeamData(teamId: string) {
+  unsubTeam = subscribeTeam(teamId, (team) => useAuthStore.setState({ currentTeam: team }));
+  unsubMembers = subscribeMembers(teamId, (members) => useAuthStore.setState({ members }));
+}
+
+function unsubscribeTeamData() {
+  unsubTeam?.();
+  unsubMembers?.();
+  unsubTeam = null;
+  unsubMembers = null;
+}
+
+/**
+ * チームから退出する。
+ * 退出でメンバーから外れると旧チームの購読はルールで拒否される。users/{uid} の currentTeamId 変化を
+ * 待って解除すると間に合わないため、アクティブチームの退出では Callable を呼ぶ前に購読を解除する。
+ * 失敗したら同じチームを購読し直す。表示中の currentTeam・members は購読し直すまで残す。
+ */
+export async function leaveTeam(teamId: string): Promise<void> {
+  const isActive = useAuthStore.getState().currentTeamId === teamId;
+  if (isActive) unsubscribeTeamData();
+  try {
+    await leaveSpecificTeam({ teamId });
+  } catch (err) {
+    if (isActive && useAuthStore.getState().currentTeamId === teamId && !unsubTeam) {
+      subscribeTeamData(teamId);
+    }
+    throw err;
+  }
+}
+
+/** IDトークンの自動リフレッシュ（セッション維持） */
+async function syncIdToken(user: FirebaseUser | null) {
+  if (user) {
+    const token = await user.getIdToken();
+    useAuthStore.setState({ idToken: token });
+  } else {
+    useAuthStore.setState({ idToken: null });
+  }
+}
+
+/** ログイン状態の変化に合わせて、ユーザー・チームの購読を張り替える */
+async function syncAuthUser(user: FirebaseUser | null) {
+  if (user) {
+    useAuthStore.setState({ currentUser: user, loading: false });
+
+    const { doc, onSnapshot } = await import('firebase/firestore');
+    const { db } = await import('@/lib/firebase/client');
+
+    // 古いユーザードキュメント購読を解除して再設定
+    unsubUser?.();
+
+    // users/{uid} をリアルタイム購読 → currentTeamId / teamIds の変化に追従
+    unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      const newTeamId = data.currentTeamId as string | null;
+      const newTeamIds = (data.teamIds as string[] | undefined) ?? (newTeamId ? [newTeamId] : []);
+      const prev = useAuthStore.getState().currentTeamId;
+
+      useAuthStore.setState({
+        currentTeamId: newTeamId,
+        teamIds: newTeamIds,
+        googleCalendarExports: parseGoogleCalendarExports(data.googleCalendarExports),
+        theme: parseThemePreference(data.theme),
+      });
+
+      if (newTeamId !== prev) {
+        unsubscribeTeamData();
+
+        if (newTeamId) {
+          subscribeTeamData(newTeamId);
+        } else {
+          useAuthStore.setState({ currentTeam: null, members: [] });
+        }
+      }
+    });
+  } else {
+    unsubUser?.();
+    unsubUser = null;
+    unsubscribeTeamData();
+    useGoogleCalendarExportStore.getState().reset();
+    useAuthStore.setState({
+      currentUser: null,
+      currentTeamId: null,
+      teamIds: [],
+      currentTeam: null,
+      members: [],
+      googleCalendarExports: {},
+      theme: null,
+      loading: false,
+    });
+  }
+}
+
 /** アプリ起動時に一度だけ呼ぶ認証リスナーの初期化 */
 export function initAuthListener() {
-  // IDトークンの自動リフレッシュ（セッション維持）
-  onIdTokenChanged(auth, async (user) => {
-    if (user) {
-      const token = await user.getIdToken();
-      useAuthStore.setState({ idToken: token });
-    } else {
-      useAuthStore.setState({ idToken: null });
-    }
-  });
-
-  return onAuthStateChanged(auth, async (user) => {
-    if (user) {
-      useAuthStore.setState({ currentUser: user, loading: false });
-
-      const { doc, onSnapshot } = await import('firebase/firestore');
-      const { db } = await import('@/lib/firebase/client');
-
-      // 古いユーザードキュメント購読を解除して再設定
-      unsubUser?.();
-
-      // users/{uid} をリアルタイム購読 → currentTeamId / teamIds の変化に追従
-      unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        const newTeamId = data.currentTeamId as string | null;
-        const newTeamIds = (data.teamIds as string[] | undefined) ?? (newTeamId ? [newTeamId] : []);
-        const prev = useAuthStore.getState().currentTeamId;
-
-        useAuthStore.setState({
-          currentTeamId: newTeamId,
-          teamIds: newTeamIds,
-          googleCalendarExports: parseGoogleCalendarExports(data.googleCalendarExports),
-          theme: parseThemePreference(data.theme),
-        });
-
-        if (newTeamId !== prev) {
-          unsubTeam?.();
-          unsubMembers?.();
-          unsubTeam = null;
-          unsubMembers = null;
-
-          if (newTeamId) {
-            unsubTeam = subscribeTeam(newTeamId, (team) =>
-              useAuthStore.setState({ currentTeam: team })
-            );
-            unsubMembers = subscribeMembers(newTeamId, (members) =>
-              useAuthStore.setState({ members })
-            );
-          } else {
-            useAuthStore.setState({ currentTeam: null, members: [] });
-          }
-        }
-      });
-    } else {
-      unsubUser?.();
-      unsubTeam?.();
-      unsubMembers?.();
-      unsubUser = null;
-      unsubTeam = null;
-      unsubMembers = null;
-      useGoogleCalendarExportStore.getState().reset();
-      useAuthStore.setState({
-        currentUser: null,
-        currentTeamId: null,
-        teamIds: [],
-        currentTeam: null,
-        members: [],
-        googleCalendarExports: {},
-        theme: null,
-        loading: false,
-      });
-    }
-  });
+  // リスナーは戻り値を待たない。失敗は未処理の rejection として Sentry・コンソールに出る
+  onIdTokenChanged(auth, (user) => void syncIdToken(user));
+  return onAuthStateChanged(auth, (user) => void syncAuthUser(user));
 }

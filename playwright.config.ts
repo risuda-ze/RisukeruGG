@@ -30,6 +30,11 @@ export default defineConfig({
       ],
       use: { ...devices['Desktop Chrome'] },
     },
+    // emulator プロジェクトの実行開始時の前提づくり。emulator プロジェクトの dependencies で先に動く
+    {
+      name: 'emulator-setup',
+      testMatch: '**/e2e/emulator.setup.ts',
+    },
     // Firebase Emulator + シードデータが必須（CI は e2e-emulator-tests job で実行）
     // ローカルは `pnpm test:e2e:emulator` で実行する
     {
@@ -50,8 +55,14 @@ export default defineConfig({
         '**/e2e/navigation.spec.ts',
         '**/e2e/gantt/gantt.spec.ts',
         '**/e2e/gantt/list.spec.ts',
+        '**/e2e/gantt/status-subscribe-error.spec.ts',
+        '**/e2e/team/leave-team-subscription.spec.ts',
+        '**/e2e/team/member-filter.spec.ts',
+        '**/e2e/team/account-menu-team-switch.spec.ts',
+        '**/e2e/team/team-tab.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
+      dependencies: ['emulator-setup'],
       // 全 spec が同じシードユーザー（taro@example.com）の現在のチームなどを読み書きするため、
       // 並列に動かすと互いの状態を書き換える。実行方法によらず 1 ワーカーで順に動かす
       workers: 1,

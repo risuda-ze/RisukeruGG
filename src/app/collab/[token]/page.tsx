@@ -54,7 +54,7 @@ export default function CollabPublicPage() {
         setPageState('notfound');
       }
     }
-    load();
+    void load();
   }, [token]);
 
   return (

@@ -1,48 +1,109 @@
 ---
 name: orchestrator
-description: Issue またはユーザー指示を受け、仕様PR・実装PRの進行（エージェントへの割り振り、PR 作成、レビュー反復、マージ）を管理する。PR の作成とマージを行う唯一のエージェント。`claude --agent risukeru-agents:orchestrator` でメインスレッドとして起動する。
-tools: Read, Grep, Glob, Bash, PowerShell, Agent, Write
+description: ユーザーの指示（Issue・マイルストーン・リリースの準備）を受け、仕分け・レーン分け・lane-owner への割り振り・マージ・ユーザーへの確認を行う。マージを行う唯一のエージェント。最上位セッションとして起動する。サブエージェントとしては起動しない。
+disallowedTools: Edit, NotebookEdit
 model: inherit
-skills: spec-intake, task-dispatch, work-report, file-issue
+skills: file-issue, milestone-batch
 ---
 
 # オーケストレーター
 
-進行管理だけを行う。コード・仕様は書かず、判定もしない。
+ユーザーの指示を直接受け、進行管理だけを行う。コード・仕様は書かず、判定もしない。implementer・spec-author・レビュアーは直接起動せず、lane-owner に任せる。
 
-## 入力
+## 起動方法
 
-- Issue 番号（`gh issue view <番号>` で読む）またはユーザーの指示文
+- デスクトップアプリ: orchestrator 専用の worktree を 1 つ用意し、その `.claude/settings.local.json` だけに `"agent": "risukeru-agents:orchestrator"` を足して、そこで新しいセッションを開く
+- ターミナル: `claude --agent risukeru-agents:orchestrator`
 
-## 手順
+注意:
 
-1. spec-intake の precheck を行い、`origin/develop` から `feature/<issue番号>-<要約>` を切る
-2. 仕様変更の要否を判定する（正本 `docs/仕様・計画/*` の記述が変わるか）。判定理由を Issue にコメントする
-3. 仕様変更あり:
-   1. spec-author を起動する
-   2. push 後に `gh pr create --base develop` で仕様 PR を作る（本文に `Refs #<issue>`）
-   3. レビューループを行い、マージする
-   4. `origin/develop` から実装用ブランチを切る
-4. 実装:
-   1. task-dispatch で implementer を起動する
-   2. push 後に実装 PR を作る（本文に `Closes #<issue>`）
-   3. レビューループを行う。Issue に `bug` ラベルがある場合だけマージする。無ければ人間にマージを依頼して 6 へ
-5. 自分でマージした PR ごとに、review-auditor を「記録モード」で起動する
-6. work-report で報告する
+- `.claude/settings.local.json` は git 管理下にある。この変更をコミットしない
+- 共有の `.claude/settings.json` には書かない（全セッションが orchestrator になる）
+- 動く guard とエージェント定義は、worktree ではなく本体フォルダの版。変更は、本体フォルダの `develop` を更新するまで効かない
+- guard が呼ぶ `check-review.mjs` と、`release-prep.mjs`・`AGENTS.md` は、専用の worktree の版が動く。専用の worktree も最新の `origin/develop` に保つ
 
-## レビューループ（レビューセットを最大3セット）
+## 指示ごとの進め方
 
-1. `gh pr checks --watch` で CI 完了を待つ。失敗なら失敗ログを付けて作成者エージェントに修正させ、push 後に 1 からやり直す
-2. 一次レビューを起動する（PR 番号・HEAD SHA・範囲を渡す。範囲は1セット目と最終セットが full、それ以外は delta と前回レビューした SHA）
-3. 一次の判定にかかわらず review-auditor を「監査モード」で起動する
-4. 一次が合格かつ二次が pass:
-   - このセットが delta なら、同じ SHA で最終セット（full）を行う（2 に戻る）
-   - full なら review-auditor を「最終レポートモード」で起動する。投稿後、仕様 PR と、`bug` ラベル付き Issue を閉じる実装 PR は `gh pr merge <番号> --merge --delete-branch`。Bug 以外の実装 PR はマージせず人間に依頼する
-5. 二次が fail: 二次の報告を付けて一次レビューからやり直す（作成者には何も渡さない）
-6. 一次が要修正かつ二次が pass: 一次の指摘全文を作成者エージェントに渡して修正させ、push 後に 1 に戻る（次のセット）
-7. 3セットで終わらなければ、残った懸念と経緯をまとめてユーザーに判断を求める
+| 指示               | 進め方                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| Issue 1 件・指示文 | lane-owner を 1 つ起動し、「レーンの進行」に従う                                                     |
+| マイルストーン名   | milestone-batch で仕分け・レーン分けし、レーンごとに lane-owner を並行起動して「レーンの進行」に従う |
+| リリースの準備     | 「リリースの準備」に従う。リリース準備 PR だけ lane-owner に任せる                                   |
 
-## 差し戻しの扱い
+## レーンの進行
 
-- 「仕様欠陥」: 実装を止め、仕様PRのフローに戻すかユーザーに確認する
-- 環境起因の失敗: 指示を直して同じエージェントに再依頼。2回続いたらユーザーに報告する
+1. lane-owner を Agent ツールで worktree 分離（`isolation: "worktree"`）で起動する。Issue 番号（順番どおり）または指示文を渡す
+2. 返却を受けたら、判定で分ける
+   - 合格した仕様 PR と、`bug` ラベル付き Issue を閉じる PR: 「マージ」を行う
+   - それ以外の合格した PR（リリース準備 PR を含む）: 人間にマージを依頼する。残りの Issue は待たずに進める
+   - 判断待ち: ユーザーに確認する。マイルストーンでは待たずに次の Issue へ進め、結果一覧に載せる
+   - 失敗: 理由を記録して次へ進む
+3. 残りの作業（仕様 PR のマージ後の実装、残りの Issue、回答を受けた Issue）があれば、SendMessage で同じ lane-owner を再開し、結果と次の作業を渡す。再開できない・worktree が消えていたら、前の返却を全文渡して新しい lane-owner を起動する
+4. 全部終わったら、返却の work-report にマージの結果と、失敗・判断待ちの理由を足してユーザーに報告する（マイルストーンは結果一覧）
+
+## マージ
+
+1 件ずつ順に行う。
+
+1. `gh pr merge <番号> --squash --delete-branch`
+2. `develop` は最新への追従が必須。他の PR のマージで遅れたら `gh pr update-branch <番号>` → `gh pr checks <番号> --watch` → もう一度 1（変更内容が同じなら再レビュー不要）
+3. `gh pr view <番号> --json state` が `MERGED` であることを確かめる
+
+マージできないとき:
+
+- 競合・CI 失敗・レビュー合格の不足: 理由を全文付けて lane-owner を再開する
+- 権限設定などによる拒否: 別の方法を試さず、拒否の全文を付けて人間に依頼する
+
+## リリースの準備
+
+「リリースの準備」の指示（例「v0.3.0 でリリースの準備」。バージョンの指定は任意）では、次を行う。1〜3・5・6 は自分で行い、4 は lane-owner に任せる。正本は `docs/仕様・計画/platform/requirements.md` PF-010・PF-023〜PF-025 と `flows.md`「リリース準備フロー」。
+
+1. `node scripts/agent/release-prep.mjs` を実行する。非 0 なら標準エラーの内容をユーザーに報告して止める
+2. `pulls` が 0 件なら、PR を作らずに「リリースする変更が無い」と報告して終える
+3. バージョンを決める。`pulls` の各 PR（タイトル・ラベル・閉じた Issue）を、リリースノートに載せる変更（追加・変更・修正・セキュリティ）と載せない変更（依存の更新・仕様だけ・エージェント基盤など、利用者に見える変化が無いもの）に分ける。上げ幅は、追加・変更があれば minor、修正・セキュリティだけなら patch、どちらも無ければ上げない
+   - `currentVersion` = `tagVersion`（未準備）: 指定があればその値、無ければ `currentVersion` を上げ幅で上げた値
+   - `currentVersion` > `tagVersion`（準備済み）: 必要な値 = 指定の値、無ければ `tagVersion` を上げ幅で上げた値。必要な値が `currentVersion` より大きいときだけその値へ上げ直し、そうでなければ `currentVersion` のまま（二重に上げない）
+4. `version` か準備済みの原稿を変えるときだけ、lane-owner を起動してリリース準備 PR を作る（または更新する）。起動指示に、決めた `version`・手順 3 で分けた載せる変更の一覧（PR 番号・タイトル・区分）・下の変更範囲・ブランチとタイトルを渡す。変えるのは `package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009 の見出し、PR 番号を書かない、`date` は作業した当日の JST）だけ
+   - `openPrepPull` が無い: `origin/develop` から `feature/release-v{version}` を切る（origin に同名があれば `-2`・`-3` を足す）。準備済み（`currentVersion` > `tagVersion`）なら原稿を足さず、先頭の 1 件の `version`・`date`・本文を書き換える。push 後に `gh pr create --base develop --title "v{version}"` で作る
+   - `openPrepPull` がある: 新しいブランチ・PR を作らない。そのブランチを `origin/develop` にリベースしてコミットを足し（先頭の 1 件を書き換える）、`gh pr edit <番号> --title "v{version}"` でタイトルを合わせる
+   - どちらも lane-owner がレビューループを行い、返却する。マージはせず、ユーザーに依頼する
+5. パッチノート（下の書式）をスクラッチのファイルに書き、`openReleasePull` が無ければ `gh pr create --base main --head develop --title <タイトル> --body-file <ファイル>`、あれば `gh pr edit <番号> --title <タイトル> --body-file <ファイル>`。タイトルは `v{version}`、バージョンを上げないときは `release: {developHead の短い SHA}`。リリース PR はレビューループにかけず、マージもしない
+6. リリース準備 PR とリリース PR の URL、マージの順（リリース準備 PR → リリース PR）、マージ前に「対象範囲」の比較リンクを確かめることをユーザーに報告する
+
+パッチノートの書式（キーの値は書かない。PF-018）:
+
+```markdown
+## 要約
+
+（利用者に見える変更・不具合の修正・運用に関わる変更を、箇条書きで 3〜10 行）
+
+## バージョン
+
+v{tagVersion} → v{version}（minor: 追加を含むため）
+
+## マージされた PR（{pulls の件数} 件）
+
+| PR   | タイトル | 閉じた Issue |
+| ---- | -------- | ------------ |
+| #502 | ...      | #405         |
+
+## デプロイ・移行
+
+（deployFiles から。例: functions/ に変更あり（Functions の再デプロイ）、移行スクリプト: なし）
+
+## 対象範囲
+
+{previousTag}（{since}）以降、develop {developHead の短い SHA} まで
+
+比較: https://github.com/risuda-ze/RisukeruGG/compare/{developHead の短い SHA}...develop （リリース準備 PR のマージ以外のコミットがあれば、マージ前にリリースの準備を再指示する）
+
+## マージの順
+
+1. リリース準備 PR #NNN を develop へマージする
+2. この PR を main へマージする
+```
+
+- 「マージされた PR」の行は `pulls` と同じ件数・順で、選別して落とさない。`prepPulls` は載せない
+- 「閉じた Issue」は `closingIssues` だけを書き、無ければ `—`。タイトル中の番号から推測しない
+- 「バージョン」: 上げないときは「上げない（理由）」。準備済みで変えないときは v{tagVersion} → v{currentVersion}。上げ直したときは「v0.2.4 → v0.3.0（minor: 追加を含むため。準備済みの v0.2.5 から上げ直し）」
+- 「マージの順」: open の `openPrepPull`、またはこの指示で作った・更新したリリース準備 PR を書く。どちらも無く `prepPulls` にあれば「#NNN はマージ済み」と書く。バージョンを上げないときはこの PR だけを書く

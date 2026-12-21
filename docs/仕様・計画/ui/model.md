@@ -39,8 +39,8 @@ ui カテゴリでは、画面横断で共有するナビゲーション状態�
 | `href`     | string                | 遷移先パス |
 | `label`    | string                | 項目表示名 |
 | `icon`     | string                | Material Icons 名 |
-| `badge`    | string \| undefined   | 任意の補助表示 |
-| `disabled` | boolean \| undefined  | 非活性項目かどうか |
+| `badge?`   | string                | 補助表示。未設定は表示しない |
+| `disabled?` | boolean              | 非活性項目かどうか。未設定は false として扱う |
 
 ## 派生 UI 状態
 
@@ -57,7 +57,7 @@ ui カテゴリでは、画面横断で共有するナビゲーション状態�
 | 保存先 | キー / フィールド | 条件 |
 | ------ | ----------------- | ---- |
 | localStorage | `risukeru-theme` | 常に保存する（`next-themes` が管理） |
-| Firestore | `users/{uid}.theme` | ログイン中のみ。未設定可 |
+| Firestore | `users/{uid}.theme?` | ログイン中のみ。未設定にできる |
 
 - 未設定は `dark` として扱う。3 値以外が入っていた場合も未設定として扱う
 - `users/{uid}.theme` の読み書きは本人のみ。Security Rules では値域を検証しない

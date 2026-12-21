@@ -1,6 +1,5 @@
-// 使い方: node scripts/agent/dev-up.mjs
-// エージェントが自分でアプリを動かす前の環境確認。Emulator が上がっていなければ起動方法を示して失敗し、
-// dev サーバーが上がっていなければ Emulator 接続で起動して待つ。
+// 使い方: node scripts/agent/dev-up.mjs（エージェントが自分でアプリを動かす前の環境確認）
+// Emulator が上がっていなければ起動方法を示して失敗し、dev サーバーが上がっていなければ Emulator 接続で起動して待つ
 import { spawn } from 'node:child_process';
 import { connect } from 'node:net';
 

@@ -6,14 +6,18 @@ import { describe, expect, it, vi } from 'vitest';
  * スナップショットでも例外にならず、一覧に反映する。
  */
 
-const fs = vi.hoisted(() => ({ listener: null as ((snap: unknown) => void) | null }));
+const fs = vi.hoisted(() => ({
+  listener: null as ((snap: unknown) => void) | null,
+  onError: undefined as ((err: unknown) => void) | undefined,
+}));
 
 vi.mock('@/lib/firebase/client', () => ({ db: {}, requireUid: () => 'u_me' }));
 vi.mock('firebase/firestore', () => ({
   collection: () => ({}),
   doc: () => ({}),
-  onSnapshot: (_ref: unknown, listener: (snap: unknown) => void) => {
+  onSnapshot: (_ref: unknown, listener: (snap: unknown) => void, onError?: (err: unknown) => void) => {
     fs.listener = listener;
+    fs.onError = onError;
     return () => {};
   },
   serverTimestamp: () => 'SERVER_TS',
@@ -37,7 +41,11 @@ function pendingDoc(id: string, fields: Record<string, unknown>) {
 }
 
 describe.each([
-  { name: 'subscribeColumns', subscribe: subscribeColumns, fields: { name: '待機', order: 0, color: '#888' } },
+  {
+    name: 'subscribeColumns',
+    subscribe: (teamId: string, cb: (items: unknown[]) => void) => subscribeColumns(teamId, cb, () => {}),
+    fields: { name: '待機', order: 0, color: '#888' },
+  },
   { name: 'subscribeCategories', subscribe: subscribeCategories, fields: { name: '雑談', order: 0, color: '#888' } },
 ])('$name', ({ subscribe, fields }) => {
   it('createdAt / updatedAt が未確定でも例外にならず、推定値で一覧に反映する', () => {
@@ -48,5 +56,16 @@ describe.each([
     expect(received[0]).toEqual([
       expect.objectContaining({ id: 'new1', createdAt: new Date(ESTIMATE), updatedAt: new Date(ESTIMATE) }),
     ]);
+  });
+});
+
+describe('subscribeColumns', () => {
+  it('購読の失敗を onError で呼び出し元へ渡す', () => {
+    const onError = vi.fn();
+    subscribeColumns('t1', () => {}, onError);
+
+    const err = { code: 'permission-denied' };
+    fs.onError!(err);
+    expect(onError).toHaveBeenCalledWith(err);
   });
 });

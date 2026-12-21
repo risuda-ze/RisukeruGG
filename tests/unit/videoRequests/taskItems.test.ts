@@ -33,6 +33,7 @@ import {
   approveVideoRequest,
   createVideoRequest,
   requestVideoRevision,
+  retryVideoRequestDiscord,
   reviewThumbnail,
   updateVideoRequest,
 } from '../../../functions/src/videoRequests/videoRequests';
@@ -132,6 +133,91 @@ beforeEach(() => {
     });
 });
 
+describe('依頼のタイトルの上限', () => {
+  const title91 = 'あ'.repeat(91);
+  const title92 = 'あ'.repeat(92);
+  const limitError = 'タイトルは91文字以内で入力してください';
+
+  it('AC-2: 91 文字なら作成でき、動画のタスクは 97 文字、サムネのタスクは 100 文字', async () => {
+    const { taskId, thumbnailTaskId } = await create({ title: title91 });
+    expect((item(taskId).title as string).length).toBe(97);
+    expect((item(thumbnailTaskId).title as string).length).toBe(100);
+  });
+
+  it('AC-3: 92 文字の作成は invalid-argument で失敗し、依頼もタスクも増えない', async () => {
+    await expect(create({ title: title92 })).rejects.toMatchObject({
+      code: 'invalid-argument',
+      message: limitError,
+    });
+    expect(docsIn(requests)).toEqual([]);
+    expect(docsIn(items)).toEqual([]);
+  });
+
+  it('AC-4: 92 文字への編集は失敗し、依頼・タスク・Discord への通知は変わらない', async () => {
+    const { videoRequestId, taskId, thumbnailTaskId } = await create();
+    await send(videoRequestId);
+    const before = [request(videoRequestId), item(taskId), item(thumbnailTaskId)].map((d) =>
+      structuredClone(d)
+    );
+    const discordEvents = structuredClone(docsIn(`${requests}/${videoRequestId}/discordEvents`));
+
+    await expect(
+      updateVideoRequest.run(call({ ...input, videoRequestId, title: title92 }))
+    ).rejects.toMatchObject({ code: 'invalid-argument', message: limitError });
+    expect([request(videoRequestId), item(taskId), item(thumbnailTaskId)]).toEqual(before);
+    expect(docsIn(`${requests}/${videoRequestId}/discordEvents`)).toEqual(discordEvents);
+  });
+
+  it('AC-6: 既存の長いタイトルを 91 文字以内に直すと保存でき、タスクのタイトルが揃う', async () => {
+    const { videoRequestId, taskId, thumbnailTaskId } = await create();
+    // 上限より前に作られた長いタイトルの依頼
+    store.set(`${requests}/${videoRequestId}`, {
+      ...request(videoRequestId),
+      title: 'い'.repeat(95),
+    });
+
+    await updateVideoRequest.run(call({ ...input, videoRequestId, title: title91 }));
+    expect(request(videoRequestId)).toMatchObject({ title: title91 });
+    expect(item(taskId)).toMatchObject({ title: `動画依頼: ${title91}` });
+    expect(item(thumbnailTaskId)).toMatchObject({ title: `サムネイル制作: ${title91}` });
+  });
+
+  it('AC-7: 前後の空白は数えず、除いて保存する', async () => {
+    const { videoRequestId } = await create({ title: `  ${title91}  ` });
+    expect(request(videoRequestId)).toMatchObject({ title: title91 });
+  });
+
+  it('AC-8: 既存の長いタイトルの依頼でも、修正の依頼・承認・Discord への再送信はできる', async () => {
+    const { videoRequestId, taskId } = await create();
+    await send(videoRequestId);
+    const longTitle = { title: 'い'.repeat(95) };
+    store.set(`${requests}/${videoRequestId}`, {
+      ...request(videoRequestId),
+      ...longTitle,
+      status: 'review_requested',
+    });
+    store.set(`${items}/${taskId}`, { ...item(taskId), columnId: 'review' });
+
+    await requestVideoRevision.run(call({ teamId: TEAM, videoRequestId, message: '直して' }));
+    expect(item(taskId)).toMatchObject({ columnId: 'doing' });
+
+    store.set(`${requests}/${videoRequestId}`, {
+      ...request(videoRequestId),
+      status: 'review_requested',
+    });
+    await approveVideoRequest.run(call({ teamId: TEAM, videoRequestId }));
+    expect(request(videoRequestId)).toMatchObject({ ...longTitle, status: 'completed' });
+
+    const current = request(videoRequestId);
+    store.set(`${requests}/${videoRequestId}`, {
+      ...current,
+      discord: { ...(current.discord as object), status: 'failed' },
+    });
+    await retryVideoRequestDiscord.run(call({ teamId: TEAM, videoRequestId }));
+    expect(request(videoRequestId)).toMatchObject({ discord: { status: 'bot_queued' } });
+  });
+});
+
 describe('依頼の作成', () => {
   it('AC-62: 動画とサムネの単発タスクを taskItems に作り、旧 tasks には書かない', async () => {
     const { videoRequestId, taskId, thumbnailTaskId } = await create();
@@ -170,7 +256,7 @@ describe('依頼の作成', () => {
     // 記録は各 1 件の item.created。タスクごとに別の opId
     const created = [taskId, thumbnailTaskId].map((id) => eventsOf(id));
     expect(created.map((e) => e.length)).toEqual([1, 1]);
-    expect(created[0]![0]).toMatchObject({
+    expect(created[0][0]).toMatchObject({
       rootId: taskId,
       type: 'item.created',
       before: null,
@@ -179,7 +265,7 @@ describe('依頼の作成', () => {
       source: 'web',
       seq: 0,
     });
-    expect(created[0]![0]!.opId).not.toBe(created[1]![0]!.opId);
+    expect(created[0][0].opId).not.toBe(created[1][0].opId);
   });
 
   it('AC-63: 編集開始日が無ければ、開始は完パケ納期の日になる', async () => {
@@ -248,7 +334,7 @@ describe('依頼の編集', () => {
         seq: 1,
       }),
     ]);
-    expect(changes[0]!.opId).toBe(changes[1]!.opId);
+    expect(changes[0].opId).toBe(changes[1].opId);
   });
 
   it('AC-66: 子を持つタスクは、タイトル・説明だけが変わり、日時は変わらない', async () => {
@@ -419,7 +505,7 @@ describe('タスクの削除のトリガー', () => {
     failures.commits = 1;
     await expect(trigger()).rejects.toThrow('commit failed');
     expect(consoleError).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(consoleError.mock.calls[0]![0] as string)).toMatchObject({
+    expect(JSON.parse(consoleError.mock.calls[0][0] as string)).toMatchObject({
       severity: 'ERROR',
       teamId: TEAM,
       requestId: videoRequestId,

@@ -23,8 +23,8 @@ function getPath(data: Data | undefined, field: string): unknown {
 
 function setPath(data: Data, field: string, value: unknown): Data {
   const [head, ...rest] = field.split('.');
-  if (rest.length === 0) return { ...data, [head!]: value };
-  return { ...data, [head!]: setPath((data[head!] as Data) ?? {}, rest.join('.'), value) };
+  if (rest.length === 0) return { ...data, [head]: value };
+  return { ...data, [head]: setPath((data[head] as Data) ?? {}, rest.join('.'), value) };
 }
 
 function apply({ op, path, data }: Write): void {

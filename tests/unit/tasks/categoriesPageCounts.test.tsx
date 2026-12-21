@@ -14,6 +14,7 @@ const STATUSES: TaskStatus[] = [
 // ストアの値は参照を固定する（毎回作り直すと購読の effect が描画のたびに走り直す）
 const state = vi.hoisted(() => ({
   statuses: [] as unknown[],
+  statusesError: false,
   subscribe: () => () => {},
   count: vi.fn(),
   members: [{ userId: 'u_me', role: 'member' }],
@@ -26,7 +27,7 @@ vi.mock('@/stores/auth', () => ({
 }));
 vi.mock('@/stores/taskStatuses', () => ({
   useTaskStatusesStore: (selector: (s: unknown) => unknown) =>
-    selector({ statuses: state.statuses, subscribe: state.subscribe }),
+    selector({ statuses: state.statuses, error: state.statusesError, subscribe: state.subscribe }),
 }));
 vi.mock('@/stores/categories', () => ({
   useCategoryStore: (selector: (s: unknown) => unknown) =>
@@ -34,6 +35,8 @@ vi.mock('@/stores/categories', () => ({
 }));
 vi.mock('@/lib/repositories/taskItems', () => ({ countTaskItemsByStatus: state.count }));
 vi.mock('@/lib/repositories/taskStatuses', () => ({
+  TASK_STATUS_LIMIT: 30,
+  TaskStatusLimitError: class extends Error {},
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
   deleteColumn: vi.fn(),
@@ -55,7 +58,7 @@ describe('状態の設定画面のタスク件数', () => {
 
   const render = () => act(async () => root.render(<CategorySettingsPage />));
   const openDelete = (index: number) =>
-    act(() => container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index]!.click());
+    act(() => container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index].click());
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -63,6 +66,7 @@ describe('状態の設定画面のタスク件数', () => {
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
     state.statuses = STATUSES;
+    state.statusesError = false;
   });
 
   afterEach(() => {
@@ -91,5 +95,14 @@ describe('状態の設定画面のタスク件数', () => {
     expect(container.textContent).not.toMatch(/\d+件/);
     openDelete(0);
     expect(document.body.textContent).not.toMatch(/\d+件のタスク/);
+  });
+
+  it('状態の購読に失敗したら、「ステータスがありません」で代えずエラーを表示する', async () => {
+    state.statuses = [];
+    state.statusesError = true;
+    await render();
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('ステータスを読み込めませんでした');
+    expect(container.textContent).not.toContain('ステータスがありません');
   });
 });

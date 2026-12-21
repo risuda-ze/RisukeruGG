@@ -1,4 +1,5 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, getAuthContext, requireMemberRole } from '../lib/validateAuth';
 
 interface UpdateDiscordSettingsData {
@@ -46,9 +47,8 @@ export const updateDiscordSettings = onCall(
       );
     }
 
-    // サブコレクション方式: teams/{teamId}/discord/config（ドキュメント ID は固定）
-    // merge: true で既存の guildId / channelId（Bot 連携情報）を保持する。
-    // merge なしだと通知設定の更新だけで連携情報が消え、Bot が「未連携」になる。
+    // teams/{teamId}/discord/config（ドキュメント ID は固定）。merge なしだと通知設定の更新だけで
+    // 既存の guildId / channelId（Bot 連携情報）が消え、Bot が「未連携」になる
     await db.doc(`teams/${teamId}/discord/config`).set(
       {
         webhookUrl: webhookUrl ?? '',

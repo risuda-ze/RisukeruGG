@@ -54,11 +54,8 @@ const dotGothic16 = DotGothic16({
   preload: false,
 });
 
-/* ============================================================
-   リスケるGG LP — "配信待機画面" コンセプト
-   display(和文): M PLUS 1 / display(英字アクセント): Zen Kaku Gothic New(900) / body: Zen Kaku Gothic New
-   utility(HUD): DotGothic16（日本語ピクセルフォント）
-   ============================================================ */
+/* リスケるGG LP — "配信待機画面" コンセプト。display(和文): M PLUS 1 / display(英字アクセント): Zen Kaku Gothic New(900)
+   body: Zen Kaku Gothic New / utility(HUD): DotGothic16（日本語ピクセルフォント） */
 const LP_CSS = `
   #lp-root {
     --bg: #06061c;
@@ -1216,47 +1213,56 @@ const LP_CSS = `
     color: var(--green);
   }
 
-  /* カンバンモック */
-  #lp-root .kb-mock {
+  /* ガントモック */
+  #lp-root .gantt-mock {
     padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  #lp-root .gt-row {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 9px;
-  }
-  #lp-root .kb-col-h {
-    font-family: var(--pixel);
-    font-size: 11px;
-    color: var(--faint);
-    letter-spacing: 0.08em;
-    margin-bottom: 8px;
-  }
-  #lp-root .kb-col-h.h-amber { color: var(--amber); }
-  #lp-root .kb-col-h.h-green { color: var(--green); }
-  #lp-root .kb-c {
+    grid-template-columns: 118px repeat(7, 1fr);
+    align-items: center;
+    min-height: 30px;
     background: var(--surface);
     border: 1px solid var(--border-soft);
     border-radius: 8px;
-    padding: 10px 11px;
-    margin-bottom: 7px;
+    padding: 0 6px 0 10px;
   }
-  #lp-root .kb-c.is-doing {
-    border-color: rgba(239, 159, 39, 0.5);
+  #lp-root .gt-row.gt-head {
+    min-height: 0;
+    background: none;
+    border: none;
   }
-  #lp-root .kb-c.is-done {
-    opacity: 0.55;
+  #lp-root .gt-day {
+    font-family: var(--pixel);
+    font-size: 11px;
+    color: var(--faint);
+    text-align: center;
   }
-  #lp-root .kb-c-title {
-    font-size: 12px;
-    font-weight: 500;
-    margin-bottom: 6px;
-    line-height: 1.45;
+  #lp-root .gt-day.today {
+    color: var(--purple-l);
   }
-  #lp-root .kb-c-foot {
+  #lp-root .gt-name {
+    grid-column: 1;
+    grid-row: 1;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
   }
-  #lp-root .kb-av {
+  #lp-root .gt-name.is-parent {
+    font-weight: 700;
+  }
+  #lp-root .gt-name.is-child {
+    padding-left: 12px;
+  }
+  #lp-root .gt-av {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -1265,11 +1271,22 @@ const LP_CSS = `
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
   }
-  #lp-root .kb-due {
-    font-family: var(--pixel);
-    font-size: 11px;
-    color: var(--faint);
+  /* 開始列 --s から締切の翌列 --e まで。日の列は 2〜8 */
+  #lp-root .gt-bar {
+    grid-column: var(--s) / var(--e);
+    grid-row: 1;
+    height: 14px;
+    margin: 0 2px;
+    border-radius: 5px;
+    background: rgba(127, 119, 221, 0.45);
+  }
+  #lp-root .gt-bar.is-doing { background: rgba(239, 159, 39, 0.6); }
+  #lp-root .gt-bar.is-done { background: rgba(63, 207, 127, 0.5); }
+  #lp-root .gt-bar.is-parent {
+    height: 8px;
+    background: rgba(176, 170, 248, 0.35);
   }
 
   /* 通知モック */
@@ -2278,35 +2295,26 @@ const LP_HTML = `
             <div>
               <div class="feat-label"><span class="scene-no">SCENE 03</span>活用シーン</div>
               <h3 class="feat-title"><span class="mk">わざわざ聞かなくても</span>共有できる</h3>
-              <p class="feat-desc">編集、切り抜き、サムネ、概要欄。小さい作業ほど数が多い。<br class="br-d"/>ボードに並べれば、「あれどうなってる？」を<strong>聞かずに済みます</strong>。</p>
+              <p class="feat-desc">編集、切り抜き、サムネ、概要欄。小さい作業ほど数が多い。<br class="br-d"/>ガントと一覧に並べれば、「あれどうなってる？」を<strong>聞かずに済みます</strong>。</p>
               <div class="feat-points">
-                <div class="feat-point"><div class="feat-point-dot">✓</div>「やること」「進行中」「完了」で作業状況を共有</div>
+                <div class="feat-point"><div class="feat-point-dot">✓</div>ガントで、誰が・いつまでに・何をするかを日付の軸で共有</div>
                 <div class="feat-point"><div class="feat-point-dot">✓</div>担当と締切をセットで依頼</div>
-                <div class="feat-point"><div class="feat-point-dot">✓</div>完了は通知でお知らせ</div>
+                <div class="feat-point"><div class="feat-point-dot">✓</div>一覧は締切の早い順。「今日まで」「超過」がひと目でわかる</div>
               </div>
             </div>
             <div class="feat-visual">
-              <div class="fv-header"><span>▤ タスクボード</span></div>
-              <div class="feat-shot"><img src="/lp-feat-tasks.png" alt="リスケるGGのタスク画面。編集・サムネ・告知タスクをカンバン形式で管理している" loading="lazy" /></div>
-              <!-- ▼ 旧CSSモック（復帰用に保存）。実画像へ差し替え済み。
-              <div class="kb-mock">
-                <div>
-                  <div class="kb-col-h">TODO</div>
-                  <div class="kb-c"><div class="kb-c-title">概要欄テンプレ更新</div><div class="kb-c-foot"><div class="kb-av av-purple">RK</div><div class="kb-due">5/14</div></div></div>
-                  <div class="kb-c"><div class="kb-c-title">Shorts台本 3本</div><div class="kb-c-foot"><div class="kb-av av-amber">TK</div><div class="kb-due">5/16</div></div></div>
-                </div>
-                <div>
-                  <div class="kb-col-h h-amber">進行中</div>
-                  <div class="kb-c is-doing"><div class="kb-c-title">4月振り返り動画 編集</div><div class="kb-c-foot"><div class="kb-av av-green">SA</div><div class="kb-due">5/13</div></div></div>
-                  <div class="kb-c is-doing"><div class="kb-c-title">サムネイル 3本</div><div class="kb-c-foot"><div class="kb-av av-amber">MG</div><div class="kb-due">5/12</div></div></div>
-                </div>
-                <div>
-                  <div class="kb-col-h h-green">完了</div>
-                  <div class="kb-c is-done"><div class="kb-c-title">先週LIVE アーカイブ公開</div><div class="kb-c-foot"><div class="kb-av av-purple">RK</div><div class="kb-due">5/11</div></div></div>
-                  <div class="kb-c is-done"><div class="kb-c-title">Short素材 撮影 2本</div><div class="kb-c-foot"><div class="kb-av av-purple">RK</div><div class="kb-due">5/12</div></div></div>
-                </div>
+              <div class="fv-header"><span>▤ ガントチャート</span><span class="fv-badge badge-amber">1件 今日まで</span></div>
+              <div class="gantt-mock">
+                <div class="gt-row gt-head"><div></div><div class="gt-day">11</div><div class="gt-day">12</div><div class="gt-day today">13</div><div class="gt-day">14</div><div class="gt-day">15</div><div class="gt-day">16</div><div class="gt-day">17</div></div>
+                <div class="gt-row"><div class="gt-name is-parent">▾ 4月振り返り動画</div><div class="gt-bar is-parent" style="--s: 2; --e: 9"></div></div>
+                <div class="gt-row"><div class="gt-name is-child"><div class="gt-av av-purple">RK</div>台本</div><div class="gt-bar is-done" style="--s: 2; --e: 3"></div></div>
+                <div class="gt-row"><div class="gt-name is-child"><div class="gt-av av-green">SA</div>編集</div><div class="gt-bar is-doing" style="--s: 3; --e: 5"></div></div>
+                <div class="gt-row"><div class="gt-name is-child"><div class="gt-av av-amber">MG</div>サムネイル</div><div class="gt-bar" style="--s: 5; --e: 7"></div></div>
+                <div class="gt-row"><div class="gt-name is-child"><div class="gt-av av-purple">RK</div>概要欄</div><div class="gt-bar" style="--s: 7; --e: 9"></div></div>
+                <div class="gt-row"><div class="gt-name"><div class="gt-av av-amber">TK</div>Shorts台本 3本</div><div class="gt-bar is-doing" style="--s: 4; --e: 6"></div></div>
               </div>
-              -->
+              <!-- ▼ ユーザー撮影後: 上の .gantt-mock を削除し、下のコメントを解除する（画像は public/lp-feat-gantt.png に配置） -->
+              <!-- <div class="feat-shot"><img src="/lp-feat-gantt.png" alt="リスケるGGのガントチャート画面。動画1本の台本・編集・サムネイル・概要欄を、担当者と日付の軸で並べている" loading="lazy" /></div> -->
             </div>
           </div>
           <!-- SCENE 04 -->

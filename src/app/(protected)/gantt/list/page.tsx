@@ -45,6 +45,7 @@ function ListContent() {
   const { canWrite } = useTaskItemContext();
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
@@ -77,7 +78,8 @@ function ListContent() {
 
   // 初期は完了でない状態のタスクだけ、「完了を含める」では全件を購読する
   useEffect(() => {
-    if (!teamId || statusesLoading) return;
+    // 状態が読めないと完了の判定ができないので、タスクの購読も始めない
+    if (!teamId || statusesLoading || statusesError) return;
     return subscribeTaskItemsForList(
       teamId,
       openStatusKey ? openStatusKey.split('\n') : [],
@@ -88,7 +90,7 @@ function ListContent() {
       },
       () => setLoadError(true)
     );
-  }, [teamId, statusesLoading, openStatusKey, includeDone]);
+  }, [teamId, statusesLoading, statusesError, openStatusKey, includeDone]);
 
   const items = loaded ?? NO_ITEMS;
   const { rootTitles, error: rootTitleError } = useTaskItemRootTitles(teamId, items);
@@ -187,7 +189,7 @@ function ListContent() {
             最上位タスクのタイトルを読み込めませんでした
           </p>
         )}
-        {loadError ? (
+        {loadError || statusesError ? (
           <p role="alert" className="px-4 py-4 text-sm text-danger md:px-7">
             タスクを読み込めませんでした
           </p>

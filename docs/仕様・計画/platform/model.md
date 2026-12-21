@@ -12,7 +12,7 @@
 | ---------- | ------ | ---- |
 | `version`  | string | バージョン番号（例: `0.2.0`）。見出しとアンカー `#v{version}` に使う。先頭の 1 件は `package.json` の `version` と一致する |
 | `date`     | string | 公開日（JST、`YYYY-MM-DD`）。そのまま表示する |
-| `body`     | string | そのリリースの更新内容（Markdown）。GitHub Releases の下書きから移した本文で、ページに描画する |
+| `body`     | string | そのリリースの更新内容（Markdown）。リリース準備で、前回のリリース以降にマージされた PR から利用者向けに書く。ページに描画する |
 
 ## 今後詳細化する項目
 

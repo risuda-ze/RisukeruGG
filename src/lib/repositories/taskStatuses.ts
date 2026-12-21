@@ -1,15 +1,16 @@
+import type { Unsubscribe, Timestamp } from 'firebase/firestore';
 import {
   doc,
   collection,
   addDoc,
   updateDoc,
   onSnapshot,
-  Unsubscribe,
-  Timestamp,
   writeBatch,
   query,
   where,
   getDocs,
+  getCountFromServer,
+  type FirestoreError,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { createdFields, updatedFields } from '@/lib/firebase/audit';
@@ -31,13 +32,28 @@ function toColumn(id: string, data: Record<string, unknown>): TaskStatus {
   };
 }
 
+/** チームの状態の数の上限（Firestore の in クエリが 30 値までのため） */
+export const TASK_STATUS_LIMIT = 30;
+
+/** 状態が上限に達していて追加できないときの例外 */
+export class TaskStatusLimitError extends Error {
+  constructor() {
+    super(`状態は最大${TASK_STATUS_LIMIT}個までです`);
+    this.name = 'TaskStatusLimitError';
+  }
+}
+
+/** 状態を追加する。件数が上限以上なら書き込まずに TaskStatusLimitError を投げる（集計の失敗はそのまま投げる） */
 export async function createColumn(
   teamId: string,
   data: Omit<TaskStatus, 'id' | 'role' | 'createdAt' | 'icon' | 'createdBy' | 'updatedAt' | 'updatedBy'> & {
     icon?: string | null;
   }
 ): Promise<string> {
-  const ref = await addDoc(collection(db, 'teams', teamId, 'taskStatuses'), {
+  const col = collection(db, 'teams', teamId, 'taskStatuses');
+  const snap = await getCountFromServer(col);
+  if (snap.data().count >= TASK_STATUS_LIMIT) throw new TaskStatusLimitError();
+  const ref = await addDoc(col, {
     ...data,
     role: null,
     ...createdFields(),
@@ -97,16 +113,21 @@ export async function reorderColumns(
 
 export function subscribeColumns(
   teamId: string,
-  callback: (columns: TaskStatus[]) => void
+  callback: (columns: TaskStatus[]) => void,
+  onError: (err: FirestoreError) => void
 ): Unsubscribe {
   // この端末での作成・更新の直後は createdAt / updatedAt（serverTimestamp）が未確定で、既定の読み方では null になる。
   // 確定までは推定値で読む（確定すると modified が届き、確定値に置き換わる）
-  return onSnapshot(collection(db, 'teams', teamId, 'taskStatuses'), (snap) => {
-    const cols = snap.docs
-      .map((d) => toColumn(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
-      .sort((a, b) => a.order - b.order);
-    callback(cols);
-  });
+  return onSnapshot(
+    collection(db, 'teams', teamId, 'taskStatuses'),
+    (snap) => {
+      const cols = snap.docs
+        .map((d) => toColumn(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
+        .sort((a, b) => a.order - b.order);
+      callback(cols);
+    },
+    onError
+  );
 }
 
 

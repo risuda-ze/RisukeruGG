@@ -12,14 +12,16 @@ import { FieldValue } from 'firebase-admin/firestore';
 const UID = 'u1';
 const TEAM = 'teamAlpha';
 
-const state = vi.hoisted(() => ({
-  role: 'staff',
-  user: {} as Record<string, unknown>,
-  // トランザクション内で読む users/{uid}。null なら user と同じ
-  userInTx: null as Record<string, unknown> | null,
-  members: [] as { id: string; role: string }[],
-  updates: [] as { path: string; data: Record<string, unknown> }[],
-}));
+const state = vi.hoisted(
+  (): {
+    role: string;
+    user: Record<string, unknown>;
+    // トランザクション内で読む users/{uid}。null なら user と同じ
+    userInTx: Record<string, unknown> | null;
+    members: { id: string; role: string }[];
+    updates: { path: string; data: Record<string, unknown> }[];
+  } => ({ role: 'staff', user: {}, userInTx: null, members: [], updates: [] })
+);
 
 vi.mock('../../../functions/src/unavailability/cleanup', () => ({
   deleteUserUnavailability: vi.fn(async () => {}),
@@ -30,8 +32,7 @@ vi.mock('../../../functions/src/lib/validateAuth', () => {
     path,
     get: async () => ({
       exists: true,
-      data: () =>
-        path.includes('/members/') ? { role: state.role } : { teamCode: 'CODE0001' },
+      data: () => (path.includes('/members/') ? { role: state.role } : { teamCode: 'CODE0001' }),
     }),
   });
   const db = {
@@ -237,6 +238,45 @@ describe('退出後の teamIds', () => {
     expect(userUpdate()).toEqual({
       teamIds: FieldValue.arrayRemove(TEAM),
       currentTeamId: 'teamBeta',
+    });
+  });
+  // 所属 [A, B, C]・current=B で、B からの退出が先にコミットされた後に C から退出する
+  describe.each([
+    [
+      'スタッフ',
+      'staff',
+      [
+        { id: UID, role: 'member' },
+        { id: 'u2', role: 'member' },
+      ],
+    ],
+    ['ソロチームのメンバー', 'member', [{ id: UID, role: 'member' }]],
+  ])('leaveSpecificTeam: 同時退出（%s）', (_label, role, members) => {
+    it('退出済みチームを currentTeamId に残さない', async () => {
+      state.role = role;
+      state.members = members;
+      state.user = { ...state.user, teamIds: ['teamA', 'teamB', 'teamC'], currentTeamId: 'teamB' };
+      state.userInTx = { ...state.user, teamIds: ['teamA', 'teamC'], currentTeamId: 'teamA' };
+      await expect(leaveSpecificTeam.run(request({ teamId: 'teamC' }))).resolves.toEqual({
+        success: true,
+        newActiveTeamId: 'teamA',
+      });
+      expect(userUpdate()).toEqual({
+        teamIds: FieldValue.arrayRemove('teamC'),
+        currentTeamId: 'teamA',
+      });
+    });
+
+    it('トランザクション内の currentTeamId が残所属に無ければ残所属の先頭にする', async () => {
+      state.role = role;
+      state.members = members;
+      state.user = { ...state.user, teamIds: ['teamA', 'teamB', 'teamC'], currentTeamId: 'teamA' };
+      state.userInTx = { ...state.user, teamIds: ['teamC', 'teamD'], currentTeamId: 'teamB' };
+      await leaveSpecificTeam.run(request({ teamId: 'teamC' }));
+      expect(userUpdate()).toEqual({
+        teamIds: FieldValue.arrayRemove('teamC'),
+        currentTeamId: 'teamD',
+      });
     });
   });
 });

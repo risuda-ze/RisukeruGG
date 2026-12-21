@@ -45,6 +45,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
+  rules-tests:
+    # scripts/check-*-rules.mjs と tests/emulator を Firestore Emulator で続けて流す（各スクリプト・各テストファイルが先頭でデータを消す）
+    name: Firestore Emulator Tests (rules / Admin SDK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      # Firestore Emulator は Java が必要
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:rules
+      - run: pnpm test:emulator
+
   e2e-tests:
     # smokeプロジェクトのみ実行（Firebase Emulator不要のテスト）
     # ログイン後の画面は下の e2e-emulator-tests で実行する

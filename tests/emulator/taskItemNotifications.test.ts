@@ -1,6 +1,5 @@
-// タスクの作成・変更の通知を、操作層が Firestore Emulator に書いた実物の記録で確かめる（変更仕様 briefs-to-task-items の PR F）。
-// 操作層（Admin SDK のポート）で書く → 記録を 1 件ずつ通知の処理に渡す（トリガーと同じ入力）→ 送る Embed を見る。
-// Discord への送信だけを差し替える。実行方法は vitest.emulator.config.ts を参照。
+// タスクの作成・変更の通知（変更仕様 briefs-to-task-items の PR F）を、操作層が Firestore Emulator に書いた記録を 1 件ずつ処理に渡し（トリガーと同じ入力）、
+// 送る Embed を見て確かめる。差し替えるのは Discord への送信だけ。実行方法は vitest.emulator.config.ts を参照。
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -40,8 +39,8 @@ const statuses: TaskStatus[] = [
   ['todo', '未着手'],
   ['done', '完了'],
 ].map(([id, name], order) => ({
-  id: id!,
-  name: name!,
+  id: id,
+  name: name,
   order,
   color: '#000',
   role: null,
@@ -161,7 +160,7 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
       '親タスク: 動画A',
     ]);
 
-    await updateTaskItemDates(port, ctx, children[0]!, {
+    await updateTaskItemDates(port, ctx, children[0], {
       startAt: d(1),
       dueAt: d(15),
       allDay: true,
@@ -181,22 +180,39 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
     ]);
   });
 
-  it('対象の状態が変わらず配下だけが変わる状態の変更は送らない。同じ操作のタイトルの変更は、それだけで送る', async () => {
+  it('AC-1: 対象の状態が変わらず配下だけが変わる状態の変更は、配下の件数だけを出して送る', async () => {
+    const parent = await create({ title: '動画A', columnId: 'done' });
+    const children = [
+      await create({ title: '台本', parentId: parent }),
+      await create({ title: '撮影', parentId: parent }),
+      await create({ title: '編集', parentId: parent }),
+    ];
+    await changeTaskItemStatus(port, ctx, children[0], 'done');
+    await notices();
+
+    await changeTaskItemStatus(port, ctx, parent, 'done');
+    for (const c of children)
+      expect((await db.doc(`${T}/taskItems/${c}`).get()).get('columnId')).toBe('done');
+    expect(await notices()).toEqual([
+      ['✏️ タスクが更新されました', 'タスク: 動画A', 'ステータス: 配下 3 件を 完了 にそろえた'],
+    ]);
+  });
+
+  it('AC-2: タイトルの変更と配下だけの状態の変更を 1 回の操作ですると、1 通に両方の行を出す', async () => {
     const parent = await create({ title: '動画A', columnId: 'done' });
     const child = await create({ title: '台本', parentId: parent });
     expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('todo');
     await notices();
 
-    await changeTaskItemStatus(port, ctx, parent, 'done');
-    expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('done');
-    expect(await notices()).toEqual([]);
-
-    await changeTaskItemStatus(port, ctx, child, 'todo');
-    await notices();
     await applyTaskItemUpdate(port, ctx, parent, { title: '動画B', columnId: 'done' });
     expect((await db.doc(`${T}/taskItems/${child}`).get()).get('columnId')).toBe('done');
     expect(await notices()).toEqual([
-      ['✏️ タスクが更新されました', 'タスク: 動画B', 'タイトル: 動画A → 動画B'],
+      [
+        '✏️ タスクが更新されました',
+        'タスク: 動画B',
+        'タイトル: 動画A → 動画B',
+        'ステータス: 配下 1 件を 完了 にそろえた',
+      ],
     ]);
   });
 

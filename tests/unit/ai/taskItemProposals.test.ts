@@ -278,3 +278,92 @@ describe('提案 task_update の登録', () => {
     expect(port.commits).toHaveLength(0);
   });
 });
+
+describe('状態名の解決（完全一致を優先）', () => {
+  // 「未完了」「完了」の順
+  const doneLookups: AiTaskLookups = {
+    ...lookups,
+    statuses: [status('col_open', '未完了', 0), status('col_closed', '完了', 1, 'done')],
+  };
+  // 「確認待ち」「確認済み」の順で「確認」は無い
+  const reviewLookups: AiTaskLookups = {
+    ...lookups,
+    statuses: [status('col_wait', '確認待ち', 0), status('col_checked', '確認済み', 1)],
+  };
+
+  it('AC-1: task は並びで先の部分一致より完全一致の状態で作る', async () => {
+    const { id } = await registerTaskProposal(
+      port,
+      ctx,
+      { title: 'x', columnName: '完了' },
+      doneLookups
+    );
+    expect(port.items.get(id!)?.columnId).toBe('col_closed');
+  });
+
+  it('AC-2: task_update は並びで先の部分一致より完全一致の状態に変える', async () => {
+    port.put({ id: 'a', columnId: 'col_open' });
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { columnName: '完了' } },
+      doneLookups
+    );
+    expect(port.items.get('a')?.columnId).toBe('col_closed');
+  });
+
+  it('AC-3: 完全一致が無ければ task は部分一致のうち並びで先の状態で作る', async () => {
+    const { id } = await registerTaskProposal(
+      port,
+      ctx,
+      { title: 'x', columnName: '確認' },
+      reviewLookups
+    );
+    expect(port.items.get(id!)?.columnId).toBe('col_wait');
+  });
+
+  it('AC-4: 完全一致が無ければ task_update は部分一致のうち並びで先の状態に変える', async () => {
+    port.put({ id: 'a', columnId: 'col_checked' });
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { columnName: '確認' } },
+      reviewLookups
+    );
+    expect(port.items.get('a')?.columnId).toBe('col_wait');
+  });
+
+  it('AC-5: task_update の columnName が空文字なら状態は変えず、ほかの変更は反映する', async () => {
+    port.put({ id: 'a', columnId: 'col_closed' });
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { columnName: '', title: '新' } },
+      doneLookups
+    );
+    expect(port.items.get('a')).toMatchObject({ columnId: 'col_closed', title: '新' });
+  });
+
+  it('AC-6: task の columnName が空文字・未指定なら先頭の状態で作る', async () => {
+    const empty = await registerTaskProposal(
+      port,
+      ctx,
+      { title: 'x', columnName: '' },
+      doneLookups
+    );
+    const missing = await registerTaskProposal(port, ctx, { title: 'y' }, doneLookups);
+    expect(port.items.get(empty.id!)?.columnId).toBe('col_open');
+    expect(port.items.get(missing.id!)?.columnId).toBe('col_open');
+  });
+
+  it('AC-7: task_update の columnName がどの状態名とも一致せず含まれもしなければ状態は変えない', async () => {
+    port.put({ id: 'a', columnId: 'col_closed' });
+    await registerTaskUpdateProposal(
+      port,
+      ctx,
+      { taskId: 'a', changes: { columnName: '保留', title: '新' } },
+      doneLookups
+    );
+    expect(port.items.get('a')).toMatchObject({ columnId: 'col_closed', title: '新' });
+  });
+});

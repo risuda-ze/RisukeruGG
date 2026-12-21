@@ -85,7 +85,7 @@ describe('CollabDetailModal の保存と失敗表示', () => {
 
   it('候補日程を削除した保存は、開いた時点の updatedAt で楽観的ロックをかけて書く', async () => {
     repo.updateIfUnchanged.mockResolvedValue(undefined);
-    act(() => dateDeleteButtons()[0]!.click());
+    act(() => dateDeleteButtons()[0].click());
     await act(async () => buttonByText('保存').click());
     expect(repo.updateIfUnchanged).toHaveBeenCalledWith(
       't1',
@@ -103,7 +103,7 @@ describe('CollabDetailModal の保存と失敗表示', () => {
 
   it('開いた後に回答が届いていれば保存されず、開き直すよう出て、閉じない', async () => {
     repo.updateIfUnchanged.mockRejectedValue(new Error('CONFLICT'));
-    act(() => dateDeleteButtons()[0]!.click());
+    act(() => dateDeleteButtons()[0].click());
     await act(async () => buttonByText('保存').click());
     expect(alertText()).toContain('開き直してから編集してください');
     expect(onClose).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe('CollabDetailModal の保存と失敗表示', () => {
     repo.update.mockResolvedValue(undefined);
     await act(async () => buttonByText('保存').click());
     expect(repo.updateIfUnchanged).not.toHaveBeenCalled();
-    const payload = repo.update.mock.calls[0]![2];
+    const payload = repo.update.mock.calls[0][2];
     expect(payload).not.toHaveProperty('proposedDates');
     expect(payload).not.toHaveProperty('participantResponses');
   });
@@ -138,7 +138,7 @@ describe('CollabDetailModal の保存と失敗表示', () => {
 
   it('確定の前の保存が競合したら確定しない', async () => {
     repo.updateIfUnchanged.mockRejectedValue(new Error('CONFLICT'));
-    act(() => dateDeleteButtons()[1]!.click());
+    act(() => dateDeleteButtons()[1].click());
     act(() => buttonByText('承諾').click());
     await act(async () => buttonByText('調整を確定').click());
     expect(repo.confirm).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe('CollabDetailModal の再調整の失敗表示', () => {
     act(() =>
       root.render(
         <CollabDetailModal
-          session={{ ...session, status: 'confirmed', confirmedDate: session.proposedDates[0]! }}
+          session={{ ...session, status: 'confirmed', confirmedDate: session.proposedDates[0] }}
           canEdit
           onClose={onClose}
           onDeleted={vi.fn()}
@@ -174,7 +174,7 @@ describe('CollabDetailModal の再調整の失敗表示', () => {
     const reopenButtons = () =>
       [...document.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.includes('再調整する'));
     // フッターの「再調整する」で確認を開き、確認の「再調整する」で実行する
-    act(() => reopenButtons()[0]!.click());
+    act(() => reopenButtons()[0].click());
     expect(reopenButtons()).toHaveLength(2);
     const footer = reopenButtons().find((b) => b.querySelector('svg'));
     await act(async () => reopenButtons().find((b) => b !== footer)!.click());

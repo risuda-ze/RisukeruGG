@@ -1,4 +1,5 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { updatedFields } from '../lib/audit';
 import { getAssignedTaskRefs } from '../lib/assignedTasks';
@@ -17,6 +18,15 @@ function teamIdsOf(user: Record<string, unknown> | undefined): string[] {
     (user?.teamIds as string[] | undefined) ??
     (user?.currentTeamId ? [user.currentTeamId as string] : [])
   );
+}
+
+/** 退出後のアクティブチーム。user はトランザクション内で読んだ値。currentTeamId が残所属にあれば維持し、なければ先頭にする */
+function nextActiveTeamId(
+  user: Record<string, unknown> | undefined,
+  remainingTeamIds: string[]
+): string {
+  const current = user?.currentTeamId as string | undefined;
+  return current && remainingTeamIds.includes(current) ? current : remainingTeamIds[0];
 }
 
 /** 特定チームから脱退する。アクティブチームから脱退した場合は別チームに自動切替 */
@@ -93,11 +103,8 @@ export const leaveSpecificTeam = onCall(
             });
             newTeamIds = [newActiveTeamId];
           } else {
-            /* 他チームあり: アクティブチームだった場合は最初の残チームに切替 */
-            newActiveTeamId =
-              userData.currentTeamId === teamId
-                ? remainingTeamIds[0]
-                : (userData.currentTeamId as string);
+            /* 他チームあり: アクティブチームが残所属に無ければ最初の残チームに切替 */
+            newActiveTeamId = nextActiveTeamId(userSnap.data(), remainingTeamIds);
           }
 
           tx.update(db.doc(`users/${uid}`), {
@@ -165,10 +172,7 @@ export const leaveSpecificTeam = onCall(
         });
         newTeamIds = [newActiveTeamId];
       } else {
-        newActiveTeamId =
-          userData.currentTeamId === teamId
-            ? remainingTeamIds[0]
-            : (userData.currentTeamId as string);
+        newActiveTeamId = nextActiveTeamId(userSnap.data(), remainingTeamIds);
       }
 
       tx.update(db.doc(`users/${uid}`), {

@@ -1,4 +1,5 @@
-import { onCall, CallableRequest, HttpsError } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { updatedFields } from '../lib/audit';
 import { getAssignedTaskRefs } from '../lib/assignedTasks';
@@ -51,9 +52,8 @@ export const removeTeamMember = onCall(
 
       tx.delete(db.doc(`teams/${teamId}/members/${targetUserId}`));
 
-      // 通常 requireMemberRole(ctx) によりメンバー（ctx.uid）が常にメンバーとして存在し、
-      // かつ ctx.uid !== targetUserId が保証されるため membersSnap.size >= 2 が維持される。
-      // ただしデータ破損等の異常状態で targetUserId のみが存在していた場合の防御として実施。
+      // 通常は requireMemberRole(ctx) と ctx.uid !== targetUserId により、メンバーは 2 人以上いる。
+      // データ破損などで targetUserId だけが残っていた場合の防御
       if (membersSnap.size <= 1) {
         const teamCode = teamDocSnap.data()?.teamCode as string | undefined;
         tx.delete(db.doc(`teams/${teamId}`));

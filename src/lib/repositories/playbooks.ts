@@ -1,3 +1,4 @@
+import type { Timestamp } from 'firebase/firestore';
 import {
   addDoc,
   collection,
@@ -8,7 +9,6 @@ import {
   onSnapshot,
   orderBy,
   query,
-  Timestamp,
   updateDoc,
   type FirestoreError,
   type Unsubscribe,
@@ -17,10 +17,6 @@ import { db } from '@/lib/firebase/client';
 import { createdFields, updatedFields } from '@/lib/firebase/audit';
 import type { Playbook, PlaybookOrigin, StepDef } from '@/types/playbooks';
 import type { PlaybookInput } from '@/lib/validations/playbooks';
-
-function toDate(v: unknown): Date {
-  return v instanceof Timestamp ? v.toDate() : new Date(0);
-}
 
 function toStepDefs(v: unknown): StepDef[] {
   if (!Array.isArray(v)) return [];
@@ -44,8 +40,8 @@ function toPlaybook(id: string, data: Record<string, unknown>): Playbook {
     version: (data.version as number | undefined) ?? 1,
     origin: (data.origin as PlaybookOrigin | undefined) ?? 'manual',
     steps: toStepDefs(data.steps),
-    createdAt: toDate(data.createdAt),
-    updatedAt: toDate(data.updatedAt),
+    createdAt: (data.createdAt as Timestamp).toDate(),
+    updatedAt: (data.updatedAt as Timestamp).toDate(),
     createdBy: (data.createdBy as string | null | undefined) ?? null,
     updatedBy: (data.updatedBy as string | null | undefined) ?? null,
   };
@@ -62,7 +58,10 @@ export function subscribePlaybooks(
   return onSnapshot(
     q,
     (snap) => {
-      callback(snap.docs.map((d) => toPlaybook(d.id, d.data() as Record<string, unknown>)));
+      // この端末の書き込み直後は serverTimestamp が未確定のため、確定するまでは推定値で読む
+      callback(
+        snap.docs.map((d) => toPlaybook(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
+      );
     },
     onError
   );

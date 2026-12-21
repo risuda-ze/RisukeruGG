@@ -261,7 +261,7 @@ export function formatTasks(tasks: Array<Record<string, unknown>>): string {
     .map((t) => {
       const desc = typeof t.description === 'string' && t.description ? t.description : null;
       return (
-        `- ${t.title}（ID: ${t.id ?? '不明'}、${t.parentTitle ? `親: ${t.parentTitle}、` : ''}ステータス: ${t.columnName ?? '不明'}、担当: ${t.assigneeName ?? 'なし'}、期限: ${t.dueDate ?? 'なし'}、カテゴリ: ${t.categoryName ?? 'なし'}）` +
+        `- ${String(t.title)}（ID: ${String(t.id ?? '不明')}、${t.parentTitle ? `親: ${String(t.parentTitle)}、` : ''}ステータス: ${String(t.columnName ?? '不明')}、担当: ${String(t.assigneeName ?? 'なし')}、期限: ${String(t.dueDate ?? 'なし')}、カテゴリ: ${String(t.categoryName ?? 'なし')}）` +
         (desc ? `\n  詳細: ${preview(desc, TASK_DESC_PREVIEW_MAX)}` : '')
       );
     })
@@ -309,12 +309,14 @@ export function formatCollabs(collabs: Array<Record<string, unknown>>): string {
   if (collabs.length === 0) return 'コラボ調整なし';
   return collabs
     .slice(0, 10)
-    .map((c) => `- ${c.title}（相手: ${c.partnerName}、状態: ${c.status}）`)
+    .map((c) => `- ${String(c.title)}（相手: ${String(c.partnerName)}、状態: ${String(c.status)}）`)
     .join('\n');
 }
 
 export function formatMembers(members: Array<Record<string, unknown>>): string {
   if (members.length === 0) return 'メンバーなし';
   // AI にはコード値ではなく表示名（メンバー / スタッフ）を渡す
-  return members.map((m) => `- ${m.displayName}（${ROLE_LABELS[toTeamRole(m.role)]}）`).join('\n');
+  return members
+    .map((m) => `- ${String(m.displayName)}（${ROLE_LABELS[toTeamRole(m.role)]}）`)
+    .join('\n');
 }

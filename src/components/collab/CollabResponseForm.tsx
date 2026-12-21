@@ -113,7 +113,7 @@ export default function CollabResponseForm({
     if (unselected.length > 0) {
       setShowConfirm(true);
     } else {
-      handleSubmit();
+      void handleSubmit();
     }
   }
 

@@ -29,10 +29,11 @@ vi.mock('@/hooks/useTaskItemContext', () => ({
 vi.mock('@/components/layout/TopBar', () => ({
   TopBar: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
+const repo = vi.hoisted(() => ({ createPlaybook: vi.fn(), updatePlaybook: vi.fn() }));
 vi.mock('@/lib/repositories/playbooks', () => ({
   subscribePlaybooks: state.subscribe,
-  createPlaybook: vi.fn(),
-  updatePlaybook: vi.fn(),
+  createPlaybook: repo.createPlaybook,
+  updatePlaybook: repo.updatePlaybook,
   deletePlaybook: vi.fn(),
 }));
 
@@ -76,6 +77,8 @@ describe('PlaybooksPage', () => {
     container.remove();
     vi.unstubAllGlobals();
     state.subscribe.mockReset();
+    repo.createPlaybook.mockReset();
+    repo.updatePlaybook.mockReset();
   });
 
   it('チームを切り替えると、前のチームのエラーと一覧を出さず、新しいチームの一覧を待つ', () => {
@@ -123,14 +126,108 @@ describe('PlaybooksPage', () => {
       [...container.querySelectorAll<HTMLButtonElement>('button')].filter(
         (b) => b.textContent === '編集'
       );
-    act(() => editButtons()[0]!.click());
+    act(() => editButtons()[0].click());
     const nameInput = () => container.querySelector<HTMLInputElement>('input[maxlength="60"]')!;
     expect(nameInput().value).toBe('進め方A');
 
-    act(() => editButtons()[1]!.click());
+    act(() => editButtons()[1].click());
     expect(nameInput().value).toBe('進め方B');
     expect(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!.value).toBe(
       '進め方Bの工程'
     );
+  });
+  describe('保存の完了とフォームの開閉', () => {
+    const buttons = (text: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>('button')].filter(
+        (b) => b.textContent === text
+      );
+    const nameInput = () => container.querySelector<HTMLInputElement>('input[maxlength="60"]');
+    const typeInto = (input: HTMLInputElement, value: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    /** 呼ばれると、resolve / reject を外から呼ぶまで終わらない保存 */
+    const deferred = () => {
+      const d = { resolve: () => {}, reject: (_e: Error) => {} };
+      const promise = new Promise<void>((res, rej) => {
+        d.resolve = res;
+        d.reject = rej;
+      });
+      return { ...d, promise };
+    };
+
+    beforeEach(() => {
+      state.subscribe.mockImplementation((_t: string, next: (p: Playbook[]) => void) => {
+        next([playbook('a', '進め方A'), playbook('b', '進め方B')]);
+        return () => {};
+      });
+    });
+
+    it('A の保存中に B の編集を開くと、A の保存が終わっても B のフォームと入力が残る', async () => {
+      const save = deferred();
+      repo.updatePlaybook.mockReturnValue(save.promise);
+      render();
+      act(() => buttons('編集')[0].click());
+      await act(async () => buttons('保存する（版を上げる）')[0].click());
+      expect(repo.updatePlaybook).toHaveBeenCalledWith('t1', 'a', expect.anything());
+
+      act(() => buttons('編集')[1].click());
+      act(() => typeInto(nameInput()!, '進め方B改'));
+      await act(async () => save.resolve());
+
+      expect(nameInput()?.value).toBe('進め方B改');
+      expect(container.textContent).toContain('「進め方B」を編集');
+    });
+
+    it('新規作成の保存中に B の編集を開くと、作成が終わっても B のフォームと入力が残る', async () => {
+      const save = deferred();
+      repo.createPlaybook.mockReturnValue(save.promise);
+      render();
+      act(() => buttons('進め方を作る')[0].click());
+      act(() => typeInto(nameInput()!, '新しい進め方'));
+      act(() => buttons('工程を追加')[0].click());
+      act(() =>
+        typeInto(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!, '工程1')
+      );
+      await act(async () => buttons('作成する')[0].click());
+      expect(repo.createPlaybook).toHaveBeenCalledTimes(1);
+
+      act(() => buttons('編集')[1].click());
+      act(() => typeInto(nameInput()!, '進め方B改'));
+      await act(async () => save.resolve());
+
+      expect(nameInput()?.value).toBe('進め方B改');
+    });
+
+    it('他の操作をしなければ、編集の保存が終わるとフォームが閉じる', async () => {
+      repo.updatePlaybook.mockResolvedValue(undefined);
+      render();
+      act(() => buttons('編集')[0].click());
+      await act(async () => buttons('保存する（版を上げる）')[0].click());
+      expect(nameInput()).toBeNull();
+    });
+
+    it('他の操作をしなければ、新規作成が終わるとフォームが閉じる', async () => {
+      repo.createPlaybook.mockResolvedValue(undefined);
+      render();
+      act(() => buttons('進め方を作る')[0].click());
+      act(() => typeInto(nameInput()!, '新しい進め方'));
+      act(() => buttons('工程を追加')[0].click());
+      act(() =>
+        typeInto(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!, '工程1')
+      );
+      await act(async () => buttons('作成する')[0].click());
+      expect(repo.createPlaybook).toHaveBeenCalledTimes(1);
+      expect(nameInput()).toBeNull();
+    });
+
+    it('保存に失敗すると、フォームは開いたままエラーを出す', async () => {
+      repo.updatePlaybook.mockRejectedValue(new Error('書き込みに失敗'));
+      render();
+      act(() => buttons('編集')[0].click());
+      await act(async () => buttons('保存する（版を上げる）')[0].click());
+      expect(nameInput()?.value).toBe('進め方A');
+      expect(container.textContent).toContain('書き込みに失敗');
+    });
   });
 });

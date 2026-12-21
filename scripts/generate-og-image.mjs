@@ -1,13 +1,5 @@
-// OGP 画像生成スクリプト
-//
-// リポジトリ内の既存ロゴ（public/icon-512x512.png）を使い、
-// ブランドカラーのダークパープル背景 ＋ ロゴ ＋ アプリ名 ＋ キャッチコピーを
-// 合成した 1200×630 の OGP 画像（public/og-image.png）を生成する。
-//
-// 再生成方法:
-//   node scripts/generate-og-image.mjs
-//
-// 依存: sharp（devDependencies）。SVG をラスタライズし、ロゴ PNG を合成する。
+// 既存ロゴ（public/icon-512x512.png）・ブランドカラーの背景・アプリ名・キャッチコピーを合成し、1200×630 の OGP 画像（public/og-image.png）を作る。
+// 使い方: node scripts/generate-og-image.mjs（依存: devDependencies の sharp。SVG のラスタライズとロゴの合成に使う）
 
 import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';

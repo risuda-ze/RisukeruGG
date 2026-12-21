@@ -43,10 +43,19 @@ overrides:
   # eslint-plugin-react-hooks が 4.4.3 を解決し続けるため範囲で強制（メモリ枯渇、<4.6.6）
   zod: '>=4.6.6 <5'
   # @sentry/bundler-plugins が glob ^13 を解決し続けるため範囲で強制。
-  # AbortSignal 無視による走査継続（<14.0.2）と globparts 増幅の DoS（minimatch <11.0.1）。
+  # AbortSignal 無視による走査継続（<14.0.2）と globparts 増幅の DoS（minimatch <11.0.8）。
   # minimatch@3 系（eslint 経由）は対象外なのでセレクタで 7 以上に限定する
   'glob@>=9': '>=14.0.2 <15'
-  'minimatch@>=7': '>=11.0.1 <12'
+  'minimatch@>=7': '>=11.0.8 <12'
+  # firebase-tools（^7.5.21）と re2 > node-gyp 経由。修正は 8.0.2 以降のみ（パストラバーサル等）。
+  # firebase-tools の利用は App Hosting デプロイの tar.create だけで、8 系でも同じ API
+  tar: '>=8.0.2 <9'
+  # firebase-tools > @google-cloud/pubsub 5 系が core ^1 を要求するが修正は 2.8.0 以降のみ。
+  # pubsub が使う W3CTraceContextPropagator は 2 系でも同じ API のため 2 系へ強制する
+  '@opentelemetry/core@<2': '>=2.8.0 <3'
+  # @babel/helper-compilation-targets（7 系）と node-exports-info（6 系）経由（<7.8.6 / <6.3.2）
+  'semver@^7': '>=7.8.6 <8'
+  'semver@^6': '>=6.3.2 <7'
 
 allowBuilds:
   sharp: true

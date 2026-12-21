@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { endOfDay } from 'date-fns';
 import { AddTaskItemModal } from '@/components/gantt/AddTaskItemModal';
 import { GanttChart } from '@/components/gantt/GanttChart';
 import { GanttMobile } from '@/components/gantt/GanttMobile';
@@ -22,6 +21,7 @@ import {
   EMPTY_GANTT_SEARCH,
   barPosition,
   extendGanttRange,
+  ganttFetchWindow,
   ganttRangeAround,
   isSearching,
   type GanttSearch,
@@ -29,7 +29,7 @@ import {
 } from '@/lib/taskItems/gantt';
 import { useAuthStore } from '@/stores/auth';
 import { useCategoryStore } from '@/stores/categories';
-import { useTaskItemsStore } from '@/stores/taskItems';
+import { LOAD_ERROR, useTaskItemsStore } from '@/stores/taskItems';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 
 /** 並び順の選択肢。値は「キー:向き」 */
@@ -63,7 +63,10 @@ function GanttContent() {
   const dated = useTaskItemsStore((s) => s.dated);
   const undated = useTaskItemsStore((s) => s.undated);
   const loading = useTaskItemsStore((s) => s.loading);
-  const loadError = useTaskItemsStore((s) => s.error);
+  const itemsError = useTaskItemsStore((s) => s.error);
+  // 状態が読めないと完了・状態名を出せないので、タスクの読み込み失敗と同じ表示にする
+  const statusesError = useTaskStatusesStore((s) => s.error);
+  const loadError = itemsError ?? (statusesError ? LOAD_ERROR : null);
   const subscribeItems = useTaskItemsStore((s) => s.subscribe);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
@@ -84,8 +87,9 @@ function GanttContent() {
 
   useEffect(() => {
     if (!teamId) return;
+    const fetchWindow = ganttFetchWindow(range);
     const unsubs = [
-      subscribeItems(teamId, range.from, endOfDay(range.to)),
+      subscribeItems(teamId, fetchWindow.from, fetchWindow.to),
       subscribeStatuses(teamId),
       subscribeCategories(teamId),
     ];
@@ -93,6 +97,7 @@ function GanttContent() {
   }, [teamId, range, subscribeItems, subscribeStatuses, subscribeCategories]);
 
   // 範囲の境界に触れるだけで、範囲内の日を占めないタスクは出さない
+  // dated と undated の同じタスクの重複はストアで除いてある
   const items = useMemo(
     () => [...dated.filter((i) => barPosition(i, range) !== null), ...undated],
     [dated, undated, range]
@@ -140,11 +145,7 @@ function GanttContent() {
             検索条件
             {isSearching(search) && <Badge variant="info">指定中</Badge>}
           </Button>
-          {/* sm 未満は幅いっぱいの行に落とす（切り替え・検索条件と同じ行だと細い列に折り返す） */}
-          <p className="flex w-full min-w-0 items-center gap-1.5 pb-2 text-[11px] text-text-muted sm:w-auto sm:flex-1 sm:pb-0">
-            <Badge variant="info">β</Badge>
-            ここで作ったタスクだけが表示されます。Discord への通知と締切のリマインドは届きません。
-          </p>
+          <Badge variant="info">β</Badge>
         </div>
         {filtersOpen && (
           // 読み込み済みのタスクを画面側で絞る（条件同士は AND）

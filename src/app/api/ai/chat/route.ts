@@ -1,10 +1,11 @@
 import { streamText, type ModelMessage } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import {
   generateSystemPrompt,
   type AiChatContext,
 } from '@/lib/ai/systemPrompt';
+import { aiToday } from '@/lib/ai/today';
 
 export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -18,15 +19,7 @@ export async function POST(req: NextRequest) {
   // AI SDK の ModelMessage 型にキャスト
   const messages = rawMessages as ModelMessage[];
 
-  const todayDate = new Date();
-  const today = todayDate.toLocaleDateString('ja-JP', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  });
-  // ISO形式（日付計算用）
-  const todayISO = todayDate.toISOString().split('T')[0]!;
+  const { today, todayISO } = aiToday(new Date());
 
   const systemPrompt = generateSystemPrompt(context ?? {
     tasks: [],

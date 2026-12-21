@@ -185,7 +185,7 @@ export function UnavailabilityBoard({ teamId }: { teamId: string }) {
           <div id="un-filter" className="flex flex-col gap-4 pt-1 pb-4">
             <fieldset>
               <legend className={fieldLabelClass}>メンバー・スタッフ</legend>
-              {/* 他画面（ブリーフの出演者など）と同じ、押して選ぶボタン。アイコンと名前を並べる */}
+              {/* 押して選ぶボタン。アイコンと名前を並べる */}
               <div className="mt-1 flex flex-wrap gap-2">
                 {orderMembers(members, selfId, new Set()).map((member) => {
                   const on = selected.has(member.userId);

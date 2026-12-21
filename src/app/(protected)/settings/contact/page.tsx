@@ -54,7 +54,7 @@ export default function ContactPage() {
     !subjectError &&
     !bodyError;
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!isValid || formState === 'submitting') return;
 
@@ -71,7 +71,7 @@ export default function ContactPage() {
         err &&
         typeof err === 'object' &&
         'message' in err &&
-        typeof (err as { message: unknown }).message === 'string'
+        typeof (err).message === 'string'
       ) {
         setErrorMessage((err as { message: string }).message);
       } else {

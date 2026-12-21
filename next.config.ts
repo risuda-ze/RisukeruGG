@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { withSentryConfig } from '@sentry/nextjs';
+import { withSentryConfig } from '@sentry/nextjs/config';
 
 const nextConfig: NextConfig = {
   experimental: {},
@@ -7,8 +7,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // カテゴリ統合(#77)で削除・改名された旧設定ルートの互換リダイレクト。
-      // 旧バージョンのキャッシュ・ブックマーク・セッション復元からの
-      // アクセスが404になるのを防ぐ。
+      // 旧バージョンのキャッシュ・ブックマーク・セッション復元からのアクセスが 404 になるのを防ぐ
       {
         source: '/settings',
         destination: '/settings/categories',

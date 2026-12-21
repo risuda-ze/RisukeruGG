@@ -1,12 +1,5 @@
-// Firebase Analytics（GA4）計測ユーティリティ。
-//
-// 有効化条件（すべて満たす場合のみ計測する）:
-//   - ブラウザ環境であること
-//   - NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID が設定されていること
-//   - エミュレータ利用（NEXT_PUBLIC_USE_EMULATORS=true）ではないこと
-//   - ブラウザが Analytics に対応していること（isSupported() が true）
-//
-// 上記を満たさない場合、すべての計測呼び出しは安全に no-op となる。
+// Firebase Analytics（GA4）計測ユーティリティ。次をすべて満たす場合だけ計測し、それ以外の呼び出しは安全に no-op となる:
+// 対応ブラウザ（isSupported()）、NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID が設定済み、エミュレータ利用（NEXT_PUBLIC_USE_EMULATORS=true）ではない
 import { getApp } from 'firebase/app';
 import { getAnalytics, isSupported, logEvent, type Analytics } from 'firebase/analytics';
 

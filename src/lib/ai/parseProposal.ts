@@ -17,15 +17,18 @@ const TASK_TITLE_MAX = 100;
 const ScheduleProposalSchema = z.object({
   type: z.literal('schedule'),
   title: z.string().min(1).max(STR_MAX),
-  // AI（およびシステムプロンプトの例）はタイムゾーン無しのローカル日時
-  // （例: 2026-07-11T00:00:00）を出力する。offset/local を許可しないと Zod 検証に
-  // 失敗して %%PROPOSAL%% が無効化され、登録ボタンが出ず「登録した」と誤応答する原因になる。
-  startAt: z
-    .string()
-    .datetime({ offset: true, local: true, message: 'startAt は ISO datetime 形式である必要があります' }),
-  endAt: z
-    .string()
-    .datetime({ offset: true, local: true, message: 'endAt は ISO datetime 形式である必要があります' }),
+  // AI（とシステムプロンプトの例）は、タイムゾーン無しのローカル日時（例: 2026-07-11T00:00:00）を出力する。offset / local を許可しないと
+  // 検証に失敗して %%PROPOSAL%% が無効化され、登録ボタンが出ず「登録した」と誤応答する
+  startAt: z.iso.datetime({
+    offset: true,
+    local: true,
+    error: 'startAt は ISO datetime 形式である必要があります',
+  }),
+  endAt: z.iso.datetime({
+    offset: true,
+    local: true,
+    error: 'endAt は ISO datetime 形式である必要があります',
+  }),
   // 終日予定フラグ。省略時は false（時刻指定予定）として扱う。
   allDay: z.boolean().optional(),
   description: z.string().max(LONG_STR_MAX).optional(),
@@ -35,7 +38,7 @@ const ScheduleProposalSchema = z.object({
 const TaskProposalSchema = z.object({
   type: z.literal('task'),
   title: z.string().min(1).max(TASK_TITLE_MAX),
-  dueDate: z.string().date().optional(),
+  dueDate: z.iso.date().optional(),
   description: z.string().max(LONG_STR_MAX).optional(),
   assigneeName: z.string().max(100).optional(),
   columnName: z.string().max(100).optional(),
@@ -51,7 +54,7 @@ const TaskUpdateProposalSchema = z.object({
     .object({
       title: z.string().min(1).max(TASK_TITLE_MAX).optional(),
       description: z.string().max(LONG_STR_MAX).nullable().optional(),
-      dueDate: z.string().date().nullable().optional(),
+      dueDate: z.iso.date().nullable().optional(),
       assigneeName: z.string().max(100).nullable().optional(),
       columnName: z.string().max(100).optional(),
       categoryName: z.string().max(100).nullable().optional(),
@@ -67,9 +70,11 @@ const CollabProposalSchema = z.object({
   partnerName: z.string().min(1).max(100),
   proposedDates: z
     .array(
-      z
-        .string()
-        .datetime({ offset: true, local: true, message: 'proposedDates の要素は ISO datetime 形式が必要です' })
+      z.iso.datetime({
+        offset: true,
+        local: true,
+        error: 'proposedDates の要素は ISO datetime 形式が必要です',
+      })
     )
     .min(1)
     .max(ARRAY_MAX),

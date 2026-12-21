@@ -13,6 +13,8 @@ import {
 import { videoRequestColumns } from './columns';
 
 const REGION = 'asia-northeast1';
+// タスクのタイトルの上限 100 文字 -「サムネイル制作: 」9 文字
+const TITLE_MAX_LENGTH = 91;
 
 interface CreateVideoRequestData {
   teamId: string;
@@ -99,6 +101,12 @@ function webActor(uid: string): TaskItemActor {
 function validateInput(input: CreateVideoRequestData) {
   if (!input.teamId || !input.title?.trim() || !input.summary?.trim()) {
     throw new HttpsError('invalid-argument', '必須項目が不足しています');
+  }
+  if (input.title.trim().length > TITLE_MAX_LENGTH) {
+    throw new HttpsError(
+      'invalid-argument',
+      `タイトルは${TITLE_MAX_LENGTH}文字以内で入力してください`
+    );
   }
   if (!input.projectManagementUrl?.trim() || !input.titleIdea?.trim()) {
     throw new HttpsError('invalid-argument', 'プロマネのリンクとタイトル案（仮）は必須です');
@@ -255,7 +263,7 @@ export const createVideoRequest = onCall(
         startAt: parseDate(input.startAt),
         firstDraftDueAt: parseDate(input.firstDraftDueAt),
         finalPackageDueAt: parseDate(input.finalPackageDueAt),
-        ownerResourceUrls: [],
+        memberResourceUrls: [],
         deliveryUrls: [],
         status: 'pending_discord',
         taskId: taskRef.id,
@@ -550,8 +558,8 @@ export const approveVideoRequest = onCall(
   }
 );
 
-/** オーナーがプロジェクトファイル・素材などの共有URLを追加する。納品状態は変更しない。 */
-export const addVideoOwnerResourceUrl = onCall(
+/** メンバーがプロジェクトファイル・素材などのメンバー共有資料のURLを追加する。納品状態は変更しない。 */
+export const addVideoMemberResourceUrl = onCall(
   { region: REGION },
   async (request: CallableRequest<{ teamId: string; videoRequestId: string; url: string }>) => {
     const { teamId, videoRequestId, url } = request.data;
@@ -576,7 +584,7 @@ export const addVideoOwnerResourceUrl = onCall(
     const now = FieldValue.serverTimestamp();
     await db.runTransaction(async (tx) => {
       tx.update(ref, {
-        ownerResourceUrls: FieldValue.arrayUnion(deliveryUrl.toString()),
+        memberResourceUrls: FieldValue.arrayUnion(deliveryUrl.toString()),
         updatedAt: now,
       });
     });

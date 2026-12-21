@@ -92,12 +92,14 @@ export default function PlaybooksPage() {
               categories={categories}
               onCancel={() => setEditor({ mode: 'closed' })}
               onSave={async (input) => {
-                if (editor.mode === 'new') {
+                const saved = editor;
+                if (saved.mode === 'new') {
                   await createPlaybook(teamId, input);
                 } else {
-                  await updatePlaybook(teamId, editor.playbook.id, input);
+                  await updatePlaybook(teamId, saved.playbook.id, input);
                 }
-                setEditor({ mode: 'closed' });
+                // 保存中に別の進め方の編集を開いていたら、そのフォームは閉じない
+                setEditor((cur) => (cur === saved ? { mode: 'closed' } : cur));
               }}
             />
           </Card>

@@ -2,12 +2,12 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { updateProfile } from 'firebase/auth';
-import { doc, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import packageJson from '../../../../../package.json';
-import { auth, db, storage } from '@/lib/firebase/client';
+import { auth, storage } from '@/lib/firebase/client';
+import { updateUserProfile } from '@/lib/repositories/users';
 import { useAuthStore } from '@/stores/auth';
 import { deleteAccount, getTeamsWithMembers } from '@/lib/repositories/teams';
 import { DiscordUsernameDialog } from '@/components/team/DiscordUsernameDialog';
@@ -68,7 +68,7 @@ export default function ProfileSettingsPage() {
   const avatarPreview =
     avatarPreviewDraft === undefined ? (currentUser?.photoURL ?? null) : avatarPreviewDraft;
 
-  async function handleSaveName(e: React.FormEvent) {
+  async function handleSaveName(e: React.SubmitEvent) {
     e.preventDefault();
     if (!displayName.trim() || !currentUser) return;
     setSavingName(true);
@@ -76,12 +76,9 @@ export default function ProfileSettingsPage() {
     setNameSaved(false);
     try {
       await updateProfile(auth.currentUser!, { displayName: displayName.trim() });
-      await updateDoc(doc(db, 'users', currentUser.uid), { displayName: displayName.trim() });
-      if (currentTeam) {
-        await updateDoc(doc(db, 'teams', currentTeam.id, 'members', currentUser.uid), {
-          displayName: displayName.trim(),
-        });
-      }
+      await updateUserProfile(currentUser.uid, currentTeam?.id ?? null, {
+        displayName: displayName.trim(),
+      });
       setNameSaved(true);
     } catch {
       setNameError('表示名の更新に失敗しました');
@@ -107,12 +104,7 @@ export default function ProfileSettingsPage() {
       await uploadBytes(storageRef, file);
       const downloadUrl = await getDownloadURL(storageRef);
       await updateProfile(auth.currentUser!, { photoURL: downloadUrl });
-      await updateDoc(doc(db, 'users', currentUser.uid), { avatarUrl: downloadUrl });
-      if (currentTeam) {
-        await updateDoc(doc(db, 'teams', currentTeam.id, 'members', currentUser.uid), {
-          avatarUrl: downloadUrl,
-        });
-      }
+      await updateUserProfile(currentUser.uid, currentTeam?.id ?? null, { avatarUrl: downloadUrl });
       setAvatarPreviewDraft(downloadUrl);
     } catch {
       setAvatarError('アイコンのアップロードに失敗しました');
@@ -171,11 +163,8 @@ export default function ProfileSettingsPage() {
   // チームごとに選び直した新しいメンバー（teamId → userId）。選んでいないチームは先頭の候補
   const [newMemberIds, setNewMemberIds] = useState<Record<string, string>>({});
 
-  /*
-   * 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）。アクティブかどうかを問わず、
-   * 所属する全チーム（teamIds と currentTeamId。サーバーの deleteAccount と同じ範囲）を読んで求める。
-   * 読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る。
-   */
+  /* 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）を、所属する全チーム（サーバーの deleteAccount と同じ範囲）から求める。
+     読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る */
   const teamsLoadKey = Array.from(
     new Set([...teamIds, ...(currentTeamId ? [currentTeamId] : [])])
   ).join(',');
@@ -229,7 +218,7 @@ export default function ProfileSettingsPage() {
     } catch (err: unknown) {
       const code =
         err && typeof err === 'object' && 'code' in err
-          ? String((err as { code: unknown }).code)
+          ? String((err).code)
           : 'unknown';
       setDeleteError(`削除に失敗しました（${code}）`);
     } finally {

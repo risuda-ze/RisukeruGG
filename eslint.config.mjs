@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
+import localRules from './eslint-rules/index.mjs';
 
 // className の文字列（cn() の引数・テンプレート文字列も含む）が、空白区切りのクラス名をすべて含むか。
 // esquery のセレクターの正規表現では \b が効かないため、空白か端で区切る
@@ -47,34 +48,98 @@ const cardRules = classNameMatches(
   "JSXElement:not([openingElement.name.name='DialogShell']):not(JSXElement[openingElement.name.name='DialogShell'] > JSXElement) > JSXOpeningElement > JSXAttribute[name.name='className']"
 );
 
+// 例外の握りつぶし（空の .catch(() => {})）を禁止する。失敗は記録するか呼び出し元に返す
+const emptyCatchRules = [
+  {
+    selector:
+      "CallExpression[callee.property.name='catch'] > :matches(ArrowFunctionExpression, FunctionExpression).arguments[body.type='BlockStatement'][body.body.length=0]",
+    message:
+      '空の .catch(() => {}) で失敗を握りつぶさない。console.warn / console.error で記録する、画面に出す、呼び出し元に投げ返すのいずれかにする。',
+  },
+];
+
+const baseUiImport = {
+  group: ['@base-ui/react', '@base-ui/react/*'],
+  message:
+    'Base UI は src/components/ui の部品の中だけで使う。画面からは ui の部品を使う（UI-024 / UI-025）。',
+};
+// 層の制限: Firestore の読み書きは src/lib/ に集める
+const firestoreImport = {
+  group: ['firebase/firestore'],
+  message:
+    'firebase/firestore は src/lib/ の中だけで使う（src/lib/repositories/* など）。画面・store からはその関数を呼ぶ。',
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    // 効いていない eslint-disable を残さない
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    plugins: { local: localRules },
+    rules: {
+      eqeqeq: ['error', 'smart'],
+      'local/todo-needs-issue': 'error',
+      'local/max-comment-lines': 'warn',
+      // src/**/*.tsx では下の ui 部品のブロックが上書きするので、そちらにも emptyCatchRules を並べる
+      'no-restricted-syntax': ['error', ...emptyCatchRules],
+      'no-empty': ['error', { allowEmptyCatch: false }],
+      'prefer-const': 'error',
+      'no-param-reassign': 'error',
+    },
+  },
+  {
+    // アプリ・Functions のログは warn / error だけ。scripts・workers は標準出力が結果なので対象外
+    files: ['src/**', 'functions/src/**'],
+    rules: { 'no-console': ['error', { allow: ['warn', 'error'] }] },
+  },
+  {
+    files: ['**/*.{ts,tsx,mts,cts}'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: {
+      // 引数の _ 始まりは「使わないが型・位置のために受ける」印として許す
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-expect-error': true }],
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/no-deprecated': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+      // JSX の onClick={async () => …} は React が戻り値を使わないので許す
+      '@typescript-eslint/no-misused-promises': [
+        'error',
+        { checksVoidReturn: { attributes: false } },
+      ],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/restrict-template-expressions': 'error',
+    },
+  },
   {
     files: ['src/**/*.tsx'],
     ignores: ['src/components/ui/**'],
     rules: {
       // no-restricted-syntax を別の設定で足すと上書きになる。足すときは下のルールと並べる
-      'no-restricted-syntax': ['error', ...uiPartsRulesExceptCard, ...cardRules],
+      'no-restricted-syntax': [
+        'error',
+        ...emptyCatchRules,
+        ...uiPartsRulesExceptCard,
+        ...cardRules,
+      ],
     },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/components/ui/**'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@base-ui/react', '@base-ui/react/*'],
-              message:
-                'Base UI は src/components/ui の部品の中だけで使う。画面からは ui の部品を使う（UI-024 / UI-025）。',
-            },
-          ],
-        },
-      ],
+      // no-restricted-imports も別の設定で足すと上書きになる。src/lib は下のブロックで Firestore だけ外す
+      'no-restricted-imports': ['error', { patterns: [baseUiImport, firestoreImport] }],
     },
+  },
+  {
+    files: ['src/lib/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [baseUiImport] }] },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([
@@ -83,6 +148,14 @@ const eslintConfig = defineConfig([
     'out/**',
     'build/**',
     'next-env.d.ts',
+    // ビルド成果物・テスト結果・ほかの worktree
+    'functions/lib/**',
+    'coverage/**',
+    'playwright-report/**',
+    'test-results/**',
+    'review-artifacts/**',
+    '.claude/**',
+    '.clone/**',
   ]),
 ]);
 

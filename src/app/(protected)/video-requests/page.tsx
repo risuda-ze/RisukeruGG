@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { TopBar } from '@/components/layout/TopBar';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { useAuthStore } from '@/stores/auth';
 import {
   approveVideoRequest,
-  addVideoOwnerResourceUrl,
+  addVideoMemberResourceUrl,
   createVideoRequest,
   requestVideoRevision,
   retryVideoRequestDiscord,
@@ -21,6 +21,9 @@ import {
   updateVideoRequest,
 } from '@/lib/repositories/videoRequests';
 import { VIDEO_REQUEST_STATUS_LABELS, type VideoRequest } from '@/types/videoRequests';
+
+// 動画依頼のタイトルの上限。タスクのタイトルの上限 100 文字 -「サムネイル制作: 」9 文字
+const TITLE_MAX_LENGTH = 91;
 
 const dateLabel = (date: Date | null) =>
   date
@@ -175,7 +178,7 @@ function VideoRequestForm({
         ? '完パケ納期は初稿納期以降の日付を指定してください'
         : undefined;
 
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (draftError || finalError) return;
     setError(null);
@@ -191,6 +194,10 @@ function VideoRequestForm({
     }
     if (!firstDraftDueAt || !finalPackageDueAt) {
       return setError('初稿納期と完パケ納期を入力してください');
+    }
+    // maxLength は既存の長いタイトル（編集の初期値）を切り詰めず送信も止めないため、ここで検査する
+    if (title.trim().length > TITLE_MAX_LENGTH) {
+      return setError(`タイトルは${TITLE_MAX_LENGTH}文字以内で入力してください`);
     }
     setSaving(true);
     try {
@@ -228,7 +235,7 @@ function VideoRequestForm({
           label="タイトル"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          maxLength={120}
+          maxLength={TITLE_MAX_LENGTH}
           required
           placeholder="Discordスレッド名になります"
         />
@@ -343,8 +350,8 @@ function VideoRequestCard({
       setBusy(false);
     }
   }
-  const [ownerResourceUrl, setOwnerResourceUrl] = useState('');
-  const [showOwnerResourceForm, setShowOwnerResourceForm] = useState(false);
+  const [memberResourceUrl, setMemberResourceUrl] = useState('');
+  const [showMemberResourceForm, setShowMemberResourceForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function revise() {
@@ -371,18 +378,18 @@ function VideoRequestCard({
       setBusy(false);
     }
   }
-  async function addOwnerResourceUrl() {
-    if (!ownerResourceUrl.trim()) return;
+  async function addMemberResourceUrl() {
+    if (!memberResourceUrl.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await addVideoOwnerResourceUrl({
+      await addVideoMemberResourceUrl({
         teamId,
         videoRequestId: request.id,
-        url: ownerResourceUrl.trim(),
+        url: memberResourceUrl.trim(),
       });
-      setOwnerResourceUrl('');
-      setShowOwnerResourceForm(false);
+      setMemberResourceUrl('');
+      setShowMemberResourceForm(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : '共有資料URLの登録に失敗しました');
     } finally {
@@ -437,7 +444,7 @@ function VideoRequestCard({
               </a>
             )
           )}
-          {request.thumbnailStatus === 'review_requested' && (
+          {canManageResources && request.thumbnailStatus === 'review_requested' && (
             <>
               <Textarea
                 label="サムネの修正内容"
@@ -454,17 +461,18 @@ function VideoRequestCard({
               </Button>
             </>
           )}
-          {(request.thumbnailStatus === 'in_progress' ||
-            request.thumbnailStatus === 'review_requested') && (
-            <Button
-              size="sm"
-              variant="success"
-              disabled={busy}
-              onClick={() => reviewThumb('approve')}
-            >
-              サムネを承認して完了
-            </Button>
-          )}
+          {canManageResources &&
+            (request.thumbnailStatus === 'in_progress' ||
+              request.thumbnailStatus === 'review_requested') && (
+              <Button
+                size="sm"
+                variant="success"
+                disabled={busy}
+                onClick={() => reviewThumb('approve')}
+              >
+                サムネを承認して完了
+              </Button>
+            )}
         </section>
       )}
       <div className="text-xs text-muted space-y-1">
@@ -523,13 +531,13 @@ function VideoRequestCard({
           </div>
         </div>
       )}
-      {request.ownerResourceUrls.length > 0 && (
+      {request.memberResourceUrls.length > 0 && (
         <div className="rounded-md border border-brand/40 bg-brand/10 p-3">
           <p className="mb-2 text-xs font-bold text-brand">
-            オーナー共有資料（{request.ownerResourceUrls.length}件）
+            メンバー共有資料（{request.memberResourceUrls.length}件）
           </p>
           <div className="space-y-1.5">
-            {request.ownerResourceUrls.map((url, index) => (
+            {request.memberResourceUrls.map((url, index) => (
               <a
                 key={url}
                 href={url}
@@ -556,65 +564,65 @@ function VideoRequestCard({
           編集スレッドを開く
         </a>
       ))}
-      <div className="space-y-2 pt-2 border-t border-border">
-        <Button size="sm" variant="secondary" onClick={onEdit}>
-          依頼内容を編集
-        </Button>
-        {request.status !== 'completed' && (
-          <>
-            {canManageResources && (
+      {canManageResources && (
+        <div className="space-y-2 pt-2 border-t border-border">
+          <Button size="sm" variant="secondary" onClick={onEdit}>
+            依頼内容を編集
+          </Button>
+          {request.status !== 'completed' && (
+            <>
               <Button
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                onClick={() => setShowOwnerResourceForm((shown) => !shown)}
+                onClick={() => setShowMemberResourceForm((shown) => !shown)}
               >
-                オーナー用資料URLを追加
+                メンバー共有資料URLを追加
               </Button>
-            )}
-            {canManageResources && showOwnerResourceForm && (
-              <div className="flex flex-col gap-2 rounded-sm bg-surface p-3 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1">
-                  <Input
-                    label="共有資料URL（プロジェクトファイル・素材など）"
-                    value={ownerResourceUrl}
-                    onChange={(event) => setOwnerResourceUrl(event.target.value)}
-                    type="url"
-                    placeholder="https://drive.google.com/..."
-                  />
+              {showMemberResourceForm && (
+                <div className="flex flex-col gap-2 rounded-sm bg-surface p-3 sm:flex-row sm:items-end">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="共有資料URL（プロジェクトファイル・素材など）"
+                      value={memberResourceUrl}
+                      onChange={(event) => setMemberResourceUrl(event.target.value)}
+                      type="url"
+                      placeholder="https://drive.google.com/..."
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!memberResourceUrl.trim() || busy}
+                    onClick={addMemberResourceUrl}
+                  >
+                    登録する
+                  </Button>
                 </div>
+              )}
+              <Textarea
+                value={revision}
+                onChange={(e) => setRevision(e.target.value)}
+                rows={2}
+                placeholder="修正内容を入力するとDiscordへ自動投稿します"
+                maxLength={2000}
+              />
+              <div className="flex gap-2">
                 <Button
                   size="sm"
-                  disabled={!ownerResourceUrl.trim() || busy}
-                  onClick={addOwnerResourceUrl}
+                  variant="secondary"
+                  disabled={!revision.trim() || busy}
+                  onClick={revise}
                 >
-                  登録する
+                  動画の修正を依頼
+                </Button>
+                <Button size="sm" variant="success" disabled={busy} onClick={approve}>
+                  動画を承認して完了
                 </Button>
               </div>
-            )}
-            <Textarea
-              value={revision}
-              onChange={(e) => setRevision(e.target.value)}
-              rows={2}
-              placeholder="修正内容を入力するとDiscordへ自動投稿します"
-              maxLength={2000}
-            />
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!revision.trim() || busy}
-                onClick={revise}
-              >
-                動画の修正を依頼
-              </Button>
-              <Button size="sm" variant="success" disabled={busy} onClick={approve}>
-                動画を承認して完了
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
       {error && <p className="text-xs text-live">{error}</p>}
     </Card>
   );

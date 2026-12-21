@@ -1,9 +1,13 @@
 import {
   collection,
+  doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
+  setDoc,
   Timestamp,
+  type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -50,7 +54,7 @@ function toVideoRequest(id: string, data: Record<string, unknown>): VideoRequest
     startAt: date(data.startAt),
     firstDraftDueAt: date(data.firstDraftDueAt),
     finalPackageDueAt: date(data.finalPackageDueAt),
-    ownerResourceUrls: (data.ownerResourceUrls as string[] | undefined) ?? [],
+    memberResourceUrls: (data.memberResourceUrls as string[] | undefined) ?? [],
     deliveryUrls: (data.deliveryUrls as string[] | undefined) ?? [],
     deliveries: deliveries(data),
     status: (data.status as VideoRequest['status']) ?? 'pending_discord',
@@ -75,6 +79,20 @@ function toVideoRequest(id: string, data: Record<string, unknown>): VideoRequest
     createdAt: date(data.createdAt) ?? new Date(0),
     updatedAt: date(data.updatedAt) ?? new Date(0),
   };
+}
+
+/** 動画依頼の設定（teams/{teamId}/settings/videoRequests）。未作成なら undefined */
+export async function getVideoRequestSettings(teamId: string): Promise<DocumentData | undefined> {
+  const snapshot = await getDoc(doc(db, 'teams', teamId, 'settings', 'videoRequests'));
+  return snapshot.data();
+}
+
+/** 動画依頼の設定を丸ごと書き換える */
+export async function saveVideoRequestSettings(
+  teamId: string,
+  settings: Record<string, unknown>
+): Promise<void> {
+  await setDoc(doc(db, 'teams', teamId, 'settings', 'videoRequests'), settings);
 }
 
 export function subscribeVideoRequests(
@@ -149,10 +167,10 @@ export const approveVideoRequest = httpsCallable<{ teamId: string; videoRequestI
   'approveVideoRequest'
 );
 
-export const addVideoOwnerResourceUrl = httpsCallable<
+export const addVideoMemberResourceUrl = httpsCallable<
   { teamId: string; videoRequestId: string; url: string },
   void
->(functions, 'addVideoOwnerResourceUrl');
+>(functions, 'addVideoMemberResourceUrl');
 
 export const retryVideoRequestDiscord = httpsCallable<
   { teamId: string; videoRequestId: string },

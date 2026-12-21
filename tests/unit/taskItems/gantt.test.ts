@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskItem } from '@/types/taskItems';
+import { addDaysJst } from '@/lib/taskItems/dates';
 import {
   barLabel,
   barPosition,
   buildGanttRows,
   dayIndex,
+  dedupeDatedUndated,
   extendGanttRange,
   formatDateRange,
   formatItemDates,
@@ -14,8 +16,12 @@ import {
   type GanttSearch,
 } from '@/lib/taskItems/gantt';
 
-/** JST（ローカル時刻）の日時。月は 1 始まり */
-const d = (m: number, day: number, h = 0, min = 0) => new Date(2026, m - 1, day, h, min);
+/** JST の日時（実行環境の時刻帯に依らない）。月は 1 始まり */
+const jst = (y: number, m: number, day: number, h = 0, min = 0) =>
+  new Date(Date.UTC(y, m - 1, day, h - 9, min));
+const d = (m: number, day: number, h = 0, min = 0) => jst(2026, m, day, h, min);
+/** 表示用の日（JST の暦日をローカル 0:00 で表したもの。jstDayOf と同じ表し方） */
+const localDay = (m: number, day: number, y = 2026) => new Date(y, m - 1, day);
 
 function item(partial: Partial<TaskItem> & { id: string }): TaskItem {
   return {
@@ -49,7 +55,7 @@ const allDay = (id: string, start: Date, due: Date, rest: Partial<TaskItem> = {}
   item({
     id,
     startAt: start,
-    dueAt: new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1),
+    dueAt: addDaysJst(due, 1),
     allDay: true,
     ...rest,
   });
@@ -59,19 +65,19 @@ const ids = (rows: ReturnType<typeof buildGanttRows>) => rows.map((r) => r.item.
 
 describe('表示範囲', () => {
   it('当日の前後 1 か月（AC-34）', () => {
-    expect(range).toEqual({ from: d(11, 5), to: new Date(2027, 0, 5) });
+    expect(range).toEqual({ from: localDay(11, 5), to: localDay(1, 5, 2027) });
     const days = ganttDays(range);
     expect(days).toHaveLength(62);
-    expect(days[0]).toEqual(d(11, 5));
+    expect(days[0]).toEqual(localDay(11, 5));
     expect(dayIndex(d(12, 5, 9), range)).toBe(30);
     expect(dayIndex(d(11, 4), range)).toBeNull();
   });
 
   it('追加読み込みは、その方向にだけ 1 か月広げる（AC-35）', () => {
-    expect(extendGanttRange(range, 'past')).toEqual({ from: d(10, 5), to: range.to });
+    expect(extendGanttRange(range, 'past')).toEqual({ from: localDay(10, 5), to: range.to });
     expect(extendGanttRange(range, 'future')).toEqual({
       from: range.from,
-      to: new Date(2027, 1, 5),
+      to: localDay(2, 5, 2027),
     });
   });
 });
@@ -92,7 +98,7 @@ describe('barPosition', () => {
   });
 
   it('範囲をはみ出すバーは両端まで伸びる（AC-36）', () => {
-    const wide = allDay('a', d(10, 1), new Date(2027, 1, 1));
+    const wide = allDay('a', d(10, 1), jst(2027, 2, 1));
     expect(barPosition(wide, range)).toEqual({ startIndex: 0, span: 62 });
   });
 
@@ -100,7 +106,7 @@ describe('barPosition', () => {
     expect(barPosition(item({ id: 'a' }), range)).toBeNull();
     // 範囲の最初の日の前日で終わる終日（dueAt は範囲の最初の日の 00:00）
     expect(barPosition(allDay('b', d(11, 1), d(11, 4)), range)).toBeNull();
-    expect(barPosition(allDay('c', new Date(2027, 0, 6), new Date(2027, 0, 7)), range)).toBeNull();
+    expect(barPosition(allDay('c', jst(2027, 1, 6), jst(2027, 1, 7)), range)).toBeNull();
   });
 });
 
@@ -127,7 +133,7 @@ describe('buildGanttRows', () => {
     ];
     const rows = buildGanttRows(items, { collapsedIds: new Set(['p']) });
     expect(ids(rows)).toEqual(['p']);
-    expect(rows[0]!.hasChildren).toBe(true);
+    expect(rows[0].hasChildren).toBe(true);
     expect(ids(buildGanttRows(items))).toEqual(['p', 'c', 'g']);
   });
 
@@ -135,7 +141,7 @@ describe('buildGanttRows', () => {
     const child = item({ id: 'c', parentId: 'far', ancestorIds: ['far'], order: 1000 });
     const grandchild = item({ id: 'g', parentId: 'c', ancestorIds: ['far', 'c'], order: 1000 });
     expect(buildGanttRows([child, grandchild])).toEqual([]);
-    const far = allDay('far', new Date(2027, 2, 1), new Date(2027, 2, 5));
+    const far = allDay('far', jst(2027, 3, 1), jst(2027, 3, 5));
     expect(ids(buildGanttRows([child, grandchild, far]))).toEqual(['far', 'c', 'g']);
   });
 
@@ -292,5 +298,40 @@ describe('日時の表示', () => {
     expect(barLabel(allDay('編集', d(12, 10), d(12, 12)), '進行中')).toBe(
       '編集、進行中、2026/12/10〜2026/12/12'
     );
+  });
+});
+
+describe('dedupeDatedUndated', () => {
+  const ids = (r: { dated: TaskItem[]; undated: TaskItem[] }) => ({
+    dated: r.dated.map((i) => i.id),
+    undated: r.undated.map((i) => i.id),
+  });
+
+  it('両方にない id はそのまま残す', () => {
+    expect(ids(dedupeDatedUndated([item({ id: 'a' })], [item({ id: 'b' })]))).toEqual({
+      dated: ['a'],
+      undated: ['b'],
+    });
+  });
+
+  it('日時ありの方が新しければ日時ありを残す（日時を入れた直後）', () => {
+    const r = dedupeDatedUndated(
+      [item({ id: 'a', updatedAt: d(12, 2) })],
+      [item({ id: 'a', updatedAt: d(12, 1) })]
+    );
+    expect(ids(r)).toEqual({ dated: ['a'], undated: [] });
+  });
+
+  it('日時なしの方が新しければ日時なしを残す（日時を外した直後）', () => {
+    const r = dedupeDatedUndated(
+      [item({ id: 'a', updatedAt: d(12, 1) })],
+      [item({ id: 'a', updatedAt: d(12, 2) })]
+    );
+    expect(ids(r)).toEqual({ dated: [], undated: ['a'] });
+  });
+
+  it('updatedAt が同じなら日時ありを残す', () => {
+    const r = dedupeDatedUndated([item({ id: 'a' })], [item({ id: 'a' })]);
+    expect(ids(r)).toEqual({ dated: ['a'], undated: [] });
   });
 });

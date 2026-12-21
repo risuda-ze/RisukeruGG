@@ -16,10 +16,8 @@ function getAdminApp(): App {
     return adminApp;
   }
 
-  // FIREBASE_AUTH_EMULATOR_HOST が設定されている場合はエミュレータモード。
-  // ただし Vercel は Preview/Production どちらのデプロイでも NODE_ENV=production になるため、
-  // 本番ビルドではこの分岐を無視してサービスアカウント認証にフォールバックする
-  // （デプロイ環境にエミュレータ変数が誤って残っていても本番の鍵検証を素通りしないようにするため）。
+  // FIREBASE_AUTH_EMULATOR_HOST があればエミュレータモード。ただし本番ビルドでは無視してサービスアカウント認証を使う
+  // （Vercel は Preview も NODE_ENV=production。エミュレータ変数が誤って残っていても、本番の鍵検証を素通りしないようにするため）
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     if (process.env.NODE_ENV !== 'production') {
       adminApp = initializeApp({

@@ -513,8 +513,8 @@ describe('進め方から生成', () => {
         step('s2', 0, { defaultAssigneeId: 'u_b' }),
       ])
     );
-    expect(port.items.get(childIds[0]!)).toMatchObject({ assigneeId: null, categoryId: null });
-    expect(port.items.get(childIds[1]!)).toMatchObject({ assigneeId: 'u_b' });
+    expect(port.items.get(childIds[0])).toMatchObject({ assigneeId: null, categoryId: null });
+    expect(port.items.get(childIds[1])).toMatchObject({ assigneeId: 'u_b' });
   });
 
   it('AC-20: 締切なしは入力エラー、工程 0 件の進め方からは生成できない', async () => {
@@ -579,8 +579,8 @@ describe('操作層の土台（opId・seq、作成時の状態、まとめて変
       ['c', 'item.dates_changed', 0],
       ['p', 'item.dates_changed', 1],
     ]);
-    expect(port.events[0]!.opId).toEqual(expect.any(String));
-    expect(port.events[1]!.opId).toBe(port.events[0]!.opId);
+    expect(port.events[0].opId).toEqual(expect.any(String));
+    expect(port.events[1].opId).toBe(port.events[0].opId);
   });
 
   it('AC-12: 単発タスクを 2 回作ると、どちらの item.created も seq 0 で、opId は異なる', async () => {
@@ -590,7 +590,7 @@ describe('操作層の土台（opId・seq、作成時の状態、まとめて変
       ['item.created', 0],
       ['item.created', 0],
     ]);
-    expect(port.events[0]!.opId).not.toBe(port.events[1]!.opId);
+    expect(port.events[0].opId).not.toBe(port.events[1].opId);
   });
 
   it('AC-13: 作成時の状態は、チームにある columnId ならその状態、無い ID・省略なら先頭の状態', async () => {

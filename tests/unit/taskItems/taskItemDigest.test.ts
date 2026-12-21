@@ -139,7 +139,7 @@ const sections = (content: string) =>
       .slice(1)
       .map((block) => {
         const [title, ...lines] = block.split('\n');
-        return [title!.replace(/\*\*/g, ''), lines];
+        return [title.replace(/\*\*/g, ''), lines];
       })
   );
 
@@ -182,14 +182,14 @@ describe('朝ダイジェスト', () => {
 
     expect(digests()).toHaveLength(1);
     const [d] = digests();
-    expect(d!.ch).toBe('ch_digest');
-    expect(d!.content.split('\n')[0]).toBe('☀️ **今日のタスク**（12/10（木））');
-    expect(sections(d!.content)).toEqual({
+    expect(d.ch).toBe('ch_digest');
+    expect(d.content.split('\n')[0]).toBe('☀️ **今日のタスク**（12/10（木））');
+    expect(sections(d.content)).toEqual({
       '📅 今日が締切': ['・A — <@111>'],
       '⚠️ 締切を過ぎています': ['・B — <@111>（1日超過）'],
       '👤 担当が決まっていません': ['・D — 担当未定'],
     });
-    expect(d!.content).not.toContain('入力待ち');
+    expect(d.content).not.toContain('入力待ち');
   });
 
   it('AC-99: 終日の締切 12/10（dueAt 12/11 0:00）は今日が締切に出て、時刻ありの締切 12/11 0:00 は出ない', async () => {
@@ -202,7 +202,7 @@ describe('朝ダイジェスト', () => {
       allDay: false,
     });
     await run();
-    expect(sections(digests()[0]!.content)).toEqual({ '📅 今日が締切': ['・終日 — 佐藤'] });
+    expect(sections(digests()[0].content)).toEqual({ '📅 今日が締切': ['・終日 — 佐藤'] });
   });
 
   it('AC-100: 未完了の子を持つ親は出ず、未完了の子だけが対象。子がすべて完了した親は対象になる', async () => {
@@ -212,7 +212,7 @@ describe('朝ダイジェスト', () => {
     item('p2', { title: '親2', assigneeId: 'u_sato', ...dueAllDay('12-10') });
     child('p2a', 'p2', { title: '完了の子2', columnId: 'done', ...dueAllDay('12-10') });
     await run();
-    expect(sections(digests()[0]!.content)).toEqual({
+    expect(sections(digests()[0].content)).toEqual({
       '📅 今日が締切': ['・親1 › 未完了の子 — 佐藤', '・親2 — 佐藤'],
     });
   });
@@ -221,7 +221,7 @@ describe('朝ダイジェスト', () => {
     item('p', { title: '完了した親', columnId: 'done' });
     child('c', 'p', { title: '戻した子', assigneeId: 'u_sato', ...dueAllDay('12-10') });
     await run();
-    expect(sections(digests()[0]!.content)).toEqual({
+    expect(sections(digests()[0].content)).toEqual({
       '📅 今日が締切': ['・完了した親 › 戻した子 — 佐藤'],
     });
   });
@@ -229,7 +229,7 @@ describe('朝ダイジェスト', () => {
   it('AC-101: 締切 12/10 の単発タスク（担当者 田中）は「タイトル — 担当者」で出る', async () => {
     item('s', { title: '単発', assigneeId: 'u_tanaka', ...dueAllDay('12-10') });
     await run();
-    expect(sections(digests()[0]!.content)['📅 今日が締切']).toEqual(['・単発 — <@111>']);
+    expect(sections(digests()[0].content)['📅 今日が締切']).toEqual(['・単発 — <@111>']);
   });
 
   it('AC-102: 完了の状態のタスクだけのとき、該当する節が 1 つも無いときは投稿しない', async () => {
@@ -281,7 +281,7 @@ describe('朝ダイジェスト', () => {
     // 24 時間より前の記録は数えない
     event({ type: 'item.assignee_changed', itemId: 'o3', rootId: 'old' }, '2026-12-09T08:59:59');
     await run();
-    expect(sections(digests()[0]!.content)['🕘 昨日からの変更']).toEqual([
+    expect(sections(digests()[0].content)['🕘 昨日からの変更']).toEqual([
       '・新しいタスク「動画B」',
       '・「動画A」で 2 件が完了',
       '・担当の変更 1 件',
@@ -299,7 +299,7 @@ describe('朝ダイジェスト', () => {
       after: { columnId: 'done' },
     });
     await run();
-    expect(sections(digests()[0]!.content)).toEqual({
+    expect(sections(digests()[0].content)).toEqual({
       '🕘 昨日からの変更': ['・新しいタスク 6 件'],
     });
   });
@@ -307,7 +307,7 @@ describe('朝ダイジェスト', () => {
   it('2,000 文字を超える分は切り捨てる', async () => {
     for (let i = 0; i < 60; i++) item(`t${i}`, { title: `長いタイトル${'あ'.repeat(30)}${i}` });
     await run();
-    const content = digests()[0]!.content;
+    const content = digests()[0].content;
     expect(content.length).toBe(1988);
     expect(content.endsWith('…')).toBe(true);
   });
@@ -353,7 +353,7 @@ describe('締切前リマインド', () => {
       ['ch_notify', '⏰ 佐藤 **【10日】** の締切は 12/10（今日）です'],
       ['ch_notify', '⏰ 佐藤 **【13日】** の締切は 12/13（3日後）です'],
     ]);
-    expect(sections(digests()[0]!.content)['📅 今日が締切']).toEqual(['・10日 — 佐藤']);
+    expect(sections(digests()[0].content)['📅 今日が締切']).toEqual(['・10日 — 佐藤']);
   });
 
   it('AC-106: [] のチームにはリマインドを送らず、ダイジェストは送る', async () => {
@@ -376,9 +376,9 @@ describe('締切前リマインド', () => {
     item('s', { title: '単発', ...dueAllDay('12-11') });
     await run();
     expect(reminders()).toHaveLength(1);
-    expect(reminders()[0]!.ch).toBe('ch_digest');
-    expect(reminders()[0]!.content).toMatch(/^⏰ 担当未定 \*\*【単発】\*\*/);
-    expect(reminders()[0]!.content).not.toContain('<@');
+    expect(reminders()[0].ch).toBe('ch_digest');
+    expect(reminders()[0].content).toMatch(/^⏰ 担当未定 \*\*【単発】\*\*/);
+    expect(reminders()[0].content).not.toContain('<@');
   });
 
   it('AC-108: 動画依頼のタスクにはリマインドが届くが完了ボタンは付かず、担当が決まっていませんに出ない', async () => {
@@ -409,7 +409,7 @@ describe('締切前リマインド', () => {
     fake.store.set(`${T}/taskStatuses/done`, { name: '完了', order: 3, role: null });
     item('s', { title: '単発', assigneeId: 'u_sato', ...dueAllDay('12-11') });
     await run();
-    expect(reminders()[0]!.components).toEqual([]);
+    expect(reminders()[0].components).toEqual([]);
   });
 });
 

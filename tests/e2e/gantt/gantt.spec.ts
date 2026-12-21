@@ -116,6 +116,54 @@ test('メンバー: 単発タスクを作り、詳細で日時を入れ、子を
   await expect(childRow).toHaveCount(0);
 });
 
+test('メンバー: 日時なしの子に日時を入れても、行が重複せず同じキーのエラーも出ない', async ({
+  page,
+}) => {
+  const sameKeyErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && msg.text().includes('same key')) sameKeyErrors.push(msg.text());
+  });
+  const title = `E2E重複親 ${Date.now()}`;
+  const childTitle = `E2E重複子 ${Date.now()}`;
+  await openGanttAs(page, 'taro@example.com');
+
+  // 親・子とも日時なしで作る
+  await addItem(page, title);
+  const row = rowOf(page, title);
+  await row.click();
+  const drawer = page.getByTestId('task-item-drawer');
+  await drawer.getByRole('button', { name: '子タスクを追加' }).click();
+  await page.locator('#task-item-new-title').fill(childTitle);
+  await page.getByRole('button', { name: '追加する' }).click();
+  await expect(drawer.getByTestId('task-item-children')).toContainText(childTitle);
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+
+  // 子に終日で日時を入れる（親も自動で広がり、日時ありになる）
+  const childRow = rowOf(page, childTitle);
+  await childRow.click();
+  await drawer.getByRole('switch', { name: '終日' }).click();
+  await drawer.getByText('開始を選択').click();
+  await page.getByTestId('mini-calendar').getByRole('button', { name: '15', exact: true }).click();
+  await drawer.getByText('タスク詳細').click();
+  await drawer.getByRole('button', { name: '日時を保存' }).click();
+  const confirm = page.getByRole('dialog', { name: '日時の確認' });
+  await expect(confirm).toContainText('親のタスクの日時も変更されます。');
+  await confirm.getByRole('button', { name: 'OK' }).click();
+  await expect(childRow.getByTestId('gantt-bar')).toBeVisible();
+  await expect(row.getByTestId('gantt-bar')).toBeVisible();
+
+  await expect(row).toHaveCount(1);
+  await expect(childRow).toHaveCount(1);
+  expect(sameKeyErrors).toEqual([]);
+
+  // 後片付け
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await row.click();
+  await deleteOpenItem(page);
+  await expect(row).toHaveCount(0);
+});
+
 test('メンバー: 存在しない ID を直接開くと「タスクが見つかりません」が出る（AC-43）', async ({
   page,
 }) => {
@@ -303,13 +351,16 @@ test.describe('モバイル幅', () => {
   const columnOf = (page: Page, title: string) =>
     page.getByTestId('gantt-mobile-column').filter({ hasText: title });
 
-  test('β の説明文は「ガント」「一覧」の切り替えの下の行に、幅いっぱいで出る', async ({ page }) => {
+  test('β は「ガント」「一覧」の切り替えと同じ行のバッジだけで、説明文は出さない', async ({ page }) => {
     await openGanttAs(page, 'taro@example.com', '/gantt', 'gantt-mobile');
-    const tabs = await page.getByRole('navigation', { name: '表示の切り替え' }).boundingBox();
-    const note = await page.getByText('ここで作ったタスクだけが表示されます').boundingBox();
-    // 切り替え・検索条件と同じ行に並ぶと、細い列に折り返して帯が高くなる
-    expect(note!.y).toBeGreaterThanOrEqual(tabs!.y + tabs!.height);
-    expect(note!.width).toBeGreaterThan(300);
+    const tabs = page.getByRole('navigation', { name: '表示の切り替え' });
+    const badge = tabs.locator('..').getByText('β', { exact: true });
+    await expect(badge).toBeVisible();
+    const tabsBox = await tabs.boundingBox();
+    const badgeBox = await badge.boundingBox();
+    // 切り替えの下の行に落ちず、同じ行に並ぶ
+    expect(badgeBox!.y).toBeLessThan(tabsBox!.y + tabsBox!.height);
+    await expect(page.getByText('ここで作ったタスクだけが表示されます')).toHaveCount(0);
   });
 
   test('メンバー: 縦が日付・横がタスクで出て、見出しで詳細と子の列の開閉ができる（AC-45）', async ({
@@ -355,5 +406,40 @@ test.describe('モバイル幅', () => {
     await column.getByRole('button').first().click();
     await deleteOpenItem(page);
     await expect(column).toHaveCount(0);
+  });
+});
+
+test.describe('ブラウザの時刻帯が UTC', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('メンバー: 終日で開始だけ 15 日を選ぶと、表示も入力欄も JST の 15 日になる', async ({
+    page,
+  }) => {
+    const title = `E2E UTC ${Date.now()}`;
+    await openGanttAs(page, 'taro@example.com');
+    await addItem(page, title);
+    const row = rowOf(page, title);
+    await row.click();
+    const drawer = page.getByTestId('task-item-drawer');
+    await drawer.getByRole('switch', { name: '終日' }).click();
+    await drawer.getByText('開始を選択').click();
+    await page
+      .getByTestId('mini-calendar')
+      .getByRole('button', { name: '15', exact: true })
+      .click();
+    await drawer.getByText('タスク詳細').click();
+    await drawer.getByRole('button', { name: '日時を保存' }).click();
+    // 終わりが 1 日後（16 日）にならない
+    await expect(row.getByTestId('gantt-bar')).toHaveAttribute(
+      'aria-label',
+      new RegExp(`^${title}、未着手、\\d{4}/\\d{1,2}/15〜\\d{4}/\\d{1,2}/15$`)
+    );
+
+    // 開き直しても、開始・締切の入力欄は 15 日
+    await drawer.getByRole('button', { name: '閉じる' }).click();
+    await row.click();
+    await expect(drawer.getByText(/^\d{4}\/\d{1,2}\/15（.）$/)).toHaveCount(2);
+
+    await deleteOpenItem(page);
   });
 });

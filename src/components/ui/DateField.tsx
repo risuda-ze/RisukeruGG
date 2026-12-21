@@ -107,7 +107,7 @@ export function DateField({
           <Icon
             name="calendar_month"
             size={16}
-            style={{ color: 'var(--brand-2)', flexShrink: 0 } as React.CSSProperties}
+            style={{ color: 'var(--brand-2)', flexShrink: 0 }}
           />
           <span
             className="flex-1 text-[13px] font-semibold font-num truncate"
@@ -121,7 +121,7 @@ export function DateField({
             style={{
               color: open ? 'var(--brand-2)' : 'var(--text-muted)',
               flexShrink: 0,
-            } as React.CSSProperties}
+            }}
           />
         </div>
       </div>

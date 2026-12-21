@@ -40,8 +40,8 @@ export interface VideoRequest {
   startAt: Date | null;
   firstDraftDueAt: Date | null;
   finalPackageDueAt: Date | null;
-  /** オーナーが共有するプロジェクトファイル・素材などのリンク。納品URLとは別に扱う。 */
-  ownerResourceUrls: string[];
+  /** メンバーが共有するプロジェクトファイル・素材などのリンク（メンバー共有資料）。納品URLとは別に扱う。 */
+  memberResourceUrls: string[];
   deliveryUrls: string[];
   /** 納品URLに紐づく編集者からの共有事項。旧データは deliveryUrls から補完する。 */
   deliveries: VideoDelivery[];

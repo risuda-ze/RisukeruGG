@@ -314,6 +314,7 @@ export function AIChatPage() {
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
@@ -332,7 +333,9 @@ export function AIChatPage() {
   // タスク: 未完了を締切の早い順に上限まで（コンテキスト・差分表示用）と、ピン留めしたタスク（完了でも読む）
   const [taskItems, setTaskItems] = useState<TaskItem[]>([]);
   const [pinnedItem, setPinnedItem] = useState<TaskItem | null>(null);
-  const [taskLoadError, setTaskLoadError] = useState(false);
+  const [taskFetchError, setTaskLoadError] = useState(false);
+  // 状態が読めないと未完了のタスクを選べないので、タスクの読み込み失敗と同じ扱いにする
+  const taskLoadError = taskFetchError || statusesError;
   /** 読み込みが済んだ条件。今の条件と同じになるまで、新しいメッセージを送らない */
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   /** 提案の登録が成功したら増やして読み直す */
@@ -351,7 +354,7 @@ export function AIChatPage() {
   const tasksReady = !currentTeamId || loadedKey === loadKey || taskLoadError;
 
   useEffect(() => {
-    if (!currentTeamId || statusesLoading) return;
+    if (!currentTeamId || statusesLoading || statusesError) return;
     let cancelled = false;
     Promise.all([
       fetchTaskItemsInStatuses(currentTeamId, openStatusKey ? openStatusKey.split('\n') : []),
@@ -371,7 +374,7 @@ export function AIChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [currentTeamId, statusesLoading, openStatusKey, pinnedTaskId, reloadKey, loadKey]);
+  }, [currentTeamId, statusesLoading, statusesError, openStatusKey, pinnedTaskId, reloadKey, loadKey]);
 
   const contextItems = useMemo(
     () => (pinnedItem ? [...taskItems, pinnedItem] : taskItems),
@@ -622,7 +625,7 @@ export function AIChatPage() {
   }
 
   // ── フォーム送信 ─────────────────────────────────────────────
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
     const trimmed = input.trim();
     if (!trimmed || isLoading || proposalStatus === 'loading') return;
@@ -631,20 +634,20 @@ export function AIChatPage() {
     if (CONFIRM_PATTERN.test(trimmed) && pendingProposals.length > 0 && proposalStatus === 'pending') {
       addMessage({ id: crypto.randomUUID(), role: 'user', content: trimmed });
       setInput('');
-      handleRegister();
+      void handleRegister();
       return;
     }
 
     if (!tasksReady) return;
     setInput('');
-    sendMessage(trimmed);
+    void sendMessage(trimmed);
   }
 
   // ── textarea キー操作（Enter送信 / Shift+Enter改行）──────────
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit(e as unknown as React.FormEvent);
+      handleSubmit(e);
     }
   }
 

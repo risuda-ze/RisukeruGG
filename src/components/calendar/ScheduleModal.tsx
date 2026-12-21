@@ -62,7 +62,7 @@ export function ScheduleModal({
   /* 初期値の参照元: 編集は対象スケジュール、複製は複製元、通常の新規は無し */
   const source = schedule ?? duplicateFrom;
 
-  const draftKey = isNew ? DRAFT_KEYS.SCHEDULE_NEW : DRAFT_KEYS.scheduleEdit(schedule!.id);
+  const draftKey = isNew ? DRAFT_KEYS.SCHEDULE_NEW : DRAFT_KEYS.scheduleEdit(schedule.id);
   const savedDraft = isDuplicate ? null : loadDraft<ScheduleModalDraft>(draftKey);
 
   const defaultStart = source ? source.startAt : (savedDraft?.startAt ?? initialDate ?? null);
@@ -174,7 +174,7 @@ export function ScheduleModal({
         await createSchedule(teamId, { title: title.trim(), categoryId: categoryId || null, startAt: saveStartAt, endAt: saveEndAt, description, participantIds: duplicateFrom?.participantIds ?? [], collabPartnerName: null, linkedTaskIds: [], allDay: isAllDay, createdBy: currentUser.uid });
         trackEvent('schedule_create');
       } else {
-        await updateSchedule(teamId, schedule!.id, { title: title.trim(), categoryId: categoryId || null, startAt: saveStartAt, endAt: saveEndAt, description, allDay: isAllDay }, schedule!.updatedAt);
+        await updateSchedule(teamId, schedule.id, { title: title.trim(), categoryId: categoryId || null, startAt: saveStartAt, endAt: saveEndAt, description, allDay: isAllDay }, schedule.updatedAt);
       }
       if (!isDuplicate) clearDraft(draftKey);
       onClose();
@@ -226,7 +226,7 @@ export function ScheduleModal({
             onPointerUp={isMobile ? undefined : handlePointerUp}
             onPointerCancel={isMobile ? undefined : handlePointerUp}
           >
-            <Icon name={isNew ? 'add' : 'edit'} size={17} style={{ color: 'var(--brand-2)', flexShrink: 0 } as React.CSSProperties} />
+            <Icon name={isNew ? 'add' : 'edit'} size={17} style={{ color: 'var(--brand-2)', flexShrink: 0 }} />
             <span style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text)', whiteSpace: 'nowrap' }}>
               {isNew ? '予定を追加' : '予定を編集'}
             </span>
@@ -295,7 +295,7 @@ export function ScheduleModal({
               </Button>
             )}
             {!isNew && onDuplicate && (
-              <Button variant="ghost" size="sm" onClick={() => onDuplicate(schedule!)}>
+              <Button variant="ghost" size="sm" onClick={() => onDuplicate(schedule)}>
                 <Icon name="content_copy" size={15} />複製
               </Button>
             )}

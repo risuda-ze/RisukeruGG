@@ -1,4 +1,5 @@
-import { doc, getDoc, getDocs, collection, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import type { Unsubscribe } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, onSnapshot } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '@/lib/firebase/client';
 import { MEMBER_DUTIES } from '@/types/entities';
@@ -66,7 +67,7 @@ export async function updateMemberProfile(
 export async function getTeam(teamId: string): Promise<Team | null> {
   const snap = await getDoc(doc(db, 'teams', teamId));
   if (!snap.exists()) return null;
-  return toTeam(snap.id, snap.data() as Record<string, unknown>);
+  return toTeam(snap.id, snap.data());
 }
 
 export async function getTeamMembers(teamId: string): Promise<TeamMember[]> {
@@ -99,7 +100,7 @@ export async function getTeamsWithMembers(
 
 export function subscribeTeam(teamId: string, callback: (team: Team | null) => void): Unsubscribe {
   return onSnapshot(doc(db, 'teams', teamId), (snap) => {
-    callback(snap.exists() ? toTeam(snap.id, snap.data() as Record<string, unknown>) : null);
+    callback(snap.exists() ? toTeam(snap.id, snap.data()) : null);
   });
 }
 
@@ -127,6 +128,12 @@ export async function updateMemberRole(
   await _updateMemberRoleCF({ teamId, targetUserId: memberId, role, schemaVersion: 2 });
 }
 
+/** チーム名を変更する */
+export async function updateTeamName(teamId: string, name: string): Promise<void> {
+  const { updateDoc } = await import('firebase/firestore');
+  await updateDoc(doc(db, 'teams', teamId), { name });
+}
+
 // Cloud Functions 呼び出し
 export const createTeam = httpsCallable<{ name: string }, { teamId: string; teamCode: string }>(
   functions,
@@ -152,8 +159,6 @@ export const deleteAccount = httpsCallable<
   { memberAssignments?: { teamId: string; newMemberId: string }[] },
   { success: boolean }
 >(functions, 'deleteAccount');
-
-export const dissolveTeam = httpsCallable<void, { success: boolean }>(functions, 'dissolveTeam');
 
 export const leaveSpecificTeam = httpsCallable<
   { teamId: string },
@@ -199,7 +204,7 @@ export async function getTeamIdByGuildId(guildId: string): Promise<string | null
   const snap = await getDocs(q);
   if (snap.empty) return null;
   // discord サブコレクションの親（teams/{teamId}）の ID を返す
-  const teamRef = snap.docs[0]!.ref.parent.parent;
+  const teamRef = snap.docs[0].ref.parent.parent;
   return teamRef?.id ?? null;
 }
 

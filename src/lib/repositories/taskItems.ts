@@ -38,7 +38,9 @@ function subscribeItems(
 ): Unsubscribe {
   return onSnapshot(
     q,
-    (snap) => callback(snap.docs.map((d) => toTaskItem(d.id, d.data()))),
+    // 書き込み直後の未確定の updatedAt を推定値で読む（null だと 1970 年扱いになり、ガントの重複除去で古い方に負ける）
+    (snap) =>
+      callback(snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' })))),
     onError
   );
 }
@@ -101,7 +103,7 @@ export async function countTaskItemsByStatus(
 }
 
 /**
- * 一覧用。statusIds（完了でない状態の ID。状態は最大 10 個）のどれかにあるタスク。
+ * 一覧用。statusIds（完了でない状態の ID。状態は最大 30 個）のどれかにあるタスク。
  * includeAll なら全件を購読する。statusIds が空なら何も出さない
  */
 export function subscribeTaskItemsForList(
@@ -133,7 +135,7 @@ export function subscribeTaskItemsByAssignee(
   return subscribeItems(query(itemsCol(teamId), where('assigneeId', '==', uid)), callback, onError);
 }
 
-/** statusIds（状態は最大 10 個）のどれかにあるタスクを 1 回読む（AI 相談用）。空なら読まない */
+/** statusIds（状態は最大 30 個）のどれかにあるタスクを 1 回読む（AI 相談用）。空なら読まない */
 export function fetchTaskItemsInStatuses(
   teamId: string,
   statusIds: readonly string[]

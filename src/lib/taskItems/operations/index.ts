@@ -206,7 +206,7 @@ async function applyWiden(
 ): Promise<boolean> {
   const changes = planWiden(ancestors, range);
   if (changes.length === 0) return true;
-  if (confirm && !(await confirm({ before: changes[0]!.before, after: changes[0]!.after })))
+  if (confirm && !(await confirm({ before: changes[0].before, after: changes[0].after })))
     return false;
   for (const c of changes) {
     const a = ancestors.find((x) => x.id === c.id)!;
@@ -233,12 +233,12 @@ function firstStatusId(statuses: readonly TaskStatus[]): string {
 export async function createTaskItem(
   port: TaskItemsPort,
   ctx: TaskItemContext,
-  input: CreateTaskItemInput,
+  rawInput: CreateTaskItemInput,
   statuses: readonly TaskStatus[],
   confirm?: ConfirmWiden
 ): Promise<OperationResult & { id: string | null }> {
   assertCanWriteTaskItems(ctx);
-  input = validate(createTaskItemInputSchema, input);
+  const input = validate(createTaskItemInputSchema, rawInput);
   const range = toRange(input.dates);
   const parent = input.parentId ? await loadOrThrow(port, ctx, input.parentId) : null;
   const id = port.newId();
@@ -285,10 +285,10 @@ export async function updateTaskItem(
   port: TaskItemsPort,
   ctx: TaskItemContext,
   id: string,
-  input: UpdateTaskItemInput
+  rawInput: UpdateTaskItemInput
 ): Promise<OperationResult> {
   assertCanWriteTaskItems(ctx);
-  input = validate(updateTaskItemInputSchema, input);
+  const input = validate(updateTaskItemInputSchema, rawInput);
   const item = await loadOrThrow(port, ctx, id);
   const tx = newTx(ctx);
   planFields(tx, ctx, item, input);
@@ -438,11 +438,11 @@ export async function applyTaskItemUpdate(
   port: TaskItemsPort,
   ctx: TaskItemContext,
   id: string,
-  input: ApplyTaskItemUpdateInput,
+  rawInput: ApplyTaskItemUpdateInput,
   confirm?: ConfirmWiden
 ): Promise<OperationResult> {
   assertCanWriteTaskItems(ctx);
-  input = validate(applyTaskItemUpdateInputSchema, input);
+  const input = validate(applyTaskItemUpdateInputSchema, rawInput);
   const range = input.dates === undefined ? undefined : toRange(input.dates);
   const item = await loadOrThrow(port, ctx, id);
   const tx = newTx(ctx);
@@ -539,14 +539,14 @@ export async function deleteTaskItem(
 export async function generateTaskItemsFromPlaybook(
   port: TaskItemsPort,
   ctx: TaskItemContext,
-  input: GenerateTaskItemsInput,
+  rawInput: GenerateTaskItemsInput,
   playbook: Playbook,
   statuses: readonly TaskStatus[],
   memberIds: readonly string[],
   categoryIds: readonly string[]
 ): Promise<{ parentId: string; childIds: string[] }> {
   assertCanWriteTaskItems(ctx);
-  input = validate(generateTaskItemsInputSchema, input);
+  const input = validate(generateTaskItemsInputSchema, rawInput);
   if (playbook.steps.length === 0) {
     throw new TaskItemOperationError('invalid-argument', '工程のない進め方からは生成できません');
   }

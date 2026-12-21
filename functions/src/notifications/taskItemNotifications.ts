@@ -64,6 +64,17 @@ function statusChanged(e: TaskItemNoticeEvent): boolean {
   return e.before !== (e.after as { columnId: string }).columnId;
 }
 
+/** 状態の変更の記録の配下の件数。記録の内容は Rules で確かめないため、1 以上の整数でなければ 0 とする */
+function descendants(e: TaskItemNoticeEvent): number {
+  const n = (e.after as { descendantCount?: unknown }).descendantCount;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : 0;
+}
+
+/** 状態の変更として通知するか。対象自身が変わったか、配下を持つ（配下だけが変わった）とき */
+function statusNotified(e: TaskItemNoticeEvent): boolean {
+  return statusChanged(e) || descendants(e) > 0;
+}
+
 const NOTIFIED_CHANGES = ['item.title_changed', 'item.assignee_changed'];
 
 /**
@@ -81,7 +92,7 @@ export function selectTaskItemNotice(events: TaskItemNoticeEvent[]): TaskItemNot
     (e) =>
       e.itemId === head.itemId &&
       (NOTIFIED_CHANGES.includes(e.type) ||
-        (e.type === 'item.status_changed' && statusChanged(e)) ||
+        (e.type === 'item.status_changed' && statusNotified(e)) ||
         (e.type === 'item.dates_changed' && dueChanged(e)))
   );
   return changes.length > 0 ? { kind: 'updated', changes } : null;
@@ -111,10 +122,17 @@ function changeField(e: TaskItemNoticeEvent, names: NoticeNames): DiscordEmbedFi
   const member = (uid: unknown) => names.members[uid as string] ?? 'なし';
   switch (e.type) {
     case 'item.title_changed':
-      return { name: 'タイトル', value: `${e.before} → ${e.after}`, inline: false };
+      return { name: 'タイトル', value: `${String(e.before)} → ${String(e.after)}`, inline: false };
     case 'item.status_changed': {
-      const after = e.after as { columnId: string; descendantCount?: number };
-      const below = after.descendantCount ? `（配下 ${after.descendantCount} 件も同じ状態）` : '';
+      const after = e.after as { columnId: string };
+      const count = descendants(e);
+      if (!statusChanged(e))
+        return {
+          name: 'ステータス',
+          value: `配下 ${count} 件を ${status(after.columnId)} にそろえた`,
+          inline: false,
+        };
+      const below = count ? `（配下 ${count} 件も同じ状態）` : '';
       return {
         name: 'ステータス',
         value: `${status(e.before)} → ${status(after.columnId)}${below}`,

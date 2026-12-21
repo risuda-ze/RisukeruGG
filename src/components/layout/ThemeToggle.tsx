@@ -2,9 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
-import { doc, updateDoc } from 'firebase/firestore';
 import { toast } from 'sonner';
-import { db } from '@/lib/firebase/client';
+import { updateUserTheme } from '@/lib/repositories/users';
 import { nextThemePreference, parseThemePreference } from '@/lib/utils/theme';
 import { useAuthStore } from '@/stores/auth';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -44,7 +43,7 @@ export function ThemeToggle({
     const uid = useAuthStore.getState().currentUser?.uid;
     if (!uid) return;
     // 失敗しても表示は切り替えたまま（UI-036）
-    updateDoc(doc(db, 'users', uid), { theme: next }).catch(() => {
+    updateUserTheme(uid, next).catch(() => {
       toast.error('テーマの保存に失敗しました');
     });
   }

@@ -21,11 +21,11 @@ CollabSession は外部相手との日程調整単位を表し、CollabComment �
 | `confirmedDate` | Date \| null | 確定日時 |
 | `linkedScheduleId` | string \| null | 確定時に自動作成したスケジュール ID |
 | `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
-| `icon` | string \| null | 任意の表示アイコン |
-| `content` | string \| null | コラボ内容メモ |
-| `participants` | `CollabParticipant[]` \| undefined | 内部 / 外部の参加者候補 |
-| `participantResponses` | `Record<string, Record<string, 'ok' \| 'ng' \| 'pending'>>` \| undefined | 回答者ごとの候補日程回答 |
-| `comments` | `CollabComment[]` \| undefined | 回答コメントの一覧。`respondToCollab` だけが追記する。`authorId` が `participantResponses` のキーと一致する要素を、その回答者の回答コメントとして扱う |
+| `icon?` | string \| null | 表示アイコン。未設定は null として扱う |
+| `content?` | string \| null | コラボ内容メモ。未設定は null として扱う |
+| `participants?` | `CollabParticipant[]` | 内部 / 外部の参加者候補。未設定は `[]` として扱う |
+| `participantResponses?` | `Record<string, Record<string, 'ok' \| 'ng' \| 'pending'>>` | 回答者ごとの候補日程回答。未設定は `{}` として扱う |
+| `comments?` | `CollabComment[]` | 回答コメントの一覧。未設定は `[]` として扱う。`respondToCollab` だけが追記する。`authorId` が `participantResponses` のキーと一致する要素を、その回答者の回答コメントとして扱う |
 
 ## CollabParticipant
 

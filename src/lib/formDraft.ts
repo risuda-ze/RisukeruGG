@@ -51,7 +51,7 @@ function reviver(key: string, value: unknown): unknown {
  */
 export function saveDraft<T>(key: string, data: T): void {
   try {
-    localStorage.setItem(key, JSON.stringify(serializeDates(data as unknown)));
+    localStorage.setItem(key, JSON.stringify(serializeDates(data)));
   } catch {
     // localStorage が使用不可の環境では無視
   }

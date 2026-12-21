@@ -17,7 +17,7 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 | `categoryId`     | string \| null                        | カテゴリ ID。未分類なら `null`。タスクと共通の Category を参照する（正本は [task/model.md](../task/model.md) の Category） |
 | `startAt`        | timestamp                             | 開始日時 |
 | `endAt`          | timestamp                             | 終了日時 |
-| `allDay`         | boolean（任意）                       | 終日予定かどうか。未設定は `false` 扱い |
+| `allDay?`        | boolean                               | 終日予定かどうか。未設定は `false` として扱う |
 | `description`    | string                                | 詳細説明。閲覧時は Markdown 表示対象 |
 | `participantIds` | string[]                              | 参加者の UID 一覧 |
 | `collabPartnerName` | string \| null                    | コラボ相手の表示名。コラボ確定で作ったスケジュールは `CollabSession.partnerName`、それ以外は `null`。Google カレンダー書き出しの説明欄に使う |
@@ -61,4 +61,3 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 ## 今後詳細化する項目
 
 - コラボ由来のスケジュール関連フィールド
-- 動画投稿予定におけるタスク進捗保持方法

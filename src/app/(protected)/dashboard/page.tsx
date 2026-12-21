@@ -25,7 +25,7 @@ import { LegalUpdateNotice } from '@/components/dashboard/LegalUpdateNotice';
 import { isPartyPlan } from '@/lib/plan';
 import { TeamJoinForm } from '@/components/team/TeamJoinForm';
 import { TopBar } from '@/components/layout/TopBar';
-import { ROLE_BADGE, ROLE_LABELS } from '@/lib/utils/teamRoles';
+import { ROLE_BADGE, ROLE_LABELS, sortMembersForDashboard } from '@/lib/utils/teamRoles';
 import type { CollabSession } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 
@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const loading = useAuthStore((s) => s.loading);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
+  const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
@@ -53,6 +54,8 @@ export default function DashboardPage() {
   const teamId = currentTeam?.id;
   const myMember = members.find((m) => m.userId === currentUser?.uid);
   const isSoloTeam = members.length <= 1;
+  /** チームメンバー欄の並び（TE-026） */
+  const sortedMembers = useMemo(() => sortMembersForDashboard(members), [members]);
 
   /* データ購読 */
   useEffect(() => {
@@ -91,6 +94,8 @@ export default function DashboardPage() {
   const thisMonthSchedules = schedules.filter(
     (s) => s.startAt.getMonth() === now.getMonth() && s.startAt.getFullYear() === now.getFullYear()
   );
+  // タスクか状態のどちらかが読めなければ、タスクの表示は失敗として扱う
+  const tasksError = taskItemsError || statusesError;
   const pendingCollabs = collabSessions.filter((s) => s.status === 'open');
   // 完了率・統計カード・プレビューは、同じ読み込み結果から出す。読み込み中は null
   const taskSummary = useMemo(() => {
@@ -103,7 +108,7 @@ export default function DashboardPage() {
   }, [taskItems, statuses, statusesLoading]);
 
   /* チーム作成ハンドラ */
-  const handleCreateTeam = async (e: React.FormEvent) => {
+  const handleCreateTeam = async (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!teamName.trim()) return;
     setCreating(true);
@@ -114,14 +119,8 @@ export default function DashboardPage() {
       setShowCreateTeam(false);
       setTeamName('');
     } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code: unknown }).code)
-          : 'unknown';
-      const message =
-        err && typeof err === 'object' && 'message' in err
-          ? String((err as { message: unknown }).message)
-          : '';
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : 'unknown';
+      const message = err && typeof err === 'object' && 'message' in err ? String(err.message) : '';
 
       if (code === 'functions/not-found' && message.includes('ユーザー')) {
         setCreateError('ユーザー初期化データが見つかりません（functions/not-found）');
@@ -224,7 +223,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-5">
           <StatCard label="今月の配信数" value={thisMonthSchedules.length} color="purple" />
           {/* 読み込みに失敗したら、タスクの数字は出さない（0 件や 0% で代えない） */}
-          {!taskItemsError && (
+          {!tasksError && (
             <>
               <StatCard label="完了タスク数" value={taskSummary?.stats.done ?? '—'} color="amber" />
               <StatCard
@@ -235,7 +234,7 @@ export default function DashboardPage() {
             </>
           )}
           <StatCard label="コラボ調整中" value={pendingCollabs.length} color="live" />
-          {!taskItemsError && (
+          {!tasksError && (
             <StatCard
               label="タスク完了率"
               value={taskSummary ? `${taskSummary.stats.rate}%` : '—'}
@@ -263,7 +262,7 @@ export default function DashboardPage() {
               }
             />
             <div className="px-[18px] py-[14px]">
-              {taskItemsError ? (
+              {tasksError ? (
                 <p role="alert" className="py-4 text-center text-[12px] text-danger">
                   タスクを読み込めませんでした
                 </p>
@@ -318,9 +317,9 @@ export default function DashboardPage() {
                   </Link>
                 }
               />
-              <div className="px-[18px] py-[14px]">
+              <div className="px-[18px] py-[14px]" data-testid="dashboard-members">
                 <ul className="space-y-2">
-                  {members.slice(0, 5).map((m) => (
+                  {sortedMembers.slice(0, 5).map((m) => (
                     <li key={m.userId} className="flex items-center gap-2.5">
                       <Avatar
                         initials={m.displayName.slice(0, 2)}
@@ -334,6 +333,9 @@ export default function DashboardPage() {
                     </li>
                   ))}
                 </ul>
+                {members.length > 5 && (
+                  <p className="mt-2 text-[12px] text-text-muted">他 {members.length - 5} 人</p>
+                )}
               </div>
             </Card>
           </div>

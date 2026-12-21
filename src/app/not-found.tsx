@@ -20,8 +20,16 @@ export default function NotFound() {
     // 登録済み SW に更新チェックを走らせ、待機中の新 SW を前倒しで反映させる。
     navigator.serviceWorker
       .getRegistrations()
-      .then((regs) => regs.forEach((reg) => reg.update().catch(() => {})))
-      .catch(() => {});
+      .then((regs) => {
+        for (const reg of regs) {
+          reg
+            .update()
+            .catch((err: unknown) =>
+              console.warn('Service Worker の更新チェックに失敗しました', err)
+            );
+        }
+      })
+      .catch((err: unknown) => console.warn('Service Worker の一覧取得に失敗しました', err));
   }, []);
 
   return (

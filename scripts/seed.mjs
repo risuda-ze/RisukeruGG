@@ -26,9 +26,7 @@ const AUTH_BASE = 'http://localhost:9098';
 const FS_BASE = `http://localhost:8080/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
 const API_KEY = 'demo-api-key';
 
-// ─────────────────────────────────────────────────────────────
-//  Firestore ヘルパー
-// ─────────────────────────────────────────────────────────────
+// ── Firestore ヘルパー ──
 
 function fsVal(value) {
   if (value === null || value === undefined) return { nullValue: null };
@@ -70,9 +68,7 @@ async function setDoc(path, data) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-//  Auth ヘルパー
-// ─────────────────────────────────────────────────────────────
+// ── Auth ヘルパー ──
 
 async function clearAuthUsers() {
   const res = await fetch(`${AUTH_BASE}/emulator/v1/projects/${PROJECT_ID}/accounts`, {
@@ -164,10 +160,7 @@ async function waitForUserDocs(uids, timeoutMs = 60000) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-//  日付ヘルパー (基準: 2026-05-16 JST)
-//  d(y, m, day, h, min) → UTC Date
-// ─────────────────────────────────────────────────────────────
+/** 日付ヘルパー（基準: 2026-05-16 JST）。d(y, m, day, h, min) → UTC Date */
 function d(y, m, day, h = 0, min = 0) {
   // JST (UTC+9) → UTC
   return new Date(Date.UTC(y, m - 1, day, h - 9, min));
@@ -180,9 +173,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const jstDayStart = (date) =>
   new Date(Math.floor((date.getTime() + 9 * 3600 * 1000) / DAY_MS) * DAY_MS - 9 * 3600 * 1000);
 
-// ─────────────────────────────────────────────────────────────
-//  メイン
-// ─────────────────────────────────────────────────────────────
+// ── メイン ──
 
 async function main() {
   console.log('\n=== リスケるGG シードスクリプト ===');
@@ -399,8 +390,7 @@ async function main() {
   console.log('  ✓ team/members (teamAlpha: 6件, teamBeta: 3件)');
 
   // ── 統合カテゴリ（タスク・スケジュール共通） ──────────────────
-  // 旧 scheduleCategories(scat*) と taskCategories(tcat*) を単一の categories
-  // コレクションに統合。既存 ID を維持し、タスク・スケジュールの categoryId 参照を保つ。
+  // 旧 scheduleCategories(scat*) と taskCategories(tcat*) の ID を維持し、タスク・スケジュールの categoryId 参照を保つ
   await setDoc(`teams/${TEAM_ID}/categories/scat001`, {
     name: '配信枠',
     icon: 'live_tv',
@@ -483,10 +473,12 @@ async function main() {
   });
   console.log('  ✓ taskStatuses (4件)');
 
-  // ── タスク（ガント β。日時なし） ──
-  //   item001: 担当者なし（スタッフの閲覧確認用）
-  //   item002: スタッフ（UID3）が担当、子なし（スタッフによる状態の変更の確認用）
-  //   item003: スタッフ（UID3）が担当、子 item004 を持つ（スタッフに状態の入力欄が出ないことの確認用）
+  /**
+   * ── タスク（ガント β。日時なし） ──
+   *   item001: 担当者なし（スタッフの閲覧確認用）
+   *   item002: スタッフ（UID3）が担当、子なし（スタッフによる状態の変更の確認用）
+   *   item003: スタッフ（UID3）が担当、子 item004 を持つ（スタッフに状態の入力欄が出ないことの確認用）
+   */
   const taskItems = [
     { id: 'item001', title: 'シードのタスク', description: 'スタッフの閲覧確認用' },
     { id: 'item002', title: 'シードのスタッフ担当タスク', assigneeId: UID3 },
@@ -523,9 +515,8 @@ async function main() {
   }
   console.log(`  ✓ taskItems (${taskItems.length}件)`);
 
-  // ── 動画依頼 (4件) ───────────────────────────────────────
-  // Discord連携前後と、納品・修正・完了までの画面表示を確認するためのデータ。
-  // テスト用URLは実在するGigaFile便のファイルを指しません。
+  // ── 動画依頼 (4件): Discord連携前後と、納品・修正・完了までの画面表示の確認用 ──
+  // テスト用URLは実在するGigaFile便のファイルを指さない
   await setDoc(`teams/${TEAM_ID}/settings/videoRequests`, {
     pendingColumnId: 'col001', progressColumnId: 'col002', reviewColumnId: 'col004', createThumbnailTask: true,
   });
@@ -544,7 +535,7 @@ async function main() {
       startAt: d(2026, 11, 24),
       firstDraftDueAt: d(2026, 12, 2),
       finalPackageDueAt: d(2026, 12, 8),
-      ownerResourceUrls: [],
+      memberResourceUrls: [],
       status: 'pending_discord',
       taskColumnId: 'col001',
       reviewTaskColumnId: 'col004',
@@ -572,7 +563,7 @@ async function main() {
       startAt: d(2026, 11, 21),
       firstDraftDueAt: d(2026, 11, 28),
       finalPackageDueAt: d(2026, 12, 4),
-      ownerResourceUrls: ['https://drive.google.com/example-project-files'],
+      memberResourceUrls: ['https://drive.google.com/example-project-files'],
       status: 'in_progress',
       taskColumnId: 'col002',
       reviewTaskColumnId: 'col004',
@@ -603,7 +594,7 @@ async function main() {
       startAt: d(2026, 11, 15),
       firstDraftDueAt: d(2026, 11, 22),
       finalPackageDueAt: d(2026, 11, 30),
-      ownerResourceUrls: [],
+      memberResourceUrls: [],
       status: 'review_requested',
       taskColumnId: 'col002',
       reviewTaskColumnId: 'col004',
@@ -632,7 +623,7 @@ async function main() {
       startAt: d(2026, 11, 10),
       firstDraftDueAt: d(2026, 11, 12),
       finalPackageDueAt: d(2026, 11, 16),
-      ownerResourceUrls: [],
+      memberResourceUrls: [],
       status: 'completed',
       taskColumnId: 'col002',
       reviewTaskColumnId: 'col004',
@@ -705,18 +696,8 @@ async function main() {
   }
   console.log(`  ✓ videoRequests (${videoRequests.length}件 — 送信待ち・作業中・確認待ち・完了)`);
 
-  // ── スケジュール ──────────────────────────────────────────
-  //
-  // ルール:
-  //   - 週1回配信: 毎週水曜日 20:00〜22:00 (JST)  type=stream
-  //   - 毎週土曜動画: 土曜日 15:00〜18:00 (JST)    type=video
-  //
-  // 先月 (4月): 水曜 Apr 1,8,15,22 / 土曜 Apr 4,11,18,25 → 全件 ended
-  // 当月 (5月): 水曜 May 7,14 (ended) / May 21,28 (planned)
-  //             土曜 May 3,10 (ended) / May 17,24,31 (planned)
-  //             ※ 5/16 (今日) は土曜だが動画収録日のため別途 live 扱いにしない
-  // 来月 (6月): 水曜 Jun 3,10,17,24 / 土曜 Jun 6,13,20,27 → 全件 planned
-  // ─────────────────────────────────────────────────────────
+  // ── スケジュール: 毎週水曜 20:00〜22:00 の配信 (stream) と毎週土曜 15:00〜18:00 の動画 (video)。時刻は JST ──
+  // 先月は全件 ended、来月は全件 planned。当月は基準日 5/16 より前が ended、後が planned（5/16 は動画収録日のため別途 live にしない）
 
   // categoryId: scat001=配信枠, scat002=動画投稿, scat003=コラボ
   const schedules = [
@@ -983,10 +964,7 @@ async function main() {
     },
 
     // ─── テスト: 複数日バー重なり確認 (6/22週) ────────────
-    // Mon 6/22: 1件 (バーA のみ、オーバーフローなし)
-    // Tue 6/23: 2件 (A+B、オーバーフローなし)
-    // Wed 6/24: 3件 (A+B+C → +1件 表示)
-    // Thu 6/25: 4件 (A+B+C+D → +2件 表示)
+    // 6/22: 1件 (A) / 6/23: 2件 (A+B) / 6/24: 3件 (A+B+C → +1件 表示) / 6/25: 4件 (A+B+C+D → +2件 表示)
     {
       id: 'sched_test_md_a',
       title: '[テスト] 複数日バーA（6/22〜28）',
@@ -1262,8 +1240,7 @@ async function main() {
   });
   console.log('  ✓ collabSessions (6件)');
 
-  // ── 対応不可時間 ──────────────────────────────────────────
-  // 画面は実行時点の JST 当日を基準に前月〜翌月を表示するため、ここだけ固定の基準日ではなく実行日からの相対で作る
+  // ── 対応不可時間: 画面が JST 当日を基準に前月〜翌月を表示するため、固定の基準日ではなく実行日からの相対で作る ──
   // E2E がブラウザの時計を合わせるため、基準にした時刻を残す（日付をまたいで実行しても当日がずれない）
   const seededAt = new Date();
   await setDoc('e2eSeed/meta', { seededAt });

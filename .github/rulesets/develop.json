@@ -7,6 +7,7 @@
   "rules": [
     { "type": "deletion" },
     { "type": "non_fast_forward" },
+    { "type": "required_linear_history" },
     {
       "type": "pull_request",
       "parameters": {
@@ -15,7 +16,7 @@
         "require_code_owner_review": false,
         "require_last_push_approval": false,
         "required_review_thread_resolution": false,
-        "allowed_merge_methods": ["merge"]
+        "allowed_merge_methods": ["squash"]
       }
     },
     {
@@ -25,6 +26,7 @@
         "required_status_checks": [
           { "context": "Lint & TypeScript" },
           { "context": "Unit Tests (Vitest)" },
+          { "context": "Firestore Emulator Tests (rules / Admin SDK)" },
           { "context": "E2E Tests (Playwright / smoke)" }
         ]
       }

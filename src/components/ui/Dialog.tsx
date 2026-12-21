@@ -79,7 +79,7 @@ function DialogBackdrop({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.25, ease: EASE_OUT } }}
           exit={{ opacity: 0, transition: { duration: 0.15, ease: EASE_IN } }}
-          className={cn('fixed inset-0 bg-(--scrim)', OVERLAY_Z, className as string)}
+          className={cn('fixed inset-0 bg-(--scrim)', OVERLAY_Z, className)}
           {...props}
         />
       }
@@ -163,14 +163,14 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn('text-h2 text-text', className as string)} {...props} />;
+  return <DialogPrimitive.Title data-slot="dialog-title" className={cn('text-h2 text-text', className)} {...props} />;
 }
 
 function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-sm text-text-2', className as string)}
+      className={cn('text-sm text-text-2', className)}
       {...props}
     />
   );

@@ -1,7 +1,7 @@
-import { generateObject } from 'ai';
+import { generateText, Output } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 
 const ExtractedSchema = z.object({
   type: z.enum(['schedule', 'task', 'collab']),
@@ -44,9 +44,9 @@ export async function POST(req: NextRequest) {
 
   const today = new Date().toISOString();
 
-  const { object } = await generateObject({
+  const { output } = await generateText({
     model: anthropic('claude-sonnet-4-5'),
-    schema: ExtractedSchema,
+    output: Output.object({ schema: ExtractedSchema }),
     prompt: `
 あなたは配信者向けアプリのAIアシスタントです。
 ユーザーが貼り付けたテキストを解析して、スケジュール・タスク・コラボ調整のいずれかとして構造化してください。
@@ -66,5 +66,5 @@ ${text}
     `,
   });
 
-  return Response.json(object);
+  return Response.json(output);
 }

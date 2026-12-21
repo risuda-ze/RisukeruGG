@@ -1,11 +1,13 @@
 import { generateText } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
+import { format } from 'date-fns';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { generateSystemPrompt } from '@/lib/ai/systemPrompt';
 import { hasProposal, extractProposals, stripProposalBlocks } from '@/lib/ai/parseProposal';
 import { sendFollowUp, sendProposalMessage } from '../discordFollowUp';
 import { getSession, upsertSession, deleteSession, isSessionExpired } from '../sessionManager';
-import { getEventLastDay } from '@/lib/utils/eventDays';
+import { aiToday } from '@/lib/ai/today';
+import { jstDayOf, toJstWallClock } from '@/lib/taskItems/dates';
 import { loadAiTaskContext, loadTaskLookups } from '../taskLookups';
 
 /**
@@ -24,9 +26,8 @@ export async function handleAiConversation(
   try {
     await runAiConversation(guildId, userMessage, discordUserId, appId, token, presetId);
   } catch (err) {
-    // waitUntil() から呼ばれるため、ここで例外を握り潰すと Discord には
-    // フォローアップが届かず「アプリケーションが応答しませんでした」になる。
-    // 必ずログに残し、ユーザーにもエラーを返して沈黙タイムアウトを防ぐ。
+    // waitUntil() から呼ばれるため、例外を握り潰すとフォローアップが届かず「アプリケーションが応答しませんでした」になる。
+    // 必ずログに残し、ユーザーにもエラーを返して沈黙タイムアウトを防ぐ
     console.error('[discord] handleAiConversation で例外:', err);
     await sendFollowUp(
       appId,
@@ -94,7 +95,7 @@ async function runAiConversation(
     return;
   }
 
-  const configDoc = discordConfigSnap.docs[0]!;
+  const configDoc = discordConfigSnap.docs[0];
   // サブコレクション（discord）の親（teams/{teamId}）のIDを取得
   const teamId = configDoc.ref.parent.parent?.id;
   if (!teamId) {
@@ -121,7 +122,7 @@ async function runAiConversation(
     composedMessage = [preset.body, sanitizedMessage].filter(Boolean).join('\n').slice(0, 2000);
   }
   const teamInstructions =
-    typeof aiSettings.teamInstructions === 'string' ? (aiSettings.teamInstructions as string) : undefined;
+    typeof aiSettings.teamInstructions === 'string' ? (aiSettings.teamInstructions) : undefined;
 
   // ─── セッション取得 / タイムアウト確認 ─────────────────────
   let session = await getSession(guildId);
@@ -151,12 +152,12 @@ async function runAiConversation(
     const startAt = (data.startAt as { toDate: () => Date }).toDate();
     const endAt = (data.endAt as { toDate: () => Date }).toDate();
     const allDay = (data.allDay as boolean) ?? false;
-    /* 終日予定は排他的終了（翌日00:00）のため、AIには「含まれる最終日」を渡す */
-    const displayEnd = allDay ? getEventLastDay({ startAt, endAt }) : endAt;
+    /* 終日予定は排他的終了（翌日00:00）のため、AIには「含まれる最終日」を渡す。表記は実行環境の時刻帯に依らず JST */
+    const displayEnd = allDay ? jstDayOf(new Date(endAt.getTime() - 1)) : toJstWallClock(endAt);
     return {
       title: data.title as string,
-      startAt: startAt.toLocaleString('ja-JP'),
-      endAt: displayEnd.toLocaleString('ja-JP'),
+      startAt: format(toJstWallClock(startAt), 'yyyy/MM/dd HH:mm'),
+      endAt: format(displayEnd, 'yyyy/MM/dd HH:mm'),
       allDay,
     };
   });
@@ -169,14 +170,7 @@ async function runAiConversation(
 
   const columns = statuses.map((s) => ({ id: s.id, name: s.name }));
 
-  const todayDate = new Date();
-  const today = todayDate.toLocaleDateString('ja-JP', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  });
-  const todayISO = todayDate.toISOString().split('T')[0]!;
+  const { today, todayISO } = aiToday(new Date());
 
   const systemPrompt = generateSystemPrompt(
     {
@@ -220,7 +214,7 @@ async function runAiConversation(
       guildId,
       teamId,
       messages: trimmedMessages,
-      pendingProposals: proposals as unknown as Array<Record<string, unknown>>,
+      pendingProposals: proposals,
       initiatorDiscordUserId: discordUserId,
     });
     // テキスト部分があれば先に送信

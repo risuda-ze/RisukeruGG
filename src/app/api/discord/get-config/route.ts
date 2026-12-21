@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { verifyBearerToken } from '@/lib/firebase/verifyBearerToken';
 import type { DiscordTeamConfig, TaskReminderDay } from '@/types/entities';
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     notifyOnCollabResponse: (data.notifyOnCollabResponse as boolean) ?? true,
     notifyBefore1h: (data.notifyBefore1h as boolean) ?? true,
     notifyBefore15min: (data.notifyBefore15min as boolean) ?? true,
-    // タスク管理 v2（ブリーフ）連携。未設定は既定値で返す
+    // 進め方から生成した親タスクの Discord スレッドと朝ダイジェスト。項目名の brief* は保存済みのキーのため変えない。未設定は既定値で返す
     briefThreadsEnabled: (data.briefThreadsEnabled as boolean | undefined) ?? true,
     briefChannelId: (data.briefChannelId as string | undefined) ?? undefined,
     briefChannelName: (data.briefChannelName as string | undefined) ?? undefined,

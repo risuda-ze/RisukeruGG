@@ -144,6 +144,16 @@ describe('作成の通知', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('AC-7: 通知より先に削除されたタスクの作成は送らない', async () => {
+    await expect(
+      notifyTaskItemOperation(
+        't1',
+        record({ itemId: 'gone', type: 'item.created', after: { title: 'a' }, opId: 'op1' })
+      )
+    ).resolves.toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('AC-59: notifyOnTaskCreate が false のチーム、連携の設定が無いチームには送らない', async () => {
     item('a', { title: '備品購入' });
     const created = record({ itemId: 'a', type: 'item.created', after: { title: '備品購入' } });
@@ -177,29 +187,99 @@ describe('変更の通知', () => {
     ]);
   });
 
-  it('対象の状態が変わらず配下だけが変わる状態の変更は送らない。同じ操作のタイトルの変更は、それだけで送る', async () => {
-    item('p', { title: '動画B', columnId: 'done' });
-    const below = {
-      itemId: 'p',
-      type: 'item.status_changed',
-      before: 'done',
-      after: { columnId: 'done', descendantCount: 3 },
-    };
-    await notifyTaskItemOperation('t1', record({ ...below, opId: 'op1' }));
-    expect(send).not.toHaveBeenCalled();
+  it('AC-3: 配下の件数が 1 以上の整数でない記録では、対象の状態の変更に配下の件数を添えない', async () => {
+    item('p', { title: '動画A', columnId: 'done' });
+    for (const descendantCount of [-1, '3', 0.5])
+      await notifyTaskItemOperation(
+        't1',
+        record({
+          itemId: 'p',
+          type: 'item.status_changed',
+          before: 'todo',
+          after: { columnId: 'done', descendantCount },
+          opId: `op${n}`,
+        })
+      );
+    const plain = ['✏️ タスクが更新されました', 'タスク: 動画A', 'ステータス: 未着手 → 完了'];
+    expect(sent()).toEqual([plain, plain, plain]);
+  });
 
+  it('AC-1: 対象の状態が変わらず配下だけが変わる状態の変更は、配下の件数だけを出して送る', async () => {
+    item('p', { title: '動画A', columnId: 'done' });
+    await notifyTaskItemOperation(
+      't1',
+      record({
+        itemId: 'p',
+        type: 'item.status_changed',
+        before: 'done',
+        after: { columnId: 'done', descendantCount: 3 },
+        opId: 'op1',
+      })
+    );
+    expect(sent()).toEqual([
+      ['✏️ タスクが更新されました', 'タスク: 動画A', 'ステータス: 配下 3 件を 完了 にそろえた'],
+    ]);
+  });
+
+  it('AC-2: 同じ操作のタイトルの変更と配下だけの状態の変更は、1 通に両方の行を出す', async () => {
+    item('p', { title: '動画B', columnId: 'done' });
     const head = record({
       itemId: 'p',
       type: 'item.title_changed',
       before: '動画A',
       after: '動画B',
-      opId: 'op2',
+      opId: 'op1',
     });
-    record({ ...below, opId: 'op2', seq: 1 });
+    const below = record({
+      itemId: 'p',
+      type: 'item.status_changed',
+      before: 'done',
+      after: { columnId: 'done', descendantCount: 1 },
+      opId: 'op1',
+      seq: 1,
+    });
     await notifyTaskItemOperation('t1', head);
+    await notifyTaskItemOperation('t1', below);
     expect(sent()).toEqual([
-      ['✏️ タスクが更新されました', 'タスク: 動画B', 'タイトル: 動画A → 動画B'],
+      [
+        '✏️ タスクが更新されました',
+        'タスク: 動画B',
+        'タイトル: 動画A → 動画B',
+        'ステータス: 配下 1 件を 完了 にそろえた',
+      ],
     ]);
+  });
+
+  it('AC-4: 変更前後の状態が同じで、配下の件数が 1 以上の整数でない状態の変更の記録は送らない', async () => {
+    item('a', { title: '備品購入', columnId: 'done' });
+    for (const after of [
+      { columnId: 'done', descendantCount: 0 },
+      { columnId: 'done' },
+      { columnId: 'done', descendantCount: -1 },
+      { columnId: 'done', descendantCount: '3' },
+      { columnId: 'done', descendantCount: 0.5 },
+    ])
+      await notifyTaskItemOperation(
+        't1',
+        record({ itemId: 'a', type: 'item.status_changed', before: 'done', after, opId: `op${n}` })
+      );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('AC-5: notifyOnTaskUpdate が false のチームには、配下だけの状態の変更も送らない', async () => {
+    item('p', { title: '動画A', columnId: 'done' });
+    fake.store.set(`${T}/discord/config`, { channelId: 'ch1', notifyOnTaskUpdate: false });
+    await notifyTaskItemOperation(
+      't1',
+      record({
+        itemId: 'p',
+        type: 'item.status_changed',
+        before: 'done',
+        after: { columnId: 'done', descendantCount: 3 },
+        opId: 'op1',
+      })
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('AC-56: 子の締切の変更で親が広がっても 1 通で、子の締切だけを出す', async () => {
@@ -344,11 +424,13 @@ describe('変更の通知', () => {
     ]);
   });
 
-  it('通知より先に削除されたタスクの変更は送らない', async () => {
-    await notifyTaskItemOperation(
-      't1',
-      record({ itemId: 'gone', type: 'item.title_changed', before: 'a', after: 'b', opId: 'op1' })
-    );
+  it('AC-6: 通知より先に削除されたタスクの変更は送らない', async () => {
+    await expect(
+      notifyTaskItemOperation(
+        't1',
+        record({ itemId: 'gone', type: 'item.title_changed', before: 'a', after: 'b', opId: 'op1' })
+      )
+    ).resolves.toBeUndefined();
     expect(send).not.toHaveBeenCalled();
   });
 
