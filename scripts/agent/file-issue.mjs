@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh, ghJson, args, assertNoSensitive, missingBugSections } from './lib.mjs';
+import { sh, args, assertNoSensitive, missingBugSections, findOpenIssueByTitle } from './lib.mjs';
 
 /** task: 作業中に見つけた範囲外の課題 / finding: レビューで出た共通指摘（コメント数 = 発生回数） */
 const LABELS = {
@@ -61,18 +61,7 @@ sh('gh', [
   '--force',
 ]);
 const title = v.title.trim();
-const dup = ghJson([
-  'issue',
-  'list',
-  '--state',
-  'open',
-  '--label',
-  label.name,
-  '--search',
-  `${title} in:title`,
-  '--json',
-  'number,title,url',
-]).find((i) => i.title.trim().toLowerCase() === title.toLowerCase());
+const dup = findOpenIssueByTitle(label.name, title);
 
 if (dup) {
   sh('gh', ['issue', 'comment', String(dup.number), '--body-file', bodyFile]);

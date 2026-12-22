@@ -12,11 +12,10 @@ import {
   saveReportFromStdin,
   pushDirToBranch,
   assertNoSensitive,
+  UI_RE,
 } from './lib.mjs';
 
 const BRANCH = 'review-reports';
-// 画面に影響する変更
-const UI_RE = /^(src\/(app|components|hooks|stores)\/|src\/.*\.css$|public\/)/;
 // lint / E2E / CI の定義
 const DEF_RE =
   /^(eslint\.config\.mjs|eslint-rules\/|playwright\.config\.ts|tests\/e2e\/|\.github\/workflows\/|\.github\/rulesets\/)/;

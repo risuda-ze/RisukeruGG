@@ -84,21 +84,22 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
   const git = (a, opts) => sh('git', ['-C', repo, ...a], opts);
   const wt = mkdtempSync(join(tmpdir(), `${branch}-`));
   try {
+    // 前回の後始末に失敗すると、branch を使う一時ワークツリーが残る（ディレクトリだけ消えた prunable なものを含む）。
+    // 残っていると worktree add -B も branch -D も失敗するので先に外す。外すのはこの関数が作ったもの（tmpdir 直下の `${branch}-*`）だけ
+    const ours = (p) =>
+      dirname(resolve(p)) === resolve(tmpdir()) && basename(p).startsWith(`${branch}-`);
+    for (const block of git(['worktree', 'list', '--porcelain']).stdout.split(/\n\n/)) {
+      const path = block.match(/^worktree (.+)$/m)?.[1];
+      if (path && block.split('\n').includes(`branch refs/heads/${branch}`) && ours(path)) {
+        git(['worktree', 'remove', '--force', path]);
+      }
+    }
     if (git(['ls-remote', '--heads', 'origin', branch]).stdout.trim()) {
       git(['fetch', 'origin', branch]);
       git(['worktree', 'add', '--force', '-B', branch, wt, `origin/${branch}`]);
     } else {
       git(['worktree', 'add', '--force', '--detach', wt]);
-      // 前回 push だけ失敗すると未公開のローカルブランチが残り、switch --orphan が失敗するので作り直す（中身は srcDir からコピーし直す）。
-      // 一時ワークツリーが残っていると branch -D できないので先に外す。外すのはこの関数が作ったもの（tmpdir 直下の `${branch}-*`）だけ
-      const ours = (p) =>
-        dirname(resolve(p)) === resolve(tmpdir()) && basename(p).startsWith(`${branch}-`);
-      for (const block of git(['worktree', 'list', '--porcelain']).stdout.split(/\n\n/)) {
-        const path = block.match(/^worktree (.+)$/m)?.[1];
-        if (path && block.split('\n').includes(`branch refs/heads/${branch}`) && ours(path)) {
-          git(['worktree', 'remove', '--force', path]);
-        }
-      }
+      // 前回 push だけ失敗すると未公開のローカルブランチが残り、switch --orphan が失敗するので作り直す（中身は srcDir からコピーし直す）
       if (
         git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { allowFail: true })
           .status === 0
@@ -128,6 +129,32 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
 
 export function ghJson(args) {
   return JSON.parse(sh('gh', args).stdout);
+}
+
+// 画面に影響する変更（最終レポートに「画面の変更」節とスクリーンショットを求める）。
+// src/app/api/ は Route Handler で画面を持たないので除く
+export const UI_RE =
+  /^(src\/(app\/(?!api\/)|components\/|hooks\/|stores\/)|src\/.*\.css$|public\/)/;
+
+/**
+ * ラベル label の open Issue から、タイトルが一致するもの（前後の空白と大文字小文字は無視）を返す。無ければ undefined。
+ * 検索 API（--search）は使わない。作成直後の Issue が検索インデックスに載っておらず、見つからないことがある
+ * ponytail: 一覧は 1000 件まで。同じラベルの open Issue がそれを超えたら、gh api --paginate での全件取得に変える
+ */
+export function findOpenIssueByTitle(label, title) {
+  const want = title.trim().toLowerCase();
+  return ghJson([
+    'issue',
+    'list',
+    '--state',
+    'open',
+    '--label',
+    label,
+    '--limit',
+    '1000',
+    '--json',
+    'number,title,url',
+  ]).find((i) => i.title.trim().toLowerCase() === want);
 }
 
 export function args(options) {
