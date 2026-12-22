@@ -140,7 +140,7 @@ Firestore コレクション配置: `teams/{teamId}/playbooks/{playbookId}`
 
 ### schedule 側で管理するもの
 
-- Category を参照する `ScheduleEntry` の項目（`categoryId` 以外）とカレンダー表示
+- `ScheduleEntry` の項目（Category を参照する `categoryId` を含む）とカレンダー表示。task が管理するのは、参照先の Category の定義・追加・編集・削除だけとする
 
 ## 今後詳細化する項目
 
