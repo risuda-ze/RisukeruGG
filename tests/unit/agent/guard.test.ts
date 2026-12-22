@@ -169,6 +169,16 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['gh pr merge --squash --delete-branch -F - <body.md', []],
     ["gh pr merge 372 --squash -F - <<-'EOF'\n\t本文\n\tEOF", ['372']],
     ['gh pr merge 372 --squash > out.txt 2>&1', ['372']],
+    // 演算子が引用符の外にあれば、先を引用符で囲んでもリダイレクト
+    ['gh pr merge 372 --squash >"out file.txt"', ['372']],
+    ['gh pr merge 372 --squash > "out file.txt" 2>"e r.txt"', ['372']],
+    ['gh pr merge --squash --delete-branch < body.md > out.txt', []],
+    ['gh pr merge 372 --squash 2>/dev/null >> out.txt', ['372']],
+    ['gh pr merge 372 --squash >&- 2>&1', ['372']],
+    // > の先は -。後ろの 1 は gh の引数（実行される PR を検査する）
+    ['gh pr merge --squash >- 1', ['1']],
+    // 値の位置のリダイレクトは値ではない（-t の値は 件名）
+    ['gh pr merge --squash -t > out.txt 件名 372', ['372']],
     // 引用符の中の cd は移動ではない
     ['echo "cd ../other" && gh pr merge 372 --squash', ['372']],
   ])('%s は check-review に %j を渡す', (command, expected) => {
@@ -224,6 +234,22 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['表示した文字列を渡すパイプの先のシェル', 'echo "gh pr merge 372 --squash" | bash'],
     ['表示した文字列を渡す 2 つ先のシェル', 'echo "gh pr merge 372 --squash" | head -1 | sh'],
     ['表示した文字列を読む <( )', 'bash <(echo "gh pr merge 372 --squash")'],
+    ['パイプの先の >( )', 'echo "gh pr merge 1 --admin" | tee >(bash)'],
+    ['パイプの先の <( )', 'echo "gh pr merge 1 --admin" | cat <(bash)'],
+    ['パイプの先の > >( )', 'echo "gh pr merge 1 --admin" | head -1 > >(sh)'],
+    ['2 つ先の >( )', 'echo "gh pr merge 1 --admin" | cat | tee >(bash)'],
+    ['パイプの先のスクリプトブロック', 'echo "gh pr merge 1 --admin" | sort { iex $_ }'],
+    [
+      'パイプの先のハッシュテーブルの中のスクリプトブロック',
+      'Write-Output "gh pr merge 1 --admin" | Select-Object @{n=\'x\';e={iex $_}}',
+    ],
+    ['パイプの先の & の後ろのシェル', 'echo "gh pr merge 1 --admin" | tee x.txt & bash x.txt'],
+    // less は LESSOPEN の指定で標準入力をコマンドに渡す
+    ['パイプの先の less', 'echo "gh pr merge 1 --admin" | LESSOPEN="|-bash %s" less'],
+    [
+      'export の後ろの、パイプの先の less',
+      'export LESSOPEN="|-bash %s"; echo "gh pr merge 1 --admin" | less',
+    ],
     ['表示した文字列を実行する ( )', 'iex (echo "gh pr merge 372 --squash")'],
     ['引用符で囲んだ gh', '"gh" pr merge 372 --squash'],
     ['gh.exe', 'gh.exe pr merge 372 --squash'],
@@ -325,6 +351,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['PowerShell の \\ で終わる文字列', 'rg "x" "C:\\dir\\" ; gh pr merge 1 --admin; echo "done"'],
     ['PowerShell の `"', 'echo `" ; gh pr merge 1 --admin ; echo "x"'],
     ['bash の \\"', 'echo \\" ; echo " ; gh pr merge 1 --admin ; echo "'],
+    ["bash の $'...'", "echo $'\\'' ; gh pr merge 1 --admin ; echo \\'"],
+    ["bash の $'...'（引用符の塊の直後）", "echo ''$'\\'' ; gh pr merge 1 --admin ; echo \\'"],
     ['$( ) の中の引用符', 'echo "$(echo ") echo " ; gh pr merge 1 --admin ; echo ")")"'],
     ['PowerShell のコメント', "echo <# ' #> ; gh pr merge 1 --admin ; echo <# ' #>"],
     ['Unicode の引用符', "echo \u2018 ' ; gh pr merge 1 --admin ; echo ' \u2019"],
@@ -336,6 +364,38 @@ describe('guard.mjs の gh pr merge の引数', () => {
       expect(r.status).toBe(2);
       expect(r.stderr).not.toContain('ARGS=');
     }
+  });
+
+  it.each([
+    // > の先は -。後ろの語は gh の引数
+    'gh pr merge 372 --squash >- --admin',
+    'gh pr merge 372 --squash 2>- --auto',
+    'gh pr merge 372 >- --merge --squash',
+    // 引用符で囲んだ演算子だけの語は gh の引数（ブランチ名の PR 指定）
+    'gh pr merge --squash "<" --admin',
+    'gh pr merge "<" --admin --squash',
+    "gh pr merge --squash '>' --admin",
+    'gh pr merge --squash "2>" --auto',
+    'gh pr merge --squash ">>" --admin',
+    'gh pr merge ">" --merge --squash',
+    'gh pr merge "<" 5 --squash',
+    'gh pr merge 372 --squash "<" --admin',
+    // 引用符で囲んだ < > を含む語も gh の引数
+    'gh pr merge "<x" --squash',
+    'gh pr merge ">x" --squash --delete-branch',
+    "gh pr merge '2>x' --squash",
+    'gh pr merge "&>x" --squash',
+    'gh pr merge "<<EOF" --squash',
+    'gh pr merge "a>b" --squash',
+    // 引用符で囲んだ数字は fd ではなく gh の引数
+    'gh pr merge --squash "2">x',
+    // 語の途中から始まるリダイレクト、先の無いリダイレクト
+    'gh pr merge 372 --squash a>b',
+    'gh pr merge 372 --squash >',
+  ])('%s はリダイレクトではない語を検査から外さずに拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).not.toContain('ARGS=');
   });
 
   it.each([
@@ -546,6 +606,9 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     'git.exe push --force origin x',
     'git -c a=b push --force origin x',
     'git --git-dir .git --no-pager -C x push --force origin x',
+    'git --config-env a=HOME push --force origin x',
+    'git --config-env=a=HOME push --force origin x',
+    "printf $'\\'' && git push --force origin x ; echo \\'",
   ];
   it.each(pushes)('%s は force push の確認に回す', (command) => {
     const r = git(command, dirs.ok);
@@ -589,6 +652,8 @@ describe('guard.mjs の gh pr create の認識', () => {
     'gh -R o/r pr create --title x',
     'ksh -c "gh pr create --title x"',
     'Start-Process gh -ArgumentList "pr create --title x"',
+    'echo "gh pr create --base main" | tee >(bash)',
+    'echo "gh pr create --base main" | sort { iex $_ }',
   ])('%s は base の検査をする', (command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
