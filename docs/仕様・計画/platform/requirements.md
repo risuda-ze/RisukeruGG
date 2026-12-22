@@ -33,7 +33,7 @@
 
 ### 入れ替えるキー
 
-| サービス | キー | 設定先 | 発行元 | 旧キー |
+| サービス | キー | 設定先 | 発行元 | 旧キー（入れ替えと無効化の時機は PF-017） |
 | --- | --- | --- | --- | --- |
 | Anthropic | `ANTHROPIC_API_KEY` | Vercel の環境変数 | Anthropic Console の API キー | 確認後に削除 |
 | Discord | `DISCORD_BOT_TOKEN` | Vercel の環境変数と Cloud Functions の Secret（同じ値を両方に設定する） | Discord Developer Portal の Bot「Reset Token」 | 発行時に失効 |
@@ -68,9 +68,9 @@ Google ログインの OAuth クライアントシークレットは、Firebase 
 
 | 対象 | 削除するもの | 確認方法 |
 | --- | --- | --- |
-| リモートのブランチ | `develop` へマージ済みのブランチ（`feature/`・`dependabot/`・`copilot/` など） | `git fetch --prune` の後に `git branch -r --merged origin/develop`。加えて、`gh pr list --state merged --base develop --limit 1000 --json headRefName,headRefOid` と `git ls-remote --heads origin` の照合 |
-| ワークツリー | 作業が済んだもの（エージェントやセッションが作ったものを含む）。削除後に `git worktree prune` を実行する | `git worktree list` |
-| ローカルのブランチ | `develop` へマージ済みのもの、追跡先のリモートブランチが消えたもの、作業が済んだ `claude/`・`worktree-agent-` のもの。ワークツリーを先に削除する | `git branch --merged origin/develop`。加えて、上の `gh pr list` と `git branch -vv --no-abbrev`（追跡先が消えたものは `gone` と表示される）の照合 |
+| リモートのブランチ | `develop` へマージ済みのブランチ（`feature/`・`dependabot/`・`copilot/` など）。PF-021・PF-022 の制限に従う | `git fetch --prune` の後に `git branch -r --merged origin/develop`。加えて、`gh pr list --state merged --base develop --limit 1000 --json headRefName,headRefOid` と `git ls-remote --heads origin` の照合 |
+| ワークツリー | 作業が済んだもの（エージェントやセッションが作ったものを含む）。PF-022 の制限に従う。削除後に `git worktree prune` を実行する | `git worktree list` |
+| ローカルのブランチ | `develop` へマージ済みのもの、追跡先のリモートブランチが消えたもの、作業が済んだ `claude/`・`worktree-agent-` のもの。PF-021・PF-022 の制限に従う。ワークツリーを先に削除する | `git branch --merged origin/develop`。加えて、上の `gh pr list` と `git branch -vv --no-abbrev`（追跡先が消えたものは `gone` と表示される）の照合 |
 | リモート追跡の参照 | リモートで削除済みのブランチの参照 | `git fetch --prune` |
 | レビュー素材 | マージ済み PR の `review-artifacts/pr-<番号>/` | — |
 | 鍵ファイル | 運用スクリプトの実行のために端末へ置いたサービスアカウントの鍵ファイルのうち、入れ替え前の古いもの | — |
