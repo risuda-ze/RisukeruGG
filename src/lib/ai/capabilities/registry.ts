@@ -31,7 +31,8 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'register_from_text',
     name: '自然文から登録する',
-    description: '「来週の配信を入れて」「サムネ作成をタスクに」などから、スケジュール・タスク・コラボ調整の登録提案を作る。登録は提案カード／ボタンで確認してから行う。',
+    description:
+      '「来週の配信を入れて」「サムネ作成をタスクに」などから、スケジュール・タスク・コラボ調整の登録提案を作る。登録は提案カード／ボタンで確認してから行う。',
     surfaces: ['web', 'discord'],
     stage: 'available',
     promptId: 'assistant',
@@ -47,7 +48,8 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'task_update',
     name: '既存タスクを編集する',
-    description: 'タイトル・詳細・期限・担当・ステータス・カテゴリの変更を、変更前 → 変更後の差分付きで提案する。削除は扱わない。',
+    description:
+      'タイトル・詳細・期限・担当・ステータス・カテゴリの変更を、変更前 → 変更後の差分付きで提案する。削除は扱わない。',
     surfaces: ['web', 'discord'],
     stage: 'available',
     promptId: 'assistant',
@@ -55,7 +57,8 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'playbook_elicitation',
     name: '進め方をいっしょに作る',
-    description: '最初の親タスクを進めながら「まず何をしますか」「誰が」「公開の何日前までに」を聞き、答えを子タスクの構造に変換する。',
+    description:
+      '最初の親タスクを進めながら「まず何をしますか」「誰が」「公開の何日前までに」を聞き、答えを子タスクの構造に変換する。',
     surfaces: ['embedded'],
     stage: 'planned',
     promptId: null,
@@ -64,7 +67,8 @@ export const AI_CAPABILITIES: AiCapability[] = [
   {
     id: 'playbook_learning',
     name: '運用から進め方の修正を提案する',
-    description: '実際の順序・担当・日数・求められた情報・飛ばされた子タスクから、進め方の修正案を作る。検出は決定的に行い、AI は提案文の生成に使う。承認はメンバー。',
+    description:
+      '実際の順序・担当・日数・求められた情報・飛ばされた子タスクから、進め方の修正案を作る。検出は決定的に行い、AI は提案文の生成に使う。承認はメンバー。',
     surfaces: ['background'],
     stage: 'planned',
     promptId: null,

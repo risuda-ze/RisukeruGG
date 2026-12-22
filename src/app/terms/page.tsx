@@ -26,7 +26,12 @@ export default function TermsPage() {
           {/* ロゴ + アプリ名 */}
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 56 56" fill="none" className="h-8 w-8 shrink-0">
-              <rect width="56" height="56" rx="14" fill="color-mix(in oklab, var(--primary) 35%, transparent)" />
+              <rect
+                width="56"
+                height="56"
+                rx="14"
+                fill="color-mix(in oklab, var(--primary) 35%, transparent)"
+              />
               <path
                 d="M14 28c0-7.7 6.3-14 14-14s14 6.3 14 14-6.3 14-14 14-14-6.3-14-14Z"
                 fill="var(--primary)"
@@ -137,8 +142,12 @@ export default function TermsPage() {
           <ul className="list-disc list-inside text-sm text-text-muted space-y-2 ml-2">
             <li>法令または公序良俗に違反する行為</li>
             <li>犯罪行為に関連する行為</li>
-            <li>当方または第三者の知的財産権、肖像権、プライバシー、名誉その他の権利または利益を侵害する行為</li>
-            <li>本サービスのサーバーやネットワークに過度の負荷をかける行為、不正アクセスを試みる行為</li>
+            <li>
+              当方または第三者の知的財産権、肖像権、プライバシー、名誉その他の権利または利益を侵害する行為
+            </li>
+            <li>
+              本サービスのサーバーやネットワークに過度の負荷をかける行為、不正アクセスを試みる行為
+            </li>
             <li>本サービスの運営を妨害するおそれのある行為</li>
             <li>他の利用者に関する個人情報等を不正に収集または蓄積する行為</li>
             <li>他の利用者に成りすます行為、または不正な目的でアカウントを利用する行為</li>
@@ -170,7 +179,9 @@ export default function TermsPage() {
           </p>
           <ul className="list-disc list-inside text-sm text-text-muted space-y-2 mb-3 ml-2">
             <li>本サービスにかかるシステムの保守点検または更新を行う場合</li>
-            <li>地震、落雷、火災、停電、天災その他の不可抗力により本サービスの提供が困難となった場合</li>
+            <li>
+              地震、落雷、火災、停電、天災その他の不可抗力により本サービスの提供が困難となった場合
+            </li>
             <li>本サービスが利用している外部サービス（Firebase、Vercel 等）に障害が生じた場合</li>
             <li>その他、当方が本サービスの提供が困難と判断した場合</li>
           </ul>
@@ -196,7 +207,12 @@ export default function TermsPage() {
           </p>
           {/* 2026-09-06 追加: Discord へ送信した後の情報の取り扱いに関する免責 */}
           <p className="text-sm text-text-muted leading-relaxed">
-            Discord連携機能により Discord へ送信された情報（スケジュール、タスク、ブリーフの内容、担当者名、締切等を含みます）は、送信後は Discord Inc. の利用規約およびプライバシーポリシーに従って取り扱われます。Bot を導入する Discord サーバーの参加者、権限およびチャンネルの設定は利用者の責任で管理するものとし、Discord 上で第三者が当該情報を閲覧、転載または拡散したことにより生じた損害について、当方は、当方の故意または重過失による場合を除き、責任を負いません。
+            Discord連携機能により Discord
+            へ送信された情報（スケジュール、タスク、ブリーフの内容、担当者名、締切等を含みます）は、送信後は
+            Discord Inc. の利用規約およびプライバシーポリシーに従って取り扱われます。Bot を導入する
+            Discord
+            サーバーの参加者、権限およびチャンネルの設定は利用者の責任で管理するものとし、Discord
+            上で第三者が当該情報を閲覧、転載または拡散したことにより生じた損害について、当方は、当方の故意または重過失による場合を除き、責任を負いません。
           </p>
         </Section>
 
@@ -243,7 +259,10 @@ export default function TermsPage() {
           <p className="text-xs text-text-muted">
             © {new Date().getFullYear()} リスケるGG. All rights reserved.
           </p>
-          <Link href="/login" className="text-xs text-text-muted hover:text-brand-2 transition-colors">
+          <Link
+            href="/login"
+            className="text-xs text-text-muted hover:text-brand-2 transition-colors"
+          >
             ← ログインに戻る
           </Link>
         </div>

@@ -21,7 +21,9 @@ test('AC-35: サイドバーに「タスク管理」「タスク管理 v2」が�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/schedule');
   const sidebar = page.locator('aside');
-  await expect(sidebar.getByRole('link', { name: 'ガントチャート' })).toBeVisible({ timeout: 15000 });
+  await expect(sidebar.getByRole('link', { name: 'ガントチャート' })).toBeVisible({
+    timeout: 15000,
+  });
   await expect(sidebar.getByRole('link', { name: /^タスク管理/ })).toHaveCount(0);
 });
 

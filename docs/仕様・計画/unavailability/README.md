@@ -47,6 +47,6 @@
 ## 読む順番
 
 1. この README: 責務と境界を把握する
-2. [requirements.md](./requirements.md): 規範要件（UN-***）
+2. [requirements.md](./requirements.md): 規範要件（UN-\*\*\*）
 3. [model.md](./model.md): 保持項目、ビットマスク、Firestore 配置、ルール
 4. [flows.md](./flows.md): 閲覧、入力、コメント、CSV・定期入力、削除の流れ

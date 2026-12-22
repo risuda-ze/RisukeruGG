@@ -3,7 +3,9 @@ import { canRegisterProposals } from '@/lib/ai/proposalPermission';
 
 describe('canRegisterProposals', () => {
   it('メンバーはすべての提案を登録できる', () => {
-    expect(canRegisterProposals('member', [{ type: 'task' }, { type: 'collab' }, { type: 'schedule' }])).toBe(true);
+    expect(
+      canRegisterProposals('member', [{ type: 'task' }, { type: 'collab' }, { type: 'schedule' }])
+    ).toBe(true);
   });
 
   it('スタッフはスケジュールだけなら登録できる', () => {

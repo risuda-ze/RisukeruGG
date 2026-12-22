@@ -20,7 +20,9 @@ export function useModalDrag() {
         y: dragStart.current.posY + e.clientY - dragStart.current.mouseY,
       });
     }
-    function onUp() { isDragging.current = false; }
+    function onUp() {
+      isDragging.current = false;
+    }
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
     return () => {
@@ -32,7 +34,12 @@ export function useModalDrag() {
   function handleDragStart(e: ReactMouseEvent) {
     if ((e.target as HTMLElement).closest('button, input, select, a, textarea')) return;
     isDragging.current = true;
-    dragStart.current = { mouseX: e.clientX, mouseY: e.clientY, posX: position.x, posY: position.y };
+    dragStart.current = {
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      posX: position.x,
+      posY: position.y,
+    };
     e.preventDefault();
   }
 

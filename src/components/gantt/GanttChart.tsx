@@ -210,9 +210,7 @@ export function GanttChart({
             className="sticky left-0 px-4 py-10 text-sm text-text-muted"
             style={{ width: LEFT_WIDTH }}
           >
-            {isSearching(search)
-              ? '該当のタスクはありません'
-              : 'この期間のタスクはありません'}
+            {isSearching(search) ? '該当のタスクはありません' : 'この期間のタスクはありません'}
           </p>
         )}
       </div>

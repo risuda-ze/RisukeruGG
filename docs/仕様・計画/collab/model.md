@@ -8,42 +8,42 @@ CollabSession は外部相手との日程調整単位を表し、CollabComment �
 
 ## CollabSession
 
-| フィールド | 型 / 例 | 意味 |
-| --- | --- | --- |
-| `id` | string | コラボセッション ID |
-| `title` | string | コラボの件名 |
-| `partnerName` | string | 外部相手の表示名 |
-| `teamId` | string | 打診側チーム ID |
-| `proposedDates` | `Date[]` | 候補日程一覧 |
-| `responses` | object \| null | 直近送信の集約回答。`dates`、`alternativeDates`、`respondedAt`、`note` を持つ |
-| `expiresAt` | Date | 公開回答の有効期限 |
-| `status` | `open` \| `confirmed` \| `expired` \| `cancelled` | 現在状態 |
-| `confirmedDate` | Date \| null | 確定日時 |
-| `linkedScheduleId` | string \| null | 確定時に自動作成したスケジュール ID |
-| `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
-| `icon?` | string \| null | 表示アイコン。未設定は null として扱う |
-| `content?` | string \| null | コラボ内容メモ。未設定は null として扱う |
-| `participants?` | `CollabParticipant[]` | 内部 / 外部の参加者候補。未設定は `[]` として扱う |
-| `participantResponses?` | `Record<string, Record<string, 'ok' \| 'ng' \| 'pending'>>` | 回答者ごとの候補日程回答。未設定は `{}` として扱う |
-| `comments?` | `CollabComment[]` | 回答コメントの一覧。未設定は `[]` として扱う。`respondToCollab` だけが追記する。`authorId` が `participantResponses` のキーと一致する要素を、その回答者の回答コメントとして扱う |
+| フィールド                                            | 型 / 例                                                     | 意味                                                                                                                                                                            |
+| ----------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                  | string                                                      | コラボセッション ID                                                                                                                                                             |
+| `title`                                               | string                                                      | コラボの件名                                                                                                                                                                    |
+| `partnerName`                                         | string                                                      | 外部相手の表示名                                                                                                                                                                |
+| `teamId`                                              | string                                                      | 打診側チーム ID                                                                                                                                                                 |
+| `proposedDates`                                       | `Date[]`                                                    | 候補日程一覧                                                                                                                                                                    |
+| `responses`                                           | object \| null                                              | 直近送信の集約回答。`dates`、`alternativeDates`、`respondedAt`、`note` を持つ                                                                                                   |
+| `expiresAt`                                           | Date                                                        | 公開回答の有効期限                                                                                                                                                              |
+| `status`                                              | `open` \| `confirmed` \| `expired` \| `cancelled`           | 現在状態                                                                                                                                                                        |
+| `confirmedDate`                                       | Date \| null                                                | 確定日時                                                                                                                                                                        |
+| `linkedScheduleId`                                    | string \| null                                              | 確定時に自動作成したスケジュール ID                                                                                                                                             |
+| `createdBy` / `createdAt` / `updatedBy` / `updatedAt` |                                                             | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド                                                                                  |
+| `icon?`                                               | string \| null                                              | 表示アイコン。未設定は null として扱う                                                                                                                                          |
+| `content?`                                            | string \| null                                              | コラボ内容メモ。未設定は null として扱う                                                                                                                                        |
+| `participants?`                                       | `CollabParticipant[]`                                       | 内部 / 外部の参加者候補。未設定は `[]` として扱う                                                                                                                               |
+| `participantResponses?`                               | `Record<string, Record<string, 'ok' \| 'ng' \| 'pending'>>` | 回答者ごとの候補日程回答。未設定は `{}` として扱う                                                                                                                              |
+| `comments?`                                           | `CollabComment[]`                                           | 回答コメントの一覧。未設定は `[]` として扱う。`respondToCollab` だけが追記する。`authorId` が `participantResponses` のキーと一致する要素を、その回答者の回答コメントとして扱う |
 
 ## CollabParticipant
 
-| フィールド | 型 / 例 | 意味 |
-| --- | --- | --- |
-| `id` | string | 参加者識別子 |
-| `name` | string | 表示名 |
-| `type` | `member` \| `external` | 内部メンバーか外部相手か |
+| フィールド | 型 / 例                | 意味                     |
+| ---------- | ---------------------- | ------------------------ |
+| `id`       | string                 | 参加者識別子             |
+| `name`     | string                 | 表示名                   |
+| `type`     | `member` \| `external` | 内部メンバーか外部相手か |
 
 ## CollabComment
 
-| フィールド | 型 / 例 | 意味 |
-| --- | --- | --- |
-| `id` | string | コメント ID |
-| `authorId` | string | 回答者名から作る識別子（`participantResponses` のキーと同じ。UID ではない） |
-| `authorName` | string | 回答者名 |
-| `text` | string | コメント本文 |
-| `createdAt` | Date | 作成日時 |
+| フィールド   | 型 / 例 | 意味                                                                        |
+| ------------ | ------- | --------------------------------------------------------------------------- |
+| `id`         | string  | コメント ID                                                                 |
+| `authorId`   | string  | 回答者名から作る識別子（`participantResponses` のキーと同じ。UID ではない） |
+| `authorName` | string  | 回答者名                                                                    |
+| `text`       | string  | コメント本文                                                                |
+| `createdAt`  | Date    | 作成日時                                                                    |
 
 ## Firestore コレクション配置
 

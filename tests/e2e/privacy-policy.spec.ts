@@ -58,7 +58,7 @@ test.describe('プライバシーポリシー', () => {
   test('Google カレンダーへの書き出しで取り扱う情報が記載されている', async ({ page }) => {
     await page.goto('/privacy-policy');
     await expect(
-      page.getByRole('heading', { name: 'Google カレンダーへの書き出しで取り扱う情報' }),
+      page.getByRole('heading', { name: 'Google カレンダーへの書き出しで取り扱う情報' })
     ).toBeVisible();
     await expect(page.getByText('当方のサーバーへの送信・保存は行いません')).toBeVisible();
   });
@@ -67,10 +67,10 @@ test.describe('プライバシーポリシー', () => {
   test('外部プライバシーポリシーへのリンクがある', async ({ page }) => {
     await page.goto('/privacy-policy');
     await expect(
-      page.getByRole('link', { name: 'Google LLC プライバシーポリシー' }),
+      page.getByRole('link', { name: 'Google LLC プライバシーポリシー' })
     ).toHaveAttribute('href', 'https://policies.google.com/privacy');
     await expect(
-      page.getByRole('link', { name: 'Vercel Inc. プライバシーポリシー' }),
+      page.getByRole('link', { name: 'Vercel Inc. プライバシーポリシー' })
     ).toHaveAttribute('href', 'https://vercel.com/legal/privacy-policy');
   });
 
@@ -79,7 +79,7 @@ test.describe('プライバシーポリシー', () => {
     await page.goto('/privacy-policy');
     // ヘッダー・フッターの両方に「ログインに戻る」リンクがあるため、ヘッダー内を対象にする
     await expect(
-      page.locator('header').getByRole('link', { name: /ログインに戻る/ }),
+      page.locator('header').getByRole('link', { name: /ログインに戻る/ })
     ).toHaveAttribute('href', '/login');
   });
 });
@@ -110,7 +110,7 @@ test.describe('プライバシーポリシー - モバイル表示', () => {
 
     // 水平スクロールバーが発生していないこと（本文がはみ出していないこと）
     const bodyScrollWidth = await page.evaluate(
-      () => document.body.scrollWidth <= window.innerWidth,
+      () => document.body.scrollWidth <= window.innerWidth
     );
     expect(bodyScrollWidth).toBe(true);
   });

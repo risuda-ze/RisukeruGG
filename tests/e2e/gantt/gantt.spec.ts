@@ -351,7 +351,9 @@ test.describe('モバイル幅', () => {
   const columnOf = (page: Page, title: string) =>
     page.getByTestId('gantt-mobile-column').filter({ hasText: title });
 
-  test('β は「ガント」「一覧」の切り替えと同じ行のバッジだけで、説明文は出さない', async ({ page }) => {
+  test('β は「ガント」「一覧」の切り替えと同じ行のバッジだけで、説明文は出さない', async ({
+    page,
+  }) => {
     await openGanttAs(page, 'taro@example.com', '/gantt', 'gantt-mobile');
     const tabs = page.getByRole('navigation', { name: '表示の切り替え' });
     const badge = tabs.locator('..').getByText('β', { exact: true });

@@ -49,7 +49,8 @@ export function buildResponseRows(input: {
       name: resolve(key),
       answers: dates.map(({ date, dateIndex }) => {
         const value = responses[dateIndex.toString()];
-        const mark: ResponseMark = value === 'ok' || value === 'ng' || value === 'pending' ? value : null;
+        const mark: ResponseMark =
+          value === 'ok' || value === 'ng' || value === 'pending' ? value : null;
         return { dateIndex, date, mark };
       }),
       comments: input.comments

@@ -52,8 +52,7 @@ export function normalizeParticipants(participants: ParticipantInput[]): Partici
 
   return participants
     .filter(
-      (p): p is ParticipantInput =>
-        !!p && typeof p.id === 'string' && typeof p.name === 'string'
+      (p): p is ParticipantInput => !!p && typeof p.id === 'string' && typeof p.name === 'string'
     )
     .map((p) => ({
       id: p.id,

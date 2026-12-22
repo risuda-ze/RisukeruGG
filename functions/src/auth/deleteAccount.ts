@@ -86,10 +86,7 @@ export const deleteAccount = onCall(
         .doc(`teams/${assignment.teamId}/members/${assignment.newMemberId}`)
         .get();
       if (!newMemberSnap.exists) {
-        throw new HttpsError(
-          'invalid-argument',
-          '指定された所属者がチームに所属していません'
-        );
+        throw new HttpsError('invalid-argument', '指定された所属者がチームに所属していません');
       }
     }
 

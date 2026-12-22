@@ -11,7 +11,13 @@ const RISUKERUGG_COMMAND = {
   description: 'RisukeruGG AI アシスタントに話しかける',
   options: [
     { name: 'message', description: 'AIへのメッセージ', type: 3, required: false },
-    { name: 'preset', description: '定型指示（AI設定で登録したもの）', type: 3, required: false, autocomplete: true },
+    {
+      name: 'preset',
+      description: '定型指示（AI設定で登録したもの）',
+      type: 3,
+      required: false,
+      autocomplete: true,
+    },
   ],
 };
 
@@ -28,17 +34,14 @@ export async function registerGuildCommands(guildId: string): Promise<void> {
     throw new Error('DISCORD_APPLICATION_ID または DISCORD_BOT_TOKEN が設定されていません');
   }
 
-  const res = await fetch(
-    `${DISCORD_API}/applications/${appId}/guilds/${guildId}/commands`,
-    {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bot ${botToken}`,
-      },
-      body: JSON.stringify([RISUKERUGG_COMMAND]),
-    }
-  );
+  const res = await fetch(`${DISCORD_API}/applications/${appId}/guilds/${guildId}/commands`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bot ${botToken}`,
+    },
+    body: JSON.stringify([RISUKERUGG_COMMAND]),
+  });
 
   if (!res.ok) {
     const body = await res.text().catch(() => '');

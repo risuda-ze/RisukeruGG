@@ -10,24 +10,24 @@ Discord 連携のデータは、チーム単位の通知設定（サブコレク
 
 Firestore コレクション配置: `teams/{teamId}/discord/config`（サブコレクション・単一ドキュメント）
 
-| フィールド | 型 / 例 | 意味 |
-| --- | --- | --- |
-| `webhookUrl?` | string | Discord Webhook URL。`channelId` 未設定時のフォールバック送信先。未設定と空文字は送信先なしとして扱う |
-| `guildId?` | string | リンク済み Discord サーバー ID。Bot 招待完了後に書き込む。未設定は未連携として扱う |
-| `channelId?` | string | Bot 通知先チャンネル ID。Bot 招待完了後に書き込む。連携後も変更可能（IN-009-1） |
-| `channelName?` | string | 通知先チャンネル名（表示用）。チャンネル保存・変更時に書き込む |
-| `notifyOnTaskCreate?` | boolean | タスク作成時に通知するか（Discord Bot 経由の作成は除く）。未設定は true として扱う |
-| `notifyOnTaskUpdate?` | boolean | タスク変更時に通知するか（主要フィールドの変更のみ）。未設定は true として扱う |
-| `notifyOnCollabCreate?` | boolean | コラボ調整の作成時に通知するか。未設定は true として扱う |
-| `notifyOnCollabResponse?` | boolean | コラボ調整への回答時に通知するか。未設定は true として扱う |
-| `notifyBefore1h?` | boolean | スケジュール開始 1 時間前にリマインダーを送るか。未設定は true として扱う |
-| `notifyBefore15min?` | boolean | スケジュール開始 15 分前にリマインダーを送るか。未設定は true として扱う |
-| `briefThreadsEnabled?` | boolean | 進め方から生成した親タスクにスレッドを立てるか（IN-023）。未設定は true として扱う |
-| `briefChannelId?` / `briefChannelName?` | string | スレッドの親チャンネル。未設定は `channelId` として扱う |
-| `digestEnabled?` | boolean | 朝ダイジェストを送るか。未設定は true として扱う |
-| `digestChannelId?` / `digestChannelName?` | string | ダイジェストの送信先。未設定は `channelId` として扱う |
-| `digestTime?` | string | `HH:00`（JST）。未設定は `09:00` として扱う |
-| `taskReminderDays?` | number[] | 締切前リマインドを送る日（締切の何日前か。`0`・`1`・`3`）。未設定は `[1]` として扱い、空配列は送らない（IN-028） |
+| フィールド                                | 型 / 例  | 意味                                                                                                             |
+| ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `webhookUrl?`                             | string   | Discord Webhook URL。`channelId` 未設定時のフォールバック送信先。未設定と空文字は送信先なしとして扱う            |
+| `guildId?`                                | string   | リンク済み Discord サーバー ID。Bot 招待完了後に書き込む。未設定は未連携として扱う                               |
+| `channelId?`                              | string   | Bot 通知先チャンネル ID。Bot 招待完了後に書き込む。連携後も変更可能（IN-009-1）                                  |
+| `channelName?`                            | string   | 通知先チャンネル名（表示用）。チャンネル保存・変更時に書き込む                                                   |
+| `notifyOnTaskCreate?`                     | boolean  | タスク作成時に通知するか（Discord Bot 経由の作成は除く）。未設定は true として扱う                               |
+| `notifyOnTaskUpdate?`                     | boolean  | タスク変更時に通知するか（主要フィールドの変更のみ）。未設定は true として扱う                                   |
+| `notifyOnCollabCreate?`                   | boolean  | コラボ調整の作成時に通知するか。未設定は true として扱う                                                         |
+| `notifyOnCollabResponse?`                 | boolean  | コラボ調整への回答時に通知するか。未設定は true として扱う                                                       |
+| `notifyBefore1h?`                         | boolean  | スケジュール開始 1 時間前にリマインダーを送るか。未設定は true として扱う                                        |
+| `notifyBefore15min?`                      | boolean  | スケジュール開始 15 分前にリマインダーを送るか。未設定は true として扱う                                         |
+| `briefThreadsEnabled?`                    | boolean  | 進め方から生成した親タスクにスレッドを立てるか（IN-023）。未設定は true として扱う                               |
+| `briefChannelId?` / `briefChannelName?`   | string   | スレッドの親チャンネル。未設定は `channelId` として扱う                                                          |
+| `digestEnabled?`                          | boolean  | 朝ダイジェストを送るか。未設定は true として扱う                                                                 |
+| `digestChannelId?` / `digestChannelName?` | string   | ダイジェストの送信先。未設定は `channelId` として扱う                                                            |
+| `digestTime?`                             | string   | `HH:00`（JST）。未設定は `09:00` として扱う                                                                      |
+| `taskReminderDays?`                       | number[] | 締切前リマインドを送る日（締切の何日前か。`0`・`1`・`3`）。未設定は `[1]` として扱い、空配列は送らない（IN-028） |
 
 トグルはいずれも opt-out で、明示的に `false` の場合だけ送信しない（IN-003）。
 
@@ -39,28 +39,28 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 
 `/risukerugg` AI ボットの会話セッション。サーバー単位で全メンバー共有。
 
-| フィールド                | 型 / 例                                        | 意味 |
-| ------------------------- | ---------------------------------------------- | ---- |
-| `guildId`                 | string                                         | Discord サーバー ID（セッションキー） |
-| `teamId`                  | string                                         | 対応する RisukeruGG チーム ID |
-| `messages`                | Array<{ role: 'user' \| 'assistant'; content: string }> | Claude へ渡す会話履歴（最大 20 件） |
-| `pendingProposals?`       | Array\<object\>                                | 確認待ちの `%%PROPOSAL%%` データ。1 応答に複数ブロックがある場合は全件保持する。未設定は確認待ちなしとして扱う |
-| `initiatorDiscordUserId?` | string                                         | 提案を発行させた Discord ユーザー ID。登録・修正操作を本人に限定するためのバインドキー |
-| `updatedAt`               | timestamp                                      | 最終更新日時。30 分無操作で自動リセット判定に使用 |
+| フィールド                | 型 / 例                                                 | 意味                                                                                                           |
+| ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `guildId`                 | string                                                  | Discord サーバー ID（セッションキー）                                                                          |
+| `teamId`                  | string                                                  | 対応する RisukeruGG チーム ID                                                                                  |
+| `messages`                | Array<{ role: 'user' \| 'assistant'; content: string }> | Claude へ渡す会話履歴（最大 20 件）                                                                            |
+| `pendingProposals?`       | Array\<object\>                                         | 確認待ちの `%%PROPOSAL%%` データ。1 応答に複数ブロックがある場合は全件保持する。未設定は確認待ちなしとして扱う |
+| `initiatorDiscordUserId?` | string                                                  | 提案を発行させた Discord ユーザー ID。登録・修正操作を本人に限定するためのバインドキー                         |
+| `updatedAt`               | timestamp                                               | 最終更新日時。30 分無操作で自動リセット判定に使用                                                              |
 
 ## 招待フロー一時データ
 
-| コレクション | 内容 | 寿命 |
-| --- | --- | --- |
-| `discord_bot_invite_requests/{nonce}` | Bot 招待の CSRF 保護用ノンス。`teamId` と `expiresAt`（発行から 10 分）を保持 | 使い捨て。コールバック検証後に削除 |
-| `discord_bot_invite_pending/{nonce}` | 招待完了後に取得したチャンネル一覧の一時保存。`teamId` / `guildId` / チャンネル一覧を保持 | チャンネル保存完了まで |
+| コレクション                          | 内容                                                                                      | 寿命                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------- |
+| `discord_bot_invite_requests/{nonce}` | Bot 招待の CSRF 保護用ノンス。`teamId` と `expiresAt`（発行から 10 分）を保持             | 使い捨て。コールバック検証後に削除 |
+| `discord_bot_invite_pending/{nonce}`  | 招待完了後に取得したチャンネル一覧の一時保存。`teamId` / `guildId` / チャンネル一覧を保持 | チャンネル保存完了まで             |
 
 ## Discord 同期の処理済みの記録
 
 コレクション: `teams/{teamId}/discordSyncedEvents/{eventId}`。タスクのスレッド・要約の同期（IN-024-6）が、Discord へ新しく投稿する前に作る。ドキュメント ID は変更の記録（`taskItemEvents`）のドキュメント ID。削除しない
 
-| フィールド | 型 | 意味 |
-| --- | --- | --- |
+| フィールド  | 型        | 意味                                       |
+| ----------- | --------- | ------------------------------------------ |
 | `createdAt` | timestamp | 処理済みとして記録した日時（サーバー時刻） |
 
 ## 制約（アクセス制御）

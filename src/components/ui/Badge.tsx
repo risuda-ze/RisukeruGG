@@ -2,8 +2,18 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
 
 type BadgeVariant =
-  | 'purple' | 'amber' | 'live' | 'green' | 'muted' | 'default'
-  | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+  | 'purple'
+  | 'amber'
+  | 'live'
+  | 'green'
+  | 'muted'
+  | 'default'
+  | 'primary'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'neutral';
 
 export interface BadgeProps {
   variant?: BadgeVariant;
@@ -48,7 +58,13 @@ export const badgeVariants = cva(
   }
 );
 
-export function Badge({ children, variant = 'default', dot = false, className, style }: BadgeProps) {
+export function Badge({
+  children,
+  variant = 'default',
+  dot = false,
+  className,
+  style,
+}: BadgeProps) {
   return (
     <span data-slot="badge" className={cn(badgeVariants({ variant }), className)} style={style}>
       {dot && (

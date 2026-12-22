@@ -142,30 +142,30 @@ v2（ネオンパープル）は廃止。v2 の配色は再利用しない。
 
 役割名は両テーマ共通。部品は役割名しか参照しない。
 
-| 役割 | トークン | Dark（既定） | Light | 備考 |
-| --- | --- | --- | --- | --- |
-| ページ背景 | `--canvas` | `#100c1c` | `#fcf9f5` | |
-| 面 1 | `--surface` | `#191528` | `#f3ecf7` | サイドバー・テーブル行・セクション背景 |
-| カード | `--card` | `#211c33` | `#ffffff` | カード・モーダル・入力欄・ボトムナビ。最前面 |
-| 面 2 | `--surface-2` | `#2c273f` | `#eadff8` | テーブルヘッダー・区切り・hover |
-| 枡線 | `--border` | `#36314c` | `#eadff8` | 既定 1px。ダークでは面より明るい |
-| 強い枡線 | `--border-strong` | `#b9b1d9` | `#4d3e78` | ゴーストボタン・フォーカスリング |
-| ブランド | `--brand` | `#e8e4fd` | `#4d3e78` | 文字・アイコンの基本色（= text） |
-| ブランド 2 | `--brand-2` | `#b8afe5` | `#6956a8` | リンク・補足 |
-| プライマリ | `--primary` | `#7d68c5` | `#745fbb` | 塗りボタン |
-| プライマリ hover | `--primary-hover` | `#8e7ad9` | `#6956a8` | |
-| プライマリ active | `--primary-active` | `#6c56b1` | `#4d3e78` | |
-| 文字 | `--text` | `#e8e4fd` | `#4d3e78` | |
-| 文字 2 | `--text-2` | `#b8afe5` | `#6956a8` | |
-| 文字 muted | `--text-muted` | `#8d86aa` | `#7f72ac` | placeholder・補足のみ |
-| 文字 disabled | `--text-disabled` | `#5c5868` | `#b8afd4` | |
-| プライマリ上の文字 | `--text-on-primary` | `#ffffff` | `#ffffff` | |
-| danger 上の文字 | `--text-on-danger` | `#100c1c` | `#ffffff` | ダークは明るい danger に白が乗らないため canvas 色 |
-| 成功 | `--success` / `--success-tint` | `#64b892` / `#222d34` | `#1f7a57` / `#e9f3e7` | |
-| 警告 | `--warning` / `--warning-tint` | `#f18153` / `#3a242b` | `#b74d1a` / `#feede0` | |
-| 危険 | `--danger` / `--danger-tint` | `#e65850` / `#2d1926` | `#a53c3a` / `#ffdce8` | |
-| 情報 | `--info` / `--info-tint` | `#79a8de` / `#252941` | `#3c699b` / `#ccdcf8` | |
-| LIVE | `--live` | `#fb6762` | `#e14f4c` | ドット・アイコンのみ。文字色に使わない |
+| 役割               | トークン                       | Dark（既定）          | Light                 | 備考                                               |
+| ------------------ | ------------------------------ | --------------------- | --------------------- | -------------------------------------------------- |
+| ページ背景         | `--canvas`                     | `#100c1c`             | `#fcf9f5`             |                                                    |
+| 面 1               | `--surface`                    | `#191528`             | `#f3ecf7`             | サイドバー・テーブル行・セクション背景             |
+| カード             | `--card`                       | `#211c33`             | `#ffffff`             | カード・モーダル・入力欄・ボトムナビ。最前面       |
+| 面 2               | `--surface-2`                  | `#2c273f`             | `#eadff8`             | テーブルヘッダー・区切り・hover                    |
+| 枡線               | `--border`                     | `#36314c`             | `#eadff8`             | 既定 1px。ダークでは面より明るい                   |
+| 強い枡線           | `--border-strong`              | `#b9b1d9`             | `#4d3e78`             | ゴーストボタン・フォーカスリング                   |
+| ブランド           | `--brand`                      | `#e8e4fd`             | `#4d3e78`             | 文字・アイコンの基本色（= text）                   |
+| ブランド 2         | `--brand-2`                    | `#b8afe5`             | `#6956a8`             | リンク・補足                                       |
+| プライマリ         | `--primary`                    | `#7d68c5`             | `#745fbb`             | 塗りボタン                                         |
+| プライマリ hover   | `--primary-hover`              | `#8e7ad9`             | `#6956a8`             |                                                    |
+| プライマリ active  | `--primary-active`             | `#6c56b1`             | `#4d3e78`             |                                                    |
+| 文字               | `--text`                       | `#e8e4fd`             | `#4d3e78`             |                                                    |
+| 文字 2             | `--text-2`                     | `#b8afe5`             | `#6956a8`             |                                                    |
+| 文字 muted         | `--text-muted`                 | `#8d86aa`             | `#7f72ac`             | placeholder・補足のみ                              |
+| 文字 disabled      | `--text-disabled`              | `#5c5868`             | `#b8afd4`             |                                                    |
+| プライマリ上の文字 | `--text-on-primary`            | `#ffffff`             | `#ffffff`             |                                                    |
+| danger 上の文字    | `--text-on-danger`             | `#100c1c`             | `#ffffff`             | ダークは明るい danger に白が乗らないため canvas 色 |
+| 成功               | `--success` / `--success-tint` | `#64b892` / `#222d34` | `#1f7a57` / `#e9f3e7` |                                                    |
+| 警告               | `--warning` / `--warning-tint` | `#f18153` / `#3a242b` | `#b74d1a` / `#feede0` |                                                    |
+| 危険               | `--danger` / `--danger-tint`   | `#e65850` / `#2d1926` | `#a53c3a` / `#ffdce8` |                                                    |
+| 情報               | `--info` / `--info-tint`       | `#79a8de` / `#252941` | `#3c699b` / `#ccdcf8` |                                                    |
+| LIVE               | `--live`                       | `#fb6762`             | `#e14f4c`             | ドット・アイコンのみ。文字色に使わない             |
 
 #### ダークの導出規則
 
@@ -182,42 +182,42 @@ v2（ネオンパープル）は廃止。v2 の配色は再利用しない。
 
 ユーザーが選ぶカテゴリ色は、自由な色ではなくこの5ファミリーから選ぶ。カードやチップは `tint` を面、`border` を枡線、`text` を文字に使う。
 
-| ファミリー | Dark tint / border / text | Light tint / border / text | 文字コントラスト（dark / light） |
-| --- | --- | --- | --- |
-| pink | `#372339` / `#e181b0` / `#feafd4` | `#ffdce8` / `#a54b7a` / `#803218` | 8.4 / 7.0 |
-| orange | `#3a242b` / `#f18153` / `#feb79b` | `#feede0` / `#b74d1a` / `#b74d1a` | 8.5 / 4.5 |
-| green | `#222d34` / `#64b892` / `#8bdfb7` | `#e9f3e7` / `#1f7a57` / `#1f7a57` | 8.9 / 4.6 |
-| blue | `#252941` / `#79a8de` / `#a5cefe` | `#ccdcf8` / `#3c699b` / `#4d3e78` | 8.7 / 6.7（light は Cobalt 4.1 で不足のため Deep Iris） |
-| teal | `#202c3a` / `#53b7b4` / `#7bdeda` | `#f3ecf7` / `#058380` / `#4d3e78` | 9.0 / 8.0（light は Peacock 4.0 で不足のため Deep Iris） |
+| ファミリー | Dark tint / border / text         | Light tint / border / text        | 文字コントラスト（dark / light）                         |
+| ---------- | --------------------------------- | --------------------------------- | -------------------------------------------------------- |
+| pink       | `#372339` / `#e181b0` / `#feafd4` | `#ffdce8` / `#a54b7a` / `#803218` | 8.4 / 7.0                                                |
+| orange     | `#3a242b` / `#f18153` / `#feb79b` | `#feede0` / `#b74d1a` / `#b74d1a` | 8.5 / 4.5                                                |
+| green      | `#222d34` / `#64b892` / `#8bdfb7` | `#e9f3e7` / `#1f7a57` / `#1f7a57` | 8.9 / 4.6                                                |
+| blue       | `#252941` / `#79a8de` / `#a5cefe` | `#ccdcf8` / `#3c699b` / `#4d3e78` | 8.7 / 6.7（light は Cobalt 4.1 で不足のため Deep Iris）  |
+| teal       | `#202c3a` / `#53b7b4` / `#7bdeda` | `#f3ecf7` / `#058380` / `#4d3e78` | 9.0 / 8.0（light は Peacock 4.0 で不足のため Deep Iris） |
 
 #### コントラスト（WCAG、実測）
 
-| 組み合わせ | Dark | Light | 判定 |
-| --- | --- | --- | --- |
-| text on canvas / surface / card | 15.5 / 14.4 / 13.3 | 8.8 / 8.0 / 9.2 | AAA |
-| text-2 on canvas / card | 9.4 / 8.1 | 5.7 / 6.0 | AA |
-| text-2 on info-tint | — | 4.3 | 部品で固定済み。info variant は `--text` を焼き込み `--text-2` を参照しない |
-| text-muted on canvas | 5.6 | 4.1 | light は大きい文字・placeholder のみ |
-| text-on-primary on primary | 4.5 | 5.1 | AA |
-| text-on-danger on danger | 5.4 | 6.4 | AA |
-| danger on danger-tint | 4.6 | 5.0 | AA |
-| white on success | — | 5.3 | success の塗りは作らない |
-| live on canvas | 6.6 | 3.7 | LIVE は文字を乗せない |
+| 組み合わせ                      | Dark               | Light           | 判定                                                                        |
+| ------------------------------- | ------------------ | --------------- | --------------------------------------------------------------------------- |
+| text on canvas / surface / card | 15.5 / 14.4 / 13.3 | 8.8 / 8.0 / 9.2 | AAA                                                                         |
+| text-2 on canvas / card         | 9.4 / 8.1          | 5.7 / 6.0       | AA                                                                          |
+| text-2 on info-tint             | —                  | 4.3             | 部品で固定済み。info variant は `--text` を焼き込み `--text-2` を参照しない |
+| text-muted on canvas            | 5.6                | 4.1             | light は大きい文字・placeholder のみ                                        |
+| text-on-primary on primary      | 4.5                | 5.1             | AA                                                                          |
+| text-on-danger on danger        | 5.4                | 6.4             | AA                                                                          |
+| danger on danger-tint           | 4.6                | 5.0             | AA                                                                          |
+| white on success                | —                  | 5.3             | success の塗りは作らない                                                    |
+| live on canvas                  | 6.6                | 3.7             | LIVE は文字を乗せない                                                       |
 
 ### 1.2 タイポグラフィ
 
 **システムフォント**を使う。Web フォントは読み込まず、`system-ui` を先頭にした1スタックで全環境をまかなう（Windows: Yu Gothic UI / Segoe UI、macOS・iOS: Hiragino Sans、Android: Roboto + Noto Sans CJK）。第2ファミリーは使わない。数値・時刻は `font-variant-numeric: tabular-nums` で桁を揃える。
 
-| 役割 | サイズ | ウェイト | 行間 | トラッキング | 用途 |
-| --- | --- | --- | --- | --- | --- |
-| display | 40px | 400 | 1.05 | -0.03em | ダッシュボードの日付・大きな数値 |
-| h1 | 28px | 400 | 1.1 | -0.02em | ページタイトル（TopBar） |
-| h2 | 24px | 400 | 1.15 | -0.015em | セクション見出し・モーダルタイトル |
-| h3 | 20px | 500 | 1.2 | -0.01em | カード見出し |
-| body | 16px | 400 | 1.6 | 0 | 本文 |
-| body-sm | 14px | 400 | 1.5 | 0 | リスト行・補足 |
-| caption | 12px | 500 | 1.3 | 0.02em | タイムスタンプ・メタ情報 |
-| eyebrow | 12px | 600 | 1.15 | 0.06em / 大文字 | セクションラベル・ステータス名 |
+| 役割    | サイズ | ウェイト | 行間 | トラッキング    | 用途                               |
+| ------- | ------ | -------- | ---- | --------------- | ---------------------------------- |
+| display | 40px   | 400      | 1.05 | -0.03em         | ダッシュボードの日付・大きな数値   |
+| h1      | 28px   | 400      | 1.1  | -0.02em         | ページタイトル（TopBar）           |
+| h2      | 24px   | 400      | 1.15 | -0.015em        | セクション見出し・モーダルタイトル |
+| h3      | 20px   | 500      | 1.2  | -0.01em         | カード見出し                       |
+| body    | 16px   | 400      | 1.6  | 0               | 本文                               |
+| body-sm | 14px   | 400      | 1.5  | 0               | リスト行・補足                     |
+| caption | 12px   | 500      | 1.3  | 0.02em          | タイムスタンプ・メタ情報           |
+| eyebrow | 12px   | 600      | 1.15 | 0.06em / 大文字 | セクションラベル・ステータス名     |
 
 - 本文の最小は 14px。12px は caption / eyebrow / バッジに限る。
 - 見出しの最小ウェイトは 400。300 は使わない（Windows の Yu Gothic UI に 300 が無く Light 250 に丸まり、環境差が出るため）。「静かな見出し」は負のトラッキングと `--text-2` で出す。Windows で細く薄く見える場合は `-webkit-font-smoothing` ではなく色（`--text`）で補う。
@@ -232,22 +232,22 @@ v2（ネオンパープル）は廃止。v2 の配色は再利用しない。
 
 4px グリッド。2段階の密度を持つ。
 
-| 密度 | カード内 | セクション間 | 要素間 | 用途 |
-| --- | --- | --- | --- | --- |
-| comfortable | 24px | 32px | 24px | 設定・フォーム・ダッシュボード |
-| compact | 12px | 16px | 8px | かんばん・月カレンダー・リスト行・モバイル |
+| 密度        | カード内 | セクション間 | 要素間 | 用途                                       |
+| ----------- | -------- | ------------ | ------ | ------------------------------------------ |
+| comfortable | 24px     | 32px         | 24px   | 設定・フォーム・ダッシュボード             |
+| compact     | 12px     | 16px         | 8px    | かんばん・月カレンダー・リスト行・モバイル |
 
 Tailwind の `p-*` / `gap-*` / `space-y-*` をそのまま使う。ピクセル直値は書かない。
 
 ### 1.4 角丸
 
-| トークン | 値 | 用途 |
-| --- | --- | --- |
-| `--radius-xs` | 4px | チップ内の小要素 |
-| `--radius-sm` | 7px | タグ・ナビ項目・入力欄・ドロップダウン項目 |
-| `--radius-md` | 10px | 小カード・ドロップダウン・ツールチップ |
-| `--radius-lg` | 14px | カード・ボタン・モーダル・ドロワー |
-| `--radius-full` | 9999px | ピル・バッジ・アバター |
+| トークン        | 値     | 用途                                       |
+| --------------- | ------ | ------------------------------------------ |
+| `--radius-xs`   | 4px    | チップ内の小要素                           |
+| `--radius-sm`   | 7px    | タグ・ナビ項目・入力欄・ドロップダウン項目 |
+| `--radius-md`   | 10px   | 小カード・ドロップダウン・ツールチップ     |
+| `--radius-lg`   | 14px   | カード・ボタン・モーダル・ドロワー         |
+| `--radius-full` | 9999px | ピル・バッジ・アバター                     |
 
 shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 
@@ -255,27 +255,27 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 
 影は使わない。`box-shadow` はフォーカスリングを除き全面禁止。
 
-| 段 | 面 | 用途 |
-| --- | --- | --- |
-| 0 | `--canvas` | ページ |
-| 1 | `--surface` | サイドバー・テーブル行・セクション背景 |
-| 2 | ファミリー tint | 色付きカード・バッジ |
-| 3 | `--card` | カード・モーダル・入力欄・ドロップダウン（ダークは最も明るい紫黒、ライトは白） |
+| 段  | 面              | 用途                                                                           |
+| --- | --------------- | ------------------------------------------------------------------------------ |
+| 0   | `--canvas`      | ページ                                                                         |
+| 1   | `--surface`     | サイドバー・テーブル行・セクション背景                                         |
+| 2   | ファミリー tint | 色付きカード・バッジ                                                           |
+| 3   | `--card`        | カード・モーダル・入力欄・ドロップダウン（ダークは最も明るい紫黒、ライトは白） |
 
 重なりの表現は「面の段差 + 1px `--border`」が基本。強調したいカードだけ「2px ファミリー border」にする。モーダルのスクリムは `color-mix(in oklab, var(--canvas) 70%, transparent)`。
 
 ### 1.6 モーション
 
-| トークン | 値 | 用途 |
-| --- | --- | --- |
-| `--duration-instant` | 80ms | hover の色変化 |
-| `--duration-fast` | 150ms | ボタン押下・バッジ出現 |
-| `--duration-base` | 250ms | ドロップダウン・トースト |
-| `--duration-slow` | 400ms | モーダル・ドロワー・画面遷移 |
-| `--ease-out` | `cubic-bezier(0, 0, 0.2, 1)` | 出現 |
-| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | 消滅 |
-| `--ease-snap` | `cubic-bezier(0.25, 0, 0, 1)` | 押下 |
-| `--ease-spring` | `cubic-bezier(0.34, 1.4, 0.64, 1)` | バッジ・ボトムナビ選択 |
+| トークン             | 値                                 | 用途                         |
+| -------------------- | ---------------------------------- | ---------------------------- |
+| `--duration-instant` | 80ms                               | hover の色変化               |
+| `--duration-fast`    | 150ms                              | ボタン押下・バッジ出現       |
+| `--duration-base`    | 250ms                              | ドロップダウン・トースト     |
+| `--duration-slow`    | 400ms                              | モーダル・ドロワー・画面遷移 |
+| `--ease-out`         | `cubic-bezier(0, 0, 0.2, 1)`       | 出現                         |
+| `--ease-in`          | `cubic-bezier(0.4, 0, 1, 1)`       | 消滅                         |
+| `--ease-snap`        | `cubic-bezier(0.25, 0, 0, 1)`      | 押下                         |
+| `--ease-spring`      | `cubic-bezier(0.34, 1.4, 0.64, 1)` | バッジ・ボトムナビ選択       |
 
 - 動かすのは `transform` と `opacity` のみ。glow・box-shadow のアニメは使わない。
 - 出現は CSS（Tailwind v4 `starting:` / `transition-discrete`）。退場・layout・ページ遷移だけ `motion`。
@@ -289,13 +289,13 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 
 ### Button
 
-| variant | 背景 | 枡線 | 文字 | hover | 用途 |
-| --- | --- | --- | --- | --- | --- |
-| primary | `--primary` | なし | white | `--primary-hover` | 画面に1つの主アクション |
-| ghost | 透明 | 1.5px `--border-strong` | `--text` | 背景 `--surface` | 2次アクション |
-| subtle | `--surface` | なし | `--text` | 背景 `--surface-2` | ツールバー・補助操作 |
-| danger | `--danger` | なし | `--text-on-danger` | 暗く | 削除 |
-| link | 透明 | なし | `--brand-2` | 下線 | インライン |
+| variant | 背景        | 枡線                    | 文字               | hover              | 用途                    |
+| ------- | ----------- | ----------------------- | ------------------ | ------------------ | ----------------------- |
+| primary | `--primary` | なし                    | white              | `--primary-hover`  | 画面に1つの主アクション |
+| ghost   | 透明        | 1.5px `--border-strong` | `--text`           | 背景 `--surface`   | 2次アクション           |
+| subtle  | `--surface` | なし                    | `--text`           | 背景 `--surface-2` | ツールバー・補助操作    |
+| danger  | `--danger`  | なし                    | `--text-on-danger` | 暗く               | 削除                    |
+| link    | 透明        | なし                    | `--brand-2`        | 下線               | インライン              |
 
 - 角丸 `--radius-lg`、高さ 44px（sm: 36px、lg: 52px）、padding 12px 24px、ウェイト 600。
 - active は `scale(0.97)`。focus は `2px solid var(--brand)` + 2px offset。
@@ -304,11 +304,11 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 
 ### Card
 
-| variant | 面 | 枡線 | 用途 |
-| --- | --- | --- | --- |
-| default | `--card` | 1px `--border` | 一般カード |
+| variant  | 面              | 枡線                  | 用途                                 |
+| -------- | --------------- | --------------------- | ------------------------------------ |
+| default  | `--card`        | 1px `--border`        | 一般カード                           |
 | specimen | ファミリー tint | 2px ファミリー border | カテゴリ付きカード・統計カード・強調 |
-| flat | `--surface` | なし | セクション背景・グループ枡 |
+| flat     | `--surface`     | なし                  | セクション背景・グループ枡           |
 
 - 角丸 `--radius-lg`、padding 24px（compact: 12px）。
 - hover は枡線を `--border-strong` に変えるだけ。浮かせない。
@@ -403,41 +403,91 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
    実ファイルではこの2ブロックを src/app/tokens.css に自動生成し、@import './tokens.css' で読み込む */
 :root,
 [data-theme='dark'] {
-  --canvas: #100c1c; --surface: #191528; --card: #211c33; --surface-2: #2c273f;
-  --border: #36314c; --border-strong: #b9b1d9;
-  --brand: #e8e4fd; --brand-2: #b8afe5;
-  --primary: #7d68c5; --primary-hover: #8e7ad9; --primary-active: #6c56b1;
-  --text: #e8e4fd; --text-2: #b8afe5; --text-muted: #8d86aa; --text-disabled: #5c5868;
-  --text-on-primary: #ffffff; --text-on-danger: #100c1c;
-  --success: #64b892; --success-tint: #222d34;
-  --warning: #f18153; --warning-tint: #3a242b;
-  --danger: #e65850; --danger-tint: #2d1926;
-  --info: #79a8de; --info-tint: #252941;
+  --canvas: #100c1c;
+  --surface: #191528;
+  --card: #211c33;
+  --surface-2: #2c273f;
+  --border: #36314c;
+  --border-strong: #b9b1d9;
+  --brand: #e8e4fd;
+  --brand-2: #b8afe5;
+  --primary: #7d68c5;
+  --primary-hover: #8e7ad9;
+  --primary-active: #6c56b1;
+  --text: #e8e4fd;
+  --text-2: #b8afe5;
+  --text-muted: #8d86aa;
+  --text-disabled: #5c5868;
+  --text-on-primary: #ffffff;
+  --text-on-danger: #100c1c;
+  --success: #64b892;
+  --success-tint: #222d34;
+  --warning: #f18153;
+  --warning-tint: #3a242b;
+  --danger: #e65850;
+  --danger-tint: #2d1926;
+  --info: #79a8de;
+  --info-tint: #252941;
   --live: #fb6762;
-  --pink-tint: #372339;   --pink-border: #e181b0;   --pink-text: #feafd4;
-  --orange-tint: #3a242b; --orange-border: #f18153; --orange-text: #feb79b;
-  --green-tint: #222d34;  --green-border: #64b892;  --green-text: #8bdfb7;
-  --blue-tint: #252941;   --blue-border: #79a8de;   --blue-text: #a5cefe;
-  --teal-tint: #202c3a;   --teal-border: #53b7b4;   --teal-text: #7bdeda;
+  --pink-tint: #372339;
+  --pink-border: #e181b0;
+  --pink-text: #feafd4;
+  --orange-tint: #3a242b;
+  --orange-border: #f18153;
+  --orange-text: #feb79b;
+  --green-tint: #222d34;
+  --green-border: #64b892;
+  --green-text: #8bdfb7;
+  --blue-tint: #252941;
+  --blue-border: #79a8de;
+  --blue-text: #a5cefe;
+  --teal-tint: #202c3a;
+  --teal-border: #53b7b4;
+  --teal-text: #7bdeda;
   color-scheme: dark;
 }
 [data-theme='light'] {
-  --canvas: #fcf9f5; --surface: #f3ecf7; --card: #ffffff; --surface-2: #eadff8;
-  --border: #eadff8; --border-strong: #4d3e78;
-  --brand: #4d3e78; --brand-2: #6956a8;
-  --primary: #745fbb; --primary-hover: #6956a8; --primary-active: #4d3e78;
-  --text: #4d3e78; --text-2: #6956a8; --text-muted: #7f72ac; --text-disabled: #b8afd4;
-  --text-on-primary: #ffffff; --text-on-danger: #ffffff;
-  --success: #1f7a57; --success-tint: #e9f3e7;
-  --warning: #b74d1a; --warning-tint: #feede0;
-  --danger: #a53c3a; --danger-tint: #ffdce8;
-  --info: #3c699b; --info-tint: #ccdcf8;
+  --canvas: #fcf9f5;
+  --surface: #f3ecf7;
+  --card: #ffffff;
+  --surface-2: #eadff8;
+  --border: #eadff8;
+  --border-strong: #4d3e78;
+  --brand: #4d3e78;
+  --brand-2: #6956a8;
+  --primary: #745fbb;
+  --primary-hover: #6956a8;
+  --primary-active: #4d3e78;
+  --text: #4d3e78;
+  --text-2: #6956a8;
+  --text-muted: #7f72ac;
+  --text-disabled: #b8afd4;
+  --text-on-primary: #ffffff;
+  --text-on-danger: #ffffff;
+  --success: #1f7a57;
+  --success-tint: #e9f3e7;
+  --warning: #b74d1a;
+  --warning-tint: #feede0;
+  --danger: #a53c3a;
+  --danger-tint: #ffdce8;
+  --info: #3c699b;
+  --info-tint: #ccdcf8;
   --live: #e14f4c;
-  --pink-tint: #ffdce8;   --pink-border: #a54b7a;   --pink-text: #803218;
-  --orange-tint: #feede0; --orange-border: #b74d1a; --orange-text: #b74d1a;
-  --green-tint: #e9f3e7;  --green-border: #1f7a57;  --green-text: #1f7a57;
-  --blue-tint: #ccdcf8;   --blue-border: #3c699b;   --blue-text: #4d3e78;
-  --teal-tint: #f3ecf7;   --teal-border: #058380;   --teal-text: #4d3e78;
+  --pink-tint: #ffdce8;
+  --pink-border: #a54b7a;
+  --pink-text: #803218;
+  --orange-tint: #feede0;
+  --orange-border: #b74d1a;
+  --orange-text: #b74d1a;
+  --green-tint: #e9f3e7;
+  --green-border: #1f7a57;
+  --green-text: #1f7a57;
+  --blue-tint: #ccdcf8;
+  --blue-border: #3c699b;
+  --blue-text: #4d3e78;
+  --teal-tint: #f3ecf7;
+  --teal-border: #058380;
+  --teal-text: #4d3e78;
   color-scheme: light;
 }
 
@@ -460,22 +510,37 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
   --color-text-disabled: var(--text-disabled);
   --color-text-on-primary: var(--text-on-primary);
   --color-text-on-danger: var(--text-on-danger);
-  --color-success: var(--success);       --color-success-tint: var(--success-tint);
-  --color-warning: var(--warning);       --color-warning-tint: var(--warning-tint);
-  --color-danger: var(--danger);         --color-danger-tint: var(--danger-tint);
-  --color-info: var(--info);             --color-info-tint: var(--info-tint);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
   --color-live: var(--live);
-  --color-pink-tint: var(--pink-tint);     --color-pink-border: var(--pink-border);     --color-pink-text: var(--pink-text);
-  --color-orange-tint: var(--orange-tint); --color-orange-border: var(--orange-border); --color-orange-text: var(--orange-text);
-  --color-green-tint: var(--green-tint);   --color-green-border: var(--green-border);   --color-green-text: var(--green-text);
-  --color-blue-tint: var(--blue-tint);     --color-blue-border: var(--blue-border);     --color-blue-text: var(--blue-text);
-  --color-teal-tint: var(--teal-tint);     --color-teal-border: var(--teal-border);     --color-teal-text: var(--teal-text);
+  --color-pink-tint: var(--pink-tint);
+  --color-pink-border: var(--pink-border);
+  --color-pink-text: var(--pink-text);
+  --color-orange-tint: var(--orange-tint);
+  --color-orange-border: var(--orange-border);
+  --color-orange-text: var(--orange-text);
+  --color-green-tint: var(--green-tint);
+  --color-green-border: var(--green-border);
+  --color-green-text: var(--green-text);
+  --color-blue-tint: var(--blue-tint);
+  --color-blue-border: var(--blue-border);
+  --color-blue-text: var(--blue-text);
+  --color-teal-tint: var(--teal-tint);
+  --color-teal-border: var(--teal-border);
+  --color-teal-text: var(--teal-text);
 }
 
 @theme {
   /* システムフォントのみ。Web フォントに切り替えるときは先頭に var(--font-noto-sans-jp) を足す */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Hiragino Sans', 'Yu Gothic UI',
-    'Noto Sans JP', sans-serif;
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP',
+    sans-serif;
 
   --radius-xs: 4px;
   --radius-sm: 7px;
@@ -516,7 +581,9 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 }
 /* shadcn の --card / --primary / --border はテーマ側の同名変数をそのまま使う */
 
-html { font-size: 16px; }
+html {
+  font-size: 16px;
+}
 body {
   background: var(--canvas);
   color: var(--text);
@@ -525,7 +592,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

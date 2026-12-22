@@ -54,7 +54,16 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   signOut: async () => {
     await firebaseSignOut(auth);
-    set({ currentUser: null, currentTeamId: null, teamIds: [], currentTeam: null, members: [], idToken: null, googleCalendarExports: {}, theme: null });
+    set({
+      currentUser: null,
+      currentTeamId: null,
+      teamIds: [],
+      currentTeam: null,
+      members: [],
+      idToken: null,
+      googleCalendarExports: {},
+      theme: null,
+    });
   },
 
   _setUser: (user) => set({ currentUser: user }),

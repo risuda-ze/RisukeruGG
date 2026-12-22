@@ -32,32 +32,32 @@ const NAV_SECTIONS: NavSection[] = [
     label: 'メイン',
     icon: 'dashboard',
     items: [
-      { href: '/chat',         label: 'AIに相談',  icon: 'auto_awesome' },
-      { href: '/schedule',     label: 'スケジュール', icon: 'calendar_month' },
+      { href: '/chat', label: 'AIに相談', icon: 'auto_awesome' },
+      { href: '/schedule', label: 'スケジュール', icon: 'calendar_month' },
       { href: '/unavailability', label: '対応不可時間', icon: 'person_off' },
-      { href: '/gantt',        label: 'ガントチャート', icon: 'event', badge: 'β' },
+      { href: '/gantt', label: 'ガントチャート', icon: 'event', badge: 'β' },
       { href: '/video-requests', label: '動画依頼', icon: 'event_available' },
-      { href: '/collabs',      label: 'コラボ調整', icon: 'handshake' },
+      { href: '/collabs', label: 'コラボ調整', icon: 'handshake' },
     ],
   },
   {
     label: '設定',
     icon: 'settings',
     items: [
-      { href: '/team',              label: 'チーム管理',   icon: 'groups' },
+      { href: '/team', label: 'チーム管理', icon: 'groups' },
       { href: '/settings/categories', label: 'カテゴリ設定', icon: 'task_alt' },
       { href: '/settings/playbooks', label: '進め方設定', icon: 'list_bullet' },
-      { href: '/settings/ai',       label: 'AI設定',       icon: 'auto_awesome' },
-      { href: '/settings/profile',  label: '個人設定',     icon: 'manage_accounts' },
+      { href: '/settings/ai', label: 'AI設定', icon: 'auto_awesome' },
+      { href: '/settings/profile', label: '個人設定', icon: 'manage_accounts' },
     ],
   },
   {
     label: '各種連携',
     icon: 'integration_instructions',
     items: [
-      { href: '/integrations/discord', label: 'Discord連携',  icon: 'discord' },
-      { href: '#', label: 'Youtube連携',  icon: 'smart_display', disabled: true },
-      { href: '#', label: 'X（旧Twitter）', icon: 'tag',          disabled: true },
+      { href: '/integrations/discord', label: 'Discord連携', icon: 'discord' },
+      { href: '#', label: 'Youtube連携', icon: 'smart_display', disabled: true },
+      { href: '#', label: 'X（旧Twitter）', icon: 'tag', disabled: true },
     ],
   },
 ];
@@ -132,14 +132,22 @@ export function Sidebar() {
             /* 最初のセクション以外の上端に区切りボーダーを表示 */
             <div
               key={section.label}
-              style={idx > 0 ? { borderTop: '1px solid var(--border)', paddingTop: '4px', marginTop: '4px' } : undefined}
+              style={
+                idx > 0
+                  ? { borderTop: '1px solid var(--border)', paddingTop: '4px', marginTop: '4px' }
+                  : undefined
+              }
             >
               <Pressable
                 onClick={() => toggleSection(section.label)}
                 className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] transition-colors"
                 style={{ color: 'var(--text-muted)' }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--text-muted)'; }}
+                onMouseEnter={(e) => {
+                  (e.currentTarget as HTMLElement).style.color = 'var(--text)';
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLElement).style.color = 'var(--text-muted)';
+                }}
               >
                 <Icon name={section.icon} size={18} />
                 <span
@@ -178,13 +186,21 @@ export function Sidebar() {
                             aria-current={active ? 'page' : undefined}
                             className={cn(
                               'flex items-center gap-3 rounded-sm px-3.5 py-2.5 text-[0.9375rem] no-underline transition-colors duration-(--duration-fast) ease-out',
-                              active ? 'bg-card font-semibold text-text' : 'font-medium text-text-2 hover:bg-surface-2 hover:text-text'
+                              active
+                                ? 'bg-card font-semibold text-text'
+                                : 'font-medium text-text-2 hover:bg-surface-2 hover:text-text'
                             )}
                           >
                             <Icon name={item.icon} size={18} />
                             <span className="flex-1 whitespace-nowrap">{item.label}</span>
                             {item.badge && (
-                              <span className={cn(badgeVariants({ variant: 'info' }), 'text-[10px] px-1.5 py-0')} aria-label={item.badge}>
+                              <span
+                                className={cn(
+                                  badgeVariants({ variant: 'info' }),
+                                  'text-[10px] px-1.5 py-0'
+                                )}
+                                aria-label={item.badge}
+                              >
                                 {item.badge}
                               </span>
                             )}
@@ -215,7 +231,9 @@ export function Sidebar() {
                             aria-current={active ? 'page' : undefined}
                             className={cn(
                               'flex justify-center rounded-sm py-2 transition-colors duration-(--duration-fast) ease-out',
-                              active ? 'bg-card text-text' : 'text-text-muted hover:bg-surface-2 hover:text-text'
+                              active
+                                ? 'bg-card text-text'
+                                : 'text-text-muted hover:bg-surface-2 hover:text-text'
                             )}
                             aria-label={item.label}
                           >
@@ -235,9 +253,12 @@ export function Sidebar() {
                   className="flex items-center gap-2 w-full px-2 py-[13px] mt-2 text-[10px] font-bold tracking-widest uppercase transition-colors"
                   style={{
                     borderTop: '1px solid var(--border)',
-                    color: pathname === '/settings/contact' ? 'var(--brand-2)' : 'var(--text-muted)',
+                    color:
+                      pathname === '/settings/contact' ? 'var(--brand-2)' : 'var(--text-muted)',
                   }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = 'var(--text-2)'; }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLElement).style.color = 'var(--text-2)';
+                  }}
                   onMouseLeave={(e) => {
                     (e.currentTarget as HTMLElement).style.color =
                       pathname === '/settings/contact' ? 'var(--brand-2)' : 'var(--text-muted)';
@@ -253,7 +274,10 @@ export function Sidebar() {
                 <Link
                   href="/settings/contact"
                   className="flex justify-center py-2 rounded-[6px] transition-colors"
-                  style={{ color: pathname === '/settings/contact' ? 'var(--brand-2)' : 'var(--text-muted)' }}
+                  style={{
+                    color:
+                      pathname === '/settings/contact' ? 'var(--brand-2)' : 'var(--text-muted)',
+                  }}
                   aria-label="お問い合わせ"
                 >
                   <Icon name="mail_outline" size={18} />

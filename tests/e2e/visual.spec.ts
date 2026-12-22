@@ -31,7 +31,10 @@ async function switchToTeam(page: Page, targetTeamName: string, expectedTeamCode
   // 切替の完了後にページが再読み込みされる。チームコードは users/{uid} の購読で先に変わることがあるため、再読み込みの完了を待つ。
   // 初回の switchActiveTeam は Functions Emulator のワーカー起動で数秒かかるので、コードの表示（既定 5 秒）の待ちでは足りない
   const reloaded = page.waitForEvent('load');
-  await page.getByRole('button', { name: new RegExp(targetTeamName) }).last().click();
+  await page
+    .getByRole('button', { name: new RegExp(targetTeamName) })
+    .last()
+    .click();
   await reloaded;
   await expect(info.getByText(expectedTeamCode, { exact: true })).toBeVisible();
 }
@@ -84,13 +87,17 @@ test.describe('各ページ表示確認 (シードデータ)', () => {
     await page.screenshot({ path: 'screenshots/schedule.png', fullPage: true });
   });
 
-  test('Google カレンダーへの書き出しボタンが表示され、メンバーの予定・接続バナーは出ない', async ({ page }) => {
+  test('Google カレンダーへの書き出しボタンが表示され、メンバーの予定・接続バナーは出ない', async ({
+    page,
+  }) => {
     await page.goto('/schedule');
 
     await expect(page.getByRole('button', { name: 'Google カレンダーに書き出す' })).toBeVisible();
     /* 未書き出しのチームでは最終書き出し日時を出さない */
     await expect(page.getByText('最終書き出し')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /メンバーの予定|メンバー表示中/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /メンバーの予定|メンバー表示中/ })).toHaveCount(
+      0
+    );
     await expect(page.getByText(/Googleカレンダーに接続|認証が切れています/)).toHaveCount(0);
   });
 

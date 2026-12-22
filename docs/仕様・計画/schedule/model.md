@@ -10,19 +10,19 @@ ScheduleEntry はチーム単位の予定情報を表す正本モデルである
 
 Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 
-| フィールド       | 型 / 例                               | 意味 |
-| ---------------- | ------------------------------------- | ---- |
-| `id`             | string                                | Firestore ドキュメント ID |
-| `title`          | string                                | 予定タイトル |
-| `categoryId`     | string \| null                        | カテゴリ ID。未分類なら `null`。タスクと共通の Category を参照する（正本は [task/model.md](../task/model.md) の Category） |
-| `startAt`        | timestamp                             | 開始日時 |
-| `endAt`          | timestamp                             | 終了日時 |
-| `allDay?`        | boolean                               | 終日予定かどうか。未設定は `false` として扱う |
-| `description`    | string                                | 詳細説明。閲覧時は Markdown 表示対象 |
-| `participantIds` | string[]                              | 参加者の UID 一覧 |
-| `collabPartnerName` | string \| null                    | コラボ相手の表示名。コラボ確定で作ったスケジュールは `CollabSession.partnerName`、それ以外は `null`。Google カレンダー書き出しの説明欄に使う |
-| `linkedTaskIds`  | string[]                              | 紐付くタスク ID の一覧。作成時は空配列で保存する |
-| `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
+| フィールド                                            | 型 / 例        | 意味                                                                                                                                         |
+| ----------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                  | string         | Firestore ドキュメント ID                                                                                                                    |
+| `title`                                               | string         | 予定タイトル                                                                                                                                 |
+| `categoryId`                                          | string \| null | カテゴリ ID。未分類なら `null`。タスクと共通の Category を参照する（正本は [task/model.md](../task/model.md) の Category）                   |
+| `startAt`                                             | timestamp      | 開始日時                                                                                                                                     |
+| `endAt`                                               | timestamp      | 終了日時                                                                                                                                     |
+| `allDay?`                                             | boolean        | 終日予定かどうか。未設定は `false` として扱う                                                                                                |
+| `description`                                         | string         | 詳細説明。閲覧時は Markdown 表示対象                                                                                                         |
+| `participantIds`                                      | string[]       | 参加者の UID 一覧                                                                                                                            |
+| `collabPartnerName`                                   | string \| null | コラボ相手の表示名。コラボ確定で作ったスケジュールは `CollabSession.partnerName`、それ以外は `null`。Google カレンダー書き出しの説明欄に使う |
+| `linkedTaskIds`                                       | string[]       | 紐付くタスク ID の一覧。作成時は空配列で保存する                                                                                             |
+| `createdBy` / `createdAt` / `updatedBy` / `updatedAt` |                | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド                                               |
 
 ## Google カレンダー書き出しの対応づけ
 

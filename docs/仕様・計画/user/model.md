@@ -10,15 +10,15 @@ User は、認証済み利用者のアカウント状態を表す。
 
 ### Active 状態
 
-| フィールド      | 型 / 例            | 意味                              |
-| --------------- | ------------------ | --------------------------------- |
-| `uid`           | string             | Firebase Auth の利用者識別子      |
-| `displayName`   | string             | UI 表示に使う表示名               |
-| `email`         | string             | Google アカウントのメールアドレス |
-| `avatarUrl`     | string \| null     | アイコン画像 URL                  |
-| `deleted?`      | false              | 有効なアカウントであることを示す。未設定は false として扱う |
-| `deletedAt?`    | null               | 削除前は値を持たない。未設定は null として扱う |
-| `googleCalendarExports?` | map | Google カレンダー書き出し（schedule の SC-008 系）が使う状態。キーは `teamId`、値は `{ calendarId: string, exportedAt: timestamp | null }`。`calendarId` は再書き出し時に同じ専用副カレンダーへ書き込むため、`exportedAt` は最終書き出し日時を画面に表示するために使う。未設定は書き出し履歴なしとして扱う。書き込みは本人のみ。詳細は [schedule/model.md](../schedule/model.md) |
+| フィールド               | 型 / 例        | 意味                                                                                                                             |
+| ------------------------ | -------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uid`                    | string         | Firebase Auth の利用者識別子                                                                                                     |
+| `displayName`            | string         | UI 表示に使う表示名                                                                                                              |
+| `email`                  | string         | Google アカウントのメールアドレス                                                                                                |
+| `avatarUrl`              | string \| null | アイコン画像 URL                                                                                                                 |
+| `deleted?`               | false          | 有効なアカウントであることを示す。未設定は false として扱う                                                                      |
+| `deletedAt?`             | null           | 削除前は値を持たない。未設定は null として扱う                                                                                   |
+| `googleCalendarExports?` | map            | Google カレンダー書き出し（schedule の SC-008 系）が使う状態。キーは `teamId`、値は `{ calendarId: string, exportedAt: timestamp | null }`。`calendarId` は再書き出し時に同じ専用副カレンダーへ書き込むため、`exportedAt` は最終書き出し日時を画面に表示するために使う。未設定は書き出し履歴なしとして扱う。書き込みは本人のみ。詳細は [schedule/model.md](../schedule/model.md) |
 
 ### Ghost 状態
 

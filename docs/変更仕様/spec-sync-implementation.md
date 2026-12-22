@@ -14,12 +14,12 @@
 
 ## 対象範囲
 
-| Issue | 食い違い | 直し方 |
-| --- | --- | --- |
-| #293 | `two-roles.md` の波及箇所が、実装に無い `toMember` を挙げている | 実装の `toTeamRole`（旧ロール値の変換。`src/lib/utils/teamRoles.ts` / `functions/src/lib/role.ts`）に直す |
-| #314 | task / schedule / collab の model の表が共通フィールドと実装のフィールドを反映していない | 各表に共通フィールドの行を足して `team/model.md` を参照する。schedule の表は `ScheduleEntry`（`src/types/entities.ts`）と照合し、実装に無い `platform` / `version` を外し、`collabPartnerName` / `linkedTaskIds` を足す |
-| #277 | 正本がアプリ内通知・プッシュ通知（FCM）・通知設定・既読管理を現行仕様として書いている。実装は Discord 通知だけ | notification カテゴリを廃止し、通知は integration に寄せる（下記） |
-| #276 | README が参照する `.env.local.example` がリポジトリに無い | Emulator 接続用の値と、実装が読む環境変数のキー（値は空）を入れて戻す。秘密値は入れない |
+| Issue | 食い違い                                                                                                       | 直し方                                                                                                                                                                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #293  | `two-roles.md` の波及箇所が、実装に無い `toMember` を挙げている                                                | 実装の `toTeamRole`（旧ロール値の変換。`src/lib/utils/teamRoles.ts` / `functions/src/lib/role.ts`）に直す                                                                                                               |
+| #314  | task / schedule / collab の model の表が共通フィールドと実装のフィールドを反映していない                       | 各表に共通フィールドの行を足して `team/model.md` を参照する。schedule の表は `ScheduleEntry`（`src/types/entities.ts`）と照合し、実装に無い `platform` / `version` を外し、`collabPartnerName` / `linkedTaskIds` を足す |
+| #277  | 正本がアプリ内通知・プッシュ通知（FCM）・通知設定・既読管理を現行仕様として書いている。実装は Discord 通知だけ | notification カテゴリを廃止し、通知は integration に寄せる（下記）                                                                                                                                                      |
+| #276  | README が参照する `.env.local.example` がリポジトリに無い                                                      | Emulator 接続用の値と、実装が読む環境変数のキー（値は空）を入れて戻す。秘密値は入れない                                                                                                                                 |
 
 - 含まない
   - 総称「メンバー」→「所属者」の言い換え（#278）

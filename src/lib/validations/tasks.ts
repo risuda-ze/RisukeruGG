@@ -19,5 +19,3 @@ export const taskStatusSchema = z.object({
 export type TaskInput = z.infer<typeof taskSchema>;
 export type TaskFormInput = z.input<typeof taskSchema>;
 export type TaskStatusInput = z.infer<typeof taskStatusSchema>;
-
-

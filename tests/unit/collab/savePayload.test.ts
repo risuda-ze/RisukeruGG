@@ -36,13 +36,19 @@ const unedited = () => ({
 
 describe('buildCollabSavePayload', () => {
   it('タイトルだけを変えた保存は候補日程・回答を書かず、ロックも要らない', () => {
-    const { payload, needsLock } = buildCollabSavePayload(session, { ...unedited(), title: '新タイトル' });
+    const { payload, needsLock } = buildCollabSavePayload(session, {
+      ...unedited(),
+      title: '新タイトル',
+    });
     expect(payload).toEqual({ title: '新タイトル', content: '', icon: 'mic' });
     expect(needsLock).toBe(false);
   });
 
   it('参加者だけを変えた保存は participants を書くがロックは要らない', () => {
-    const participants = [...session.participants!, { id: 'ext_1', name: 'B', type: 'external' as const }];
+    const participants = [
+      ...session.participants!,
+      { id: 'ext_1', name: 'B', type: 'external' as const },
+    ];
     const { payload, needsLock } = buildCollabSavePayload(session, { ...unedited(), participants });
     expect(payload.participants).toBe(participants);
     expect(payload).not.toHaveProperty('proposedDates');
@@ -65,12 +71,17 @@ describe('buildCollabSavePayload', () => {
 
   it('候補日程の追加・編集だけでもロックが要る', () => {
     const proposedDates = [...session.proposedDates, new Date('2026-12-03T10:00:00Z')];
-    const { payload, needsLock } = buildCollabSavePayload(session, { ...unedited(), proposedDates });
+    const { payload, needsLock } = buildCollabSavePayload(session, {
+      ...unedited(),
+      proposedDates,
+    });
     expect(payload).not.toHaveProperty('participantResponses');
     expect(needsLock).toBe(true);
   });
 
   it('空白だけのタイトルは元のタイトルを書く', () => {
-    expect(buildCollabSavePayload(session, { ...unedited(), title: '  ' }).payload.title).toBe('コラボ');
+    expect(buildCollabSavePayload(session, { ...unedited(), title: '  ' }).payload.title).toBe(
+      'コラボ'
+    );
   });
 });

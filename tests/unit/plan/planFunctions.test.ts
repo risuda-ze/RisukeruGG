@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  getEffectivePlan,
-  isFreePartyMode,
-  isPartyPlan,
-} from '../../../functions/src/lib/plan';
+import { getEffectivePlan, isFreePartyMode, isPartyPlan } from '../../../functions/src/lib/plan';
 
 /**
  * サーバー側プラン判定（functions/src/lib/plan.ts）のテスト。

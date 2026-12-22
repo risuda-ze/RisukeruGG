@@ -45,7 +45,10 @@ export async function assertActiveCollabLimit(teamId: string, userData: UserData
       teamId,
       error: err instanceof Error ? { name: err.name, message: err.message } : String(err),
     });
-    throw new HttpsError('internal', '同時進行コラボ数の確認に失敗しました。時間をおいて再試行してください');
+    throw new HttpsError(
+      'internal',
+      '同時進行コラボ数の確認に失敗しました。時間をおいて再試行してください'
+    );
   }
 
   if (activeCount >= LIGHT_PLAN_LIMITS.maxActiveCollabs) {

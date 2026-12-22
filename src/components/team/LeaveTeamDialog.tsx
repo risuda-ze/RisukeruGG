@@ -9,8 +9,8 @@ interface LeaveTeamDialogProps {
   open: boolean;
   onClose: () => void;
   teamId: string;
-  isSoloMember: boolean;   /* ソロチームのメンバー: 退出ボタンを表示 */
-  isLastMemberWithOthers: boolean;  /* 最後のメンバーで、ほかに所属者がいる: 先に別の所属者をメンバーにするよう案内するのみ */
+  isSoloMember: boolean; /* ソロチームのメンバー: 退出ボタンを表示 */
+  isLastMemberWithOthers: boolean; /* 最後のメンバーで、ほかに所属者がいる: 先に別の所属者をメンバーにするよう案内するのみ */
   onSuccess?: () => void;
 }
 

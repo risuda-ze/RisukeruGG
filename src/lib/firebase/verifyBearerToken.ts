@@ -9,9 +9,7 @@ import { getAdminAuth } from '@/lib/firebase/admin';
  * トークン自体の検証失敗を別ログ・別ステータスに分けることで、
  * 「トークンが無効です」という表示の裏にある実際の原因を Vercel のログから追えるようにする。
  */
-export async function verifyBearerToken(
-  req: NextRequest
-): Promise<{ uid: string } | Response> {
+export async function verifyBearerToken(req: NextRequest): Promise<{ uid: string } | Response> {
   const authorization = req.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) {
     return Response.json({ error: '認証が必要です' }, { status: 401 });
@@ -22,7 +20,10 @@ export async function verifyBearerToken(
   try {
     adminAuth = getAdminAuth();
   } catch (err) {
-    console.error('[firebase-admin] 初期化エラー（環境変数・サービスアカウント設定を確認してください）:', err);
+    console.error(
+      '[firebase-admin] 初期化エラー（環境変数・サービスアカウント設定を確認してください）:',
+      err
+    );
     return Response.json(
       { error: 'サーバー設定エラー: Firebase Admin SDK を初期化できませんでした' },
       { status: 500 }

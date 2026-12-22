@@ -13,11 +13,7 @@ import {
   deleteColumn,
   reorderColumns,
 } from '@/lib/repositories/taskStatuses';
-import {
-  createCategory,
-  updateCategory,
-  deleteCategory,
-} from '@/lib/repositories/categories';
+import { createCategory, updateCategory, deleteCategory } from '@/lib/repositories/categories';
 import { countTaskItemsByStatus } from '@/lib/repositories/taskItems';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -203,14 +199,20 @@ function KanbanStatusSettings() {
     if (index === 0 || !teamId) return;
     const reordered = [...columns];
     [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]];
-    await reorderColumns(teamId, reordered.map((c, i) => ({ id: c.id, order: i })));
+    await reorderColumns(
+      teamId,
+      reordered.map((c, i) => ({ id: c.id, order: i }))
+    );
   }
 
   async function handleMoveDown(index: number) {
     if (index === columns.length - 1 || !teamId) return;
     const reordered = [...columns];
     [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]];
-    await reorderColumns(teamId, reordered.map((c, i) => ({ id: c.id, order: i })));
+    await reorderColumns(
+      teamId,
+      reordered.map((c, i) => ({ id: c.id, order: i }))
+    );
   }
 
   const fallbackColumn = deleteConfirmColumn
@@ -396,16 +398,17 @@ function KanbanStatusSettings() {
                   {newColIcon ? (
                     <span className="material-icons text-[16px]">{newColIcon}</span>
                   ) : (
-                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: newColColor }} />
+                    <span
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: newColColor }}
+                    />
                   )}
                 </div>
                 <span className="text-[13px] font-semibold text-text">{newColName}</span>
               </div>
             )}
 
-            {atStatusLimit && (
-              <p className="text-[12px] text-text-muted">{STATUS_LIMIT_MESSAGE}</p>
-            )}
+            {atStatusLimit && <p className="text-[12px] text-text-muted">{STATUS_LIMIT_MESSAGE}</p>}
 
             <Button
               type="submit"
@@ -551,7 +554,8 @@ function KanbanStatusSettings() {
             )}
             {countError && (
               <p role="alert" className="text-live">
-                タスクの件数を読み込めませんでした。削除すると、このステータスのタスクは「{fallbackColumn?.name}
+                タスクの件数を読み込めませんでした。削除すると、このステータスのタスクは「
+                {fallbackColumn?.name}
                 」へ移動されます。
               </p>
             )}
@@ -792,7 +796,11 @@ function CategorySettings() {
                 </div>
                 <Badge
                   className="text-[12px] normal-case tracking-normal"
-                  style={{ background: `${newColor}22`, color: newColor, border: `1px solid ${newColor}44` }}
+                  style={{
+                    background: `${newColor}22`,
+                    color: newColor,
+                    border: `1px solid ${newColor}44`,
+                  }}
                 >
                   {newName}
                 </Badge>
@@ -899,7 +907,11 @@ function CategorySettings() {
                 </div>
                 <Badge
                   className="text-[12px] normal-case tracking-normal"
-                  style={{ background: `${editColor}22`, color: editColor, border: `1px solid ${editColor}44` }}
+                  style={{
+                    background: `${editColor}22`,
+                    color: editColor,
+                    border: `1px solid ${editColor}44`,
+                  }}
                 >
                   {editName}
                 </Badge>

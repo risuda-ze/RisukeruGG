@@ -15,10 +15,7 @@ import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useTaskItemRootTitles } from '@/hooks/useTaskItemRootTitles';
 import { subscribeTeamAiSettings, EMPTY_AI_SETTINGS } from '@/lib/repositories/aiSettings';
 import { createSchedule } from '@/lib/repositories/schedules';
-import {
-  fetchTaskItemsInStatuses,
-  firestoreTaskItemsPort,
-} from '@/lib/repositories/taskItems';
+import { fetchTaskItemsInStatuses, firestoreTaskItemsPort } from '@/lib/repositories/taskItems';
 import { createCollabSession } from '@/lib/repositories/collabs';
 import { canRegisterProposals } from '@/lib/ai/proposalPermission';
 import {
@@ -217,7 +214,14 @@ function ProposalItemDetail({
   );
 }
 
-function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, resolveTask }: ProposalCardProps) {
+function ProposalCard({
+  proposals,
+  status,
+  canRegister,
+  onConfirm,
+  onReject,
+  resolveTask,
+}: ProposalCardProps) {
   const first = proposals[0];
   if (!first) return null;
   const isMultiple = proposals.length > 1;
@@ -234,7 +238,9 @@ function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, res
         <span className="material-icons text-[16px] text-primary">{TYPE_ICONS[first.type]}</span>
         <span className="text-[12px] font-bold text-primary uppercase tracking-wide">
           {TYPE_LABELS[first.type]}
-          {isMultiple && <span className="ml-1 normal-case font-normal">× {proposals.length}件</span>}
+          {isMultiple && (
+            <span className="ml-1 normal-case font-normal">× {proposals.length}件</span>
+          )}
         </span>
       </div>
 
@@ -252,10 +258,7 @@ function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, res
             <Icon name="check" size={16} />
             登録しました！
           </div>
-          <Link
-            href={TYPE_ROUTES[first.type]}
-            className="text-[13px] text-brand-2 hover:underline"
-          >
+          <Link href={TYPE_ROUTES[first.type]} className="text-[13px] text-brand-2 hover:underline">
             確認する →
           </Link>
         </div>
@@ -374,7 +377,15 @@ export function AIChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [currentTeamId, statusesLoading, statusesError, openStatusKey, pinnedTaskId, reloadKey, loadKey]);
+  }, [
+    currentTeamId,
+    statusesLoading,
+    statusesError,
+    openStatusKey,
+    pinnedTaskId,
+    reloadKey,
+    loadKey,
+  ]);
 
   const contextItems = useMemo(
     () => (pinnedItem ? [...taskItems, pinnedItem] : taskItems),
@@ -593,8 +604,7 @@ export function AIChatPage() {
       const summary = pendingProposals
         .map((p) => {
           if (p.type === 'task_update') {
-            const name =
-              p.changes?.title ?? resolveTaskSummary(p.taskId ?? '')?.title ?? 'タスク';
+            const name = p.changes?.title ?? resolveTaskSummary(p.taskId ?? '')?.title ?? 'タスク';
             return `「${name}」を更新`;
           }
           return `「${p.title}」を${TYPE_LABELS[p.type]}に追加`;
@@ -631,7 +641,11 @@ export function AIChatPage() {
     if (!trimmed || isLoading || proposalStatus === 'loading') return;
 
     // 確認パターン + 提案中 → ユーザーメッセージを追加してそのまま登録実行
-    if (CONFIRM_PATTERN.test(trimmed) && pendingProposals.length > 0 && proposalStatus === 'pending') {
+    if (
+      CONFIRM_PATTERN.test(trimmed) &&
+      pendingProposals.length > 0 &&
+      proposalStatus === 'pending'
+    ) {
       addMessage({ id: crypto.randomUUID(), role: 'user', content: trimmed });
       setInput('');
       void handleRegister();
@@ -731,7 +745,12 @@ export function AIChatPage() {
 
         {/* 会話リセットボタン（メッセージがあるときのみ表示） */}
         {hasMessages && (
-          <Button variant="subtle" size="icon-sm" onClick={clearMessages} aria-label="会話をリセット">
+          <Button
+            variant="subtle"
+            size="icon-sm"
+            onClick={clearMessages}
+            aria-label="会話をリセット"
+          >
             <Icon name="delete_outline" size={20} />
           </Button>
         )}
@@ -796,7 +815,10 @@ export function AIChatPage() {
                     size="sm"
                     key={p.id}
                     type="button"
-                    onClick={() => { setInput(p.body); textareaRef.current?.focus(); }}
+                    onClick={() => {
+                      setInput(p.body);
+                      textareaRef.current?.focus();
+                    }}
                     disabled={isLoading}
                     className="shrink-0"
                   >
@@ -873,10 +895,16 @@ export function AIChatPage() {
 
             {/* 定型指示（チーム設定）+ 例示チップ */}
             <div className="flex flex-wrap gap-2 justify-center">
-              {[...aiSettings.presets.map((p) => ({ label: `★ ${p.name}`, text: p.body })), ...EXAMPLE_CHIPS].map((chip) => (
+              {[
+                ...aiSettings.presets.map((p) => ({ label: `★ ${p.name}`, text: p.body })),
+                ...EXAMPLE_CHIPS,
+              ].map((chip) => (
                 <Pressable
                   key={chip.label}
-                  onClick={() => { setInput(chip.text); textareaRef.current?.focus(); }}
+                  onClick={() => {
+                    setInput(chip.text);
+                    textareaRef.current?.focus();
+                  }}
                   disabled={isLoading}
                   className="text-[12px] text-brand-2 bg-primary/5 hover:bg-primary/10 px-3 py-1.5 rounded-full transition-colors border border-primary/10 disabled:opacity-50"
                 >

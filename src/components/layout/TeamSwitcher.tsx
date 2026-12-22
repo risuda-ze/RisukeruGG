@@ -104,14 +104,15 @@ export function TeamSwitcher({ collapsed = false }: TeamSwitcherProps) {
             >
               <span
                 className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold"
-                style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}
+                style={{
+                  background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+                  color: 'var(--brand-2)',
+                }}
               >
                 {team.name.slice(0, 1)}
               </span>
               <span className="flex-1 truncate">{team.name}</span>
-              {team.id === currentTeamId && (
-                <Icon name="check" size={14} />
-              )}
+              {team.id === currentTeamId && <Icon name="check" size={14} />}
             </Pressable>
           ))}
         </div>

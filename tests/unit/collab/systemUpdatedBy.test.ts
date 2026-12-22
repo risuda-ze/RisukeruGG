@@ -10,7 +10,9 @@ const state = vi.hoisted(() => ({
   updates: [] as { path: string; data: Record<string, unknown> }[],
 }));
 
-vi.mock('../../../functions/src/discord/notifyDiscord', () => ({ notifyDiscord: vi.fn(async () => {}) }));
+vi.mock('../../../functions/src/discord/notifyDiscord', () => ({
+  notifyDiscord: vi.fn(async () => {}),
+}));
 vi.mock('../../../functions/src/lib/admin', () => {
   const record = (path: string) => (data: Record<string, unknown>) => {
     state.updates.push({ path, data });
@@ -65,7 +67,9 @@ describe('操作者がいないコラボの更新', () => {
   });
 
   it('外部参加者の回答は updatedBy を system にする', async () => {
-    const request = { data: { teamId: 't1', sessionId: 's1', respondentName: 'ゲスト', dates: { d1: 'ok' } } };
+    const request = {
+      data: { teamId: 't1', sessionId: 's1', respondentName: 'ゲスト', dates: { d1: 'ok' } },
+    };
     await respondToCollab.run(request as never);
     expect(state.updates).toHaveLength(1);
     expect(state.updates[0].data).toMatchObject(SYSTEM);

@@ -48,7 +48,9 @@ describe('ScheduleModal の複製新規作成', () => {
       b.textContent?.includes(text)
     );
   const titleInput = () =>
-    container.ownerDocument.querySelector<HTMLInputElement>('input[placeholder="予定のタイトルを入力"]')!;
+    container.ownerDocument.querySelector<HTMLInputElement>(
+      'input[placeholder="予定のタイトルを入力"]'
+    )!;
 
   function render(node: React.ReactNode) {
     act(() => root.render(node));
@@ -56,7 +58,11 @@ describe('ScheduleModal の複製新規作成', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     localStorage.clear();
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
@@ -73,13 +79,29 @@ describe('ScheduleModal の複製新規作成', () => {
   it('詳細モーダルの「複製」は表示中のスケジュールを渡す。新規作成モーダルには出ない', () => {
     const onDuplicate = vi.fn();
     render(
-      <ScheduleModal schedule={source} teamId="team1" canEdit={false} categories={[]} onClose={onClose} onDeleted={vi.fn()} onDuplicate={onDuplicate} />
+      <ScheduleModal
+        schedule={source}
+        teamId="team1"
+        canEdit={false}
+        categories={[]}
+        onClose={onClose}
+        onDeleted={vi.fn()}
+        onDuplicate={onDuplicate}
+      />
     );
     act(() => buttonByText('複製')!.click());
     expect(onDuplicate).toHaveBeenCalledWith(source);
 
     render(
-      <ScheduleModal schedule={null} teamId="team1" canEdit categories={[]} onClose={onClose} onDeleted={vi.fn()} onDuplicate={onDuplicate} />
+      <ScheduleModal
+        schedule={null}
+        teamId="team1"
+        canEdit
+        categories={[]}
+        onClose={onClose}
+        onDeleted={vi.fn()}
+        onDuplicate={onDuplicate}
+      />
     );
     expect(buttonByText('複製')).toBeUndefined();
   });
@@ -87,7 +109,15 @@ describe('ScheduleModal の複製新規作成', () => {
   it('複製元の値で開き、そのまま保存すると同じ内容・同じ期間の新規スケジュールを作る', async () => {
     repo.create.mockResolvedValue('new1');
     render(
-      <ScheduleModal schedule={null} duplicateFrom={source} teamId="team1" canEdit categories={[]} onClose={onClose} onDeleted={vi.fn()} />
+      <ScheduleModal
+        schedule={null}
+        duplicateFrom={source}
+        teamId="team1"
+        canEdit
+        categories={[]}
+        onClose={onClose}
+        onDeleted={vi.fn()}
+      />
     );
     expect(titleInput().value).toBe('週次配信 #20');
     await act(async () => buttonByText('保存する')!.click());
@@ -109,11 +139,26 @@ describe('ScheduleModal の複製新規作成', () => {
   });
 
   it('通常の新規下書きを読まず、上書きも削除もしない', async () => {
-    saveDraft(DRAFT_KEYS.SCHEDULE_NEW, { title: 'A', categoryId: '', startAt: null, endAt: null, description: '', allDay: false });
+    saveDraft(DRAFT_KEYS.SCHEDULE_NEW, {
+      title: 'A',
+      categoryId: '',
+      startAt: null,
+      endAt: null,
+      description: '',
+      allDay: false,
+    });
     const before = localStorage.getItem(DRAFT_KEYS.SCHEDULE_NEW);
     repo.create.mockResolvedValue('new1');
     render(
-      <ScheduleModal schedule={null} duplicateFrom={source} teamId="team1" canEdit categories={[]} onClose={onClose} onDeleted={vi.fn()} />
+      <ScheduleModal
+        schedule={null}
+        duplicateFrom={source}
+        teamId="team1"
+        canEdit
+        categories={[]}
+        onClose={onClose}
+        onDeleted={vi.fn()}
+      />
     );
     expect(titleInput().value).toBe('週次配信 #20');
     await act(async () => buttonByText('保存する')!.click());

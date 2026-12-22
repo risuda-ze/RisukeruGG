@@ -18,17 +18,14 @@ export async function deleteGuildCommands(guildId: string): Promise<void> {
   }
 
   try {
-    const res = await fetch(
-      `${DISCORD_API}/applications/${appId}/guilds/${guildId}/commands`,
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bot ${botToken}`,
-        },
-        body: JSON.stringify([]),
-      }
-    );
+    const res = await fetch(`${DISCORD_API}/applications/${appId}/guilds/${guildId}/commands`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bot ${botToken}`,
+      },
+      body: JSON.stringify([]),
+    });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       console.error(`Discord ギルドコマンド削除失敗 (${res.status}):`, body);

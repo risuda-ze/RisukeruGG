@@ -34,12 +34,17 @@ describe('firebaseFunctionsErrorMessage', () => {
   });
 
   it('未知の code はフォールバック文言を返す', () => {
-    const result = firebaseFunctionsErrorMessage(fnError('functions/some-new-code'), 'fallbackです');
+    const result = firebaseFunctionsErrorMessage(
+      fnError('functions/some-new-code'),
+      'fallbackです'
+    );
     expect(result).toBe('fallbackです');
   });
 
   it('Error インスタンスは message を採用する', () => {
-    expect(firebaseFunctionsErrorMessage(new Error('ネットワークエラー'))).toBe('ネットワークエラー');
+    expect(firebaseFunctionsErrorMessage(new Error('ネットワークエラー'))).toBe(
+      'ネットワークエラー'
+    );
   });
 
   it('message が "internal" の素の値はフォールバックに置き換える', () => {

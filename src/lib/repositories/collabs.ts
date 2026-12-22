@@ -48,8 +48,10 @@ function toCollabSession(id: string, data: Record<string, unknown>): CollabSessi
     content: (data.content as string | null) ?? null,
     participants: (data.participants as CollabParticipant[] | null) ?? [],
     participantResponses:
-      (data.participantResponses as Record<string, Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>> | null) ??
-      {},
+      (data.participantResponses as Record<
+        string,
+        Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>
+      > | null) ?? {},
     comments,
   };
 }
@@ -185,4 +187,3 @@ export async function createCollabSessionDraft(
   });
   return res.data.sessionId;
 }
-

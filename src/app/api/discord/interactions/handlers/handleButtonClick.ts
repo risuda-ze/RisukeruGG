@@ -38,7 +38,11 @@ export async function handleButtonClick({
   const session = await getSession(guildId);
 
   if (!session) {
-    await sendFollowUp(appId, token, 'セッションが見つかりません。`/risukerugg message:リセット` で再開してください。');
+    await sendFollowUp(
+      appId,
+      token,
+      'セッションが見つかりません。`/risukerugg message:リセット` で再開してください。'
+    );
     return;
   }
 
@@ -75,7 +79,11 @@ export async function handleButtonClick({
 
   // confirm: pendingProposals を取得して全件登録処理
   if (!session.pendingProposals || session.pendingProposals.length === 0) {
-    await sendFollowUp(appId, token, '登録する内容が見つかりませんでした。もう一度 AI に依頼してみてください。');
+    await sendFollowUp(
+      appId,
+      token,
+      '登録する内容が見つかりませんでした。もう一度 AI に依頼してみてください。'
+    );
     return;
   }
 
@@ -85,7 +93,11 @@ export async function handleButtonClick({
   for (const raw of session.pendingProposals) {
     const validationResult = ProposalDataSchema.safeParse(raw);
     if (!validationResult.success) {
-      await sendFollowUp(appId, token, '登録データが無効です。もう一度 AI に依頼してみてください。');
+      await sendFollowUp(
+        appId,
+        token,
+        '登録データが無効です。もう一度 AI に依頼してみてください。'
+      );
       await deleteSession(guildId);
       return;
     }

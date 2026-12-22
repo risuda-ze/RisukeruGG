@@ -7,8 +7,24 @@ import type { TaskStatus } from '@/types/entities';
 /* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える） */
 
 const STATUSES: TaskStatus[] = [
-  { id: 'todo', name: '未着手', order: 0, color: '#000', role: null, icon: null, createdAt: new Date(0) },
-  { id: 'done', name: '完了', order: 1, color: '#000', role: 'done', icon: null, createdAt: new Date(0) },
+  {
+    id: 'todo',
+    name: '未着手',
+    order: 0,
+    color: '#000',
+    role: null,
+    icon: null,
+    createdAt: new Date(0),
+  },
+  {
+    id: 'done',
+    name: '完了',
+    order: 1,
+    color: '#000',
+    role: 'done',
+    icon: null,
+    createdAt: new Date(0),
+  },
 ];
 
 // ストアの値は参照を固定する（毎回作り直すと購読の effect が描画のたびに走り直す）
@@ -58,11 +74,17 @@ describe('状態の設定画面のタスク件数', () => {
 
   const render = () => act(async () => root.render(<CategorySettingsPage />));
   const openDelete = (index: number) =>
-    act(() => container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index].click());
+    act(() =>
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index].click()
+    );
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
     state.statuses = STATUSES;
@@ -91,7 +113,9 @@ describe('状態の設定画面のタスク件数', () => {
     state.count.mockRejectedValue(new Error('permission-denied'));
     await render();
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('タスクの件数を読み込めませんでした');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'タスクの件数を読み込めませんでした'
+    );
     expect(container.textContent).not.toMatch(/\d+件/);
     openDelete(0);
     expect(document.body.textContent).not.toMatch(/\d+件のタスク/);
@@ -102,7 +126,9 @@ describe('状態の設定画面のタスク件数', () => {
     state.statusesError = true;
     await render();
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe('ステータスを読み込めませんでした');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'ステータスを読み込めませんでした'
+    );
     expect(container.textContent).not.toContain('ステータスがありません');
   });
 });

@@ -44,9 +44,7 @@ export async function upsertSession(
 ): Promise<void> {
   const db = getAdminFirestore();
   // undefined の値は Firestore がエラーにするため除外する（フィールド削除は clearPendingProposals を使う）
-  const sanitized = Object.fromEntries(
-    Object.entries(update).filter(([, v]) => v !== undefined)
-  );
+  const sanitized = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined));
   await db.doc(`discord_sessions/${guildId}`).set(
     {
       ...sanitized,

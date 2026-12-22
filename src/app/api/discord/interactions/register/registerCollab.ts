@@ -7,10 +7,7 @@ import { parseProposalDateTime, type CollabProposal } from '@/lib/ai/parsePropos
  * Admin SDK で Firestore に直接書き込む（Security Rules をバイパス）。
  * 個人ユーザーは特定しないため createdBy は 'discord-bot' とする。
  */
-export async function registerCollab(
-  teamId: string,
-  proposal: CollabProposal
-): Promise<string> {
+export async function registerCollab(teamId: string, proposal: CollabProposal): Promise<string> {
   const db = getAdminFirestore();
 
   // 有効期限: 提案日から30日後

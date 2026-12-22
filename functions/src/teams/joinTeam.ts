@@ -26,7 +26,9 @@ export const joinTeam = onCall(
 
     const teamId = codeSnap.data()!.teamId as string;
     const userData = await getUserDoc(uid);
-    const currentTeamIds = (userData.teamIds as string[] | undefined) ?? (userData.currentTeamId ? [userData.currentTeamId as string] : []);
+    const currentTeamIds =
+      (userData.teamIds as string[] | undefined) ??
+      (userData.currentTeamId ? [userData.currentTeamId as string] : []);
 
     if (currentTeamIds.includes(teamId)) {
       throw new HttpsError('already-exists', 'すでにこのチームに所属しています');

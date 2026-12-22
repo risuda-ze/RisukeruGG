@@ -91,7 +91,13 @@ const STORED = {
   ],
 };
 
-const REMOVED_STEP_KEYS = ['roleLabel', 'dependsOn', 'requiredFields', 'reminderDaysBefore', 'optional'];
+const REMOVED_STEP_KEYS = [
+  'roleLabel',
+  'dependsOn',
+  'requiredFields',
+  'reminderDaysBefore',
+  'optional',
+];
 
 describe('進め方の保存で、型から外した項目を消す', () => {
   let container: HTMLDivElement;
@@ -159,7 +165,12 @@ describe('進め方の保存で、型から外した項目を消す', () => {
       for (const key of REMOVED_STEP_KEYS) expect(step).not.toHaveProperty(key);
     }
     // 画面に出す項目は変わらない
-    expect(written.steps[0]).toEqual({ key: 'step_1', title: '構成確認', defaultAssigneeId: 'u_a', leadDays: 10 });
+    expect(written.steps[0]).toEqual({
+      key: 'step_1',
+      title: '構成確認',
+      defaultAssigneeId: 'u_a',
+      leadDays: 10,
+    });
     expect(written.steps[1]).toEqual({
       key: 'edit',
       title: '編集',

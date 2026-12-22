@@ -52,7 +52,11 @@ export function VideoRequestSettings({
     getVideoRequestSettings(teamId)
       .then((data) => {
         if (active) {
-          const stored = { ...defaults, ...data, routing: { ...defaults.routing, ...data?.routing } };
+          const stored = {
+            ...defaults,
+            ...data,
+            routing: { ...defaults.routing, ...data?.routing },
+          };
           setSettings(stored);
           setLongIds(stored.routing.thumbnailLongIds.join(', '));
           setShortIds(stored.routing.thumbnailShortIds.join(', '));

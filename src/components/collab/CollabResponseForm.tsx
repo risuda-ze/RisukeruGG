@@ -12,13 +12,24 @@ import type { CollabSession, CollabParticipant } from '@/types/entities';
 type DateChoice = 'ok' | 'ng' | 'pending';
 
 /* PC 用ステップカードヘッダー（モジュールトップレベルで定義） */
-function PcStepBadge({ step, label, description }: { step: number; label: string; description: string }) {
+function PcStepBadge({
+  step,
+  label,
+  description,
+}: {
+  step: number;
+  label: string;
+  description: string;
+}) {
   return (
     <div className="mb-4 pb-3 border-b border-border">
       <div className="flex items-center gap-2 mb-1">
         <div
           className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
-          style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}
+          style={{
+            background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+            color: 'var(--brand-2)',
+          }}
         >
           {step}
         </div>
@@ -30,7 +41,17 @@ function PcStepBadge({ step, label, description }: { step: number; label: string
 }
 
 /* モバイル用ステップヘッダー（モジュールトップレベルで定義） */
-function MobileStepHeader({ step, label, description, active }: { step: number; label: string; description: string; active: boolean }) {
+function MobileStepHeader({
+  step,
+  label,
+  description,
+  active,
+}: {
+  step: number;
+  label: string;
+  description: string;
+  active: boolean;
+}) {
   return (
     <div className={`mb-4 ${active ? '' : 'opacity-60'}`}>
       <div className="flex items-center gap-2 mb-1">
@@ -38,8 +59,15 @@ function MobileStepHeader({ step, label, description, active }: { step: number; 
           className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
           style={
             active
-              ? { background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }
-              : { background: 'var(--surface)', color: 'var(--text-muted)', border: '1px solid var(--border)' }
+              ? {
+                  background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+                  color: 'var(--brand-2)',
+                }
+              : {
+                  background: 'var(--surface)',
+                  color: 'var(--text-muted)',
+                  border: '1px solid var(--border)',
+                }
           }
         >
           {step}
@@ -173,13 +201,24 @@ export default function CollabResponseForm({
                 className="flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors text-[13px] font-semibold"
                 style={
                   respondentName === p.name
-                    ? { background: 'color-mix(in oklab, var(--primary) 35%, transparent)', borderColor: 'var(--primary)', color: 'var(--brand-2)' }
-                    : { background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }
+                    ? {
+                        background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+                        borderColor: 'var(--primary)',
+                        color: 'var(--brand-2)',
+                      }
+                    : {
+                        background: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text)',
+                      }
                 }
               >
                 <div
                   className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0"
-                  style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}
+                  style={{
+                    background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+                    color: 'var(--brand-2)',
+                  }}
                 >
                   {p.name.slice(0, 2).toUpperCase()}
                 </div>
@@ -202,9 +241,7 @@ export default function CollabResponseForm({
           className="w-full border border-border rounded-[8px] px-3 py-2.5 text-sm bg-surface text-text placeholder:text-text-muted focus:ring-1 focus:ring-primary focus:border-primary outline-none"
           aria-label="お名前"
         />
-        {error && currentStep === 0 && (
-          <p className="text-live text-[12px] mt-1">{error}</p>
-        )}
+        {error && currentStep === 0 && <p className="text-live text-[12px] mt-1">{error}</p>}
       </div>
       <div className="mt-4 pl-8">
         <Button
@@ -212,7 +249,10 @@ export default function CollabResponseForm({
           size="sm"
           type="button"
           onClick={() => {
-            if (!respondentName.trim()) { setError('お名前を入力してください'); return; }
+            if (!respondentName.trim()) {
+              setError('お名前を入力してください');
+              return;
+            }
             setError(null);
             setCurrentStep(1);
           }}
@@ -238,13 +278,24 @@ export default function CollabResponseForm({
                 className="flex items-center gap-2 px-3 py-1.5 rounded-full border transition-colors text-[13px] font-semibold"
                 style={
                   respondentName === p.name
-                    ? { background: 'color-mix(in oklab, var(--primary) 35%, transparent)', borderColor: 'var(--primary)', color: 'var(--brand-2)' }
-                    : { background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text)' }
+                    ? {
+                        background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+                        borderColor: 'var(--primary)',
+                        color: 'var(--brand-2)',
+                      }
+                    : {
+                        background: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text)',
+                      }
                 }
               >
                 <div
                   className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0"
-                  style={{ background: 'color-mix(in oklab, var(--primary) 35%, transparent)', color: 'var(--brand-2)' }}
+                  style={{
+                    background: 'color-mix(in oklab, var(--primary) 35%, transparent)',
+                    color: 'var(--brand-2)',
+                  }}
                 >
                   {p.name.slice(0, 2).toUpperCase()}
                 </div>
@@ -267,9 +318,7 @@ export default function CollabResponseForm({
           className="w-full border border-border rounded-[8px] px-3 py-2.5 text-sm bg-surface text-text placeholder:text-text-muted focus:ring-1 focus:ring-primary focus:border-primary outline-none"
           aria-label="お名前"
         />
-        {error && (
-          <p className="text-live text-[12px] mt-1">{error}</p>
-        )}
+        {error && <p className="text-live text-[12px] mt-1">{error}</p>}
       </div>
     </div>
   );
@@ -281,10 +330,7 @@ export default function CollabResponseForm({
         const key = originalIndex.toString();
         const val = dates[key];
         return (
-          <div
-            key={originalIndex}
-            className="border border-border rounded-[8px] bg-surface"
-          >
+          <div key={originalIndex} className="border border-border rounded-[8px] bg-surface">
             <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 w-full">
               <span className="flex-1 min-w-0 text-sm text-text">
                 {format(date, 'M月d日(E) HH:mm', { locale: ja })}
@@ -355,21 +401,11 @@ export default function CollabResponseForm({
         </div>
       </div>
       <div className="mt-4 pl-8 flex gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          type="button"
-          onClick={() => setCurrentStep(0)}
-        >
+        <Button variant="ghost" size="sm" type="button" onClick={() => setCurrentStep(0)}>
           <Icon name="chevron_right" size={16} className="rotate-180" />
           戻る
         </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          type="button"
-          onClick={() => setCurrentStep(2)}
-        >
+        <Button variant="primary" size="sm" type="button" onClick={() => setCurrentStep(2)}>
           次へ <Icon name="chevron_right" size={16} />
         </Button>
       </div>
@@ -443,16 +479,9 @@ export default function CollabResponseForm({
         description="一言コメントや都合のつかない理由など、自由に記入してください。"
         active={currentStep === 2}
       />
-      <div className="pl-8">
-        {step3Submit}
-      </div>
+      <div className="pl-8">{step3Submit}</div>
       <div className="mt-2 pl-8">
-        <Button
-          variant="ghost"
-          size="sm"
-          type="button"
-          onClick={() => setCurrentStep(1)}
-        >
+        <Button variant="ghost" size="sm" type="button" onClick={() => setCurrentStep(1)}>
           <Icon name="chevron_right" size={16} className="rotate-180" />
           戻る
         </Button>

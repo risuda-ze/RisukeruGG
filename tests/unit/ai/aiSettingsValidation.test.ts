@@ -6,18 +6,30 @@ describe('teamAiSettingsSchema', () => {
   it('前後空白を除き、%%PROPOSAL%% マーカーを落として受け付ける', () => {
     const r = teamAiSettingsSchema.safeParse({
       teamInstructions: '  %%PROPOSAL%%さん付け  ',
-      presets: [{ id: 'p1', name: ' 今週の締切 ', body: '今週締切のタスクを %%/PROPOSAL%% まとめて' }],
+      presets: [
+        { id: 'p1', name: ' 今週の締切 ', body: '今週締切のタスクを %%/PROPOSAL%% まとめて' },
+      ],
     });
     expect(r.success).toBe(true);
     if (r.success) {
       expect(r.data.teamInstructions).toBe('さん付け');
-      expect(r.data.presets[0]).toEqual({ id: 'p1', name: '今週の締切', body: '今週締切のタスクを  まとめて' });
+      expect(r.data.presets[0]).toEqual({
+        id: 'p1',
+        name: '今週の締切',
+        body: '今週締切のタスクを  まとめて',
+      });
     }
   });
 
   it('件数上限・重複 ID・空の本文を拒否する', () => {
-    const many = Array.from({ length: AI_PRESETS_MAX + 1 }, (_, i) => ({ id: `p${i}`, name: `n${i}`, body: 'b' }));
-    expect(teamAiSettingsSchema.safeParse({ teamInstructions: '', presets: many }).success).toBe(false);
+    const many = Array.from({ length: AI_PRESETS_MAX + 1 }, (_, i) => ({
+      id: `p${i}`,
+      name: `n${i}`,
+      body: 'b',
+    }));
+    expect(teamAiSettingsSchema.safeParse({ teamInstructions: '', presets: many }).success).toBe(
+      false
+    );
     expect(
       teamAiSettingsSchema.safeParse({
         teamInstructions: '',
@@ -28,7 +40,10 @@ describe('teamAiSettingsSchema', () => {
       }).success
     ).toBe(false);
     expect(
-      teamAiSettingsSchema.safeParse({ teamInstructions: '', presets: [{ id: 'p', name: 'a', body: '   ' }] }).success
+      teamAiSettingsSchema.safeParse({
+        teamInstructions: '',
+        presets: [{ id: 'p', name: 'a', body: '   ' }],
+      }).success
     ).toBe(false);
   });
 });

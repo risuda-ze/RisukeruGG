@@ -406,7 +406,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
           </p>
         )}
 
-
         {/* ── 接続済み表示 ── */}
         {isConnected && (
           <div className="space-y-3">
@@ -424,9 +423,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   {config.channelName ? `#${config.channelName}` : `ID: ${config.channelId}`}
                 </p>
               </div>
-              <Badge variant="success">
-                接続済み
-              </Badge>
+              <Badge variant="success">接続済み</Badge>
             </div>
 
             {/* ── 通知チャンネル変更フォーム ── */}
@@ -453,11 +450,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   >
                     保存する
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setChannelEditOpen(false)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => setChannelEditOpen(false)}>
                     キャンセル
                   </Button>
                 </div>
@@ -722,6 +715,11 @@ function ToggleRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <Switch label={label} checked={checked} onCheckedChange={onChange} className="flex justify-between" />
+    <Switch
+      label={label}
+      checked={checked}
+      onCheckedChange={onChange}
+      className="flex justify-between"
+    />
   );
 }

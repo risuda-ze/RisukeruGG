@@ -83,11 +83,7 @@ export function TeamJoinForm({ onSuccess }: TeamJoinFormProps) {
             <Button variant="secondary" onClick={() => setShowConfirm(false)}>
               キャンセル
             </Button>
-            <Button
-              variant="secondary"
-              loading={loading}
-              onClick={() => void handleJoin(false)}
-            >
+            <Button variant="secondary" loading={loading} onClick={() => void handleJoin(false)}>
               はい（そのまま参加）
             </Button>
             <Button loading={loading} onClick={() => void handleJoin(true)}>

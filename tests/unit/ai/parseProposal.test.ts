@@ -28,7 +28,9 @@ describe('extractProposals - スケジュール', () => {
   it('Z 付き・オフセット付きの日時も受け付ける', () => {
     expect(
       extractProposals(
-        wrap('{"type":"schedule","title":"A","startAt":"2026-07-11T00:00:00Z","endAt":"2026-07-11T01:00:00Z"}')
+        wrap(
+          '{"type":"schedule","title":"A","startAt":"2026-07-11T00:00:00Z","endAt":"2026-07-11T01:00:00Z"}'
+        )
       )
     ).toHaveLength(1);
     expect(
@@ -119,9 +121,9 @@ describe('extractProposals - タスク更新（task_update）', () => {
   });
 
   it('taskId が無い場合は検証失敗としてスキップする', () => {
-    expect(
-      extractProposals(wrap('{"type":"task_update","changes":{"title":"X"}}'))
-    ).toHaveLength(0);
+    expect(extractProposals(wrap('{"type":"task_update","changes":{"title":"X"}}'))).toHaveLength(
+      0
+    );
   });
 
   it('dueDate が日付形式でない場合は検証失敗としてスキップする', () => {
