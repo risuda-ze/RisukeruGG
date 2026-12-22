@@ -138,8 +138,9 @@ export const UI_RE =
 
 /**
  * ラベル label の open Issue から、タイトルが一致するもの（前後の空白と大文字小文字は無視）を返す。無ければ undefined。
- * 検索 API（--search）は使わない。作成直後の Issue が検索インデックスに載っておらず、見つからないことがある
- * ponytail: 一覧は 1000 件まで。同じラベルの open Issue がそれを超えたら、gh api --paginate での全件取得に変える
+ * 検索 API は使わない。作成直後の Issue が検索インデックスに載っておらず、見つからないことがある。
+ * gh issue list は --label・--search などの絞り込みを付けると検索 API に切り替わるので、--state だけで一覧を取り、ラベルは取得後に絞る
+ * ponytail: 一覧は 1000 件まで。open Issue 全体がそれを超えたら、gh api --paginate での全件取得に変える
  */
 export function findOpenIssueByTitle(label, title) {
   const want = title.trim().toLowerCase();
@@ -148,13 +149,13 @@ export function findOpenIssueByTitle(label, title) {
     'list',
     '--state',
     'open',
-    '--label',
-    label,
     '--limit',
     '1000',
     '--json',
-    'number,title,url',
-  ]).find((i) => i.title.trim().toLowerCase() === want);
+    'number,title,url,labels',
+  ]).find(
+    (i) => i.labels.some((l) => l.name === label) && i.title.trim().toLowerCase() === want
+  );
 }
 
 export function args(options) {

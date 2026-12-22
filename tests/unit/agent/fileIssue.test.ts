@@ -43,9 +43,13 @@ describe('scripts/agent/lib.mjs の missingBugSections', () => {
 });
 
 describe('scripts/agent/lib.mjs の findOpenIssueByTitle', () => {
+  const finding = [{ name: 'review-finding' }, { name: 'agent-found' }];
   const issues = [
-    { number: 1, title: '例外の握りつぶし（補足）', url: 'u1' },
-    { number: 2, title: ' Flaky Test を retry で隠す ', url: 'u2' },
+    { number: 1, title: '例外の握りつぶし（補足）', url: 'u1', labels: finding },
+    { number: 2, title: ' Flaky Test を retry で隠す ', url: 'u2', labels: finding },
+    { number: 3, title: '別ラベルの同名', url: 'u3', labels: [{ name: 'bug' }] },
+    { number: 4, title: '別ラベルの同名', url: 'u4', labels: finding },
+    { number: 5, title: 'ラベルなし', url: 'u5', labels: [] },
   ];
   beforeEach(() => {
     vi.mocked(spawnSync).mockReset();
@@ -56,7 +60,9 @@ describe('scripts/agent/lib.mjs の findOpenIssueByTitle', () => {
     } as ReturnType<typeof spawnSync>);
   });
 
-  it('検索 API を使わず、ラベルで絞った open Issue の一覧を取る', () => {
+  // gh は --state・--limit・--json 以外の絞り込み（--label・--search など）があると検索 API に切り替える。
+  // gh が実際に使う API はここでは確かめられないので、渡す引数を固定する
+  it('gh issue list に渡す引数は --state・--limit・--json だけ（--label・--search を渡さない）', () => {
     findOpenIssueByTitle('review-finding', '例外の握りつぶし');
     const [cmd, ghArgs] = vi.mocked(spawnSync).mock.calls[0];
     expect(cmd).toBe('gh');
@@ -65,13 +71,12 @@ describe('scripts/agent/lib.mjs の findOpenIssueByTitle', () => {
       'list',
       '--state',
       'open',
-      '--label',
-      'review-finding',
       '--limit',
       '1000',
       '--json',
-      'number,title,url',
+      'number,title,url,labels',
     ]);
+    expect(ghArgs).not.toContain('--label');
     expect(ghArgs).not.toContain('--search');
   });
 
@@ -79,6 +84,8 @@ describe('scripts/agent/lib.mjs の findOpenIssueByTitle', () => {
     ['前後の空白と大文字小文字を無視して一致', '  flaky test を RETRY で隠す', 2],
     ['部分一致は重複としない', '例外の握りつぶし', undefined],
     ['一致なし', '別の指摘', undefined],
+    ['同じタイトルでも別ラベルの Issue は飛ばし、ラベルが合うものを返す', '別ラベルの同名', 4],
+    ['ラベルの無い Issue は重複としない', 'ラベルなし', undefined],
   ])('%s', (_, title, expected) => {
     expect(findOpenIssueByTitle('review-finding', title)?.number).toBe(expected);
   });
