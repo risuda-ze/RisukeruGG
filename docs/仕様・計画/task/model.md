@@ -4,7 +4,7 @@
 
 TaskItem は親子にできる制作タスクを表し、TaskStatus はタスクの状態と完了判定、Category は分類情報、Playbook は親タスクと子タスクを一括で生成する型を表す。Category はタスクとスケジュールで共通利用する統合カテゴリであり、正本は本ドキュメントとする。
 
-このカテゴリでは、タスク表示・編集・集計に直接関係する項目だけを正本化する。チームロールと所属は team、紐付くスケジュール本体は schedule、通知配送は integration を参照する。
+このカテゴリでは、タスク表示・編集・集計に直接関係する項目だけを正本化する。チームロールと所属は team、通知配送は integration を参照する。
 
 ## TaskStatus
 
@@ -55,7 +55,7 @@ Firestore コレクション配置: `teams/{teamId}/taskItems/{itemId}`
 | `ancestorIds`                                         | string[]                                            | 最上位から直近の親までの ID（自分を含めない）。配下の取得と祖先の拡張に使う                                                                                                                                                                                                                                               |
 | `order`                                               | number                                              | 兄弟の中での並び順。最初の子は 1000、以降は 1000 刻み。最上位は使わない（0）                                                                                                                                                                                                                                              |
 | `playbookId` / `playbookVersion`                      | string \| null / number \| null                     | 生成元の進め方と版。進め方から生成した親だけが持つ                                                                                                                                                                                                                                                                        |
-| `linkedScheduleId`                                    | string \| null                                      | 関連するスケジュール ID。画面では扱わない                                                                                                                                                                                                                                                                                 |
+| `linkedScheduleId`                                    | string \| null                                      | 作成時は `null` を保存する。タスクとスケジュールを紐付ける機能は無く、どの画面・処理も値を使わない                                                                                                                                                                                                                        |
 | `discord?`                                            | `{ threadId, summaryMessageId, channelId }` \| null | Discord スレッド。進め方から生成した最上位タスクと、移行で作った最上位タスクのうち移行前のデータがスレッドを持っていたもの（進め方から生成していないものも含む）が持つ。それ以外は `null`。未設定は `null` として扱う。持つタスクを別の親の下へ付け替えたら `null` にし、最上位へ戻しても戻さない（integration IN-024-7） |
 | `videoRequestId?`                                     | string \| null                                      | 動画依頼の動画のタスクだけが持つ、依頼の ID。未設定は `null` として扱う                                                                                                                                                                                                                                                   |
 | `thumbnailRequestId?`                                 | string \| null                                      | 動画依頼のサムネのタスクだけが持つ、依頼の ID。未設定は `null` として扱う                                                                                                                                                                                                                                                 |
@@ -140,8 +140,7 @@ Firestore コレクション配置: `teams/{teamId}/playbooks/{playbookId}`
 
 ### schedule 側で管理するもの
 
-- `linkedScheduleId` が参照する動画投稿予定スケジュール
-- スケジュール側の時間管理やカレンダー表示
+- Category を参照する `ScheduleEntry` の項目（`categoryId` 以外）とカレンダー表示
 
 ## 今後詳細化する項目
 

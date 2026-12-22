@@ -4,7 +4,7 @@
 
 ScheduleEntry はチーム単位の予定情報を表す正本モデルである。
 
-このカテゴリでは、スケジュールの表示・編集・書き出しに直接関係する項目だけを正本化する。チームロールと所属は team、タスク進捗の詳細は task、認証情報の取得元は user / platform を参照する。
+このカテゴリでは、スケジュールの表示・編集・書き出しに直接関係する項目だけを正本化する。チームロールと所属は team、カテゴリの定義は task、認証情報の取得元は user / platform を参照する。
 
 ## ScheduleEntry
 
@@ -21,7 +21,7 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 | `description`    | string                                | 詳細説明。閲覧時は Markdown 表示対象 |
 | `participantIds` | string[]                              | 参加者の UID 一覧 |
 | `collabPartnerName` | string \| null                    | コラボ相手の表示名。コラボ確定で作ったスケジュールは `CollabSession.partnerName`、それ以外は `null`。Google カレンダー書き出しの説明欄に使う |
-| `linkedTaskIds`  | string[]                              | 紐付くタスク ID の一覧。作成時は空配列で保存する |
+| `linkedTaskIds`  | string[]                              | 常に空配列で保存する。スケジュールとタスクを紐付ける機能は無く、どの画面・処理も値を使わない |
 | `createdBy` / `createdAt` / `updatedBy` / `updatedAt` | | 作成者・作成日時・最終更新者・最終更新日時。[team/model.md](../team/model.md) の共通フィールド |
 
 ## Google カレンダー書き出しの対応づけ
@@ -49,8 +49,6 @@ Firestore コレクション配置: `teams/{teamId}/schedules/{scheduleId}`
 
 ### task 側で管理するもの
 
-- 動画投稿予定に紐付くタスク進捗の意味づけ
-- タスク詳細や完了判定のルール
 - `categoryId` が参照する Category（タスク・スケジュール共通カテゴリ）の定義・追加・編集・削除
 
 ### collab 側で管理するもの
