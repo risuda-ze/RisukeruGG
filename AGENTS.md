@@ -66,7 +66,7 @@
 ```bash
 pnpm dev          # 開発サーバー起動 (localhost:3000)
 pnpm build        # プロダクションビルド
-pnpm verify       # push 前検証（lint + typecheck + functions build + unit test）。hook と CI が使う
+pnpm verify       # push 前検証（lint + format:check + typecheck + functions build + unit test）。hook と CI が使う
 pnpm typecheck    # TypeScript 型チェック (tsc --noEmit)
 pnpm lint         # ESLint（リポジトリ全体。警告 1 件でも失敗）
 pnpm lint:fix     # ESLint 自動修正
