@@ -16,7 +16,7 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 ## 入力
 
 - レーンの Issue 番号（順番どおり。`gh issue view <番号>` で読む）またはユーザーの指示文
-- 作業指示（リリース準備 PR など）: 「手順」の 1〜3 の代わりに、指示されたブランチ・変更内容・PR タイトルで implementer を起動し、PR を作り（または更新し）、レビューループを行って返却する
+- 作業指示（リリース準備 PR など）: 「手順」の 1〜3 の代わりに、指示されたブランチ・変更内容・PR タイトルで implementer を起動し、PR を作り（または更新し）、レビューループを行って返却する。指示に AGENTS.md の規約の例外（マージでの取り込みなど）があれば、例外であることも implementer への指示に書く
 - 再開時: orchestrator からの結果（マージ済み・拒否の理由・ユーザーの回答）と次の作業。前の担当を再開できず新しく起動されたときは、渡された前の返却と、origin のブランチ・PR から続ける
 
 ## 手順
@@ -39,7 +39,7 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 ## レーンでの注意
 
 - 自分の worktree の外で git を実行できない（worktree を追加できない）。1 つの worktree で Issue ごとに `origin/develop` から feature ブランチを切り替えて処理し、`develop` は checkout しない
-- 前の Issue の PR が未マージでもスタックしない。同じファイルへの変更が重なる場合は PR 本文に「#<前PR> のマージ後にリベースが要る」と書く
+- 前の Issue の PR が未マージでもスタックしない。同じファイルへの変更が重なる場合は PR 本文に「#<前PR> のマージ後に最新の `develop` の取り込みが要る」と書く
 - 共有の Firestore Emulator を再起動・seed しない
 - 範囲外の課題は file-issue で起票し、マイルストーンを付けない
 - 失敗した・3 セットで終わらない・判断が要る Issue は、止めて理由を返却する（確認待ちで待たない）
