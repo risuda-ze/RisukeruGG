@@ -149,7 +149,8 @@ const GIT_VALUE_OPTS =
   '(?:-[Cc]|--(?:git-dir|work-tree|namespace|super-prefix|attr-source|config-env))';
 const GIT_OPTS = `(?:\\s+(?:${GIT_VALUE_OPTS}\\s+\\S+|(?!${GIT_VALUE_OPTS}\\s)-\\S+))*`;
 // フォルダを移動するコマンド
-const CD = /(?:^|[\s;&|(){}])(?:cd|chdir|pushd|popd|sl|(?:set|push|pop)-location)(?=[\s;&|)}]|$)/i;
+const MOVE = 'cd|chdir|pushd|popd|sl|(?:set|push|pop)-location';
+const CD = new RegExp(`(?:^|[\\s;&|(){}])(?:${MOVE})(?=[\\s;&|)}]|$)`, 'i');
 
 // \ でエスケープした 1 文字と、閉じた引用符の塊。閉じない引用符は引用符として扱わない（複数行にまたがる引用符は行ごとに判定する）
 const ATOM = '\\\\[^]|"(?:\\\\[^]|[^"\\\\])*"|\'[^\']*\'';
@@ -194,10 +195,17 @@ const startsWith = (names) =>
 // ponytail: 表で決める。表に無いコマンド（git commit -m など）の引用符の中の形は、今までどおり形があるとみなす。誤拒否が問題になったコマンドを足す
 const DATA = 'rg|grep|egrep|fgrep|findstr|echo|printf|select-string|sls|write-host|write-output';
 const DATA_CMD = startsWith(DATA);
-// 標準入力を実行しないコマンド（検索・表示のコマンドの出力をパイプで渡してよい先）。less・more は LESSOPEN の指定で標準入力をコマンドに渡すので入れない
+// 標準入力を実行しないコマンド（検索・表示のコマンドと同じコマンドに書いてよいコマンド）。less・more は LESSOPEN の指定で標準入力をコマンドに渡すので入れない
 const FILTER_CMD = startsWith(
   `${DATA}|head|tail|wc|sort|uniq|cut|cat|tee|select-object|measure-object|out-string|out-host`
 );
+const MOVE_CMD = startsWith(MOVE);
+// 表のコマンドのうち、オプションで引数・標準入力を実行するもの。printf -v は変数名の添字の $( ) を実行し、
+// sort --compress-program（GNU の長いオプションは先頭部分で指定できるので --c で始まるもの全部）は標準入力を別のプログラムに渡す
+const SELF_EXEC = [
+  [startsWith('printf'), /\s-v/],
+  [startsWith('sort'), /\s--c/i],
+];
 // コマンド名の表 cmd のコマンドで始まり、引数の中でも別のコマンドを起動しないセグメントか。
 // 括弧・波括弧（$( )・<( )・>( )・スクリプトブロック）と &（リダイレクトの 2>&1・&> 以外）が無いこと
 function inert(seg, cmd) {
@@ -227,12 +235,22 @@ const REPO_OPTS =
  * 知らないオプション・2 つ目の位置引数など確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
  * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
  * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
- * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクトは拒否する。
+ * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
+ * 片方のシェルでだけリダイレクトになる形（&>x・7>x・>'x'y）は拒否する。
  * gh に新しいオプションが増えたら拒否される（その時に表へ足す）。誤拒否が問題になったら字句解析にする
  */
-// 引用符の塊（そのまま残す）か、語の先頭から始まるリダイレクト。演算子は [n]< [n]> >> <> >| &> <& >& << <<- <<<、先は < > を含まない 1 語（>- の先は -）
+/**
+ * 引用符の塊（そのまま残す）か、語の先頭から始まるリダイレクト。外すのは、bash と PowerShell が同じ範囲をリダイレクトと読む形
+ * （PowerShell が構文エラーにして何も実行しない形を含む）だけ。残りは外さず、mergeArgs の「リダイレクトを判定できない」で拒否する。
+ * - 入力（[n]< << <<- <<< <> <&）: PowerShell は構文エラー
+ * - 出力（> >>）: 前の数字は 1〜6 の 1 桁まで（PowerShell は他の数字と前置の & をリダイレクトの一部と読まない）
+ * - fd の複製（[n]>&m・>&-）: 2>&1 以外は PowerShell では構文エラー
+ * 先は 1 語で、語の終わりまで（>- の先は -）。& と括弧を含まず（>x& は両シェルでバックグラウンド実行の区切り）、
+ * 引用符の塊で始まるならその塊だけ（PowerShell は >'x'--admin の --admin を別の引数と読む）
+ */
+const REDIRECT_TO = `(?:${QUOTED.source}|[^\\s"'<>&(){}](?:${QUOTED.source}|[^\\s"'<>&(){}])*)(?!\\S)`;
 const REDIRECT = new RegExp(
-  `(${QUOTED.source})|(?<!\\S)(?:\\d*|&)(?:<<-|[<>]+[&|]?)\\s*(?:${QUOTED.source}|[^\\s"'<>])+`,
+  `(${QUOTED.source})|(?<!\\S)(?:(?:\\d*<[<>]*&?|[1-6]?>>?)\\s*${REDIRECT_TO}|[1-6]?>&[\\d-](?!\\S))`,
   'g'
 );
 function mergeArgs(seg) {
@@ -303,15 +321,32 @@ for (const { line, bodies, lead } of lines) {
   }
 }
 
-// filtered[i]: セグメント i の出力をパイプで受ける先が、最後まで標準入力を実行しないコマンドだけか（後ろから 1 回で求める）
-const filtered = [];
-for (let j = segments.length - 1; j >= 0; j--)
-  filtered[j] =
-    !segments[j + 1]?.piped || (inert(segments[j + 1].seg, FILTER_CMD) && filtered[j + 1]);
+/**
+ * 引用符の中身がどこでも実行されないコマンドか（コマンド全体で 1 回求める）。次の 3 つをすべて満たすときだけ true。
+ * 1. どのセグメントも、標準入力を実行しないコマンドかフォルダの移動で、inert を満たす
+ *    （表示した文字列を実行する側 = eval・iex・$x・trap・代入・シェルの起動を、パイプの先にも前後のセグメントにも書けない）
+ * 2. 単一引用符の外に、$? 以外の変数の展開が無い（$ の次が ? " 空白 | ) 行末のどれか。"merge$" と echo $? は通す）。
+ *    前のコマンドの文字列やオプションが変数（$_・${x:=...}・$x[0]）から引数に入る形を除く
+ * 3. SELF_EXEC のオプションが、引用符を外した読み方でも無い（"-v"・-"v" もオプションとして読まれる）
+ * ponytail: 形の列挙ではなく条件で決める。表に無いコマンドと並べた検索（rg ... ; git status）と、変数の展開がある検索（rg ... $HOME/docs）は、
+ * 今までどおり引用符の中の形があるとみなす（検索を別のコマンドに分ければ通る）。誤拒否が問題になったら、
+ * 引数も標準入力も実行しないと確かめたコマンドを表に足す（引数を実行するオプションがあれば SELF_EXEC にも足す）。
+ * ファイルに保存して表のコマンドで実行する形（> g.sh ; rg --pre sh x g.sh）は見ない
+ */
+const quiet =
+  plain &&
+  segments.every((s) => inert(s.seg, FILTER_CMD) || inert(s.seg, MOVE_CMD)) &&
+  lines.every(
+    ({ line }) =>
+      !/\$(?![?"\s|)]|$)/.test(line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q)))
+  ) &&
+  !segments.some((s) =>
+    SELF_EXEC.some(([cmd, option]) => cmd.test(s.seg) && option.test(views(s.seg)[0]))
+  );
 
 for (const [i, { seg, body }] of segments.entries()) {
-  // 引用符の中身が実行されないセグメントか。検索・表示のコマンドで、出力をパイプで渡す先も標準入力を実行しないコマンドだけ
-  const hide = plain && inert(seg, DATA_CMD) && filtered[i];
+  // 引用符の中身を隠すのは、検索・表示のコマンドのセグメントだけ
+  const hide = quiet && inert(seg, DATA_CMD);
   const vs = views(seg, hide);
   // 形の数（2 つの読み方の多い方）
   const count = (re) => Math.max(...vs.map((v) => (v.match(re) ?? []).length));
