@@ -1,6 +1,6 @@
 ---
 name: spec-authoring
-description: 変更仕様の草案を書く（ソースコード変更を伴わない仕様修正では、変更仕様ファイルの代わりに仕様 PR の本文を書く）
+description: 変更仕様の草案を書く（変更仕様ファイルを作らない場合は、代わりに仕様 PR の本文を書く）
 ---
 
 # spec-authoring

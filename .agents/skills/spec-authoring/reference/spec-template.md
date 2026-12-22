@@ -53,7 +53,7 @@
 
 ## PR 本文に書く項目（変更仕様ファイルを作らない場合）
 
-変更仕様ファイルを作らない条件: 仕様の実現に `docs/` 以外のファイルの変更が要らない（正本・共通用語の変更だけで完結する）。`docs/` 以外のファイルの変更が 1 つでも要れば、変更仕様ファイルを作る。`src/` `functions/src/` のほか、`firestore.rules`・`storage.rules`・`firestore.indexes.json`・`scripts/`・`tests/`・設定ファイルも `docs/` 以外に当たる。
+変更仕様ファイルを作らない条件: 仕様の実現に `docs/` 以外のファイルの変更が要らない（`docs/` 配下の変更だけで完結する）。`docs/` 以外のファイルの変更が 1 つでも要れば、変更仕様ファイルを作る。`src/` `functions/src/` のほか、`firestore.rules`・`storage.rules`・`firestore.indexes.json`・`scripts/`・`tests/`・設定ファイルも `docs/` 以外に当たる。
 
 上の同名の節と同じ書式で書く。
 
