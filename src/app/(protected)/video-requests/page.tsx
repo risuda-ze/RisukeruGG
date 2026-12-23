@@ -312,7 +312,7 @@ function VideoRequestForm({
             hint="サムネイル納期にも使います"
           />
         </div>
-        <Button type="submit" loading={saving} disabled={Boolean(draftError || finalError)}>
+        <Button type="submit" loading={saving} disabled={Boolean(draftError) || Boolean(finalError)}>
           {request ? '変更を保存してDiscordへ通知' : '依頼を作成してDiscordへ送る'}
         </Button>
       </form>

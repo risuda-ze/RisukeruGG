@@ -34,7 +34,7 @@ export function ThemeToggle({
     () => true,
     () => false
   );
-  const current = (mounted && parseThemePreference(theme)) || 'dark';
+  const current = (mounted ? parseThemePreference(theme) : null) ?? 'dark';
   const { label, icon } = THEME_LABELS[current];
 
   function handleClick() {

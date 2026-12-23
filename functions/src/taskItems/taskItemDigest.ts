@@ -28,7 +28,7 @@ function toDigestItem(id: string, data: FirebaseFirestore.DocumentData): DigestI
   return {
     ...toSummaryItem(id, data),
     rootId: (data.ancestorIds as string[] | undefined)?.[0] ?? id,
-    videoTask: Boolean(data.videoRequestId || data.thumbnailRequestId),
+    videoTask: Boolean(data.videoRequestId) || Boolean(data.thumbnailRequestId),
   };
 }
 

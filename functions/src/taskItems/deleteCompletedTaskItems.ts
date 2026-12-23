@@ -48,7 +48,7 @@ async function deleteTree(
     if (!tree.every((d) => isExpiredDone(d.data()!, doneIds, cutoffMs))) return 0;
     const requestIds = new Set(
       tree
-        .map((d) => (d.get('videoRequestId') || d.get('thumbnailRequestId')) as string | undefined)
+        .map((d) => (d.get('videoRequestId') ?? d.get('thumbnailRequestId')) as string | undefined)
         .filter((id): id is string => Boolean(id))
     );
     for (const id of requestIds) {

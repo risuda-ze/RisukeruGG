@@ -81,7 +81,7 @@ export function TaskItemDatesFields({ value, onChange, error }: Props) {
           className="pb-2.75"
         />
       </div>
-      {(value.startAt || value.dueAt) && (
+      {(value.startAt ?? value.dueAt) && (
         <Button
           type="button"
           variant="link"
