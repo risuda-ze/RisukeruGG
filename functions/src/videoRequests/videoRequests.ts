@@ -98,7 +98,13 @@ function webActor(uid: string): TaskItemActor {
   return { actorId: uid, source: 'web' };
 }
 
-function validateInput(input: CreateVideoRequestData) {
+/** 検証前の入力。title・summary は実行時に欠けていることがある */
+type UnvalidatedVideoRequestData = Omit<CreateVideoRequestData, 'title' | 'summary'> & {
+  title?: string;
+  summary?: string;
+};
+
+function validateInput(input: UnvalidatedVideoRequestData) {
   if (!input.teamId || !input.title?.trim() || !input.summary?.trim()) {
     throw new HttpsError('invalid-argument', '必須項目が不足しています');
   }
@@ -437,7 +443,8 @@ export const reviewThumbnail = onCall(
     request: CallableRequest<{
       teamId: string;
       videoRequestId: string;
-      action: 'revise' | 'approve';
+      /** 外部入力のため任意の文字列が届く。下で approve / revise だけを通す */
+      action: string;
       message?: string;
     }>
   ) => {
@@ -488,7 +495,9 @@ export const reviewThumbnail = onCall(
 
 export const requestVideoRevision = onCall(
   { region: REGION },
-  async (request: CallableRequest<{ teamId: string; videoRequestId: string; message: string }>) => {
+  async (
+    request: CallableRequest<{ teamId: string; videoRequestId: string; message?: string }>
+  ) => {
     const { teamId, videoRequestId, message } = request.data;
     if (!teamId || !videoRequestId || !message?.trim())
       throw new HttpsError('invalid-argument', '必須項目が不足しています');
@@ -561,7 +570,7 @@ export const approveVideoRequest = onCall(
 /** メンバーがプロジェクトファイル・素材などのメンバー共有資料のURLを追加する。納品状態は変更しない。 */
 export const addVideoMemberResourceUrl = onCall(
   { region: REGION },
-  async (request: CallableRequest<{ teamId: string; videoRequestId: string; url: string }>) => {
+  async (request: CallableRequest<{ teamId: string; videoRequestId: string; url?: string }>) => {
     const { teamId, videoRequestId, url } = request.data;
     if (!teamId || !videoRequestId || !url?.trim()) {
       throw new HttpsError('invalid-argument', '共有資料のURLを入力してください');

@@ -220,7 +220,7 @@ async function applyWiden(
 
 /** 状態の先頭（order 最小） */
 function firstStatusId(statuses: readonly TaskStatus[]): string {
-  const first = [...statuses].sort((a, b) => a.order - b.order)[0];
+  const first = [...statuses].sort((a, b) => a.order - b.order)[0] as TaskStatus | undefined;
   if (!first) throw new TaskItemOperationError('invalid-argument', '状態が 1 つもありません');
   return first.id;
 }

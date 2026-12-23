@@ -65,10 +65,10 @@ export default function DashboardPage() {
     const u3 = subscribeCollabSessions(teamId, setCollabSessions);
     const u4 = subscribeCategories(teamId);
     return () => {
-      u1?.();
-      u2?.();
-      u3?.();
-      u4?.();
+      u1();
+      u2();
+      u3();
+      u4();
     };
   }, [teamId, subscribeStatuses, subscribeSchedules, subscribeCategories]);
 

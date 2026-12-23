@@ -6,7 +6,7 @@ import { LIGHT_PLAN_LIMITS } from '../lib/constants';
 import { isPartyPlan } from '../lib/plan';
 
 interface JoinTeamData {
-  teamCode: string;
+  teamCode?: string;
 }
 
 export const joinTeam = onCall(

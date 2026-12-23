@@ -64,8 +64,11 @@ test.beforeAll(async ({ request }) => {
     .poll(
       async () =>
         (teamId =
-          ((await readFields(request, `users/${uid}`))?.currentTeamId as { stringValue?: string })
-            ?.stringValue ?? ''),
+          (
+            (await readFields(request, `users/${uid}`))?.currentTeamId as
+              | { stringValue?: string }
+              | undefined
+          )?.stringValue ?? ''),
       { timeout: 60000 }
     )
     .not.toBe('');

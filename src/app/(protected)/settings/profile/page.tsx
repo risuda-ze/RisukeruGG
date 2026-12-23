@@ -161,7 +161,7 @@ export default function ProfileSettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // チームごとに選び直した新しいメンバー（teamId → userId）。選んでいないチームは先頭の候補
-  const [newMemberIds, setNewMemberIds] = useState<Record<string, string>>({});
+  const [newMemberIds, setNewMemberIds] = useState<Record<string, string | undefined>>({});
 
   /* 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）を、所属する全チーム（サーバーの deleteAccount と同じ範囲）から求める。
      読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る */
@@ -197,7 +197,8 @@ export default function ProfileSettingsPage() {
 
   const memberAssignments = lastMemberTeams.map((t) => ({
     teamId: t.team.id,
-    newMemberId: newMemberIds[t.team.id] ?? t.candidates[0]?.userId ?? '',
+    newMemberId:
+      newMemberIds[t.team.id] ?? (t.candidates[0] as TeamMember | undefined)?.userId ?? '',
   }));
   // 指名が無いチームが残っているか
   const missingNewMember = memberAssignments.some((a) => !a.newMemberId);

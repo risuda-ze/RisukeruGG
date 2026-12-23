@@ -11,7 +11,7 @@ interface RespondToCollabData {
   teamId: string;
   sessionId: string;
   respondentName?: string;
-  dates: Record<string, 'ok' | 'ng' | 'pending'>;
+  dates?: Record<string, 'ok' | 'ng' | 'pending'>;
   alternativeDates?: string[];
   note?: string | null;
 }

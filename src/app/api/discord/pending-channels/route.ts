@@ -41,6 +41,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   return Response.json({
     guildId: data.guildId as string,
-    channels: (data.channels as Array<{ id: string; name: string }>) ?? [],
+    channels: (data.channels as Array<{ id: string; name: string }> | undefined) ?? [],
   });
 }

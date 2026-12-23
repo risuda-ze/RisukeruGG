@@ -8,8 +8,8 @@ import type { TeamRole } from '@/types/entities';
  */
 
 // teams/{id} と teams/{id}/members を、チーム ID ごとの結果でモックする
-const teamDocs: Record<string, { name: string } | null | Error> = {};
-const memberDocs: Record<string, { id: string; role: TeamRole }[] | Error> = {};
+const teamDocs: Record<string, { name: string } | null | Error | undefined> = {};
+const memberDocs: Record<string, { id: string; role: TeamRole }[] | Error | undefined> = {};
 
 function permissionDenied(): Error {
   return Object.assign(new Error('Missing or insufficient permissions.'), {

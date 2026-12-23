@@ -105,7 +105,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
 
   const buttonByText = (text: string) =>
     [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes(text)
+      b.textContent.includes(text)
     )!;
   const typeInto = (input: HTMLInputElement, value: string) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
@@ -215,7 +215,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
       container.querySelectorAll<HTMLButtonElement>('button[aria-label="詳細"]')[1].click()
     );
 
-    const text = container.textContent ?? '';
+    const text = container.textContent;
     for (const label of ['親の締切の何日前まで', '所要日数', '既定の担当', '既定のカテゴリ']) {
       expect(text).toContain(label);
     }

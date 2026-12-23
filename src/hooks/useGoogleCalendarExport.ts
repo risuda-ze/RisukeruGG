@@ -38,7 +38,7 @@ export function useGoogleCalendarExport() {
     members.length > 0;
 
   async function run() {
-    if (!ready || !currentUser || !currentTeamId || !currentTeam) return;
+    if (!ready || !currentUser || !currentTeamId) return;
     const { start, setProgress, finish } = useGoogleCalendarExportStore.getState();
     if (useGoogleCalendarExportStore.getState().running) return;
     const user = currentUser;

@@ -30,7 +30,7 @@ export async function getSession(guildId: string): Promise<DiscordSession | null
   return {
     guildId: data.guildId as string,
     teamId: data.teamId as string,
-    messages: (data.messages as DiscordSession['messages']) ?? [],
+    messages: (data.messages as DiscordSession['messages'] | undefined) ?? [],
     pendingProposals,
     initiatorDiscordUserId: (data.initiatorDiscordUserId as string | undefined) ?? undefined,
     updatedAt: (data.updatedAt as { toDate: () => Date }).toDate(),
@@ -44,7 +44,9 @@ export async function upsertSession(
 ): Promise<void> {
   const db = getAdminFirestore();
   // undefined の値は Firestore がエラーにするため除外する（フィールド削除は clearPendingProposals を使う）
-  const sanitized = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined));
+  const sanitized = Object.fromEntries(
+    Object.entries<unknown>(update).filter(([, v]) => v !== undefined)
+  );
   await db.doc(`discord_sessions/${guildId}`).set(
     {
       ...sanitized,

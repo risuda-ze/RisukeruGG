@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 it('AC-97: 見出しが「タスクのスレッドとダイジェスト」になり、「ブリーフ」「工程」「着手」の語が無い', () => {
-  const text = container.textContent ?? '';
+  const text = container.textContent;
   expect(text).toContain('タスクのスレッドとダイジェスト');
   expect(text).toContain(
     '進め方から作った親タスクごとにスレッドを立て、子タスクの完了をボタンで報告できます。毎朝、締切・遅延のダイジェストを送ります。'

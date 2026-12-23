@@ -146,6 +146,6 @@ export const taskItemDigest = onSchedule(
     secrets: [discordBotToken],
   },
   async (event) => {
-    await runTaskItemDigest(new Date(event.scheduleTime ?? Date.now()));
+    await runTaskItemDigest(new Date(event.scheduleTime));
   }
 );

@@ -43,7 +43,7 @@ export async function loadMembers(teamId: string): Promise<Map<string, Mentionab
     const m = d.data();
     map.set(d.id, {
       userId: d.id,
-      displayName: (m.displayName as string) ?? 'メンバー',
+      displayName: (m.displayName as string | undefined) ?? 'メンバー',
       discordUsername: (m.discordUsername as string | null | undefined) ?? null,
       discordUserId: (m.discordUserId as string | null | undefined) ?? null,
     });

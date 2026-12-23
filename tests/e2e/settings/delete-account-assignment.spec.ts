@@ -196,7 +196,7 @@ test('アクティブでないチームで指名して削除すると、指名�
     ).toBe(404);
     const ghost = (await (
       await request.get(`${FIRESTORE}/users/${uid}`, { headers: OWNER })
-    ).json()) as { fields: Record<string, { booleanValue?: boolean }> };
+    ).json()) as { fields: Record<string, { booleanValue?: boolean } | undefined> };
     expect(ghost.fields.deleted?.booleanValue).toBe(true);
     expect(ghost.fields).not.toHaveProperty('teamIds');
     // 認証アカウントも消えている（US-007）

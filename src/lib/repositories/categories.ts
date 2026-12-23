@@ -18,8 +18,8 @@ function toCategory(id: string, data: Record<string, unknown>): Category {
   return {
     id,
     name: data.name as string,
-    color: (data.color as string) ?? '#7F77DD',
-    order: (data.order as number) ?? 0,
+    color: (data.color as string | undefined) ?? '#7F77DD',
+    order: (data.order as number | undefined) ?? 0,
     icon: (data.icon as string | null) ?? null,
     createdAt: (data.createdAt as Timestamp).toDate(),
     createdBy: (data.createdBy as string | null | undefined) ?? null,

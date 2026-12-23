@@ -1,7 +1,6 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, getAuthContext, requireMemberRole } from '../lib/validateAuth';
-import type { TeamRole } from '../lib/role';
 
 /** 新しい要求形式の版。旧 `member`（編集者）と新 `member`（全権限）は同じ文字列で意味が逆のため、版が無い要求は拒否する */
 const SCHEMA_VERSION = 2;
@@ -9,7 +8,8 @@ const SCHEMA_VERSION = 2;
 interface UpdateMemberRoleData {
   teamId: string;
   targetUserId: string;
-  role: TeamRole;
+  /** 外部入力のため任意の文字列が届く。下で member / staff だけを通す */
+  role: string;
   schemaVersion: number;
 }
 

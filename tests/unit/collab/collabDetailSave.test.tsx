@@ -58,7 +58,7 @@ describe('CollabDetailModal の保存と失敗表示', () => {
 
   const buttonByText = (text: string) =>
     [...container.ownerDocument.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes(text)
+      b.textContent.includes(text)
     )!;
   const dateDeleteButtons = () => [
     ...container.ownerDocument.querySelectorAll<HTMLButtonElement>('button[title="削除"]'),
@@ -191,7 +191,7 @@ describe('CollabDetailModal の再調整の失敗表示', () => {
     );
     const reopenButtons = () =>
       [...document.querySelectorAll<HTMLButtonElement>('button')].filter((b) =>
-        b.textContent?.includes('再調整する')
+        b.textContent.includes('再調整する')
       );
     // フッターの「再調整する」で確認を開き、確認の「再調整する」で実行する
     act(() => reopenButtons()[0].click());

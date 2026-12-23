@@ -4,13 +4,13 @@ import { db, getAuthContext, requireMemberRole } from '../lib/validateAuth';
 
 interface UpdateDiscordSettingsData {
   teamId: string;
-  webhookUrl: string;
-  notifyOnTaskCreate: boolean;
-  notifyOnTaskUpdate: boolean;
-  notifyOnCollabCreate: boolean;
-  notifyOnCollabResponse: boolean;
-  notifyBefore1h: boolean;
-  notifyBefore15min: boolean;
+  webhookUrl?: string;
+  notifyOnTaskCreate?: boolean;
+  notifyOnTaskUpdate?: boolean;
+  notifyOnCollabCreate?: boolean;
+  notifyOnCollabResponse?: boolean;
+  notifyBefore1h?: boolean;
+  notifyBefore15min?: boolean;
 }
 
 /**

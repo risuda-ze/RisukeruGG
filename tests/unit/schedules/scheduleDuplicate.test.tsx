@@ -45,7 +45,7 @@ describe('ScheduleModal の複製新規作成', () => {
 
   const buttonByText = (text: string) =>
     [...container.ownerDocument.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes(text)
+      b.textContent.includes(text)
     );
   const titleInput = () =>
     container.ownerDocument.querySelector<HTMLInputElement>(

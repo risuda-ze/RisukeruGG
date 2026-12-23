@@ -17,7 +17,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 // Functions Emulator の onUserCreate・退出・参加を複数回待つ
 test.setTimeout(180000);
 
-type Fields = Record<string, { stringValue?: string }>;
+type Fields = Record<string, { stringValue?: string } | undefined>;
 
 async function readDoc(request: APIRequestContext, path: string): Promise<Fields | null> {
   const res = await request.get(`${FIRESTORE}/${path}`, { headers: OWNER });

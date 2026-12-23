@@ -21,7 +21,7 @@ interface DeleteAccountData {
  */
 export const deleteAccount = onCall(
   { region: 'asia-northeast1' },
-  async (request: CallableRequest<DeleteAccountData>) => {
+  async (request: CallableRequest<DeleteAccountData | null>) => {
     const uid = requireAuth(request);
     const assignments = request.data?.memberAssignments ?? [];
     const userData = await getUserDoc(uid);

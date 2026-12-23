@@ -17,7 +17,7 @@ interface TallyResult {
  * @param participantCount - 参加者総数（未回答の pending 数を算出に使用）
  */
 function tallyForDate(
-  participantResponses: Record<string, Record<string, Response>>,
+  participantResponses: Record<string, Record<string, Response | undefined>>,
   dateIndex: string,
   participantCount: number
 ): TallyResult {
@@ -32,7 +32,7 @@ function tallyForDate(
     responded++;
     if (r === 'ok') ok++;
     else if (r === 'maybe') maybe++;
-    else if (r === 'ng') ng++;
+    else ng++;
   }
 
   const pending = participantCount - responded;
@@ -44,7 +44,7 @@ function tallyForDate(
  * 同点の場合は ok 数が多い方、さらに同点なら pending が少ない方を優先
  */
 function findBestDate(
-  participantResponses: Record<string, Record<string, Response>>,
+  participantResponses: Record<string, Record<string, Response | undefined>>,
   dateCount: number,
   participantCount: number
 ): number | null {
