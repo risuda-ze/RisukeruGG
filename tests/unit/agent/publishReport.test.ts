@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sh, pushDirToBranch } from '../../../scripts/agent/lib.mjs';
+import { sh, pushDirToBranch, UI_RE } from '../../../scripts/agent/lib.mjs';
 
 const LIB_URL = pathToFileURL(resolve('scripts/agent/lib.mjs')).href;
 
@@ -134,6 +134,37 @@ describe('pushDirToBranch', () => {
     GIT_TIMEOUT
   );
 
+  it.each([
+    ['リモートにブランチがある', true],
+    ['リモートにブランチが無い', false],
+  ])(
+    '%s場合に、ディレクトリが消えた一時ワークツリーが branch を使ったまま残っていても push できる',
+    (_, onRemote) => {
+      const { root, git, remoteGit, push } = setup();
+      const remote = join(root, 'remote.git');
+      if (onRemote) {
+        push('pr-1', 'm1');
+      } else {
+        git('remote', 'set-url', '--push', 'origin', join(root, 'no-such.git'));
+        expect(() => push('pr-1', 'm1')).toThrow(/ push origin review-reports/);
+        git('remote', 'set-url', '--push', 'origin', remote);
+      }
+      // 後始末に失敗し、一時ディレクトリだけ消えた状態（prunable）を作る
+      const left = mkdtempSync(join(tmpdir(), 'review-reports-'));
+      rmSync(left, { recursive: true });
+      git('worktree', 'add', left, 'review-reports');
+      rmSync(left, { recursive: true });
+      expect(git('worktree', 'list', '--porcelain')).toContain('prunable');
+
+      writeFileSync(join(root, 'src', 'report.md'), 'v2');
+      push('pr-1', 'm2');
+      expect(remoteGit('log', '-1', '--format=%s', 'review-reports')).toBe('m2');
+      expect(remoteGit('show', 'review-reports:pr-1/report.md')).toBe('v2');
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+    },
+    GIT_TIMEOUT
+  );
+
   it(
     'commit が失敗したら例外を投げ、push しない',
     () => {
@@ -148,4 +179,29 @@ describe('pushDirToBranch', () => {
     },
     GIT_TIMEOUT
   );
+});
+
+describe('UI_RE（画面に影響する変更）', () => {
+  it.each([
+    ['src/app/page.tsx', true],
+    ['src/app/(app)/tasks/page.tsx', true],
+    ['src/app/apiDocs/page.tsx', true],
+    ['src/app/globals.css', true],
+    ['src/components/ui/Button.tsx', true],
+    ['src/hooks/useTasks.ts', true],
+    ['src/stores/taskStore.ts', true],
+    ['public/icon.png', true],
+    ['src/app/api/discord/interactions/handlers/handleButtonClick.ts', false],
+    ['src/app/api/health/route.ts', false],
+    ['src/lib/date.ts', false],
+    ['tests/unit/agent/publishReport.test.ts', false],
+  ])('%s → %s', (file, expected) => {
+    expect(UI_RE.test(file)).toBe(expected);
+  });
+
+  it('src/app/api/ だけの変更では画面の変更を求めず、ページが混ざれば求める', () => {
+    const api = ['src/app/api/health/route.ts', 'tests/unit/api/health.test.ts'];
+    expect(api.some((f) => UI_RE.test(f))).toBe(false);
+    expect([...api, 'src/app/page.tsx'].some((f) => UI_RE.test(f))).toBe(true);
+  });
 });
