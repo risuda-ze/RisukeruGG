@@ -128,13 +128,102 @@ const MERGE_BOOL_OPTS = [
 
 const MERGE_FORM = 'gh pr merge <番号> --squash --delete-branch の形で実行する。';
 const REPO_REASON = `check-review は現在のリポジトリの PR を検査するので、マージのコマンドに別のリポジトリの指定（-R / --repo / GH_REPO / GH_HOST）を書けない。${MERGE_FORM}`;
-// gh と pr、pr と merge の間のオプション（- で始まる語と、続く値 1 語。値の前の = の語も含む）の並び
-// ponytail: 並びは 20 個まで。上限が無いと `gh -a` の繰り返しで長さの 2 乗の時間がかかる。超える形が実際に出たら上限を上げる
-const GH_OPTS = '(?:\\s+-\\S+(?:\\s+(?:=+\\s+)*[^\\s-]\\S*)?){0,20}';
-// 間にオプションが 1 つ以上あるマージ
-const MERGE_CMD = new RegExp(`\\bgh(?!\\s+pr\\s+merge\\b)${GH_OPTS}\\s+pr${GH_OPTS}\\s+merge\\b`);
-// 引用符の塊。QUOTED と違い、閉じない引用符は末尾まで 1 回で読む（引用符ごとに読み直すと長さの 2 乗の時間になる）。\ の後ろの引用符では始まらない
-const QUOTED_OR_OPEN = /\\["']|"(?:\\[^]|[^"\\])*(?:"|\\?$)|'[^']*(?:'|$)/g;
+/**
+ * gh・pr・サブコマンドの間に書ける語の並び。オプション（- で始まる語）かリダイレクト（< > を含む語）と、続く値 1 語（値の前の = の語も含む）。
+ * 値は - で始まらず < > を含まない語に限り、どの語も 1 通りにしか読めないようにする。
+ * ponytail: 並びは 20 個まで。上限が無いと `gh -a` の繰り返しで長さの 2 乗の時間がかかる。超える形が実際に出たら上限を上げる
+ */
+const GH_SKIP = '(?:\\s+(?:-|(?!-)[^\\s<>]*[<>])\\S*(?:\\s+(?:=+\\s+)*[^\\s<>-][^\\s<>]*)?){0,20}';
+// 語の文字の前の \ と ` は読み飛ばす（bash の p\r、PowerShell の p`r は pr として実行される）
+const escaped = (w) => [...w].map((c) => `[\\\\\`]?${c}`).join('');
+// gh pr <sub> の形。gh はパス付き・.exe 付きも、間にオプション・リダイレクトがある形も対象にする
+const ghPr = (sub) =>
+  new RegExp(
+    `(?<!\\w)${escaped('gh')}(?:\\.exe)?${GH_SKIP}\\s+${escaped('pr')}${GH_SKIP}\\s+${escaped(sub)}\\b`,
+    'gi'
+  );
+// 検査できる形のマージ。gh の前は環境変数の代入だけ
+const CLEAN_MERGE = /^(?:\w+=\S*\s+)*gh\s+pr\s+merge(?=\s|$)/;
+// git とサブコマンドの間のオプション。次の語を値に取るオプションは値ごと読む
+const GIT_VALUE_OPTS =
+  '(?:-[Cc]|--(?:git-dir|work-tree|namespace|super-prefix|attr-source|config-env))';
+const GIT_OPTS = `(?:\\s+(?:${GIT_VALUE_OPTS}\\s+\\S+|(?!${GIT_VALUE_OPTS}\\s)-\\S+))*`;
+// フォルダを移動するコマンド
+const MOVE = 'cd|chdir|pushd|popd|sl|(?:set|push|pop)-location';
+const CD = new RegExp(`(?:^|[\\s;&|(){}])(?:${MOVE})(?=[\\s;&|)}]|$)`, 'i');
+
+// \ でエスケープした 1 文字と、閉じた引用符の塊。閉じない引用符は引用符として扱わない（複数行にまたがる引用符は行ごとに判定する）
+const ATOM = '\\\\[^]|"(?:\\\\[^]|[^"\\\\])*"|\'[^\']*\'';
+// text を、引用符・エスケープの外にある区切り sep（キャプチャなしの正規表現）で分ける。戻り値は [文字列, 区切り, 文字列, ...]
+function splitOutside(text, sep) {
+  const parts = [];
+  let last = 0;
+  for (const m of text.matchAll(new RegExp(`${ATOM}|(${sep})`, 'g'))) {
+    if (m[1] === undefined) continue;
+    parts.push(text.slice(last, m.index), m[1]);
+    last = m.index + m[1].length;
+  }
+  parts.push(text.slice(last));
+  return parts;
+}
+
+const lines = stripHeredocs(command);
+/**
+ * 引用符の範囲を、bash と PowerShell のどちらでも同じに読めるコマンドか。次のどれかがあると読み方が食い違いうる。
+ * - 単一引用符の外の \ と `（片方のシェルだけでエスケープになる）・$(（中で引用符が入れ子になる）・<#（PowerShell のコメント）
+ * - 単一引用符の塊の直前の $（bash の $'...' は中の \' で閉じない。PowerShell は $ の後ろを普通の '...' と読む）
+ * - Unicode の引用符（PowerShell は引用符として読む）・here-string の開始（次の行以降の終端行の引用符が対にならない）
+ * - 閉じない引用符（複数行にまたがる引用符。次の行の引用符の範囲が逆になる）
+ * ponytail: どちらのシェルのコマンドかを見ない。\ を含む PowerShell のパスや、" " の中に \ を書いた検索パターンがあると false になる。
+ * 誤拒否が問題になったら、hook の入力の tool_name でシェルごとに読み分ける
+ */
+const plain = lines.every(({ line }) => {
+  const outside = line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q));
+  return (
+    !/[\\`]|\$\(|<#/.test(outside) &&
+    !/[\u2018-\u201f]|@["']\s*$/.test(line) &&
+    // 単一引用符の塊を ' に、他の塊を空にして、塊の直前の $ を探す（"..." の中の $' は対象外）
+    !/\$'/.test(line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? "'" : ''))) &&
+    !/["']/.test(line.replace(new RegExp(ATOM, 'g'), ''))
+  );
+});
+
+// コマンド名 names のどれかで始まるセグメント（前の環境変数の代入は読み飛ばす）
+const startsWith = (names) =>
+  new RegExp(`^(?:\\w+=\\S*\\s+)*(?:${names})(?:\\.exe)?(?=\\s|$)`, 'i');
+// 引数の文字列を実行しない、検索・表示のコマンド。
+// ponytail: 表で決める。表に無いコマンド（git commit -m など）の引用符の中の形は、今までどおり形があるとみなす。誤拒否が問題になったコマンドを足す
+const DATA = 'rg|grep|egrep|fgrep|findstr|echo|printf|select-string|sls|write-host|write-output';
+const DATA_CMD = startsWith(DATA);
+// 標準入力を実行しないコマンド（検索・表示のコマンドと同じコマンドに書いてよいコマンド）。less・more は LESSOPEN の指定で標準入力をコマンドに渡すので入れない
+const FILTER_CMD = startsWith(
+  `${DATA}|head|tail|wc|sort|uniq|cut|cat|tee|select-object|measure-object|out-string|out-host`
+);
+const MOVE_CMD = startsWith(MOVE);
+// 表のコマンドのうち、オプションで引数・標準入力を実行するもの。printf -v は変数名の添字の $( ) を実行し、
+// sort --compress-program（GNU の長いオプションは先頭部分で指定できるので --c で始まるもの全部）は標準入力を別のプログラムに渡す
+const SELF_EXEC = [
+  [startsWith('printf'), /\s-v/],
+  [startsWith('sort'), /\s--c/i],
+];
+// コマンド名の表 cmd のコマンドで始まり、引数の中でも別のコマンドを起動しないセグメントか。
+// 括弧・波括弧（$( )・<( )・>( )・スクリプトブロック）と &（リダイレクトの 2>&1・&> 以外）が無いこと
+function inert(seg, cmd) {
+  const blank = views(seg)[1];
+  return cmd.test(seg) && !/[(){}]/.test(blank) && !/&/.test(blank.replace(/\d*>&\d|&>/g, ''));
+}
+/**
+ * コマンドの形の判定に使う、セグメントの 2 つの読み方。どちらかに形があれば、その形があるとみなす（拒否側に倒す）。
+ * [0] は引用符を外して中身を出したもの（bash -c "..." や Start-Process の引数のように、引用符の中が実行される形を見つける）。
+ * [1] は引用符の塊を '' に置き換えたもの（空白を含む値を 1 語として読む）。
+ * hide が true（引用符の中身が実行されないセグメント）なら、[0] でも中身を出さない。
+ */
+function views(seg, hide = false) {
+  const view = (open) =>
+    seg.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === '\\' ? q : open ? q.slice(1, -1) : "''"));
+  return [view(!hide), view(false)];
+}
+
 // -R / --repo だけの並び（個数の上限なし）。値が同じ語にある形と、= だけの語をはさんで次の語が値になる形（値は無くてもよい）
 // どの語も 1 通りにしか読めない形に分け、繰り返しても後戻りが増えないようにする
 const REPO_OPTS =
@@ -144,22 +233,45 @@ const REPO_OPTS =
  * gh pr merge の引数。pr は PR 指定（オプションとその値を除いた位置引数）で、無ければ null（= 現在のブランチの PR）。
  * opts は値を取らないオプションの一覧（値の中の文字列は含まない）。
  * 知らないオプション・2 つ目の位置引数など確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
- * ponytail: 引用符だけ扱う簡易な語分割。変数展開と、値の位置に書いたリダイレクトは解釈しない。gh に新しいオプションが増えたら拒否される（その時に表へ足す）
+ * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
+ * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
+ * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
+ * 片方のシェルでだけリダイレクトになる形（&>x・7>x・>'x'y）は拒否する。
+ * gh に新しいオプションが増えたら拒否される（その時に表へ足す）。誤拒否が問題になったら字句解析にする
  */
+/**
+ * 引用符の塊（そのまま残す）か、語の先頭から始まるリダイレクト。外すのは、bash と PowerShell が同じ範囲をリダイレクトと読む形
+ * （PowerShell が構文エラーにして何も実行しない形を含む）だけ。残りは外さず、mergeArgs の「リダイレクトを判定できない」で拒否する。
+ * - 入力（[n]< << <<- <<< <> <&）: PowerShell は構文エラー
+ * - 出力（> >>）: 前の数字は 1〜6 の 1 桁まで（PowerShell は他の数字と前置の & をリダイレクトの一部と読まない）
+ * - fd の複製（[n]>&m・>&-）: 2>&1 以外は PowerShell では構文エラー
+ * 先は 1 語で、語の終わりまで（>- の先は -）。& と括弧を含まず（>x& は両シェルでバックグラウンド実行の区切り）、
+ * 引用符の塊で始まるならその塊だけ（PowerShell は >'x'--admin の --admin を別の引数と読む）
+ */
+const REDIRECT_TO = `(?:${QUOTED.source}|[^\\s"'<>&(){}](?:${QUOTED.source}|[^\\s"'<>&(){}])*)(?!\\S)`;
+const REDIRECT = new RegExp(
+  `(${QUOTED.source})|(?<!\\S)(?:(?:\\d*<[<>]*&?|[1-6]?>>?)\\s*${REDIRECT_TO}|[1-6]?>&[\\d-](?!\\S))`,
+  'g'
+);
 function mergeArgs(seg) {
-  // 引用符が残る = 引用符の中の ; | && 改行でセグメントが切れている。\ と ` が残る = エスケープか、次の行へ続く引数がある
-  if (/["'\\`]/.test(seg.replace(QUOTED, '')))
+  // 引用符が残る = 引用符が行をまたいでいる。\ と ` が残る = エスケープか、次の行へ続く引数がある。引用符の中の ; | && || も今までどおり拒否する
+  if (
+    /["'\\`]/.test(seg.replace(QUOTED, '')) ||
+    (seg.match(QUOTED) ?? []).some((q) => /&&|\|\||[;|]/.test(q))
+  )
     deny(
       `gh pr merge の引数の範囲を判定できない。引用符の外に \\ と \` を、値に ; | & 改行を含めず、${MERGE_FORM}`
     );
-  const ws = words(seg);
+  const args = seg.replace(REDIRECT, (m, quoted) => quoted ?? ' ');
+  if (/[<>]/.test(args.replace(QUOTED, '')))
+    deny(`gh pr merge のリダイレクトを判定できない。リダイレクトは語の先頭から書き、${MERGE_FORM}`);
+  const ws = words(args);
   const start = ws.findIndex((w, i) => w === 'merge' && ws[i - 1] === 'pr' && ws[i - 2] === 'gh');
   if (start < 0) deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
   const targets = [];
   const opts = [];
   for (let i = start + 1; i < ws.length; i++) {
     const w = ws[i];
-    if (w === '2>&1') continue;
     if (w === '--') {
       targets.push(...ws.slice(i + 1));
       break;
@@ -185,14 +297,14 @@ function mergeArgs(seg) {
 }
 
 /**
- * && || ; | 改行 で分割して1コマンドずつ判定する。各セグメントには、そのセグメントの << で始まったヒアドキュメントの本文
+ * && || ; | 改行 で分割して1コマンドずつ判定する（閉じた引用符の中の && || ; | では分割しない）。各セグメントには、そのセグメントの << で始まったヒアドキュメントの本文
  * （行頭のセグメントには直前に閉じた here-string の本文も）と、直前の区切りがパイプか（piped。行末の | は次の行へつながる）を持たせる。
- * 引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
+ * 閉じない引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
  */
 const segments = [];
 let piped = false;
-for (const { line, bodies, lead } of stripHeredocs(command)) {
-  const parts = line.split(/(&&|\|\||[;|])/);
+for (const { line, bodies, lead } of lines) {
+  const parts = splitOutside(line, '&&|\\|\\||[;|]');
   const counts = parts.map((p, k) => (k % 2 ? 0 : heredocTags(p).length));
   const exact = counts.reduce((a, b) => a + b, 0) === bodies.length;
   let next = 0;
@@ -209,9 +321,36 @@ for (const { line, bodies, lead } of stripHeredocs(command)) {
   }
 }
 
+/**
+ * 引用符の中身がどこでも実行されないコマンドか（コマンド全体で 1 回求める）。次の 3 つをすべて満たすときだけ true。
+ * 1. どのセグメントも、標準入力を実行しないコマンドかフォルダの移動で、inert を満たす
+ *    （表示した文字列を実行する側 = eval・iex・$x・trap・代入・シェルの起動を、パイプの先にも前後のセグメントにも書けない）
+ * 2. 単一引用符の外に、$? 以外の変数の展開が無い（$ の次が ? " 空白 | ) 行末のどれか。"merge$" と echo $? は通す）。
+ *    前のコマンドの文字列やオプションが変数（$_・${x:=...}・$x[0]）から引数に入る形を除く
+ * 3. SELF_EXEC のオプションが、引用符を外した読み方でも無い（"-v"・-"v" もオプションとして読まれる）
+ * ponytail: 形の列挙ではなく条件で決める。表に無いコマンドと並べた検索（rg ... ; git status）と、変数の展開がある検索（rg ... $HOME/docs）は、
+ * 今までどおり引用符の中の形があるとみなす（検索を別のコマンドに分ければ通る）。誤拒否が問題になったら、
+ * 引数も標準入力も実行しないと確かめたコマンドを表に足す（引数を実行するオプションがあれば SELF_EXEC にも足す）。
+ * ファイルに保存して表のコマンドで実行する形（> g.sh ; rg --pre sh x g.sh）は見ない
+ */
+const quiet =
+  plain &&
+  segments.every((s) => inert(s.seg, FILTER_CMD) || inert(s.seg, MOVE_CMD)) &&
+  lines.every(
+    ({ line }) =>
+      !/\$(?![?"\s|)]|$)/.test(line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q)))
+  ) &&
+  !segments.some((s) =>
+    SELF_EXEC.some(([cmd, option]) => cmd.test(s.seg) && option.test(views(s.seg)[0]))
+  );
+
 for (const [i, { seg, body }] of segments.entries()) {
-  const isGit = (sub) => new RegExp(`\\bgit\\b(\\s+-[Cc]\\s+\\S+)*\\s+${sub}\\b`).test(seg);
-  const isGh = (sub) => new RegExp(`\\bgh\\s+${sub}\\b`).test(seg);
+  // 引用符の中身を隠すのは、検索・表示のコマンドのセグメントだけ
+  const hide = quiet && inert(seg, DATA_CMD);
+  const vs = views(seg, hide);
+  // 形の数（2 つの読み方の多い方）
+  const count = (re) => Math.max(...vs.map((v) => (v.match(re) ?? []).length));
+  const isGit = (sub) => count(new RegExp(`\\bgit(?:\\.exe)?${GIT_OPTS}\\s+${sub}\\b`, 'gi')) > 0;
 
   if (/\bgit\b/.test(seg) && /--no-verify\b/.test(seg)) {
     deny('--no-verify は禁止。hook が落ちた原因を直す。');
@@ -238,7 +377,7 @@ for (const [i, { seg, body }] of segments.entries()) {
   const opt = (names, value) =>
     new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
   if (
-    isGh('pr\\s+create') &&
+    count(ghPr('create')) > 0 &&
     !/(--base|-B)[\s=]+develop\b/.test(seg) &&
     !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
   ) {
@@ -247,23 +386,30 @@ for (const [i, { seg, body }] of segments.entries()) {
     );
   }
 
-  // gh -R owner/repo pr --admin merge のように間にオプションがある形。空白を含む引用符の値も 1 語と数える
-  // pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
-  const split =
-    isGh(`pr${REPO_OPTS}\\s+merge`) ||
-    MERGE_CMD.test(seg) ||
-    MERGE_CMD.test(seg.replace(QUOTED_OR_OPEN, "''"));
-  if (split || isGh('pr\\s+merge')) {
+  // マージの形の数。pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
+  const merges = count(ghPr('merge'));
+  const repeated = count(new RegExp(`\\bgh\\s+pr${REPO_OPTS}\\s+merge\\b`, 'g')) > 0;
+  if (merges || repeated) {
     if (agent !== 'orchestrator') {
       deny(
         `gh pr merge は orchestrator だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
       );
     }
-    // & の後ろなどに正規の形があると mergeArgs はそちらを読むので、先に拒否する
-    if (split) deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
+    // 検査するのは、セグメントの先頭から gh pr merge と書いた 1 つだけ。間にオプション・リダイレクトがある形、パス付き・括弧・引用符の中の形、
+    // 2 つ以上の形（& の前後など）は、検査する引数と実行される引数が食い違うので拒否する
+    if (merges !== 1 || repeated || !CLEAN_MERGE.test(seg))
+      deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
+    // check-review は hook の入力のフォルダで実行するので、移動した先のリポジトリ・ブランチを検査できない
+    if (segments.some((s) => CD.test(views(s.seg)[1])))
+      deny(
+        `マージと同じコマンドでフォルダを移動（cd / Set-Location / pushd）できない。移動とマージを別のコマンドに分け、${MERGE_FORM}`
+      );
     const { pr, opts } = mergeArgs(seg);
     // 前後のセグメントの export や $env: も効くので、コマンド全体を見る。PowerShell の環境変数名は大文字・小文字を区別しない
     if (segments.some((s) => /\bGH_(?:REPO|HOST)\b/i.test(s.seg))) deny(REPO_REASON);
+    // URL は別のリポジトリの PR を指せる。ブランチ名は検査する PR と食い違いうる
+    if (pr !== null && !/^\d+$/.test(pr))
+      deny(`PR は番号で指定する（URL・ブランチ名は使えない）。${MERGE_FORM}`);
     if (opts.includes('--auto') || opts.includes('--admin')) {
       deny(
         '--auto / --admin は禁止。auto-merge 中の追加 push が再レビューなしでマージされるため。CI 完了を待ってから --squash する。'

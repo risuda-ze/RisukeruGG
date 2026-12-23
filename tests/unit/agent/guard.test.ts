@@ -162,6 +162,29 @@ describe('guard.mjs の gh pr merge の引数', () => {
     // 値の中の文字列は方式・オプションの指定ではない
     ['gh pr merge 372 --squash --subject "--merge -m --rebase --auto --admin"', ['372']],
     ['gh pr merge 372 --squash --body=--merge -t --admin', ['372']],
+    // リダイレクト・ヒアドキュメントの演算子とその先は PR 指定ではない
+    ["gh pr merge --squash --delete-branch -F - <<'EOF'\n本文\nEOF", []],
+    ['gh pr merge --squash --delete-branch -F - <<EOF\n本文\nEOF', []],
+    ['gh pr merge --squash --delete-branch -F - < body.md', []],
+    ['gh pr merge --squash --delete-branch -F - <body.md', []],
+    ["gh pr merge 372 --squash -F - <<-'EOF'\n\t本文\n\tEOF", ['372']],
+    ['gh pr merge 372 --squash > out.txt 2>&1', ['372']],
+    // 演算子が引用符の外にあれば、先を引用符で囲んでもリダイレクト
+    ['gh pr merge 372 --squash >"out file.txt"', ['372']],
+    ['gh pr merge 372 --squash > "out file.txt" 2>"e r.txt"', ['372']],
+    ['gh pr merge --squash --delete-branch < body.md > out.txt', []],
+    ['gh pr merge 372 --squash 2>/dev/null >> out.txt', ['372']],
+    ['gh pr merge 372 --squash >&- 2>&1', ['372']],
+    // 1〜6 の 1 桁の数字は、bash でも PowerShell でもリダイレクトの番号
+    ['gh pr merge 372 --squash 2>err.txt 6>>info.txt', ['372']],
+    // 引用符で始まらない先は、途中に引用符があっても 1 語
+    ['gh pr merge 372 --squash >x"y z"', ['372']],
+    // > の先は -。後ろの 1 は gh の引数（実行される PR を検査する）
+    ['gh pr merge --squash >- 1', ['1']],
+    // 値の位置のリダイレクトは値ではない（-t の値は 件名）
+    ['gh pr merge --squash -t > out.txt 件名 372', ['372']],
+    // 引用符の中の cd は移動ではない
+    ['echo "cd ../other" && gh pr merge 372 --squash', ['372']],
   ])('%s は check-review に %j を渡す', (command, expected) => {
     const r = merge(command);
     expect(r.status).toBe(2);
@@ -204,6 +227,61 @@ describe('guard.mjs の gh pr merge の引数', () => {
       '& の前の、21 個の -R があるマージ',
       `gh pr${' -R o/r'.repeat(21)} merge 1 & gh pr merge 372 --squash`,
     ],
+    // 引用符の中が実行される形
+    ['bash -c "..." の中', 'bash -c "gh pr merge 372 --squash"'],
+    ["bash -c '...' の中", "bash -c 'gh pr merge 372 --squash'"],
+    ['ksh -c の中', 'ksh -c "gh -R o/r pr merge 372"'],
+    ['Start-Process の引数', 'Start-Process gh -ArgumentList "pr merge 372 --admin"'],
+    ['表示するコマンドの "$(...)" の中', 'echo "$(gh pr merge 372 --squash)"'],
+    ['表示するコマンドの $(...) の中', 'echo $(gh pr merge 372 --squash)'],
+    ['表示するコマンドの & の後ろ', 'echo x & gh p"r" merge 372 --squash'],
+    ['表示した文字列を渡すパイプの先のシェル', 'echo "gh pr merge 372 --squash" | bash'],
+    ['表示した文字列を渡す 2 つ先のシェル', 'echo "gh pr merge 372 --squash" | head -1 | sh'],
+    ['表示した文字列を読む <( )', 'bash <(echo "gh pr merge 372 --squash")'],
+    ['パイプの先の >( )', 'echo "gh pr merge 1 --admin" | tee >(bash)'],
+    ['パイプの先の <( )', 'echo "gh pr merge 1 --admin" | cat <(bash)'],
+    ['パイプの先の > >( )', 'echo "gh pr merge 1 --admin" | head -1 > >(sh)'],
+    ['2 つ先の >( )', 'echo "gh pr merge 1 --admin" | cat | tee >(bash)'],
+    ['パイプの先のスクリプトブロック', 'echo "gh pr merge 1 --admin" | sort { iex $_ }'],
+    [
+      'パイプの先のハッシュテーブルの中のスクリプトブロック',
+      'Write-Output "gh pr merge 1 --admin" | Select-Object @{n=\'x\';e={iex $_}}',
+    ],
+    ['パイプの先の & の後ろのシェル', 'echo "gh pr merge 1 --admin" | tee x.txt & bash x.txt'],
+    // less は LESSOPEN の指定で標準入力をコマンドに渡す
+    ['パイプの先の less', 'echo "gh pr merge 1 --admin" | LESSOPEN="|-bash %s" less'],
+    [
+      'export の後ろの、パイプの先の less',
+      'export LESSOPEN="|-bash %s"; echo "gh pr merge 1 --admin" | less',
+    ],
+    ['表示した文字列を実行する ( )', 'iex (echo "gh pr merge 372 --squash")'],
+    ['引用符で囲んだ gh', '"gh" pr merge 372 --squash'],
+    ['gh.exe', 'gh.exe pr merge 372 --squash'],
+    // gh・pr・merge の間のリダイレクト、サブコマンドの中のエスケープ
+    ['gh と pr の間のリダイレクト', 'gh 2>&1 pr merge 372 --admin'],
+    ['pr と merge の間のリダイレクト', 'gh pr 2>/dev/null merge 372 --admin'],
+    ['pr と merge の間の、先が別の語のリダイレクト', 'gh pr 2> /dev/null merge 372 --admin'],
+    ['サブコマンドの中の \\', 'gh p\\r merge 372 --admin'],
+    ['サブコマンドの前の \\', 'gh \\pr merge 372 --admin'],
+    ['サブコマンドの中の `', 'gh pr mer`ge 372 --admin'],
+    // 1 つのセグメントにマージの形が 2 つ以上
+    [
+      '& の前の、括弧の中のマージ',
+      '(gh pr merge 1 --admin) & gh pr merge 372 --squash --delete-branch',
+    ],
+    [
+      '& の前の、パス付きのマージ',
+      '/usr/bin/gh pr merge 1 --admin & gh pr merge 372 --squash --delete-branch',
+    ],
+    [
+      '& の前の、bash -c の中のマージ',
+      "bash -c 'gh pr merge 1 --admin' & gh pr merge 372 --squash --delete-branch",
+    ],
+    [
+      '& の前の、& なしのマージ',
+      'gh pr merge 1 --admin & gh pr merge 372 --squash --delete-branch',
+    ],
+    ['値の中のマージの形', 'gh pr merge 372 --squash -b "gh pr merge 1 --admin"'],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);
@@ -227,6 +305,231 @@ describe('guard.mjs の gh pr merge の引数', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('現在のリポジトリの PR を検査する');
     expect(r.stderr).toContain('gh pr merge <番号> --squash --delete-branch');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'cd ../other && gh pr merge 372 --squash',
+    'cd ../other; gh pr merge 372 --squash --delete-branch',
+    'Set-Location ../other; gh pr merge 372 --squash',
+    'pushd ../other && gh pr merge 372 --squash',
+    'gh pr merge 372 --squash && cd ..',
+  ])('%s は同じコマンドでフォルダを移動するので拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('フォルダを移動');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'gh pr merge https://github.com/other/repo/pull/372 --squash --delete-branch',
+    'gh pr merge feature/x --squash --delete-branch',
+    'gh pr merge "#372" --squash',
+  ])('%s は PR 指定が番号ではないので拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('PR は番号で指定する');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    'rg -n "gh pr merge" docs',
+    'rg -n "foo|gh pr merge|bar" docs',
+    'echo "a; gh pr merge 1"',
+    "grep -rn 'gh pr merge 1 && x' docs | head -5",
+    'LC_ALL=C grep -c "gh pr merge" a.md',
+    'Select-String -Pattern "gh pr merge" -Path a.md',
+    'rg -n "gh pr create" docs',
+    'rg -n "gh pr merge" docs 2>&1 | head -5',
+    "grep -rho 'gh pr merge [0-9]*' docs | sort | uniq -c",
+    // 単一引用符の中の \ はどちらのシェルでもただの文字
+    "rg -n 'gh pr merge\\b' docs",
+    // どのセグメントも実行しないコマンドかフォルダの移動で、$? 以外の変数の展開が無い
+    'rg -n "gh pr merge" docs | sort | uniq -c | head -20',
+    'cd docs && rg -n "gh pr merge" .',
+    'rg -n "gh pr merge" docs ; echo $?',
+    'rg -n "gh pr merge" docs ; echo "exit=$?"',
+    'rg -n "gh pr merge$" docs',
+    'rg -n "(gh pr merge|gh pr create)$" docs | head',
+    "rg -n 'gh pr merge $1' docs",
+    'pushd docs ; rg -n "gh pr merge" . ; popd',
+    'rg -n "gh pr merge" docs > out.txt',
+    // -v・--c で始まるオプションを見るのは printf・sort だけ
+    'rg -v "gh pr merge" docs',
+    'rg -n "gh pr merge" docs | sort -V | head -20',
+    'rg -c "gh pr merge" docs | sort -t: -k2 -n | tail -5',
+  ])('%s は引用符の中の文字列を検索・表示するだけなので通す', (command) => {
+    const r = merge(command, 'lane-owner');
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  // bash と PowerShell で引用符の範囲の読み方が食い違いうる形。片方のシェルでは引用符の外になり、マージが実行される
+  it.each([
+    ['PowerShell の \\ で終わる文字列', 'rg "x" "C:\\dir\\" ; gh pr merge 1 --admin; echo "done"'],
+    ['PowerShell の `"', 'echo `" ; gh pr merge 1 --admin ; echo "x"'],
+    ['bash の \\"', 'echo \\" ; echo " ; gh pr merge 1 --admin ; echo "'],
+    ["bash の $'...'", "echo $'\\'' ; gh pr merge 1 --admin ; echo \\'"],
+    ["bash の $'...'（引用符の塊の直後）", "echo ''$'\\'' ; gh pr merge 1 --admin ; echo \\'"],
+    ['$( ) の中の引用符', 'echo "$(echo ") echo " ; gh pr merge 1 --admin ; echo ")")"'],
+    ['PowerShell のコメント', "echo <# ' #> ; gh pr merge 1 --admin ; echo <# ' #>"],
+    ['Unicode の引用符', "echo \u2018 ' ; gh pr merge 1 --admin ; echo ' \u2019"],
+    ['複数行にまたがる引用符', 'printf "a\necho " ; gh pr merge 1 --admin ; echo "\n"'],
+    ['here-string の終端行', "echo @'\nx\n'@ ' ; echo ' ; gh pr merge 1 --admin ; echo @'\ny\n'@"],
+  ])('%s の後ろのマージは、表示するコマンドの引用符の中に見えても拒否する', (_, command) => {
+    for (const agent of ['lane-owner', 'orchestrator']) {
+      const r = merge(command, agent);
+      expect(r.status).toBe(2);
+      expect(r.stderr).not.toContain('ARGS=');
+    }
+  });
+
+  // 検索・表示のコマンドの引用符の中の文字列が、同じコマンドの中で実行される形
+  it.each([
+    // sort は --compress-program で標準入力を別のプログラムに渡す（GNU の長いオプションは先頭部分で指定できる）
+    [
+      'sort --compress-program',
+      "printf 'gh pr merge 1 --admin #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
+    ],
+    ['sort --comp', "printf 'gh pr merge 1 --admin #%s\\n' 1 2 3 4 | sort -S 1b --comp=bash"],
+    [
+      '途中の sort --compress-program と次の語の値',
+      "printf 'gh pr merge 1 --admin #%s\\n' 1 2 3 4 | cat | sort -S 1b --compress-program bash | head",
+    ],
+    [
+      '引用符で囲んだ --compress-program',
+      'printf \'gh pr merge 1 --admin #%s\\n\' 1 2 3 4 | sort -S 1b "--compress-program=bash"',
+    ],
+    [
+      '変数から渡す --compress-program',
+      "echo --compress-program=bash ; printf 'gh pr merge 1 --admin #%s\\n' 1 2 3 4 | sort -S 1b $_",
+    ],
+    // bash の printf -v
+    ['printf -v と eval', 'printf -v x "gh pr merge 1 --admin" ; eval "$x"'],
+    ['printf -vx', 'printf -vx "gh pr merge 1 --admin" ; eval "$x"'],
+    ['printf -v と $x', 'printf -v x "gh pr merge 1 --admin" ; $x'],
+    ['printf -v と && eval', 'printf -v x "gh pr merge 1 --admin" && eval $x'],
+    // PowerShell の、変数に保存するオプション
+    ['tee -Variable', 'echo "gh pr merge 1 --admin" | tee -Variable x ; iex $x'],
+    ['tee -Variable:x', 'echo "gh pr merge 1 --admin" | tee -Variable:x ; iex $x'],
+    ['-OutVariable', 'echo "gh pr merge 1 --admin" -OutVariable x ; iex $x[0]'],
+    ['-ov:x', 'echo "gh pr merge 1 --admin" -ov:x ; iex $x[0]'],
+    ['Write-Output -ov', 'Write-Output "gh pr merge 1 --admin" -ov x ; iex $x[0]'],
+    [
+      'Out-String -OutVariable',
+      'echo "gh pr merge 1 --admin" | Out-String -OutVariable x ; iex $x[0]',
+    ],
+    [
+      'Select-Object -ov',
+      'echo "gh pr merge 1 --admin" | Select-Object -First 1 -ov x ; iex $x[0]',
+    ],
+    [
+      'Write-Host -InformationVariable',
+      'Write-Host "gh pr merge 1 --admin" -InformationVariable x ; iex $x[0]',
+    ],
+    // PowerShell の、変数ドライブへのリダイレクト
+    ['> variable:x', 'echo "gh pr merge 1 --admin" > variable:x ; iex $x'],
+    ['> "variable:x"', 'echo "gh pr merge 1 --admin" > "variable:x" ; iex $x'],
+    // 引用符で囲んだオプション
+    ['printf "-v"', 'printf "-v" x "gh pr merge 1 --admin" ; eval "$x"'],
+    ["printf '-v'", 'printf \'-v\' x "gh pr merge 1 --admin" ; eval "$x"'],
+    ['printf -"v"', 'printf -"v" x "gh pr merge 1 --admin" ; eval "$x"'],
+    ['printf "-vx"', 'printf "-vx" "gh pr merge 1 --admin" ; eval "$x"'],
+    // bash の $_（直前のコマンドの最後の引数）
+    ['eval "$_"', 'echo "gh pr merge 1 --admin" ; eval "$_"'],
+    ['; $_', 'echo "gh pr merge 1 --admin" ; $_'],
+    ['&& $_', 'echo "gh pr merge 1 --admin" && $_'],
+    ['rg の後ろの eval "$_"', 'rg -n "gh pr merge 1 --admin" docs ; eval "$_"'],
+    ['eval "${_}"', 'echo "gh pr merge 1 --admin" ; eval "${_}"'],
+    ['x=$_ ; $x', 'echo "gh pr merge 1 --admin" ; x=$_ ; $x'],
+    // 二重引用符の中の代入の展開
+    ['"${x:=...}" と $x', 'echo "${x:=gh pr merge 1 --admin}" ; $x'],
+    ['"${x:=...}" と eval', 'echo "${x:=gh pr merge 1 --admin}" ; eval "$x"'],
+    // 実行する側が前のセグメントにある
+    ['trap', 'trap \'eval "$_"\' EXIT ; echo "gh pr merge 1 --admin"'],
+    // コマンド自身の文字列を読む
+    [
+      'BASH_EXECUTION_STRING',
+      'echo "gh pr merge 1 --admin" ; eval "${BASH_EXECUTION_STRING:6:21}"',
+    ],
+    // 保存するオプションを別のセグメントで付ける
+    [
+      '$PSDefaultParameterValues',
+      '$PSDefaultParameterValues["Write-Output:OutVariable"]="x" ; echo "gh pr merge 1 --admin" ; iex $x[0]',
+    ],
+    // 表のコマンドだけで実行される（配列の添字・${x@P}・$[ ]・${x:位置} の中の $( )）
+    ['printf -v の添字', "printf -v 'x[$(gh pr merge 1 --admin)]' a"],
+    ['printf "-v" の添字', 'printf "-v" \'x[$(gh pr merge 1 --admin)]\' a'],
+    ['${_@P}', 'echo \'$(gh pr merge 1 --admin)\' ; echo "${_@P}"'],
+    ['$[_]', "echo 'a[$(gh pr merge 1 --admin)]' ; echo $[_]"],
+    ['${HOME:$_}', 'echo \'a[$(gh pr merge 1 --admin)]\' ; echo "${HOME:$_}"'],
+    ['printf $_', "echo -v ; printf $_ 'a[$(gh pr merge 1 --admin)]' b"],
+  ])(
+    '%s で実行されるマージは、検索・表示のコマンドの引用符の中に見えても拒否する',
+    (_, command) => {
+      const r = merge(command, 'lane-owner');
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+      const o = merge(command);
+      expect(o.status).toBe(2);
+      expect(o.stderr).not.toContain('ARGS=');
+    }
+  );
+
+  // bash と PowerShell のどちらかでだけリダイレクトになる形。外すと、検査する PR・オプションと実行される PR・オプションが食い違う
+  it.each([
+    // PowerShell は、引用符の塊で始まる先を塊の終わりで切り、続きを別の引数と読む
+    "gh pr merge 372 --squash >'x'--admin",
+    "gh pr merge 372 --squash >'x'--auto",
+    "gh pr merge 372 >'x'--merge --squash",
+    'gh pr merge 372 --squash >"x"--admin',
+    "gh pr merge 372 --squash > 'x'--admin",
+    // & はバックグラウンド実行の区切り。後ろの 5 は別のコマンドで、マージされるのは現在のブランチの PR
+    'gh pr merge --squash >x& 5',
+    'gh pr merge --squash &<x 5',
+    'gh pr merge --squash &>x 5',
+    // PowerShell がリダイレクトの番号と読むのは 1〜6 の 1 桁だけ。他は語全体が gh の引数（ブランチ名の PR 指定）
+    'gh pr merge 372>out --squash',
+    'gh pr merge 7>out --squash',
+    'gh pr merge 0>out --squash',
+    'gh pr merge 10>out --squash',
+    'gh pr merge --squash 12>&1',
+  ])('%s は片方のシェルでだけリダイレクトになるので拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('判定できない');
+    expect(r.stderr).not.toContain('ARGS=');
+  });
+
+  it.each([
+    // > の先は -。後ろの語は gh の引数
+    'gh pr merge 372 --squash >- --admin',
+    'gh pr merge 372 --squash 2>- --auto',
+    'gh pr merge 372 >- --merge --squash',
+    // 引用符で囲んだ演算子だけの語は gh の引数（ブランチ名の PR 指定）
+    'gh pr merge --squash "<" --admin',
+    'gh pr merge "<" --admin --squash',
+    "gh pr merge --squash '>' --admin",
+    'gh pr merge --squash "2>" --auto',
+    'gh pr merge --squash ">>" --admin',
+    'gh pr merge ">" --merge --squash',
+    'gh pr merge "<" 5 --squash',
+    'gh pr merge 372 --squash "<" --admin',
+    // 引用符で囲んだ < > を含む語も gh の引数
+    'gh pr merge "<x" --squash',
+    'gh pr merge ">x" --squash --delete-branch',
+    "gh pr merge '2>x' --squash",
+    'gh pr merge "&>x" --squash',
+    'gh pr merge "<<EOF" --squash',
+    'gh pr merge "a>b" --squash',
+    // 引用符で囲んだ数字は fd ではなく gh の引数
+    'gh pr merge --squash "2">x',
+    // 語の途中から始まるリダイレクト、先の無いリダイレクト
+    'gh pr merge 372 --squash a>b',
+    'gh pr merge 372 --squash >',
+  ])('%s はリダイレクトではない語を検査から外さずに拒否する', (command) => {
+    const r = merge(command);
+    expect(r.status).toBe(2);
     expect(r.stderr).not.toContain('ARGS=');
   });
 
@@ -302,7 +605,8 @@ describe('guard.mjs と check-review.mjs をつないだ gh pr merge', () => {
 import { syncBuiltinESMExports } from 'node:module';
 if (process.argv[1]?.endsWith('check-review.mjs')) {
   cp.spawnSync = (cmd, args) => {
-    const out = cmd === 'gh' && JSON.parse(process.env.GH_STUB)[args[0]];
+    const stub = JSON.parse(process.env.GH_STUB);
+    const out = cmd === 'gh' && (stub[args.slice(0, 3).join(' ')] ?? stub[args[0]]);
     return out
       ? { status: 0, stdout: JSON.stringify(out), stderr: '' }
       : { status: 1, stdout: '', stderr: 'stub: ' + cmd + ' failed' };
@@ -322,7 +626,7 @@ if (process.argv[1]?.endsWith('check-review.mjs')) {
     headRefOid: sha,
     baseRefName: 'develop',
     comments: passed.map((body) => ({ body })),
-    closingIssuesReferences: [{ number: 1 }],
+    closingIssuesReferences: [{ number: 1, url: 'https://github.com/o/r/issues/1' }],
     files: [{ path: 'src/a.ts' }],
     changedFiles: 1,
     ...over,
@@ -347,6 +651,17 @@ if (process.argv[1]?.endsWith('check-review.mjs')) {
     const r = merge({ pr: pull(), issue });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+
+  it('別のリポジトリの Issue を閉じる PR は、現在のリポジトリの同じ番号の Issue のラベルで通さない', () => {
+    const url = 'https://github.com/other/repo/issues/1';
+    const r = merge({
+      pr: pull({ closingIssuesReferences: [{ number: 1, url }] }),
+      'issue view 1': issue,
+      [`issue view ${url}`]: { labels: [] },
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('人間にマージを依頼');
   });
 
   it.each([
@@ -393,6 +708,102 @@ describe('guard.mjs の gh pr create の base', () => {
     ['base なし', 'gh pr create --head develop --title x'],
     ['main 以外の base', 'gh pr create --base release --head develop --title x'],
   ])('%s は拒否する', (_, command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('PR の base は develop');
+  });
+});
+
+describe('guard.mjs の git のサブコマンドの前のオプション', () => {
+  // pnpm verify が成功するフォルダと失敗するフォルダ
+  const dirs = Object.fromEntries(
+    [
+      ['ok', 0],
+      ['ng', 1],
+    ].map(([name, code]) => {
+      const dir = mkdtempSync(join(tmpdir(), `guard-git-${name}-`));
+      writeFileSync(
+        join(dir, 'package.json'),
+        JSON.stringify({ scripts: { verify: `node -e "process.exit(${code})"` } })
+      );
+      return [name, dir];
+    })
+  );
+  const git = (command: string, dir: string) =>
+    spawnSync(process.execPath, [GUARD], {
+      input: JSON.stringify({ tool_input: { command }, cwd: dir }),
+      encoding: 'utf8',
+    });
+
+  const pushes = [
+    'git --no-pager push --force origin x',
+    'git -C "a b" push --force origin x',
+    'git.exe push --force origin x',
+    'git -c a=b push --force origin x',
+    'git --git-dir .git --no-pager -C x push --force origin x',
+    'git --config-env a=HOME push --force origin x',
+    'git --config-env=a=HOME push --force origin x',
+    "printf $'\\'' && git push --force origin x ; echo \\'",
+    // 表示するコマンドの引用符の中の文字列が、同じコマンドの中で実行される形
+    'printf -v x "git push --force origin x" ; eval "$x"',
+    'echo "git push --force origin x" | tee -Variable x ; iex $x',
+    'echo "git push --force origin x" ; eval "$_"',
+    'echo "${x:=git push --force origin x}" ; $x',
+    "printf 'git push --force origin x #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
+  ];
+  it.each(pushes)('%s は force push の確認に回す', (command) => {
+    const r = git(command, dirs.ok);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('force push');
+  });
+
+  it.each(pushes)('%s は pnpm verify が失敗すれば拒否する', (command) => {
+    const r = git(command, dirs.ng);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('pnpm verify が失敗');
+  });
+
+  it.each(['git --no-pager log --grep push', 'git -C "a b" log -5', 'rg -n "git push" docs'])(
+    '%s は push ではないので pnpm verify を実行しない',
+    (command) => {
+      const r = git(command, dirs.ng);
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    }
+  );
+
+  it.each(['git --no-pager commit -m x', 'git -C "a b" commit -m x', 'git.exe commit -m x'])(
+    'develop での %s は拒否する',
+    (command) => {
+      const dir = mkdtempSync(join(tmpdir(), 'guard-git-develop-'));
+      spawnSync('git', ['init', '-q', '-b', 'develop'], { cwd: dir });
+      const r = git(command, dir);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('develop への直接 commit は禁止');
+    }
+  );
+});
+
+describe('guard.mjs の gh pr create の認識', () => {
+  it.each([
+    'gh 2>&1 pr create --title x',
+    'gh pr 2>/dev/null create --title x',
+    'gh p\\r create --title x',
+    'gh -R o/r pr create --title x',
+    'ksh -c "gh pr create --title x"',
+    'Start-Process gh -ArgumentList "pr create --title x"',
+    'echo "gh pr create --base main" | tee >(bash)',
+    'echo "gh pr create --base main" | sort { iex $_ }',
+    "printf 'gh pr create --base main #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
+    'printf -v x "gh pr create --base main" ; eval "$x"',
+    'echo "gh pr create --base main" | tee -Variable x ; iex $x',
+    'Write-Output "gh pr create --base main" -ov x ; iex $x[0]',
+    'echo "gh pr create --base main" ; eval "$_"',
+    'echo "${x:=gh pr create --base main}" ; $x',
+    'trap \'eval "$_"\' EXIT ; echo "gh pr create --base main"',
+    "printf -v 'x[$(gh pr create --base main)]' a",
+  ])('%s は base の検査をする', (command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');

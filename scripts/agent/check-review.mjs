@@ -56,11 +56,10 @@ if (problems.length) {
   );
   process.exit(1);
 }
-// closingIssuesReferences はラベルを持たないので Issue ごとに取得する
+// closingIssuesReferences はラベルを持たないので Issue ごとに取得する。
+// 番号だけでは、別のリポジトリの Issue を現在のリポジトリの同じ番号の Issue として読むので、URL で指定する
 const closing = () =>
-  pr.closingIssuesReferences.map((i) =>
-    ghJson(['issue', 'view', String(i.number), '--json', 'labels'])
-  );
+  pr.closingIssuesReferences.map((i) => ghJson(['issue', 'view', i.url, '--json', 'labels']));
 if (!isSpecOnly(pr.files, pr.changedFiles) && !closesBug(closing())) {
   console.log(
     `PR #${pr.number} は仕様 PR でも、bug ラベル付き Issue を閉じる PR でもない。エージェントがマージできるのは仕様 PR と Bug 対応の PR だけ。人間にマージを依頼して終了する。`
