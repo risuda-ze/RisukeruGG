@@ -60,7 +60,9 @@ export function subscribePlaybooks(
     (snap) => {
       // この端末の書き込み直後は serverTimestamp が未確定のため、確定するまでは推定値で読む
       callback(
-        snap.docs.map((d) => toPlaybook(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
+        snap.docs.map((d) =>
+          toPlaybook(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>)
+        )
       );
     },
     onError

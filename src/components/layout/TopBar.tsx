@@ -23,10 +23,7 @@ export function TopBar({ title, subtitle, children }: TopBarProps) {
     >
       {/* 左: タイトル + 画面説明 */}
       <div className="flex-1 min-w-0">
-        <span
-          className="text-[15px] font-semibold truncate block"
-          style={{ color: 'var(--text)' }}
-        >
+        <span className="text-[15px] font-semibold truncate block" style={{ color: 'var(--text)' }}>
           {title}
         </span>
         {subtitle && (

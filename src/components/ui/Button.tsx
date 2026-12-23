@@ -38,15 +38,22 @@ export const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   loading?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
 
 // ponytail: Base UI の Button は type="button" を既定にするため、暗黙の submit に頼る
 // 既存フォームを壊さないよう素の <button> を使う。render 差し替えが必要になったら置き換える
-export function Button({ variant, size, loading = false, className, children, disabled, ...props }: ButtonProps) {
+export function Button({
+  variant,
+  size,
+  loading = false,
+  className,
+  children,
+  disabled,
+  ...props
+}: ButtonProps) {
   return (
     <button
       data-slot="button"

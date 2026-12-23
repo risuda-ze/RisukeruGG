@@ -34,9 +34,7 @@ describe('normalizeParticipants', () => {
     const input = [
       { id: 'a', name: 'Alice', type: 'member', extra: 'x' },
     ] as unknown as ParticipantInput[];
-    expect(normalizeParticipants(input)).toEqual([
-      { id: 'a', name: 'Alice', type: 'member' },
-    ]);
+    expect(normalizeParticipants(input)).toEqual([{ id: 'a', name: 'Alice', type: 'member' }]);
   });
 
   it('type が external 以外/未定義のときは member に寄せる', () => {
@@ -56,9 +54,7 @@ describe('normalizeParticipants', () => {
       { id: 123, name: 'NG' },
       null,
     ] as unknown as ParticipantInput[];
-    expect(normalizeParticipants(input)).toEqual([
-      { id: 'ok', name: 'OK', type: 'member' },
-    ]);
+    expect(normalizeParticipants(input)).toEqual([{ id: 'ok', name: 'OK', type: 'member' }]);
   });
 
   it('結果に undefined 値が含まれない', () => {

@@ -19,10 +19,7 @@ export interface DiscordEmbed {
  * Discord Webhook URL に Embed メッセージを送信する。
  * 送信失敗はログに記録するのみで、呼び出し元の処理を失敗させない。
  */
-export async function sendDiscordWebhook(
-  webhookUrl: string,
-  embed: DiscordEmbed
-): Promise<void> {
+export async function sendDiscordWebhook(webhookUrl: string, embed: DiscordEmbed): Promise<void> {
   // Webhook URL の簡易バリデーション
   if (!webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
     logger.warn('Discord Webhook URL が正しい形式ではありません', { webhookUrl });

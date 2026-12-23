@@ -56,20 +56,24 @@ export function parseColors(markdown) {
 export function generateCss(markdown) {
   const { themes, defaultTheme } = parseColors(markdown);
   const names = Object.keys(themes);
-  if (!defaultTheme || !names.includes(defaultTheme)) throw new Error(`既定テーマ ${defaultTheme} の色がありません`);
+  if (!defaultTheme || !names.includes(defaultTheme))
+    throw new Error(`既定テーマ ${defaultTheme} の色がありません`);
   const keys = Object.keys(themes[defaultTheme]);
   for (const name of names) {
     const missing = keys.filter((k) => !(k in themes[name]));
     const extra = Object.keys(themes[name]).filter((k) => !keys.includes(k));
     if (missing.length || extra.length) {
-      throw new Error(`テーマ ${name} のトークンが揃っていません: 不足 [${missing}] 余分 [${extra}]`);
+      throw new Error(
+        `テーマ ${name} のトークンが揃っていません: 不足 [${missing}] 余分 [${extra}]`
+      );
     }
   }
 
   // 既定テーマを先頭（:root）に置く
   names.sort((a, b) => Number(b === defaultTheme) - Number(a === defaultTheme));
   const blocks = names.map((name) => {
-    const selector = name === defaultTheme ? `:root,\n[data-theme='${name}']` : `[data-theme='${name}']`;
+    const selector =
+      name === defaultTheme ? `:root,\n[data-theme='${name}']` : `[data-theme='${name}']`;
     const decls = keys.map((k) => `  --${k}: ${themes[name][k]};`).join('\n');
     return `${selector} {\n${decls}\n  color-scheme: ${name};\n}`;
   });
@@ -85,7 +89,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const css = generateCss(readFileSync(DESIGN_MD, 'utf8'));
   if (process.argv.includes('--check')) {
     if (readFileSync(TOKENS_CSS, 'utf8').replace(/\r\n/g, '\n') !== css) {
-      console.error('src/app/tokens.css が docs/DESIGN.md と同期していません。pnpm tokens を実行してください。');
+      console.error(
+        'src/app/tokens.css が docs/DESIGN.md と同期していません。pnpm tokens を実行してください。'
+      );
       process.exit(1);
     }
     console.log('tokens.css は DESIGN.md と同期しています。');

@@ -90,7 +90,10 @@ async function applyEventToPlan(
     const uid = typeof obj.client_reference_id === 'string' ? obj.client_reference_id : undefined;
     const customerId = typeof obj.customer === 'string' ? obj.customer : undefined;
     if (!uid) {
-      return { action: 'ignored', reason: 'client_reference_id が無いためユーザーを特定できません' };
+      return {
+        action: 'ignored',
+        reason: 'client_reference_id が無いためユーザーを特定できません',
+      };
     }
     await port.applyPlan(uid, 'party', customerId);
     return { action: 'upgraded', uid };
@@ -103,7 +106,10 @@ async function applyEventToPlan(
   }
   const uid = await port.findUidByStripeCustomerId(customerId);
   if (!uid) {
-    return { action: 'ignored', reason: `customer ${customerId} に対応するユーザーが見つかりません` };
+    return {
+      action: 'ignored',
+      reason: `customer ${customerId} に対応するユーザーが見つかりません`,
+    };
   }
   await port.applyPlan(uid, 'light');
   return { action: 'downgraded', uid };

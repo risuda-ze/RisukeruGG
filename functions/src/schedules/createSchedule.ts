@@ -7,8 +7,8 @@ interface CreateScheduleData {
   teamId: string;
   title: string;
   categoryId: string | null;
-  startAt: string;  // ISO string
-  endAt: string;    // ISO string
+  startAt: string; // ISO string
+  endAt: string; // ISO string
   description: string;
   participantIds: string[];
   collabPartnerName: string | null;

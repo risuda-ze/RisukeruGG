@@ -518,7 +518,10 @@ async function main() {
   // ── 動画依頼 (4件): Discord連携前後と、納品・修正・完了までの画面表示の確認用 ──
   // テスト用URLは実在するGigaFile便のファイルを指さない
   await setDoc(`teams/${TEAM_ID}/settings/videoRequests`, {
-    pendingColumnId: 'col001', progressColumnId: 'col002', reviewColumnId: 'col004', createThumbnailTask: true,
+    pendingColumnId: 'col001',
+    progressColumnId: 'col002',
+    reviewColumnId: 'col004',
+    createThumbnailTask: true,
   });
   const videoRequests = [
     {
@@ -1232,10 +1235,34 @@ async function main() {
       飛び入りH: { 0: 'maybe', 1: 'pending' },
     },
     comments: [
-      { id: 'resp_seed_1', authorId: 'ゲスト歌い手G', authorName: 'ゲスト歌い手G', text: 'マイクは持参します', createdAt: d(2026, 5, 11, 9, 0) },
-      { id: 'team_seed_1', authorId: UID2, authorName: '運営花子', text: 'チーム内から投稿した既存のコメント', createdAt: d(2026, 5, 11, 12, 0) },
-      { id: 'resp_seed_2', authorId: 'ゲスト歌い手G', authorName: 'ゲスト歌い手G', text: '21時半からなら参加できます', createdAt: d(2026, 5, 12, 10, 0) },
-      { id: 'resp_seed_3', authorId: 'ゲスト歌い手G', authorName: 'ゲスト歌い手G', text: '21時半からなら参加できます', createdAt: d(2026, 5, 12, 10, 5) },
+      {
+        id: 'resp_seed_1',
+        authorId: 'ゲスト歌い手G',
+        authorName: 'ゲスト歌い手G',
+        text: 'マイクは持参します',
+        createdAt: d(2026, 5, 11, 9, 0),
+      },
+      {
+        id: 'team_seed_1',
+        authorId: UID2,
+        authorName: '運営花子',
+        text: 'チーム内から投稿した既存のコメント',
+        createdAt: d(2026, 5, 11, 12, 0),
+      },
+      {
+        id: 'resp_seed_2',
+        authorId: 'ゲスト歌い手G',
+        authorName: 'ゲスト歌い手G',
+        text: '21時半からなら参加できます',
+        createdAt: d(2026, 5, 12, 10, 0),
+      },
+      {
+        id: 'resp_seed_3',
+        authorId: 'ゲスト歌い手G',
+        authorName: 'ゲスト歌い手G',
+        text: '21時半からなら参加できます',
+        createdAt: d(2026, 5, 12, 10, 5),
+      },
     ],
   });
   console.log('  ✓ collabSessions (6件)');
@@ -1254,7 +1281,9 @@ async function main() {
   const hours = (start, end) => (2 ** (end - start) - 1) * 2 ** start;
   /** 月ドキュメントに分けて書く。days / notes が空でも当月のドキュメントは作る（入力済みで不可なし） */
   async function seedUnavailability(uid, updatedDaysAgo, days, notes = []) {
-    const months = new Set([day(0), ...Object.keys(days), ...notes.map((n) => n.date)].map((v) => v.slice(0, 7)));
+    const months = new Set(
+      [day(0), ...Object.keys(days), ...notes.map((n) => n.date)].map((v) => v.slice(0, 7))
+    );
     for (const month of months) {
       await setDoc(`teams/${TEAM_ID}/unavailability/${uid}_${month}`, {
         userId: uid,
@@ -1283,7 +1312,10 @@ async function main() {
       { id: 'note3', date: day(0), start: 20, end: 22, text: 'チャットなら返せます' },
     ]
   );
-  unavailabilityDocs += await seedUnavailability(UID2, 3, { [day(0)]: hours(18, 22), [day(1)]: hours(0, 24) });
+  unavailabilityDocs += await seedUnavailability(UID2, 3, {
+    [day(0)]: hours(18, 22),
+    [day(1)]: hours(0, 24),
+  });
   unavailabilityDocs += await seedUnavailability(UID3, 10, {
     [day(5)]: hours(10, 15),
     [day(-25)]: hours(19, 23),

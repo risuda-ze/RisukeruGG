@@ -9,7 +9,14 @@
  */
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m, type HTMLMotionProps } from 'motion/react';
+import {
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domAnimation,
+  m,
+  type HTMLMotionProps,
+} from 'motion/react';
 import { Icon } from '@/components/ui/Icon';
 import { cn } from '@/lib/utils/cn';
 
@@ -120,7 +127,9 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogBackdrop />
-      <DialogPrimitive.Viewport className={cn('fixed inset-0 flex items-center justify-center p-4', OVERLAY_Z)}>
+      <DialogPrimitive.Viewport
+        className={cn('fixed inset-0 flex items-center justify-center p-4', OVERLAY_Z)}
+      >
         <DialogPopup
           className={cn(
             'relative flex max-h-full w-full max-w-[480px] flex-col rounded-lg border border-border bg-card text-text outline-none',
@@ -144,11 +153,23 @@ function DialogContent({
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="dialog-header" className={cn('flex shrink-0 flex-col gap-1.5 px-6 pt-6', className)} {...props} />;
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn('flex shrink-0 flex-col gap-1.5 px-6 pt-6', className)}
+      {...props}
+    />
+  );
 }
 
 function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="dialog-body" className={cn('min-h-0 overflow-y-auto px-6 py-4 text-sm', className)} {...props} />;
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn('min-h-0 overflow-y-auto px-6 py-4 text-sm', className)}
+      {...props}
+    />
+  );
 }
 
 /** 右寄せで「キャンセル（ghost）→ 主アクション（primary / danger）」の順に置く */
@@ -163,7 +184,13 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className={cn('text-h2 text-text', className)} {...props} />;
+  return (
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn('text-h2 text-text', className)}
+      {...props}
+    />
+  );
 }
 
 function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {

@@ -12,10 +12,7 @@ interface DiscordEmbed {
  * Bot token は DISCORD_BOT_TOKEN 環境変数から取得する。
  * 送信失敗はエラーをログ記録するのみで呼び出し元を失敗させない。
  */
-export async function sendBotChannelMessage(
-  channelId: string,
-  embed: DiscordEmbed
-): Promise<void> {
+export async function sendBotChannelMessage(channelId: string, embed: DiscordEmbed): Promise<void> {
   const botToken = process.env.DISCORD_BOT_TOKEN;
   if (!botToken) {
     console.warn('DISCORD_BOT_TOKEN が設定されていません。Bot 通知をスキップします。');
@@ -64,7 +61,5 @@ export async function fetchGuildTextChannels(
 
   const channels = (await res.json()) as Array<{ id: string; name: string; type: number }>;
   // GUILD_TEXT (type: 0) のみ返す
-  return channels
-    .filter((c) => c.type === 0)
-    .map((c) => ({ id: c.id, name: c.name }));
+  return channels.filter((c) => c.type === 0).map((c) => ({ id: c.id, name: c.name }));
 }

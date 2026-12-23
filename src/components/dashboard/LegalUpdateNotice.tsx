@@ -76,7 +76,13 @@ export function LegalUpdateNotice() {
           </Link>
         </p>
       </div>
-      <Button variant="subtle" size="icon-sm" type="button" onClick={dismiss} aria-label="この告知を閉じる">
+      <Button
+        variant="subtle"
+        size="icon-sm"
+        type="button"
+        onClick={dismiss}
+        aria-label="この告知を閉じる"
+      >
         <Icon name="close" size={18} />
       </Button>
     </Card>

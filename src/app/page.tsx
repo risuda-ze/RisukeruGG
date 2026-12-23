@@ -2606,9 +2606,7 @@ const LP_SCRIPT = `
 
 export default function LandingPage() {
   return (
-    <div
-      className={`${zenKakuGothicNew.variable} ${mPlus1.variable} ${dotGothic16.variable}`}
-    >
+    <div className={`${zenKakuGothicNew.variable} ${mPlus1.variable} ${dotGothic16.variable}`}>
       <style dangerouslySetInnerHTML={{ __html: LP_CSS }} />
       <div id="lp-root" dangerouslySetInnerHTML={{ __html: LP_HTML }} />
       <Script id="lp-init" strategy="afterInteractive">

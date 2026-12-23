@@ -8,13 +8,15 @@ export const collabSessionSchema = z.object({
   status: collabStatusSchema.default('open'),
   content: z.string().max(1000).optional(),
   proposedDates: z.array(z.date()).min(1, '候補日時は1件以上必要です').max(10),
-  participants: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string().min(1),
-      type: z.enum(['member', 'external']),
-    })
-  ).min(1, '参加者は1人以上必要です'),
+  participants: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string().min(1),
+        type: z.enum(['member', 'external']),
+      })
+    )
+    .min(1, '参加者は1人以上必要です'),
 });
 
 // 参加者回答フォーム用スキーマ（'maybe' 追加）

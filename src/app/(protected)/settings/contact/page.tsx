@@ -45,14 +45,9 @@ export default function ContactPage() {
       ? `件名は${MAX_SUBJECT_LENGTH}文字以内で入力してください`
       : null;
   const bodyError =
-    body.length > MAX_BODY_LENGTH
-      ? `内容は${MAX_BODY_LENGTH}文字以内で入力してください`
-      : null;
+    body.length > MAX_BODY_LENGTH ? `内容は${MAX_BODY_LENGTH}文字以内で入力してください` : null;
   const isValid =
-    subject.trim().length > 0 &&
-    body.trim().length > 0 &&
-    !subjectError &&
-    !bodyError;
+    subject.trim().length > 0 && body.trim().length > 0 && !subjectError && !bodyError;
 
   async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
@@ -67,12 +62,7 @@ export default function ContactPage() {
       setFormState('success');
     } catch (err: unknown) {
       setFormState('error');
-      if (
-        err &&
-        typeof err === 'object' &&
-        'message' in err &&
-        typeof (err).message === 'string'
-      ) {
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string') {
         setErrorMessage((err as { message: string }).message);
       } else {
         setErrorMessage('送信に失敗しました。しばらくしてからお試しください');
@@ -146,9 +136,7 @@ export default function ContactPage() {
                     />
                     <span
                       className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        type === option.value
-                          ? 'border-primary'
-                          : 'border-border'
+                        type === option.value ? 'border-primary' : 'border-border'
                       }`}
                     >
                       {type === option.value && (
@@ -192,9 +180,7 @@ export default function ContactPage() {
                   }`}
                   disabled={formState === 'submitting'}
                 />
-                {subjectError && (
-                  <p className="text-[11px] text-live mt-1">{subjectError}</p>
-                )}
+                {subjectError && <p className="text-[11px] text-live mt-1">{subjectError}</p>}
               </div>
             </Card>
 
@@ -223,9 +209,7 @@ export default function ContactPage() {
                   }`}
                   disabled={formState === 'submitting'}
                 />
-                {bodyError && (
-                  <p className="text-[11px] text-live mt-1">{bodyError}</p>
-                )}
+                {bodyError && <p className="text-[11px] text-live mt-1">{bodyError}</p>}
               </div>
             </Card>
 

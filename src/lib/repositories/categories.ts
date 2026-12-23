@@ -86,7 +86,9 @@ export function subscribeCategories(
   // 確定までは推定値で読む（確定すると modified が届き、確定値に置き換わる）
   return onSnapshot(collection(db, 'teams', teamId, 'categories'), (snap) => {
     const categories = snap.docs
-      .map((d) => toCategory(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
+      .map((d) =>
+        toCategory(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>)
+      )
       .sort((a, b) => a.order - b.order);
     callback(categories);
   });

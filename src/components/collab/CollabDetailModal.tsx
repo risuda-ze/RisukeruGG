@@ -22,7 +22,11 @@ import { DialogShell } from '@/components/ui/Dialog';
 import { COLLAB_STATUS_LABELS } from '@/types/entities';
 import type { CollabSession, CollabParticipant } from '@/types/entities';
 import { buildCollabSavePayload } from '@/lib/collab/savePayload';
-import { buildResponseRows, respondentNameResolver, type ResponseMark } from '@/lib/collab/responseRows';
+import {
+  buildResponseRows,
+  respondentNameResolver,
+  type ResponseMark,
+} from '@/lib/collab/responseRows';
 import { firebaseFunctionsErrorMessage } from '@/lib/firebase/errors';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useModalDrag } from '@/hooks/useModalDrag';
@@ -40,8 +44,17 @@ interface CollabDetailModalProps {
 
 /* コラボアイコン候補 */
 const COLLAB_ICONS = [
-  'sports_esports', 'live_tv', 'mic', 'handshake', 'music_note',
-  'movie', 'star', 'group', 'campaign', 'video_library', 'celebration',
+  'sports_esports',
+  'live_tv',
+  'mic',
+  'handshake',
+  'music_note',
+  'movie',
+  'star',
+  'group',
+  'campaign',
+  'video_library',
+  'celebration',
 ];
 
 /* アバター背景色 */
@@ -88,12 +101,22 @@ function ResponseAggregate({
       {names.length > 0 && (
         <div
           className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1.5 rounded-[6px] text-[11px] whitespace-nowrap pointer-events-none z-10 opacity-0 group-hover:opacity-100 transition-opacity"
-          style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text)' }}
+          style={{
+            background: 'var(--surface-2)',
+            border: '1px solid var(--border)',
+            color: 'var(--text)',
+          }}
         >
           {names.join(', ')}
           <div
             className="absolute top-full left-1/2 -translate-x-1/2 -mt-px"
-            style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderTop: '4px solid var(--border)' }}
+            style={{
+              width: 0,
+              height: 0,
+              borderLeft: '4px solid transparent',
+              borderRight: '4px solid transparent',
+              borderTop: '4px solid var(--border)',
+            }}
           />
         </div>
       )}
@@ -114,7 +137,9 @@ function ResponseMarkLabel({ mark }: { mark: ResponseMark }) {
   const { icon, iconClass, label } = RESPONSE_MARKS[mark];
   return (
     <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-text-2">
-      <span className={`material-icons text-[16px] ${iconClass}`} aria-hidden="true">{icon}</span>
+      <span className={`material-icons text-[16px] ${iconClass}`} aria-hidden="true">
+        {icon}
+      </span>
       {label}
     </span>
   );
@@ -146,7 +171,9 @@ export function CollabDetailModal({
   /* アイコン */
   const [iconValue, setIconValue] = useState(session?.icon ?? 'sports_esports');
   const [showIconPicker, setShowIconPicker] = useState(false);
-  const [statusValue, setStatusValue] = useState<CollabSession['status']>(session?.status ?? 'open');
+  const [statusValue, setStatusValue] = useState<CollabSession['status']>(
+    session?.status ?? 'open'
+  );
 
   /* タイトル編集 */
   const [editingTitle, setEditingTitle] = useState(isNew);
@@ -157,13 +184,17 @@ export function CollabDetailModal({
   const [contentValue, setContentValue] = useState(session?.content ?? '');
 
   /* 参加者 */
-  const [participants, setParticipants] = useState<CollabParticipant[]>(session?.participants ?? []);
+  const [participants, setParticipants] = useState<CollabParticipant[]>(
+    session?.participants ?? []
+  );
   const [externalName, setExternalName] = useState('');
   const [showMemberPicker, setShowMemberPicker] = useState(false);
 
   /* 候補日程 */
   const [proposedDates, setProposedDates] = useState<Date[]>(session?.proposedDates ?? []);
-  const [participantResponses, setParticipantResponses] = useState(session?.participantResponses ?? {});
+  const [participantResponses, setParticipantResponses] = useState(
+    session?.participantResponses ?? {}
+  );
   const [showAddDate, setShowAddDate] = useState(false);
   const [newDateValue, setNewDateValue] = useState<Date | null>(null);
 
@@ -189,9 +220,10 @@ export function CollabDetailModal({
   const [actionError, setActionError] = useState<string | null>(null);
   /* 調整を確定で保存だけ済んだ。自分の保存で updatedAt が変わり、この画面から保存し直すと必ず競合になるため、保存・確定を止めて開き直してもらう */
   const [savedBeforeConfirmFailed, setSavedBeforeConfirmFailed] = useState(false);
-  const shareUrl = !isNew && typeof window !== 'undefined'
-    ? `${window.location.origin}/collab/${teamId}__${session.id}`
-    : '';
+  const shareUrl =
+    !isNew && typeof window !== 'undefined'
+      ? `${window.location.origin}/collab/${teamId}__${session.id}`
+      : '';
 
   const titleRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -206,7 +238,9 @@ export function CollabDetailModal({
   /* アイコンピッカー外クリックで閉じる */
   useEffect(() => {
     if (!showIconPicker) return;
-    function handleClick() { setShowIconPicker(false); }
+    function handleClick() {
+      setShowIconPicker(false);
+    }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showIconPicker]);
@@ -245,7 +279,13 @@ export function CollabDetailModal({
       participantResponses,
     });
     if (needsLock) {
-      await updateCollabSessionIfUnchanged(teamId, session!.id, payload, session!.updatedAt, currentUser?.uid);
+      await updateCollabSessionIfUnchanged(
+        teamId,
+        session!.id,
+        payload,
+        session!.updatedAt,
+        currentUser?.uid
+      );
     } else {
       await updateCollabSession(teamId, session!.id, payload, currentUser?.uid);
     }
@@ -278,9 +318,18 @@ export function CollabDetailModal({
   async function handleCreate() {
     if (!currentUser || !teamId) return;
     const title = titleValue.trim();
-    if (!title) { setCreateError('タイトルを入力してください'); return; }
-    if (participants.length === 0) { setCreateError('参加者を1人以上追加してください'); return; }
-    if (proposedDates.length === 0) { setCreateError('候補日程を1件以上追加してください'); return; }
+    if (!title) {
+      setCreateError('タイトルを入力してください');
+      return;
+    }
+    if (participants.length === 0) {
+      setCreateError('参加者を1人以上追加してください');
+      return;
+    }
+    if (proposedDates.length === 0) {
+      setCreateError('候補日程を1件以上追加してください');
+      return;
+    }
     setCreating(true);
     setCreateError(null);
     try {
@@ -303,9 +352,7 @@ export function CollabDetailModal({
 
   /* 候補日程の選択トグル */
   function toggleDateSelection(i: number) {
-    setSelectedDateIdxs((prev) =>
-      prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]
-    );
+    setSelectedDateIdxs((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
   }
 
   /* 参加者: チームメンバー追加（ローカル状態のみ。保存ボタンで永続化） */
@@ -349,7 +396,12 @@ export function CollabDetailModal({
      開いている間に届いた回答は、開き直すと表示される */
   const responseRows = isNew
     ? []
-    : buildResponseRows({ participants, proposedDates, participantResponses, comments: session.comments ?? [] });
+    : buildResponseRows({
+        participants,
+        proposedDates,
+        participantResponses,
+        comments: session.comments ?? [],
+      });
 
   /* 候補日程を追加（ローカル状態のみ。保存ボタンで永続化） */
   function handleAddDate() {
@@ -468,7 +520,6 @@ export function CollabDetailModal({
 
   const availableMembers = members.filter((m) => !participants.some((p) => p.id === m.userId));
 
-
   /* ── ドラッグ移動 ─────────────────────────────── */
   const { position, handleDragStart } = useModalDrag();
 
@@ -481,302 +532,346 @@ export function CollabDetailModal({
       className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-lg border border-border bg-card md:h-[min(720px,calc(100vh-32px))] md:max-h-[calc(100vh-32px)] md:min-h-[400px] md:w-[min(720px,calc(100vw-32px))] md:min-w-[540px] md:resize md:rounded-lg"
       style={{ transform: isMobile ? undefined : `translate(${position.x}px, ${position.y}px)` }}
     >
-        {/* アンバーグラデーションバー */}
-        <div
-          className="h-1.5 shrink-0"
-          style={{ background: 'linear-gradient(90deg, color-mix(in oklab, var(--warning) 35%, transparent), var(--warning))' }}
-        />
+      {/* アンバーグラデーションバー */}
+      <div
+        className="h-1.5 shrink-0"
+        style={{
+          background:
+            'linear-gradient(90deg, color-mix(in oklab, var(--warning) 35%, transparent), var(--warning))',
+        }}
+      />
 
-        {/* ヘッダー（ドラッグハンドル） */}
-        <div
-          className="px-5 md:px-8 pt-4 md:pt-6 pb-3 md:pb-4 shrink-0 border-b md:cursor-move"
-          style={{ borderColor: 'var(--border)' }}
-          onMouseDown={isMobile ? undefined : handleDragStart}
-        >
-          <div className="flex items-start gap-3">
-            {/* アイコン（クリックでピッカー表示） */}
-            <div className="relative shrink-0">
-              <Pressable
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => canEditInPlace && setShowIconPicker((v) => !v)}
-                className={`w-12 h-12 rounded-[12px] flex items-center justify-center transition-colors ${
-                  canEditInPlace ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
-                }`}
-                style={{ background: 'color-mix(in oklab, var(--warning) 35%, transparent)', color: 'var(--orange-text)' }}
-                aria-label="アイコンを変更"
-              >
-                <span className="material-icons text-[24px]">{iconValue}</span>
-              </Pressable>
-              {showIconPicker && (
-                <div
-                  className="absolute top-14 left-0 z-20 rounded-[12px] p-2 shadow-xl"
-                  style={{ background: 'var(--card)', border: '1px solid var(--border)', minWidth: '220px' }}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  <div className="flex flex-wrap gap-1.5 p-1">
-                    {COLLAB_ICONS.map((icon) => (
-                      <Pressable
-                        key={icon}
-                        onClick={() => {
-                          setIconValue(icon);
-                          setShowIconPicker(false);
-                        }}
-                        className={`w-9 h-9 rounded-[8px] flex items-center justify-center border-2 transition-all ${
-                          iconValue === icon
-                            ? 'border-warning bg-warning/10 text-orange-text'
-                            : 'border-transparent text-text-muted hover:bg-surface hover:text-text'
-                        }`}
-                        title={icon}
-                      >
-                        <span className="material-icons text-[18px]">{icon}</span>
-                      </Pressable>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex-1 min-w-0">
-              {editingTitle ? (
-                <input
-                  ref={titleRef}
-                  value={titleValue}
-                  onChange={(e) => setTitleValue(e.target.value)}
-                  onBlur={saveTitle}
-                  onKeyDown={(e) => e.key === 'Enter' && saveTitle()}
-                  className="w-full text-[18px] font-bold bg-canvas border border-primary rounded-[8px] px-2 py-1 text-text outline-none mb-2"
-                  placeholder={isNew ? 'コラボのタイトルを入力...' : undefined}
-                />
-              ) : (
-                <div className="flex items-center gap-2 mb-2">
-                  <h2 className="text-[18px] font-bold text-text truncate">{titleValue}</h2>
-                  {canEditInPlace && (
-                    <Button
-                      variant="subtle"
-                      size="icon-sm"
-                      onClick={() => setEditingTitle(true)}
-                      className="size-7 text-text-muted hover:text-brand-2"
-                    >
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3.5 h-3.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M11.013 2.513a1.75 1.75 0 0 1 2.475 2.474L6.226 12.25a2.751 2.751 0 0 1-.892.566l-2.35.864a.75.75 0 0 1-.96-.96l.864-2.35a2.75 2.75 0 0 1 .566-.892l7.56-7.559Z" />
-                      </svg>
-                    </Button>
-                  )}
-                </div>
-              )}
-              {isNew ? (
-                <select
-                  value={statusValue}
-                  onChange={(e) => setStatusValue(e.target.value as CollabSession['status'])}
-                  className={cn(badgeVariants({ variant: 'neutral' }), 'cursor-pointer outline-none')}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  <option value="open">募集中</option>
-                </select>
-              ) : (
-                <StatusBadge status={session.status} />
-              )}
-            </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClose}
-              aria-label="閉じる"
+      {/* ヘッダー（ドラッグハンドル） */}
+      <div
+        className="px-5 md:px-8 pt-4 md:pt-6 pb-3 md:pb-4 shrink-0 border-b md:cursor-move"
+        style={{ borderColor: 'var(--border)' }}
+        onMouseDown={isMobile ? undefined : handleDragStart}
+      >
+        <div className="flex items-start gap-3">
+          {/* アイコン（クリックでピッカー表示） */}
+          <div className="relative shrink-0">
+            <Pressable
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => canEditInPlace && setShowIconPicker((v) => !v)}
+              className={`w-12 h-12 rounded-[12px] flex items-center justify-center transition-colors ${
+                canEditInPlace ? 'cursor-pointer hover:opacity-80' : 'cursor-default'
+              }`}
+              style={{
+                background: 'color-mix(in oklab, var(--warning) 35%, transparent)',
+                color: 'var(--orange-text)',
+              }}
+              aria-label="アイコンを変更"
             >
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-4 h-4">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4l8 8M12 4l-8 8" />
-              </svg>
-            </Button>
-          </div>
-        </div>
-
-        {/* ボディ（1 カラム） */}
-        <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-
-          {/* コラボ情報 */}
-          <div className="flex-1 overflow-y-auto px-5 md:px-8 py-4 md:py-6 flex flex-col gap-6">
-            {/* 確定日 */}
-            {!isNew && session.status === 'confirmed' && session.confirmedDate && (
+              <span className="material-icons text-[24px]">{iconValue}</span>
+            </Pressable>
+            {showIconPicker && (
               <div
-                className="rounded-[12px] p-4 border"
-                style={{ background: 'rgba(74,222,128,0.1)', borderColor: 'rgba(74,222,128,0.3)' }}
+                className="absolute top-14 left-0 z-20 rounded-[12px] p-2 shadow-xl"
+                style={{
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  minWidth: '220px',
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
               >
-                <div className="text-[11px] font-semibold text-success mb-1">確定日時</div>
-                <div className="text-[16px] font-bold text-text font-num">
-                  {format(session.confirmedDate, 'M月d日（E） HH:mm', { locale: ja })}
+                <div className="flex flex-wrap gap-1.5 p-1">
+                  {COLLAB_ICONS.map((icon) => (
+                    <Pressable
+                      key={icon}
+                      onClick={() => {
+                        setIconValue(icon);
+                        setShowIconPicker(false);
+                      }}
+                      className={`w-9 h-9 rounded-[8px] flex items-center justify-center border-2 transition-all ${
+                        iconValue === icon
+                          ? 'border-warning bg-warning/10 text-orange-text'
+                          : 'border-transparent text-text-muted hover:bg-surface hover:text-text'
+                      }`}
+                      title={icon}
+                    >
+                      <span className="material-icons text-[18px]">{icon}</span>
+                    </Pressable>
+                  ))}
                 </div>
               </div>
             )}
+          </div>
 
-            {/* 内容 */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase">内容</label>
-                {canEditInPlace && !editingContent && (
+          <div className="flex-1 min-w-0">
+            {editingTitle ? (
+              <input
+                ref={titleRef}
+                value={titleValue}
+                onChange={(e) => setTitleValue(e.target.value)}
+                onBlur={saveTitle}
+                onKeyDown={(e) => e.key === 'Enter' && saveTitle()}
+                className="w-full text-[18px] font-bold bg-canvas border border-primary rounded-[8px] px-2 py-1 text-text outline-none mb-2"
+                placeholder={isNew ? 'コラボのタイトルを入力...' : undefined}
+              />
+            ) : (
+              <div className="flex items-center gap-2 mb-2">
+                <h2 className="text-[18px] font-bold text-text truncate">{titleValue}</h2>
+                {canEditInPlace && (
                   <Button
                     variant="subtle"
                     size="icon-sm"
-                    onClick={startEditContent}
+                    onClick={() => setEditingTitle(true)}
                     className="size-7 text-text-muted hover:text-brand-2"
                   >
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3.5 h-3.5">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M11.013 2.513a1.75 1.75 0 0 1 2.475 2.474L6.226 12.25a2.751 2.751 0 0 1-.892.566l-2.35.864a.75.75 0 0 1-.96-.96l.864-2.35a2.75 2.75 0 0 1 .566-.892l7.56-7.559Z" />
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                      className="w-3.5 h-3.5"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M11.013 2.513a1.75 1.75 0 0 1 2.475 2.474L6.226 12.25a2.751 2.751 0 0 1-.892.566l-2.35.864a.75.75 0 0 1-.96-.96l.864-2.35a2.75 2.75 0 0 1 .566-.892l7.56-7.559Z"
+                      />
                     </svg>
                   </Button>
                 )}
               </div>
-              {editingContent ? (
-                <div className="flex flex-col gap-2">
-                  <textarea
-                    ref={contentRef}
-                    value={contentValue}
-                    onChange={(e) => setContentValue(e.target.value)}
-                    rows={3}
-                    className="w-full bg-canvas border border-primary text-text px-3.5 py-2.5 rounded-[12px] text-[14px] outline-none resize-y"
-                  />
-                  <div className="flex gap-2 justify-end">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={cancelEditContent}
-                    >
-                      キャンセル
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      onClick={saveContent}
-                    >
-                      完了
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className="text-[14px] text-text-2 leading-relaxed whitespace-pre-wrap cursor-pointer hover:text-text transition-colors"
-                  onClick={canEditInPlace ? startEditContent : undefined}
+            )}
+            {isNew ? (
+              <select
+                value={statusValue}
+                onChange={(e) => setStatusValue(e.target.value as CollabSession['status'])}
+                className={cn(badgeVariants({ variant: 'neutral' }), 'cursor-pointer outline-none')}
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <option value="open">募集中</option>
+              </select>
+            ) : (
+              <StatusBadge status={session.status} />
+            )}
+          </div>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="閉じる">
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              className="w-4 h-4"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </Button>
+        </div>
+      </div>
+
+      {/* ボディ（1 カラム） */}
+      <div className="flex-1 overflow-hidden flex flex-col min-h-0">
+        {/* コラボ情報 */}
+        <div className="flex-1 overflow-y-auto px-5 md:px-8 py-4 md:py-6 flex flex-col gap-6">
+          {/* 確定日 */}
+          {!isNew && session.status === 'confirmed' && session.confirmedDate && (
+            <div
+              className="rounded-[12px] p-4 border"
+              style={{ background: 'rgba(74,222,128,0.1)', borderColor: 'rgba(74,222,128,0.3)' }}
+            >
+              <div className="text-[11px] font-semibold text-success mb-1">確定日時</div>
+              <div className="text-[16px] font-bold text-text font-num">
+                {format(session.confirmedDate, 'M月d日（E） HH:mm', { locale: ja })}
+              </div>
+            </div>
+          )}
+
+          {/* 内容 */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase">
+                内容
+              </label>
+              {canEditInPlace && !editingContent && (
+                <Button
+                  variant="subtle"
+                  size="icon-sm"
+                  onClick={startEditContent}
+                  className="size-7 text-text-muted hover:text-brand-2"
                 >
-                  {contentValue || (
-                    <span className="text-text-muted italic text-[13px]">内容が入力されていません{canEditInPlace ? '（クリックして編集）' : ''}</span>
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    className="w-3.5 h-3.5"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M11.013 2.513a1.75 1.75 0 0 1 2.475 2.474L6.226 12.25a2.751 2.751 0 0 1-.892.566l-2.35.864a.75.75 0 0 1-.96-.96l.864-2.35a2.75 2.75 0 0 1 .566-.892l7.56-7.559Z"
+                    />
+                  </svg>
+                </Button>
+              )}
+            </div>
+            {editingContent ? (
+              <div className="flex flex-col gap-2">
+                <textarea
+                  ref={contentRef}
+                  value={contentValue}
+                  onChange={(e) => setContentValue(e.target.value)}
+                  rows={3}
+                  className="w-full bg-canvas border border-primary text-text px-3.5 py-2.5 rounded-[12px] text-[14px] outline-none resize-y"
+                />
+                <div className="flex gap-2 justify-end">
+                  <Button variant="ghost" size="sm" onClick={cancelEditContent}>
+                    キャンセル
+                  </Button>
+                  <Button variant="subtle" size="sm" onClick={saveContent}>
+                    完了
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="text-[14px] text-text-2 leading-relaxed whitespace-pre-wrap cursor-pointer hover:text-text transition-colors"
+                onClick={canEditInPlace ? startEditContent : undefined}
+              >
+                {contentValue || (
+                  <span className="text-text-muted italic text-[13px]">
+                    内容が入力されていません{canEditInPlace ? '（クリックして編集）' : ''}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 参加者 */}
+          <div>
+            <div className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-3">
+              参加者
+            </div>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {participants.map((p) => {
+                const style = avatarStyle(p.name);
+                const pAvatarUrl = p.type === 'member' ? memberAvatarUrl(p.id) : null;
+                return (
+                  <div
+                    key={p.id}
+                    className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-semibold border"
+                    style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+                  >
+                    {pAvatarUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={pAvatarUrl}
+                        alt={p.name}
+                        className="w-6 h-6 rounded-full object-cover shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
+                        style={{ background: style.bg, color: style.text }}
+                      >
+                        {p.name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <span>{p.name}</span>
+                    {canEditInPlace && (
+                      <Button
+                        variant="subtle"
+                        size="icon-sm"
+                        onClick={() => removeParticipant(p.id)}
+                        className="-mr-1.5 size-6 rounded-full text-text-muted hover:text-live"
+                      >
+                        <svg
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={1.5}
+                          className="w-3 h-3"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M4 4l8 8M12 4l-8 8"
+                          />
+                        </svg>
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+              {canEditInPlace && (
+                <div className="relative">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowMemberPicker((v) => !v)}
+                    className="rounded-full border-dashed text-text-muted"
+                  >
+                    <Icon name="person_add" size={16} />
+                    メンバー追加
+                  </Button>
+                  {showMemberPicker && availableMembers.length > 0 && (
+                    <div
+                      className="absolute top-9 left-0 z-20 rounded-[12px] p-2 min-w-[200px] shadow-xl"
+                      style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
+                    >
+                      {availableMembers.map((m) => {
+                        const s = avatarStyle(m.displayName);
+                        return (
+                          <Pressable
+                            key={m.userId}
+                            onClick={() => addMember(m.userId, m.displayName)}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-[8px] text-[13px] text-text hover:bg-purple-xs transition-colors text-left"
+                          >
+                            {m.avatarUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={m.avatarUrl}
+                                alt={m.displayName}
+                                className="w-6 h-6 rounded-full object-cover shrink-0"
+                              />
+                            ) : (
+                              <div
+                                className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
+                                style={{ background: s.bg, color: s.text }}
+                              >
+                                {m.displayName.slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                            {m.displayName}
+                          </Pressable>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               )}
             </div>
-
-            {/* 参加者 */}
-            <div>
-              <div className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-3">参加者</div>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {participants.map((p) => {
-                  const style = avatarStyle(p.name);
-                  const pAvatarUrl = p.type === 'member' ? memberAvatarUrl(p.id) : null;
-                  return (
-                    <div
-                      key={p.id}
-                      className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-semibold border"
-                      style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-                    >
-                      {pAvatarUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={pAvatarUrl} alt={p.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
-                      ) : (
-                        <div
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-                          style={{ background: style.bg, color: style.text }}
-                        >
-                          {p.name.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      <span>{p.name}</span>
-                      {canEditInPlace && (
-                        <Button
-                          variant="subtle"
-                          size="icon-sm"
-                          onClick={() => removeParticipant(p.id)}
-                          className="-mr-1.5 size-6 rounded-full text-text-muted hover:text-live"
-                        >
-                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-3 h-3">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4l8 8M12 4l-8 8" />
-                          </svg>
-                        </Button>
-                      )}
-                    </div>
-                  );
-                })}
-                {canEditInPlace && (
-                  <div className="relative">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowMemberPicker((v) => !v)}
-                      className="rounded-full border-dashed text-text-muted"
-                    >
-                      <Icon name="person_add" size={16} />
-                      メンバー追加
-                    </Button>
-                    {showMemberPicker && availableMembers.length > 0 && (
-                      <div
-                        className="absolute top-9 left-0 z-20 rounded-[12px] p-2 min-w-[200px] shadow-xl"
-                        style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
-                      >
-                        {availableMembers.map((m) => {
-                          const s = avatarStyle(m.displayName);
-                          return (
-                            <Pressable
-                              key={m.userId}
-                              onClick={() => addMember(m.userId, m.displayName)}
-                              className="w-full flex items-center gap-2 px-3 py-2 rounded-[8px] text-[13px] text-text hover:bg-purple-xs transition-colors text-left"
-                            >
-                              {m.avatarUrl ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src={m.avatarUrl} alt={m.displayName} className="w-6 h-6 rounded-full object-cover shrink-0" />
-                              ) : (
-                                <div
-                                  className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-                                  style={{ background: s.bg, color: s.text }}
-                                >
-                                  {m.displayName.slice(0, 2).toUpperCase()}
-                                </div>
-                              )}
-                              {m.displayName}
-                            </Pressable>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
+            {canEditInPlace && (
+              <div className="flex gap-2 max-w-xs">
+                <input
+                  type="text"
+                  value={externalName}
+                  onChange={(e) => setExternalName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && addExternal()}
+                  placeholder="外部参加者の名前"
+                  className="flex-1 bg-canvas border border-border text-text px-3 py-1.5 rounded-[10px] text-[13px] outline-none focus:border-primary"
+                />
+                <Button variant="ghost" size="sm" onClick={addExternal}>
+                  追加
+                </Button>
               </div>
-              {canEditInPlace && (
-                <div className="flex gap-2 max-w-xs">
-                  <input
-                    type="text"
-                    value={externalName}
-                    onChange={(e) => setExternalName(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && addExternal()}
-                    placeholder="外部参加者の名前"
-                    className="flex-1 bg-canvas border border-border text-text px-3 py-1.5 rounded-[10px] text-[13px] outline-none focus:border-primary"
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={addExternal}
-                  >
-                    追加
-                  </Button>
-                </div>
-              )}
-            </div>
+            )}
+          </div>
 
-            {/* 候補日程 */}
-            <div>
-              <div className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-3">候補日程</div>
-              <div className="flex flex-col gap-2 mb-3">
-                {/* 日時の昇順でソート（originalIndex で participantResponses を参照） */}
-                {proposedDates
-                  .map((date, i) => ({ date, originalIndex: i }))
-                  .sort((a, b) => a.date.getTime() - b.date.getTime())
-                  .map(({ date, originalIndex }) => {
+          {/* 候補日程 */}
+          <div>
+            <div className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-3">
+              候補日程
+            </div>
+            <div className="flex flex-col gap-2 mb-3">
+              {/* 日時の昇順でソート（originalIndex で participantResponses を参照） */}
+              {proposedDates
+                .map((date, i) => ({ date, originalIndex: i }))
+                .sort((a, b) => a.date.getTime() - b.date.getTime())
+                .map(({ date, originalIndex }) => {
                   const { okNames, ngNames, pendingNames } = getDateAggregates(originalIndex);
                   const isSelected = selectedDateIdxs.includes(originalIndex);
                   const isEditing = editingDateIndex === originalIndex;
@@ -784,7 +879,10 @@ export function CollabDetailModal({
                     <div
                       key={originalIndex}
                       className="flex flex-wrap items-center justify-between gap-y-2 rounded-[12px] px-4 py-3 border transition-colors"
-                      style={{ background: 'var(--surface)', borderColor: isSelected ? 'var(--primary)' : 'var(--border)' }}
+                      style={{
+                        background: 'var(--surface)',
+                        borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
+                      }}
                     >
                       {isEditing ? (
                         /* インライン編集モード */
@@ -798,7 +896,10 @@ export function CollabDetailModal({
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => { setEditingDateIndex(null); setEditDateValue(null); }}
+                              onClick={() => {
+                                setEditingDateIndex(null);
+                                setEditDateValue(null);
+                              }}
                             >
                               取消
                             </Button>
@@ -815,15 +916,28 @@ export function CollabDetailModal({
                         </div>
                       ) : (
                         <>
-                          <div
-                            className="text-[14px] font-bold font-num text-text"
-                          >
+                          <div className="text-[14px] font-bold font-num text-text">
                             {format(date, 'M月 dd日（E） HH:mm 〜', { locale: ja })}
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <ResponseAggregate icon="check_circle" iconClass="text-success" count={okNames.length} names={okNames} />
-                            <ResponseAggregate icon="cancel" iconClass="text-live" count={ngNames.length} names={ngNames} />
-                            <ResponseAggregate icon="help" iconClass="text-warning" count={pendingNames.length} names={pendingNames} />
+                            <ResponseAggregate
+                              icon="check_circle"
+                              iconClass="text-success"
+                              count={okNames.length}
+                              names={okNames}
+                            />
+                            <ResponseAggregate
+                              icon="cancel"
+                              iconClass="text-live"
+                              count={ngNames.length}
+                              names={ngNames}
+                            />
+                            <ResponseAggregate
+                              icon="help"
+                              iconClass="text-warning"
+                              count={pendingNames.length}
+                              names={pendingNames}
+                            />
                             {canEditInPlace && (
                               <>
                                 <Button
@@ -853,7 +967,9 @@ export function CollabDetailModal({
                                     onClick={() => toggleDateSelection(originalIndex)}
                                     className="flex items-center gap-1 px-3 py-1.5 rounded-[8px] text-[12px] font-semibold border transition-colors"
                                     style={{
-                                      background: isSelected ? 'color-mix(in oklab, var(--primary) 35%, transparent)' : 'color-mix(in oklab, var(--primary) 15%, transparent)',
+                                      background: isSelected
+                                        ? 'color-mix(in oklab, var(--primary) 35%, transparent)'
+                                        : 'color-mix(in oklab, var(--primary) 15%, transparent)',
                                       color: 'var(--brand-2)',
                                       borderColor: 'var(--primary)',
                                     }}
@@ -872,246 +988,249 @@ export function CollabDetailModal({
                     </div>
                   );
                 })}
-              </div>
-              {canEditInPlace && (
-                showAddDate ? (
-                  <div
-                    className="rounded-[12px] p-4 flex flex-col gap-3 border"
-                    style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-                  >
-                    <DateField
-                      value={newDateValue}
-                      onChange={setNewDateValue}
-                      min={new Date()}
-                    />
-                    <div className="flex gap-2 justify-end">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => { setShowAddDate(false); setNewDateValue(null); }}
-                      >
-                        取消
-                      </Button>
-                      <Button
-                        variant="subtle"
-                        size="sm"
-                        onClick={handleAddDate}
-                        disabled={!newDateValue}
-                        className="bg-surface-2"
-                      >
-                        追加
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAddDate(true)}
-                    className="w-full border-dashed text-orange-text"
-                  >
-                    <Icon name="edit_calendar" size={16} />
-                    別の日程を提案する
-                  </Button>
-                )
-              )}
             </div>
-
-            {/* 回答（回答者ごとに 1 行。新規作成中は出さない） */}
-            {!isNew && (
-              <div data-testid="collab-responses">
-                <div className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-3">回答</div>
-                {responseRows.length === 0 ? (
-                  <p className="text-[13px] text-text-muted">まだ回答はありません</p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {responseRows.map((row) => {
-                      const style = avatarStyle(row.name);
-                      return (
-                        <div
-                          key={row.key}
-                          data-testid="collab-response-row"
-                          className="rounded-[12px] px-4 py-3 border"
-                          style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-                        >
-                          <div className="flex items-center gap-2 mb-2">
-                            <div
-                              className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-                              style={{ background: style.bg, color: style.text }}
-                              aria-hidden="true"
-                            >
-                              {row.name.slice(0, 2).toUpperCase()}
-                            </div>
-                            <span className="text-[13px] font-semibold text-text">{row.name}</span>
-                          </div>
-                          <ul className="flex flex-col gap-1">
-                            {row.answers.map((a) => (
-                              <li key={a.dateIndex} className="flex items-center justify-between gap-3">
-                                <span className="text-[13px] font-num text-text-2">
-                                  {format(a.date, 'M月 dd日（E） HH:mm 〜', { locale: ja })}
-                                </span>
-                                <ResponseMarkLabel mark={a.mark} />
-                              </li>
-                            ))}
-                          </ul>
-                          {row.comments.length > 0 && (
-                            <ul className="mt-2 flex flex-col gap-1.5">
-                              {row.comments.map((c, i) => (
-                                <li
-                                  key={`${c.id}-${i}`}
-                                  data-testid="collab-response-comment"
-                                  className="rounded-[8px] px-3 py-2"
-                                  style={{ background: 'var(--canvas)', border: '1px solid var(--border)' }}
-                                >
-                                  <div className="text-[11px] text-text-muted font-num mb-0.5">
-                                    {format(c.createdAt, 'M/d HH:mm', { locale: ja })}
-                                  </div>
-                                  <div className="text-[13px] text-text leading-relaxed whitespace-pre-wrap break-words">{c.text}</div>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* フッター */}
-        <div
-          className="px-5 md:px-8 py-3 md:py-4 shrink-0 flex flex-col gap-3"
-          style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}
-        >
-          {/* 再調整確認ダイアログ (既存モードのみ) */}
-          {!isNew && showReopenConfirm && (
+            {canEditInPlace &&
+              (showAddDate ? (
                 <div
-                  className="rounded-[10px] px-4 py-3 text-[12px]"
-                  style={{ background: 'rgba(239,159,39,0.1)', color: 'var(--orange-text)', border: '1px solid rgba(239,159,39,0.3)' }}
+                  className="rounded-[12px] p-4 flex flex-col gap-3 border"
+                  style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
                 >
-                  <p className="font-semibold mb-2">確定済みのコラボを「調整中」に戻しますか？</p>
-                  <p className="text-[11px] text-text-muted mb-3">確定日・リンクスケジュールが削除されます。候補日程・参加者・回答コメントは保持されます。</p>
+                  <DateField value={newDateValue} onChange={setNewDateValue} min={new Date()} />
                   <div className="flex gap-2 justify-end">
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setShowReopenConfirm(false)}
+                      onClick={() => {
+                        setShowAddDate(false);
+                        setNewDateValue(null);
+                      }}
                     >
-                      キャンセル
+                      取消
                     </Button>
                     <Button
-                      variant="amber"
+                      variant="subtle"
                       size="sm"
-                      onClick={handleReopen}
-                      disabled={reopening}
+                      onClick={handleAddDate}
+                      disabled={!newDateValue}
+                      className="bg-surface-2"
                     >
-                      {reopening ? '処理中...' : '再調整する'}
+                      追加
                     </Button>
                   </div>
                 </div>
-          )}
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAddDate(true)}
+                  className="w-full border-dashed text-orange-text"
+                >
+                  <Icon name="edit_calendar" size={16} />
+                  別の日程を提案する
+                </Button>
+              ))}
+          </div>
 
-          {/* 複数選択時の確定日程ヒント (既存モードのみ) */}
-          {!isNew && isOpen && canEdit && selectedDateIdxs.length > 1 && (
-            <div
-              className="rounded-[10px] px-4 py-2.5 text-[12px]"
-              style={{ background: 'color-mix(in oklab, var(--primary) 8%, transparent)', color: 'var(--brand-2)', border: '1px solid color-mix(in oklab, var(--primary) 35%, transparent)' }}
-            >
-              <span className="font-semibold">調整を確定する日程:</span>{' '}
-              {format(proposedDates[selectedDateIdxs[0]], 'M月d日（E） HH:mm', { locale: ja })}
-              {' '}（承諾リストの最初の日程で確定されます）
+          {/* 回答（回答者ごとに 1 行。新規作成中は出さない） */}
+          {!isNew && (
+            <div data-testid="collab-responses">
+              <div className="text-[11px] font-semibold text-text-muted tracking-[0.06em] uppercase mb-3">
+                回答
+              </div>
+              {responseRows.length === 0 ? (
+                <p className="text-[13px] text-text-muted">まだ回答はありません</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {responseRows.map((row) => {
+                    const style = avatarStyle(row.name);
+                    return (
+                      <div
+                        key={row.key}
+                        data-testid="collab-response-row"
+                        className="rounded-[12px] px-4 py-3 border"
+                        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+                      >
+                        <div className="flex items-center gap-2 mb-2">
+                          <div
+                            className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
+                            style={{ background: style.bg, color: style.text }}
+                            aria-hidden="true"
+                          >
+                            {row.name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <span className="text-[13px] font-semibold text-text">{row.name}</span>
+                        </div>
+                        <ul className="flex flex-col gap-1">
+                          {row.answers.map((a) => (
+                            <li
+                              key={a.dateIndex}
+                              className="flex items-center justify-between gap-3"
+                            >
+                              <span className="text-[13px] font-num text-text-2">
+                                {format(a.date, 'M月 dd日（E） HH:mm 〜', { locale: ja })}
+                              </span>
+                              <ResponseMarkLabel mark={a.mark} />
+                            </li>
+                          ))}
+                        </ul>
+                        {row.comments.length > 0 && (
+                          <ul className="mt-2 flex flex-col gap-1.5">
+                            {row.comments.map((c, i) => (
+                              <li
+                                key={`${c.id}-${i}`}
+                                data-testid="collab-response-comment"
+                                className="rounded-[8px] px-3 py-2"
+                                style={{
+                                  background: 'var(--canvas)',
+                                  border: '1px solid var(--border)',
+                                }}
+                              >
+                                <div className="text-[11px] text-text-muted font-num mb-0.5">
+                                  {format(c.createdAt, 'M/d HH:mm', { locale: ja })}
+                                </div>
+                                <div className="text-[13px] text-text leading-relaxed whitespace-pre-wrap break-words">
+                                  {c.text}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
+        </div>
+      </div>
 
-          {/* バリデーションエラー (新規モードのみ) */}
-          {isNew && createError && (
-            <span className="text-[12px]" style={{ color: 'var(--live)' }}>{createError}</span>
-          )}
-          {/* 保存・調整を確定・削除・再調整の失敗 (既存モードのみ) */}
-          {!isNew && actionError && (
-            <span role="alert" className="text-[12px]" style={{ color: 'var(--live)' }}>{actionError}</span>
-          )}
-
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* 削除 (既存モードのみ) */}
-            {!isNew && canEdit && (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleCancel}
-                disabled={cancelling}
-                className="mr-auto"
-              >
-                <Icon name="delete" size={16} />
-                削除
+      {/* フッター */}
+      <div
+        className="px-5 md:px-8 py-3 md:py-4 shrink-0 flex flex-col gap-3"
+        style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}
+      >
+        {/* 再調整確認ダイアログ (既存モードのみ) */}
+        {!isNew && showReopenConfirm && (
+          <div
+            className="rounded-[10px] px-4 py-3 text-[12px]"
+            style={{
+              background: 'rgba(239,159,39,0.1)',
+              color: 'var(--orange-text)',
+              border: '1px solid rgba(239,159,39,0.3)',
+            }}
+          >
+            <p className="font-semibold mb-2">確定済みのコラボを「調整中」に戻しますか？</p>
+            <p className="text-[11px] text-text-muted mb-3">
+              確定日・リンクスケジュールが削除されます。候補日程・参加者・回答コメントは保持されます。
+            </p>
+            <div className="flex gap-2 justify-end">
+              <Button variant="ghost" size="sm" onClick={() => setShowReopenConfirm(false)}>
+                キャンセル
               </Button>
-            )}
-            {/* URLコピー (既存モードのみ) */}
-            {!isNew && (
+              <Button variant="amber" size="sm" onClick={handleReopen} disabled={reopening}>
+                {reopening ? '処理中...' : '再調整する'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* 複数選択時の確定日程ヒント (既存モードのみ) */}
+        {!isNew && isOpen && canEdit && selectedDateIdxs.length > 1 && (
+          <div
+            className="rounded-[10px] px-4 py-2.5 text-[12px]"
+            style={{
+              background: 'color-mix(in oklab, var(--primary) 8%, transparent)',
+              color: 'var(--brand-2)',
+              border: '1px solid color-mix(in oklab, var(--primary) 35%, transparent)',
+            }}
+          >
+            <span className="font-semibold">調整を確定する日程:</span>{' '}
+            {format(proposedDates[selectedDateIdxs[0]], 'M月d日（E） HH:mm', { locale: ja })}{' '}
+            （承諾リストの最初の日程で確定されます）
+          </div>
+        )}
+
+        {/* バリデーションエラー (新規モードのみ) */}
+        {isNew && createError && (
+          <span className="text-[12px]" style={{ color: 'var(--live)' }}>
+            {createError}
+          </span>
+        )}
+        {/* 保存・調整を確定・削除・再調整の失敗 (既存モードのみ) */}
+        {!isNew && actionError && (
+          <span role="alert" className="text-[12px]" style={{ color: 'var(--live)' }}>
+            {actionError}
+          </span>
+        )}
+
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* 削除 (既存モードのみ) */}
+          {!isNew && canEdit && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleCancel}
+              disabled={cancelling}
+              className="mr-auto"
+            >
+              <Icon name="delete" size={16} />
+              削除
+            </Button>
+          )}
+          {/* URLコピー (既存モードのみ) */}
+          {!isNew && (
+            <Button variant="ghost" size="sm" onClick={copyUrl}>
+              <Icon name="link" size={16} />
+              {copied ? '✓ コピー済み' : 'URLをコピー'}
+            </Button>
+          )}
+          {/* confirmed ステータス: 再調整・複製ボタン (既存モードのみ) */}
+          {!isNew && canEdit && session.status === 'confirmed' && (
+            <>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={copyUrl}
+                onClick={() => {
+                  onDuplicate?.(session);
+                  onClose();
+                }}
               >
-                <Icon name="link" size={16} />
-                {copied ? '✓ コピー済み' : 'URLをコピー'}
+                <Icon name="content_copy" size={16} />
+                コピーして新規作成
               </Button>
-            )}
-            {/* confirmed ステータス: 再調整・複製ボタン (既存モードのみ) */}
-            {!isNew && canEdit && session.status === 'confirmed' && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        onDuplicate?.(session);
-                        onClose();
-                      }}
-                    >
-                      <Icon name="content_copy" size={16} />
-                      コピーして新規作成
-                    </Button>
-                    <Button
-                      variant="amber"
-                      size="sm"
-                      onClick={() => setShowReopenConfirm(true)}
-                    >
-                      <Icon name="replay" size={16} />
-                      再調整する
-                    </Button>
-                  </>
-                )}
-            {/* 調整を確定 (既存モードのみ) */}
-            {!isNew && canEdit && isOpen && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleConfirm}
-                disabled={selectedDateIdxs.length === 0 || confirming || savedBeforeConfirmFailed}
-              >
-                <Icon name="event_available" size={16} />
-                {confirming ? '確定中...' : '調整を確定'}
+              <Button variant="amber" size="sm" onClick={() => setShowReopenConfirm(true)}>
+                <Icon name="replay" size={16} />
+                再調整する
               </Button>
-            )}
-            {/* 保存/新規追加ボタン (両モード共通) */}
-            {canEdit && (isNew || isOpen) && (
-              <Button
-                variant="amber"
-                size="sm"
-                onClick={isNew ? handleCreate : handleSaveChanges}
-                disabled={isNew ? creating : saving || savedBeforeConfirmFailed}
-              >
-                <Icon name={isNew ? 'add' : 'save'} size={16} />
-                {isNew
-                  ? (creating ? '追加中...' : '新規追加')
-                  : (saving ? '保存中...' : '保存')}
-              </Button>
-            )}
-          </div>
+            </>
+          )}
+          {/* 調整を確定 (既存モードのみ) */}
+          {!isNew && canEdit && isOpen && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleConfirm}
+              disabled={selectedDateIdxs.length === 0 || confirming || savedBeforeConfirmFailed}
+            >
+              <Icon name="event_available" size={16} />
+              {confirming ? '確定中...' : '調整を確定'}
+            </Button>
+          )}
+          {/* 保存/新規追加ボタン (両モード共通) */}
+          {canEdit && (isNew || isOpen) && (
+            <Button
+              variant="amber"
+              size="sm"
+              onClick={isNew ? handleCreate : handleSaveChanges}
+              disabled={isNew ? creating : saving || savedBeforeConfirmFailed}
+            >
+              <Icon name={isNew ? 'add' : 'save'} size={16} />
+              {isNew ? (creating ? '追加中...' : '新規追加') : saving ? '保存中...' : '保存'}
+            </Button>
+          )}
         </div>
+      </div>
     </DialogShell>
   );
 }

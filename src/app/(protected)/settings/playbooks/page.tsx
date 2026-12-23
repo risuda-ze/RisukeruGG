@@ -57,11 +57,15 @@ export default function PlaybooksPage() {
       () => setLoaded({ teamId, playbooks: null, error: '進め方を読み込めませんでした' })
     );
     const unsub2 = subscribeCategories(teamId);
-    return () => { unsub1(); unsub2(); };
+    return () => {
+      unsub1();
+      unsub2();
+    };
   }, [teamId, subscribeCategories]);
 
   async function handleDelete(p: Playbook) {
-    if (!teamId || !confirm(`進め方「${p.name}」を削除しますか？作成済みのタスクには影響しません`)) return;
+    if (!teamId || !confirm(`進め方「${p.name}」を削除しますか？作成済みのタスクには影響しません`))
+      return;
     try {
       await deletePlaybook(teamId, p.id);
     } catch {
@@ -71,7 +75,10 @@ export default function PlaybooksPage() {
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <TopBar title="進め方設定" subtitle="親タスクと子タスクをまとめて作る型。「タスクを追加」の「進め方から生成」で使います">
+      <TopBar
+        title="進め方設定"
+        subtitle="親タスクと子タスクをまとめて作る型。「タスクを追加」の「進め方から生成」で使います"
+      >
         {isMember && editor.mode === 'closed' && (
           <Button size="sm" onClick={() => setEditor({ mode: 'new' })}>
             <Icon name="add" size={14} />
@@ -84,7 +91,9 @@ export default function PlaybooksPage() {
 
         {editor.mode !== 'closed' && teamId && (
           <Card>
-            <CardHeader title={editor.mode === 'new' ? '新しい進め方' : `「${editor.playbook.name}」を編集`} />
+            <CardHeader
+              title={editor.mode === 'new' ? '新しい進め方' : `「${editor.playbook.name}」を編集`}
+            />
             <PlaybookEditor
               key={editor.mode === 'edit' ? editor.playbook.id : 'new'}
               initial={editor.mode === 'edit' ? editor.playbook : null}
@@ -107,7 +116,9 @@ export default function PlaybooksPage() {
 
         {loadError ? (
           <Card className="text-center py-10">
-            <p role="alert" className="text-sm text-danger">{loadError}</p>
+            <p role="alert" className="text-sm text-danger">
+              {loadError}
+            </p>
           </Card>
         ) : playbooks === null ? (
           <div className="flex justify-center py-16">
@@ -117,7 +128,8 @@ export default function PlaybooksPage() {
           <Card className="text-center py-10">
             <p className="text-sm text-text mb-1">進め方がまだありません</p>
             <p className="text-[12px] text-text-muted mb-4">
-              動画1本の工程（構成確認 → 編集 → サムネ → 告知 など）と、担当・親の締切からの日数を一度決めておくと、次からは締切を入れるだけで親タスクと子タスクができます。
+              動画1本の工程（構成確認 → 編集 → サムネ → 告知
+              など）と、担当・親の締切からの日数を一度決めておくと、次からは締切を入れるだけで親タスクと子タスクができます。
             </p>
             {isMember && (
               <Button size="sm" onClick={() => setEditor({ mode: 'new' })}>
@@ -139,10 +151,20 @@ export default function PlaybooksPage() {
                     </div>
                     {isMember && (
                       <div className="flex items-center gap-1 shrink-0">
-                        <Button size="sm" variant="secondary" onClick={() => setEditor({ mode: 'edit', playbook: p })}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setEditor({ mode: 'edit', playbook: p })}
+                        >
                           編集
                         </Button>
-                        <Button type="button" variant="subtle" size="icon-sm" onClick={() => handleDelete(p)} aria-label="削除">
+                        <Button
+                          type="button"
+                          variant="subtle"
+                          size="icon-sm"
+                          onClick={() => handleDelete(p)}
+                          aria-label="削除"
+                        >
                           <Icon name="delete_outline" size={16} />
                         </Button>
                       </div>
@@ -153,7 +175,9 @@ export default function PlaybooksPage() {
                       const assignee = members.find((m) => m.userId === s.defaultAssigneeId);
                       return (
                         <li key={s.key} className="flex items-center gap-1">
-                          {i > 0 && <Icon name="chevron_right" size={12} className="text-text-muted" />}
+                          {i > 0 && (
+                            <Icon name="chevron_right" size={12} className="text-text-muted" />
+                          )}
                           <span className="text-text">{s.title}</span>
                           <span className="text-text-muted">
                             ({assignee?.displayName ?? '担当未定'} / {s.leadDays}日前)

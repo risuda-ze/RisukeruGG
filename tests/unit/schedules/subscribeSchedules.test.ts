@@ -33,7 +33,8 @@ function pendingDoc(id: string) {
     id,
     data: (options?: { serverTimestamps?: string }) => {
       const mode = options?.serverTimestamps;
-      const updatedAt = mode === 'previous' ? ts(PREVIOUS) : mode === 'estimate' ? ts(ESTIMATE) : null;
+      const updatedAt =
+        mode === 'previous' ? ts(PREVIOUS) : mode === 'estimate' ? ts(ESTIMATE) : null;
       return {
         title: '配信',
         startAt: ts('2026-12-20T10:00:00.000Z'),
@@ -53,7 +54,11 @@ describe('subscribeSchedules', () => {
 
     fs.listener!({ docs: [pendingDoc('s1')] });
     expect(received[0]).toEqual([
-      expect.objectContaining({ id: 's1', createdAt: new Date(CREATED), updatedAt: new Date(PREVIOUS) }),
+      expect.objectContaining({
+        id: 's1',
+        createdAt: new Date(CREATED),
+        updatedAt: new Date(PREVIOUS),
+      }),
     ]);
   });
 

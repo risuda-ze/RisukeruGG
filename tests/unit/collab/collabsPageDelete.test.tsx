@@ -73,7 +73,11 @@ describe('コラボ一覧の削除（CO-031）', () => {
   for (const mobile of [false, true]) {
     const label = mobile ? 'モバイル' : 'PC';
     it(`${label}: スタッフには削除ボタンを出さない`, () => {
-      vi.stubGlobal('matchMedia', () => ({ matches: mobile, addEventListener: () => {}, removeEventListener: () => {} }));
+      vi.stubGlobal('matchMedia', () => ({
+        matches: mobile,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
       mocks.role = 'staff';
       act(() => root.render(<CollabsPage />));
       expect(container.textContent).toContain('コラボ配信');
@@ -81,7 +85,11 @@ describe('コラボ一覧の削除（CO-031）', () => {
     });
 
     it(`${label}: メンバーには削除ボタンを出す`, () => {
-      vi.stubGlobal('matchMedia', () => ({ matches: mobile, addEventListener: () => {}, removeEventListener: () => {} }));
+      vi.stubGlobal('matchMedia', () => ({
+        matches: mobile,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
       mocks.role = 'member';
       act(() => root.render(<CollabsPage />));
       expect(deleteButtons()).toHaveLength(1);
@@ -89,9 +97,16 @@ describe('コラボ一覧の削除（CO-031）', () => {
   }
 
   it('削除が失敗したらトーストで理由を出し、一覧に残す', async () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     mocks.role = 'member';
-    mocks.cancel.mockRejectedValue({ code: 'functions/permission-denied', message: 'メンバー権限が必要です' });
+    mocks.cancel.mockRejectedValue({
+      code: 'functions/permission-denied',
+      message: 'メンバー権限が必要です',
+    });
     act(() => root.render(<CollabsPage />));
     await act(async () => deleteButtons()[0].click());
     expect(mocks.cancel).toHaveBeenCalledWith({ teamId: 't1', sessionId: 's1' });

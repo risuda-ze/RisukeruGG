@@ -37,10 +37,7 @@ export const leaveTeam = onCall({ region: 'asia-northeast1' }, async (request: C
         (d) => d.id !== uid && toTeamRole(d.data().role) === 'member'
       ).length;
       if (otherMemberCount === 0) {
-        throw new HttpsError(
-          'failed-precondition',
-          '先に別の所属者をメンバーに変更してください'
-        );
+        throw new HttpsError('failed-precondition', '先に別の所属者をメンバーに変更してください');
       }
     }
   }

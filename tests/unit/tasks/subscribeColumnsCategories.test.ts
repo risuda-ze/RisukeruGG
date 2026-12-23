@@ -15,7 +15,11 @@ vi.mock('@/lib/firebase/client', () => ({ db: {}, requireUid: () => 'u_me' }));
 vi.mock('firebase/firestore', () => ({
   collection: () => ({}),
   doc: () => ({}),
-  onSnapshot: (_ref: unknown, listener: (snap: unknown) => void, onError?: (err: unknown) => void) => {
+  onSnapshot: (
+    _ref: unknown,
+    listener: (snap: unknown) => void,
+    onError?: (err: unknown) => void
+  ) => {
     fs.listener = listener;
     fs.onError = onError;
     return () => {};
@@ -34,7 +38,8 @@ function pendingDoc(id: string, fields: Record<string, unknown>) {
   return {
     id,
     data: (options?: { serverTimestamps?: string }) => {
-      const at = options?.serverTimestamps === 'estimate' ? { toDate: () => new Date(ESTIMATE) } : null;
+      const at =
+        options?.serverTimestamps === 'estimate' ? { toDate: () => new Date(ESTIMATE) } : null;
       return { ...fields, createdBy: 'u_me', updatedBy: 'u_me', createdAt: at, updatedAt: at };
     },
   };
@@ -43,10 +48,15 @@ function pendingDoc(id: string, fields: Record<string, unknown>) {
 describe.each([
   {
     name: 'subscribeColumns',
-    subscribe: (teamId: string, cb: (items: unknown[]) => void) => subscribeColumns(teamId, cb, () => {}),
+    subscribe: (teamId: string, cb: (items: unknown[]) => void) =>
+      subscribeColumns(teamId, cb, () => {}),
     fields: { name: '待機', order: 0, color: '#888' },
   },
-  { name: 'subscribeCategories', subscribe: subscribeCategories, fields: { name: '雑談', order: 0, color: '#888' } },
+  {
+    name: 'subscribeCategories',
+    subscribe: subscribeCategories,
+    fields: { name: '雑談', order: 0, color: '#888' },
+  },
 ])('$name', ({ subscribe, fields }) => {
   it('createdAt / updatedAt が未確定でも例外にならず、推定値で一覧に反映する', () => {
     const received: unknown[][] = [];
@@ -54,7 +64,11 @@ describe.each([
 
     expect(() => fs.listener!({ docs: [pendingDoc('new1', fields)] })).not.toThrow();
     expect(received[0]).toEqual([
-      expect.objectContaining({ id: 'new1', createdAt: new Date(ESTIMATE), updatedAt: new Date(ESTIMATE) }),
+      expect.objectContaining({
+        id: 'new1',
+        createdAt: new Date(ESTIMATE),
+        updatedAt: new Date(ESTIMATE),
+      }),
     ]);
   });
 });

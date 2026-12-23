@@ -19,9 +19,9 @@ interface ToolbarItem {
 
 const TOOLBAR_ITEMS: ToolbarItem[] = [
   { key: 'schedule', label: 'スケジュール', icon: 'calendar_month', href: '/schedule' },
-  { key: 'tasks',    label: 'タスク',       icon: 'list_bullet',    href: '/gantt' },
-  { key: 'ai',       label: 'AIに相談',     icon: 'auto_awesome',   href: '/chat', ai: true },
-  { key: 'collabs',  label: 'コラボ',       icon: 'handshake',      href: '/collabs' },
+  { key: 'tasks', label: 'タスク', icon: 'list_bullet', href: '/gantt' },
+  { key: 'ai', label: 'AIに相談', icon: 'auto_awesome', href: '/chat', ai: true },
+  { key: 'collabs', label: 'コラボ', icon: 'handshake', href: '/collabs' },
 ];
 
 /* 「その他」ドロワーに表示する項目 */
@@ -32,18 +32,18 @@ interface DrawerItem {
 }
 
 const DRAWER_ITEMS: DrawerItem[] = [
-  { label: '対応不可時間',   icon: 'person_off',      href: '/unavailability' },
-  { label: 'ガントチャート（β）', icon: 'event',         href: '/gantt' },
-  { label: '動画依頼',        icon: 'event_available', href: '/video-requests' },
-  { label: 'チーム管理',      icon: 'groups',          href: '/team' },
-  { label: 'カテゴリ設定', icon: 'task_alt',        href: '/settings/categories' },
-  { label: '進め方設定',   icon: 'list_bullet',     href: '/settings/playbooks' },
-  { label: 'AI設定',       icon: 'auto_awesome',    href: '/settings/ai' },
-  { label: '個人設定',        icon: 'manage_accounts', href: '/settings/profile' },
-  { label: 'Discord連携',   icon: 'discord',         href: '/integrations/discord' },
-  { label: 'Youtube連携',   icon: 'smart_display',   href: '#' },
-  { label: 'X（旧Twitter）', icon: 'tag',             href: '#' },
-  { label: 'お問い合わせ', icon: 'mail_outline',     href: '/settings/contact' },
+  { label: '対応不可時間', icon: 'person_off', href: '/unavailability' },
+  { label: 'ガントチャート（β）', icon: 'event', href: '/gantt' },
+  { label: '動画依頼', icon: 'event_available', href: '/video-requests' },
+  { label: 'チーム管理', icon: 'groups', href: '/team' },
+  { label: 'カテゴリ設定', icon: 'task_alt', href: '/settings/categories' },
+  { label: '進め方設定', icon: 'list_bullet', href: '/settings/playbooks' },
+  { label: 'AI設定', icon: 'auto_awesome', href: '/settings/ai' },
+  { label: '個人設定', icon: 'manage_accounts', href: '/settings/profile' },
+  { label: 'Discord連携', icon: 'discord', href: '/integrations/discord' },
+  { label: 'Youtube連携', icon: 'smart_display', href: '#' },
+  { label: 'X（旧Twitter）', icon: 'tag', href: '#' },
+  { label: 'お問い合わせ', icon: 'mail_outline', href: '/settings/contact' },
 ];
 
 /**
@@ -62,7 +62,9 @@ export function MobileToolbar() {
         <DrawerContent className="max-w-[300px] bg-surface">
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3.5 py-5">
             <div className="mb-2 flex items-center justify-between border-b border-border px-2 pb-4">
-              <DrawerTitle className="text-[0.875rem] font-semibold tracking-normal">その他のメニュー</DrawerTitle>
+              <DrawerTitle className="text-[0.875rem] font-semibold tracking-normal">
+                その他のメニュー
+              </DrawerTitle>
               <DrawerClose
                 aria-label="メニューを閉じる"
                 className="flex size-9 cursor-pointer items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
@@ -117,7 +119,8 @@ export function MobileToolbar() {
                 <span
                   className="flex items-center justify-center w-[50px] h-[50px] rounded-[16px] -mt-5 text-white"
                   style={{
-                    background: 'linear-gradient(135deg, var(--primary-hover), var(--primary-active))',
+                    background:
+                      'linear-gradient(135deg, var(--primary-hover), var(--primary-active))',
                     border: '3px solid var(--surface)',
                   }}
                 >

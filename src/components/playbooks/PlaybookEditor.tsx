@@ -46,12 +46,20 @@ function emptyStep(index: number, taken: Set<string>): StepDef {
  * 進め方の編集フォーム。工程の並び・既定の担当・既定のカテゴリ・親の締切からの日数・所要日数を編集する。
  * 保存時に Zod で検証し、エラーは先頭 1 件を表示する。
  */
-export function PlaybookEditor({ initial, members, categories, onSave, onCancel }: PlaybookEditorProps) {
+export function PlaybookEditor({
+  initial,
+  members,
+  categories,
+  onSave,
+  onCancel,
+}: PlaybookEditorProps) {
   const [name, setName] = useState(initial?.name ?? '');
   const [steps, setSteps] = useState<StepDef[]>(initial?.steps.map((s) => ({ ...s })) ?? []);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [durationError, setDurationError] = useState<{ index: number; message: string } | null>(null);
+  const [durationError, setDurationError] = useState<{ index: number; message: string } | null>(
+    null
+  );
   const [saving, setSaving] = useState(false);
 
   const takenKeys = () => new Set(steps.map((s) => s.key));
@@ -92,7 +100,9 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
     });
     if (!parsed.success) {
       // 所要日数の範囲外は該当工程を開いて入力欄に出す
-      const dur = parsed.error.issues.find((is) => is.path[0] === 'steps' && is.path[2] === 'durationDays');
+      const dur = parsed.error.issues.find(
+        (is) => is.path[0] === 'steps' && is.path[2] === 'durationDays'
+      );
       if (dur) {
         const index = Number(dur.path[1]);
         setDurationError({ index, message: dur.message });
@@ -116,31 +126,55 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
     }
   }
 
-  const memberOptions = [{ value: '', label: '未定' }, ...members.map((m) => ({ value: m.userId, label: m.displayName }))];
-  const categoryOptions = [{ value: '', label: 'なし' }, ...categories.map((c) => ({ value: c.id, label: c.name }))];
+  const memberOptions = [
+    { value: '', label: '未定' },
+    ...members.map((m) => ({ value: m.userId, label: m.displayName })),
+  ];
+  const categoryOptions = [
+    { value: '', label: 'なし' },
+    ...categories.map((c) => ({ value: c.id, label: c.name })),
+  ];
 
   return (
     <div className="space-y-5">
-      <Input label="進め方の名前" value={name} onChange={(e) => setName(e.target.value)} placeholder="例: YouTube 動画（編集あり）" maxLength={60} />
+      <Input
+        label="進め方の名前"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="例: YouTube 動画（編集あり）"
+        maxLength={60}
+      />
 
       {/* 工程 */}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <h4 className="text-[12px] font-semibold text-text-muted uppercase tracking-wide">工程（上から順に）</h4>
+          <h4 className="text-[12px] font-semibold text-text-muted uppercase tracking-wide">
+            工程（上から順に）
+          </h4>
           <Button size="sm" variant="secondary" onClick={addStep}>
             <Icon name="add" size={14} />
             工程を追加
           </Button>
         </div>
-        {steps.length === 0 && <p className="text-[12px] text-text-muted">工程がありません。「工程を追加」から始めてください</p>}
+        {steps.length === 0 && (
+          <p className="text-[12px] text-text-muted">
+            工程がありません。「工程を追加」から始めてください
+          </p>
+        )}
         <ul className="space-y-2">
           {steps.map((s, i) => {
             const open = expanded === i;
             const assignee = members.find((m) => m.userId === s.defaultAssigneeId);
             return (
-              <li key={i} className="rounded-[12px] border border-border" style={{ background: 'var(--canvas)' }}>
+              <li
+                key={i}
+                className="rounded-[12px] border border-border"
+                style={{ background: 'var(--canvas)' }}
+              >
                 <div className="flex items-center gap-2 px-3 py-2">
-                  <span className="text-[11px] text-text-muted w-5 text-right tabular-nums">{i + 1}</span>
+                  <span className="text-[11px] text-text-muted w-5 text-right tabular-nums">
+                    {i + 1}
+                  </span>
                   <input
                     value={s.title}
                     onChange={(e) => updateStep(i, { title: e.target.value })}
@@ -151,13 +185,34 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
                   <span className="hidden sm:inline text-[11px] text-text-muted truncate max-w-[160px]">
                     {assignee?.displayName ?? '担当未定'} / 締切 {s.leadDays} 日前
                   </span>
-                  <Button type="button" variant="subtle" size="icon-sm" onClick={() => moveStep(i, -1)} aria-label="上へ" disabled={i === 0}>
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    size="icon-sm"
+                    onClick={() => moveStep(i, -1)}
+                    aria-label="上へ"
+                    disabled={i === 0}
+                  >
                     <Icon name="keyboard_arrow_up" size={16} />
                   </Button>
-                  <Button type="button" variant="subtle" size="icon-sm" onClick={() => moveStep(i, 1)} aria-label="下へ" disabled={i === steps.length - 1}>
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    size="icon-sm"
+                    onClick={() => moveStep(i, 1)}
+                    aria-label="下へ"
+                    disabled={i === steps.length - 1}
+                  >
                     <Icon name="keyboard_arrow_down" size={16} />
                   </Button>
-                  <Button type="button" variant="subtle" size="icon-sm" onClick={() => setExpanded(open ? null : i)} aria-label="詳細" aria-expanded={open}>
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    size="icon-sm"
+                    onClick={() => setExpanded(open ? null : i)}
+                    aria-label="詳細"
+                    aria-expanded={open}
+                  >
                     <Icon name={open ? 'expand_less' : 'expand_more'} size={16} />
                   </Button>
                 </div>
@@ -165,10 +220,25 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
                   <div className="px-3 pb-3 space-y-3 border-t border-border pt-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>既定の担当</span>
-                        <Dropdown options={memberOptions} value={s.defaultAssigneeId ?? ''} onChange={(v) => updateStep(i, { defaultAssigneeId: v || null })} size="sm" />
+                        <span className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>
+                          既定の担当
+                        </span>
+                        <Dropdown
+                          options={memberOptions}
+                          value={s.defaultAssigneeId ?? ''}
+                          onChange={(v) => updateStep(i, { defaultAssigneeId: v || null })}
+                          size="sm"
+                        />
                       </div>
-                      <Input label="親の締切の何日前まで" type="number" inputMode="numeric" min={0} max={365} value={String(s.leadDays)} onChange={(e) => updateStep(i, { leadDays: Number(e.target.value) || 0 })} />
+                      <Input
+                        label="親の締切の何日前まで"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={365}
+                        value={String(s.leadDays)}
+                        onChange={(e) => updateStep(i, { leadDays: Number(e.target.value) || 0 })}
+                      />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input
@@ -189,7 +259,7 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
                                 const rest = { ...x };
                                 delete rest.durationDays;
                                 return rest;
-                              }),
+                              })
                             );
                           } else {
                             updateStep(i, { durationDays: Number(e.target.value) });
@@ -197,12 +267,25 @@ export function PlaybookEditor({ initial, members, categories, onSave, onCancel 
                         }}
                       />
                       <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>既定のカテゴリ</span>
-                        <Dropdown options={categoryOptions} value={s.defaultCategoryId ?? ''} onChange={(v) => updateStep(i, { defaultCategoryId: v || null })} size="sm" />
+                        <span className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>
+                          既定のカテゴリ
+                        </span>
+                        <Dropdown
+                          options={categoryOptions}
+                          value={s.defaultCategoryId ?? ''}
+                          onChange={(v) => updateStep(i, { defaultCategoryId: v || null })}
+                          size="sm"
+                        />
                       </div>
                     </div>
                     <div className="flex justify-end">
-                      <Button type="button" variant="link" size="sm" onClick={() => removeStep(i)} className="h-auto text-[12px] text-text-muted hover:text-live">
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => removeStep(i)}
+                        className="h-auto text-[12px] text-text-muted hover:text-live"
+                      >
                         この工程を削除
                       </Button>
                     </div>

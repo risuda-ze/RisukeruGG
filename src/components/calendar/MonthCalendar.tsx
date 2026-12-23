@@ -47,10 +47,7 @@ const MAX_TRACKS = 2;
 const CELL_PAD = 4;
 
 /** カテゴリに基づくイベントカラーを返す */
-function getEventColor(
-  categoryId: string | null,
-  categories: Category[]
-): string {
+function getEventColor(categoryId: string | null, categories: Category[]): string {
   const cat = categories.find((c) => c.id === categoryId);
   return cat?.color ?? DEFAULT_EVENT_COLOR;
 }
@@ -122,9 +119,11 @@ function WeekRow({
 
   /* 複数日イベントを期間の長い順（降順）でソートしてからトラック割り当て */
   const sortedEventCols = [...eventCols].sort(
-    (a, b) => (b.colEnd - b.colStart) - (a.colEnd - a.colStart)
+    (a, b) => b.colEnd - b.colStart - (a.colEnd - a.colStart)
   );
-  const tracks = assignTracks(sortedEventCols.map((e) => ({ id: e.id, colStart: e.colStart, colEnd: e.colEnd })));
+  const tracks = assignTracks(
+    sortedEventCols.map((e) => ({ id: e.id, colStart: e.colStart, colEnd: e.colEnd }))
+  );
 
   /* 日単位で「そのカラムをカバーする複数日バー本数」を求め、セルごとの paddingTop を算出する
    * バーがない日は日付直下（DATE_H + 4）から始まり、バーがある日だけその分下がる */
@@ -159,7 +158,9 @@ function WeekRow({
             .filter((s) => eventOccupiesDay(s, day))
             .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
 
-          {/* この日付セルに表示中の複数日バー本数（MAX_TRACKS 以下のもの） */}
+          {
+            /* この日付セルに表示中の複数日バー本数（MAX_TRACKS 以下のもの） */
+          }
           const visibleBarCount = eventCols.filter(
             ({ id, colStart, colEnd }) =>
               tracks[id] < MAX_TRACKS && colStart <= colIndex && colIndex <= colEnd
@@ -195,7 +196,9 @@ function WeekRow({
                 <span
                   className={[
                     'inline-flex items-center justify-center w-[22px] h-[22px] rounded-full text-[11px] font-medium',
-                    onDateLabelClick ? 'cursor-pointer hover:bg-primary/20' : 'cursor-default hover:bg-primary/15',
+                    onDateLabelClick
+                      ? 'cursor-pointer hover:bg-primary/20'
+                      : 'cursor-default hover:bg-primary/15',
                     'transition-colors',
                     isCurrentDay
                       ? 'bg-primary text-white'
@@ -229,14 +232,25 @@ function WeekRow({
                     <Pressable
                       key={s.id}
                       className="w-full text-left px-1.5 rounded-[4px] text-[13px] font-medium text-white whitespace-nowrap overflow-hidden shrink-0 border-l-[3px] transition-[filter,transform] hover:brightness-[1.18] hover:translate-x-[1px] flex items-center gap-1 animate-pop-bar"
-                      style={{ height: `${EVENT_H}px`, background: `${color}55`, borderLeftColor: color }}
-                      onClick={(e) => { e.stopPropagation(); onEventClick(s); }}
+                      style={{
+                        height: `${EVENT_H}px`,
+                        background: `${color}55`,
+                        borderLeftColor: color,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEventClick(s);
+                      }}
                       title={s.title}
                     >
                       {cat?.icon && (
-                        <span className="material-icons text-[10px] opacity-80 shrink-0">{cat.icon}</span>
+                        <span className="material-icons text-[10px] opacity-80 shrink-0">
+                          {cat.icon}
+                        </span>
                       )}
-                      <span className="opacity-75 shrink-0 font-num">{format(s.startAt, 'HH:mm')}</span>
+                      <span className="opacity-75 shrink-0 font-num">
+                        {format(s.startAt, 'HH:mm')}
+                      </span>
                       <span className="truncate">{s.title}</span>
                     </Pressable>
                   );
@@ -245,7 +259,10 @@ function WeekRow({
                 {totalOverflow > 0 && (
                   <Pressable
                     className="text-[10px] text-text-muted px-1 py-0.5 font-semibold shrink-0 hover:text-brand-2 transition-colors text-left"
-                    onClick={(e) => { e.stopPropagation(); onDateLabelClick?.(day); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDateLabelClick?.(day);
+                    }}
                   >
                     +{totalOverflow}件
                   </Pressable>
@@ -298,7 +315,10 @@ function WeekRow({
               gap: '3px',
               willChange: 'filter',
             }}
-            onClick={(e) => { e.stopPropagation(); onEventClick(s); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEventClick(s);
+            }}
             title={s.title}
           >
             {/* 左: ◀ or アイコン、次に開始時刻（日程は表示しない） */}
@@ -308,7 +328,9 @@ function WeekRow({
               ) : (
                 <>
                   {cat?.icon && (
-                    <span className="material-icons text-[10px] opacity-80 leading-none">{cat.icon}</span>
+                    <span className="material-icons text-[10px] opacity-80 leading-none">
+                      {cat.icon}
+                    </span>
                   )}
                   {!s.allDay && (
                     <span className="opacity-65 text-[11px] font-num leading-none whitespace-nowrap">
@@ -323,9 +345,7 @@ function WeekRow({
               {s.title}
             </span>
             {/* 右: ▶ */}
-            {endsAfter && (
-              <span className="opacity-50 text-[9px] leading-none shrink-0">▶</span>
-            )}
+            {endsAfter && <span className="opacity-50 text-[9px] leading-none shrink-0">▶</span>}
           </Pressable>
         );
       })}
@@ -352,9 +372,10 @@ function DayTooltipPanel({
   const approxItemH = 44;
   const panelH = 36 + daySchedules.length * approxItemH + 8;
 
-  const x = typeof window !== 'undefined'
-    ? Math.max(8, Math.min(tooltip.x, window.innerWidth - PANEL_W - 8))
-    : tooltip.x;
+  const x =
+    typeof window !== 'undefined'
+      ? Math.max(8, Math.min(tooltip.x, window.innerWidth - PANEL_W - 8))
+      : tooltip.x;
 
   /* 画面の下半分にカーソルがある場合はパネルを上方向に展開 */
   const isLowerHalf = typeof window !== 'undefined' && tooltip.y > window.innerHeight / 2;
@@ -468,11 +489,7 @@ export function MonthCalendar({
 
       {/* 日付ホバーツールチップ */}
       {dayTooltip && (
-        <DayTooltipPanel
-          tooltip={dayTooltip}
-          schedules={schedules}
-          categories={categories}
-        />
+        <DayTooltipPanel tooltip={dayTooltip} schedules={schedules} categories={categories} />
       )}
     </Card>
   );

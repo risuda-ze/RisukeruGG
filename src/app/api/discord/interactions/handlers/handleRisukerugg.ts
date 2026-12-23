@@ -122,7 +122,7 @@ async function runAiConversation(
     composedMessage = [preset.body, sanitizedMessage].filter(Boolean).join('\n').slice(0, 2000);
   }
   const teamInstructions =
-    typeof aiSettings.teamInstructions === 'string' ? (aiSettings.teamInstructions) : undefined;
+    typeof aiSettings.teamInstructions === 'string' ? aiSettings.teamInstructions : undefined;
 
   // ─── セッション取得 / タイムアウト確認 ─────────────────────
   let session = await getSession(guildId);

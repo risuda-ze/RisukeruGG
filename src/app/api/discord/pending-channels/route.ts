@@ -24,7 +24,10 @@ export async function GET(req: NextRequest): Promise<Response> {
   const snap = await db.doc(`discord_bot_invite_pending/${nonce}`).get();
 
   if (!snap.exists) {
-    return Response.json({ error: 'チャンネル情報が見つかりません。やり直してください。' }, { status: 404 });
+    return Response.json(
+      { error: 'チャンネル情報が見つかりません。やり直してください。' },
+      { status: 404 }
+    );
   }
 
   const data = snap.data()!;

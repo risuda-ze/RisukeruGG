@@ -27,9 +27,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   if (!state || !guildId) {
-    return Response.redirect(
-      `${baseUrl}/integrations/discord?discord=error&reason=invalid-params`
-    );
+    return Response.redirect(`${baseUrl}/integrations/discord?discord=error&reason=invalid-params`);
   }
 
   // 予期しない例外が 500 で止まらないよう全体をラップしてアプリ側にリダイレクトで返す
@@ -37,9 +35,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return await handleCallback(baseUrl, state, guildId);
   } catch (err) {
     console.error('[discord/bot-invite-callback] 予期しないエラー:', err);
-    return Response.redirect(
-      `${baseUrl}/integrations/discord?discord=error&reason=server-error`
-    );
+    return Response.redirect(`${baseUrl}/integrations/discord?discord=error&reason=server-error`);
   }
 }
 
@@ -49,18 +45,14 @@ async function handleCallback(baseUrl: string, state: string, guildId: string): 
   // nonce を検証して teamId を取得
   const nonceSnap = await db.doc(`discord_bot_invite_requests/${state}`).get();
   if (!nonceSnap.exists) {
-    return Response.redirect(
-      `${baseUrl}/integrations/discord?discord=error&reason=invalid-nonce`
-    );
+    return Response.redirect(`${baseUrl}/integrations/discord?discord=error&reason=invalid-nonce`);
   }
 
   const nonceData = nonceSnap.data()!;
   const expiresAt = (nonceData.expiresAt as { toDate: () => Date }).toDate();
   if (new Date() > expiresAt) {
     await db.doc(`discord_bot_invite_requests/${state}`).delete();
-    return Response.redirect(
-      `${baseUrl}/integrations/discord?discord=error&reason=nonce-expired`
-    );
+    return Response.redirect(`${baseUrl}/integrations/discord?discord=error&reason=nonce-expired`);
   }
 
   const teamId = nonceData.teamId as string;
@@ -112,7 +104,5 @@ async function handleCallback(baseUrl: string, state: string, guildId: string): 
   await db.doc(`discord_bot_invite_requests/${state}`).delete();
 
   // チャンネル選択画面へリダイレクト
-  return Response.redirect(
-    `${baseUrl}/integrations/discord?discord=channel-select&nonce=${state}`
-  );
+  return Response.redirect(`${baseUrl}/integrations/discord?discord=channel-select&nonce=${state}`);
 }

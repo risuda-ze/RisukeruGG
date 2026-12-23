@@ -33,17 +33,17 @@
 
 ### 入れ替えるキー
 
-| サービス | キー | 設定先 | 発行元 | 旧キー（入れ替えと無効化の時機は PF-017） |
-| --- | --- | --- | --- | --- |
-| Anthropic | `ANTHROPIC_API_KEY` | Vercel の環境変数 | Anthropic Console の API キー | 確認後に削除 |
-| Discord | `DISCORD_BOT_TOKEN` | Vercel の環境変数と Cloud Functions の Secret（同じ値を両方に設定する） | Discord Developer Portal の Bot「Reset Token」 | 発行時に失効 |
-| Firebase（Google Cloud） | `FIREBASE_SERVICE_ACCOUNT_KEY` | Vercel の環境変数。運用スクリプトを実行する端末に置いた鍵ファイルも差し替える | Google Cloud のサービスアカウントの鍵 | 確認後に削除 |
-| Google ログイン | OAuth クライアントシークレット（環境変数ではない） | Firebase コンソールの Authentication の Google プロバイダ（ウェブ SDK 構成のウェブ クライアント シークレット） | Google Cloud の認証情報にある OAuth 2.0 クライアント ID（シークレットを追加する） | 確認後に削除 |
-| Gmail | `GMAIL_APP_PASSWORD` | Cloud Functions の Secret | Google アカウントのアプリパスワード | 確認後に削除 |
-| Stripe | `STRIPE_SECRET_KEY` | Cloud Functions の Secret | Stripe ダッシュボードの API キー（ロール） | ロール時に指定した期限で失効 |
-| Stripe | `STRIPE_WEBHOOK_SECRET` | Cloud Functions の Secret | Stripe ダッシュボードの Webhook エンドポイント（署名シークレットのロール） | ロール時に指定した期限で失効 |
-| Sentry | `SENTRY_AUTH_TOKEN` | Vercel の環境変数（ビルド時のみ使用） | Sentry の認証トークン | 確認後に削除 |
-| アプリ内部 | `INTERNAL_API_SECRET` | Vercel の環境変数 | 32 バイト以上の乱数を生成する | 上書きで失効 |
+| サービス                 | キー                                               | 設定先                                                                                                         | 発行元                                                                            | 旧キー（入れ替えと無効化の時機は PF-017） |
+| ------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
+| Anthropic                | `ANTHROPIC_API_KEY`                                | Vercel の環境変数                                                                                              | Anthropic Console の API キー                                                     | 確認後に削除                              |
+| Discord                  | `DISCORD_BOT_TOKEN`                                | Vercel の環境変数と Cloud Functions の Secret（同じ値を両方に設定する）                                        | Discord Developer Portal の Bot「Reset Token」                                    | 発行時に失効                              |
+| Firebase（Google Cloud） | `FIREBASE_SERVICE_ACCOUNT_KEY`                     | Vercel の環境変数。運用スクリプトを実行する端末に置いた鍵ファイルも差し替える                                  | Google Cloud のサービスアカウントの鍵                                             | 確認後に削除                              |
+| Google ログイン          | OAuth クライアントシークレット（環境変数ではない） | Firebase コンソールの Authentication の Google プロバイダ（ウェブ SDK 構成のウェブ クライアント シークレット） | Google Cloud の認証情報にある OAuth 2.0 クライアント ID（シークレットを追加する） | 確認後に削除                              |
+| Gmail                    | `GMAIL_APP_PASSWORD`                               | Cloud Functions の Secret                                                                                      | Google アカウントのアプリパスワード                                               | 確認後に削除                              |
+| Stripe                   | `STRIPE_SECRET_KEY`                                | Cloud Functions の Secret                                                                                      | Stripe ダッシュボードの API キー（ロール）                                        | ロール時に指定した期限で失効              |
+| Stripe                   | `STRIPE_WEBHOOK_SECRET`                            | Cloud Functions の Secret                                                                                      | Stripe ダッシュボードの Webhook エンドポイント（署名シークレットのロール）        | ロール時に指定した期限で失効              |
+| Sentry                   | `SENTRY_AUTH_TOKEN`                                | Vercel の環境変数（ビルド時のみ使用）                                                                          | Sentry の認証トークン                                                             | 確認後に削除                              |
+| アプリ内部               | `INTERNAL_API_SECRET`                              | Vercel の環境変数                                                                                              | 32 バイト以上の乱数を生成する                                                     | 上書きで失効                              |
 
 Stripe の 2 つは、正式な値を設定して課金を開始した後のリリースから対象とする。
 
@@ -66,14 +66,14 @@ Google ログインの OAuth クライアントシークレットは、Firebase 
 
 ### 片付ける対象
 
-| 対象 | 削除するもの | 確認方法 |
-| --- | --- | --- |
-| リモートのブランチ | `develop` へマージ済みのブランチ（`feature/`・`dependabot/`・`copilot/` など）。PF-021・PF-022 の制限に従う | `git fetch --prune` の後に `git branch -r --merged origin/develop`。加えて、`gh pr list --state merged --base develop --limit 1000 --json headRefName,headRefOid` と `git ls-remote --heads origin` の照合 |
-| ワークツリー | 作業が済んだもの（エージェントやセッションが作ったものを含む）。PF-022 の制限に従う。削除後に `git worktree prune` を実行する | `git worktree list` |
-| ローカルのブランチ | `develop` へマージ済みのもの、追跡先のリモートブランチが消えたもの、作業が済んだ `claude/`・`worktree-agent-` のもの。PF-021・PF-022 の制限に従う。ワークツリーを先に削除する | `git branch --merged origin/develop`。加えて、上の `gh pr list` と `git branch -vv --no-abbrev`（追跡先が消えたものは `gone` と表示される）の照合 |
-| リモート追跡の参照 | リモートで削除済みのブランチの参照 | `git fetch --prune` |
-| レビュー素材 | マージ済み PR の `review-artifacts/pr-<番号>/` | — |
-| 鍵ファイル | 運用スクリプトの実行のために端末へ置いたサービスアカウントの鍵ファイルのうち、入れ替え前の古いもの | — |
+| 対象               | 削除するもの                                                                                                                                                                  | 確認方法                                                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| リモートのブランチ | `develop` へマージ済みのブランチ（`feature/`・`dependabot/`・`copilot/` など）。PF-021・PF-022 の制限に従う                                                                   | `git fetch --prune` の後に `git branch -r --merged origin/develop`。加えて、`gh pr list --state merged --base develop --limit 1000 --json headRefName,headRefOid` と `git ls-remote --heads origin` の照合 |
+| ワークツリー       | 作業が済んだもの（エージェントやセッションが作ったものを含む）。PF-022 の制限に従う。削除後に `git worktree prune` を実行する                                                 | `git worktree list`                                                                                                                                                                                        |
+| ローカルのブランチ | `develop` へマージ済みのもの、追跡先のリモートブランチが消えたもの、作業が済んだ `claude/`・`worktree-agent-` のもの。PF-021・PF-022 の制限に従う。ワークツリーを先に削除する | `git branch --merged origin/develop`。加えて、上の `gh pr list` と `git branch -vv --no-abbrev`（追跡先が消えたものは `gone` と表示される）の照合                                                          |
+| リモート追跡の参照 | リモートで削除済みのブランチの参照                                                                                                                                            | `git fetch --prune`                                                                                                                                                                                        |
+| レビュー素材       | マージ済み PR の `review-artifacts/pr-<番号>/`                                                                                                                                | —                                                                                                                                                                                                          |
+| 鍵ファイル         | 運用スクリプトの実行のために端末へ置いたサービスアカウントの鍵ファイルのうち、入れ替え前の古いもの                                                                            | —                                                                                                                                                                                                          |
 
 片付けの後、ローカルの `main` と `develop` を最新にする。
 
@@ -83,8 +83,8 @@ Google ログインの OAuth クライアントシークレットは、Firebase 
 - **PF-024**: 「前回のリリース以降」は、最新のタグ `v{version}` のコミット時刻より後に `develop` へマージされた PR とする。マージの方式（merge commit・squash）によらず同じ結果になる。バージョンを上げないリリースではタグが作られないため、そのリリースで `main` へ入った PR とデプロイ・移行の対象は、次のリリースのパッチノートにも載る（パッチノートの「対象範囲」の前回のタグで、どこから載っているかが分かる）
 - **PF-025**: リリース作業は下表のとおり分担する。CI は GitHub Actions、AI は orchestrator とそれが起動するエージェントを指す
 
-| 担当 | 作業 |
-| --- | --- |
-| 開発者 | リリース準備の指示（バージョンの指定は任意）、パッチノートの確認、リリース準備 PR の `develop` へのマージ、リリース PR の `main` へのマージ、リリースフローのデプロイ・キーの入れ替え |
-| AI | マージされた PR の一覧の取得（`scripts/agent/release-prep.mjs`）、`package.json` の現在の `version` からの次のバージョンの決定、`version` の更新と原稿の追加・書き換え（リリース準備 PR の作成・更新）、パッチノートの作成、リリース PR の作成・本文の更新 |
-| CI | ユニットテストでのバージョンの一致の確認（PF-011）、`main` へのマージ時のタグと Release の公開（`.github/workflows/release.yml`） |
+| 担当   | 作業                                                                                                                                                                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 開発者 | リリース準備の指示（バージョンの指定は任意）、パッチノートの確認、リリース準備 PR の `develop` へのマージ、リリース PR の `main` へのマージ、リリースフローのデプロイ・キーの入れ替え                                                                      |
+| AI     | マージされた PR の一覧の取得（`scripts/agent/release-prep.mjs`）、`package.json` の現在の `version` からの次のバージョンの決定、`version` の更新と原稿の追加・書き換え（リリース準備 PR の作成・更新）、パッチノートの作成、リリース PR の作成・本文の更新 |
+| CI     | ユニットテストでのバージョンの一致の確認（PF-011）、`main` へのマージ時のタグと Release の公開（`.github/workflows/release.yml`）                                                                                                                          |

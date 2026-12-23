@@ -36,11 +36,7 @@ export const stripeWebhook = onRequest(
     let event: Stripe.Event;
     try {
       const stripe = getStripeClient();
-      event = stripe.webhooks.constructEvent(
-        req.rawBody,
-        signature,
-        stripeWebhookSecret.value()
-      );
+      event = stripe.webhooks.constructEvent(req.rawBody, signature, stripeWebhookSecret.value());
     } catch (err) {
       logger.error('Stripe 署名検証に失敗', {
         error: err instanceof Error ? err.message : String(err),

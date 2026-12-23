@@ -28,7 +28,7 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      # lint / typecheck / functions ビルド（root の tsconfig は functions を exclude しているため別途ビルドで型検証）。
+      # lint / format:check / typecheck / functions ビルド（root の tsconfig は functions を exclude しているため別途ビルドで型検証）。
       # エージェントの push 前 hook（pnpm verify）と同じスクリプトを使う
       - run: pnpm check:static
 

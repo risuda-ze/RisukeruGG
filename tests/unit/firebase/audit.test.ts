@@ -27,7 +27,8 @@ vi.mock('firebase/firestore', () => {
       docs: fs.found.filter((p) => p.startsWith(`${col.path}/`)).map((path) => ({ ref: { path } })),
     }),
     writeBatch: () => ({
-      update: (r: { path: string }, data: Record<string, unknown>) => fs.updates.push({ path: r.path, data }),
+      update: (r: { path: string }, data: Record<string, unknown>) =>
+        fs.updates.push({ path: r.path, data }),
       delete: (r: { path: string }) => fs.deletes.push(r.path),
       commit: async () => {
         fs.commits += 1;
@@ -63,7 +64,10 @@ describe('共通フィールドのヘルパー', () => {
   });
 
   it('クライアント: 主体を渡すとその値を使う', () => {
-    expect(createdFields('discord-bot')).toMatchObject({ createdBy: 'discord-bot', updatedBy: 'discord-bot' });
+    expect(createdFields('discord-bot')).toMatchObject({
+      createdBy: 'discord-bot',
+      updatedBy: 'discord-bot',
+    });
   });
 
   it.each([
@@ -73,7 +77,12 @@ describe('共通フィールドのヘルパー', () => {
     expect(Object.keys(helper.updatedFields('u_a')).sort()).toEqual(['updatedAt', 'updatedBy']);
     expect(helper.updatedFields('u_a').updatedBy).toBe('u_a');
     const created = helper.createdFields('u_a');
-    expect(Object.keys(created).sort()).toEqual(['createdAt', 'createdBy', 'updatedAt', 'updatedBy']);
+    expect(Object.keys(created).sort()).toEqual([
+      'createdAt',
+      'createdBy',
+      'updatedAt',
+      'updatedBy',
+    ]);
     expect(created).toMatchObject({ createdBy: 'u_a', updatedBy: 'u_a' });
   });
 
@@ -99,7 +108,9 @@ describe('付随する更新にも最終更新者を付ける', () => {
     const columns = [{ id: 'c1' }, { id: 'c2' }] as TaskStatus[];
     fs.found = ['teams/t1/taskItems/item1'];
     await deleteColumn('t1', 'c1', columns);
-    expect(fs.updates).toEqual([{ path: 'teams/t1/taskItems/item1', data: { columnId: 'c2', ...UPDATED } }]);
+    expect(fs.updates).toEqual([
+      { path: 'teams/t1/taskItems/item1', data: { columnId: 'c2', ...UPDATED } },
+    ]);
     expect(fs.deletes).toEqual(['teams/t1/taskStatuses/c1']);
   });
 

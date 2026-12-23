@@ -216,10 +216,7 @@ export default function ProfileSettingsPage() {
       await signOut();
       router.replace('/login');
     } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err).code)
-          : 'unknown';
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : 'unknown';
       setDeleteError(`削除に失敗しました（${code}）`);
     } finally {
       setDeleting(false);
@@ -291,7 +288,9 @@ export default function ProfileSettingsPage() {
                   >
                     画像を選択
                   </Button>
-                  <p className="text-[11px] text-text-muted mt-1.5">PNG・JPEG・GIF・WebP（最大5MB）</p>
+                  <p className="text-[11px] text-text-muted mt-1.5">
+                    PNG・JPEG・GIF・WebP（最大5MB）
+                  </p>
                   {avatarError && <p className="text-[11px] text-live mt-1">{avatarError}</p>}
                 </div>
               </div>
@@ -338,7 +337,9 @@ export default function ProfileSettingsPage() {
               <Card>
                 <h3 className="text-sm font-semibold text-text mb-1">Discord ユーザー名</h3>
                 <p className="text-[12px] text-text-muted mb-4 leading-relaxed">
-                  登録すると、Discord 連携の通知であなた宛てにメンションされます。ログイン連携ではなく、ユーザー名だけを保持します。チームごとの設定です（現在: {currentTeam.name}）。
+                  登録すると、Discord
+                  連携の通知であなた宛てにメンションされます。ログイン連携ではなく、ユーザー名だけを保持します。チームごとの設定です（現在:{' '}
+                  {currentTeam.name}）。
                 </p>
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-text flex items-center gap-1.5">
@@ -380,11 +381,7 @@ export default function ProfileSettingsPage() {
                           {plan === 'light' ? '個人利用向け基本プラン' : 'チーム向けフルプラン'}
                         </p>
                       </div>
-                      {isCurrent && (
-                        <Badge variant="primary">
-                          現在のプラン
-                        </Badge>
-                      )}
+                      {isCurrent && <Badge variant="primary">現在のプラン</Badge>}
                     </div>
 
                     <ul className="space-y-1 text-[12px] text-text-muted mb-4">

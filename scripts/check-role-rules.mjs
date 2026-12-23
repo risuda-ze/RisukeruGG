@@ -18,7 +18,8 @@ assert.equal(
 );
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const token = (uid) => `${b64({ alg: 'none' })}.${b64({ sub: uid, user_id: uid, iat: 0, exp: 9999999999 })}.`;
+const token = (uid) =>
+  `${b64({ alg: 'none' })}.${b64({ sub: uid, user_id: uid, iat: 0, exp: 9999999999 })}.`;
 const str = (v) => ({ stringValue: v });
 
 /** 作成・全置換 */
@@ -32,7 +33,9 @@ async function put(path, fields, auth) {
 }
 /** 指定フィールドだけの更新（updateMask） */
 async function patch(path, fields, auth) {
-  const q = Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&');
+  const q = Object.keys(fields)
+    .map((f) => `updateMask.fieldPaths=${f}`)
+    .join('&');
   const res = await fetch(`${BASE}/${path}?${q}&currentDocument.exists=true`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
@@ -41,7 +44,12 @@ async function patch(path, fields, auth) {
   return res.status;
 }
 const del = async (path, auth) =>
-  (await fetch(`${BASE}/${path}`, { method: 'DELETE', headers: { Authorization: `Bearer ${auth}` } })).status;
+  (
+    await fetch(`${BASE}/${path}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${auth}` },
+    })
+  ).status;
 
 const OWNER = 'owner'; // rules を迂回する（seed と同じ）
 
@@ -50,38 +58,80 @@ const roles = { mem: 'member', op: 'operator', st: 'staff', st2: 'staff', rom: '
 for (const [uid, role] of Object.entries(roles)) {
   assert.equal(await put(`teams/t1/members/${uid}`, { role: str(role) }, OWNER), 200);
 }
-const t = Object.fromEntries(['mem', 'op', 'st', 'st2', 'rom', 'out', 'gone'].map((u) => [u, token(u)]));
+const t = Object.fromEntries(
+  ['mem', 'op', 'st', 'st2', 'rom', 'out', 'gone'].map((u) => [u, token(u)])
+);
 const ok = (status, msg) => assert.equal(status, 200, msg);
 const ng = (status, msg) => assert.equal(status, 403, msg);
 
 // ── スケジュール: 作成は所属者全員、編集・削除はメンバーか作成者 ──
-ok(await put('teams/t1/schedules/s_st', { title: str('x'), createdBy: str('st') }, t.st), 'スタッフが自分名義で作成');
-ng(await put('teams/t1/schedules/s_fake', { title: str('x'), createdBy: str('mem') }, t.st), '他人名義での作成');
+ok(
+  await put('teams/t1/schedules/s_st', { title: str('x'), createdBy: str('st') }, t.st),
+  'スタッフが自分名義で作成'
+);
+ng(
+  await put('teams/t1/schedules/s_fake', { title: str('x'), createdBy: str('mem') }, t.st),
+  '他人名義での作成'
+);
 ng(await put('teams/t1/schedules/s_nocreator', { title: str('x') }, t.st), '作成者なしでの作成');
-ng(await put('teams/t1/schedules/s_out', { title: str('x'), createdBy: str('out') }, t.out), '部外者の作成');
-ok(await patch('teams/t1/schedules/s_st', { title: str('y') }, t.st), '作成者が自分のスケジュールを編集');
+ng(
+  await put('teams/t1/schedules/s_out', { title: str('x'), createdBy: str('out') }, t.out),
+  '部外者の作成'
+);
+ok(
+  await patch('teams/t1/schedules/s_st', { title: str('y') }, t.st),
+  '作成者が自分のスケジュールを編集'
+);
 ng(await patch('teams/t1/schedules/s_st', { title: str('z') }, t.st2), '他のスタッフは編集不可');
 ng(await patch('teams/t1/schedules/s_st', { createdBy: str('st2') }, t.st), '作成者の書き換え');
-ng(await patch('teams/t1/schedules/s_st', { createdBy: str('st2') }, t.mem), 'メンバーでも作成者は書き換え不可');
-ok(await patch('teams/t1/schedules/s_st', { title: str('m') }, t.mem), 'メンバーは他人のスケジュールを編集');
-ng(await patch('teams/t1/schedules/s_st', { title: str('o') }, t.op), '旧 operator は管理者ではない');
+ng(
+  await patch('teams/t1/schedules/s_st', { createdBy: str('st2') }, t.mem),
+  'メンバーでも作成者は書き換え不可'
+);
+ok(
+  await patch('teams/t1/schedules/s_st', { title: str('m') }, t.mem),
+  'メンバーは他人のスケジュールを編集'
+);
+ng(
+  await patch('teams/t1/schedules/s_st', { title: str('o') }, t.op),
+  '旧 operator は管理者ではない'
+);
 ng(await patch('teams/t1/schedules/s_st', { title: str('r') }, t.rom), '旧 rom は他人分を編集不可');
 ng(await del('teams/t1/schedules/s_st', t.st2), '他のスタッフは削除不可');
 ok(await del('teams/t1/schedules/s_st', t.st), '作成者は自分のスケジュールを削除');
 // Discord 経由・作成者なし・退会者は、メンバーのみ
-for (const [id, createdBy] of [['s_discord', 'discord-bot'], ['s_legacy', null], ['s_gone', 'gone']]) {
+for (const [id, createdBy] of [
+  ['s_discord', 'discord-bot'],
+  ['s_legacy', null],
+  ['s_gone', 'gone'],
+]) {
   const fields = createdBy ? { title: str('x'), createdBy: str(createdBy) } : { title: str('x') };
   assert.equal(await put(`teams/t1/schedules/${id}`, fields, OWNER), 200);
-  ng(await patch(`teams/t1/schedules/${id}`, { title: str('y') }, t.st), `${id} はスタッフが編集不可`);
+  ng(
+    await patch(`teams/t1/schedules/${id}`, { title: str('y') }, t.st),
+    `${id} はスタッフが編集不可`
+  );
   ng(await del(`teams/t1/schedules/${id}`, t.st), `${id} はスタッフが削除不可`);
-  ok(await patch(`teams/t1/schedules/${id}`, { title: str('y') }, t.mem), `${id} はメンバーが編集可`);
+  ok(
+    await patch(`teams/t1/schedules/${id}`, { title: str('y') }, t.mem),
+    `${id} はメンバーが編集可`
+  );
 }
 
 // ── コラボ: 更新・削除はメンバーのみ ──
-assert.equal(await put('teams/t1/collabSessions/c1', { title: str('x'), createdBy: str('st') }, OWNER), 200);
-ng(await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.st), 'collabSessions: スタッフは作成者でも編集不可');
+assert.equal(
+  await put('teams/t1/collabSessions/c1', { title: str('x'), createdBy: str('st') }, OWNER),
+  200
+);
+ng(
+  await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.st),
+  'collabSessions: スタッフは作成者でも編集不可'
+);
 ng(await del('teams/t1/collabSessions/c1', t.st), 'collabSessions: スタッフは削除不可');
-ok(await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.mem), 'collabSessions: メンバーは編集可');
+ok(
+  await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.mem),
+  'collabSessions: メンバーは編集可'
+);
 ok(await del('teams/t1/collabSessions/c1', t.mem), 'collabSessions: メンバーは削除可');
 
 // ── 進め方・カテゴリ・状態・Discord・AI 設定: メンバーのみ ──
@@ -93,11 +143,20 @@ for (const path of ['ai/a1', 'discord/d1']) {
 for (const path of ['playbooks/p1', 'categories/c1', 'taskStatuses/k1']) {
   const doc = (by) => ({ name: str('x'), createdBy: str(by) });
   ng(await put(`teams/t1/${path}`, doc('st'), t.st), `${path}: スタッフは作成不可`);
-  ng(await put(`teams/t1/${path}`, { name: str('x') }, t.mem), `${path}: createdBy なしでは作成不可`);
+  ng(
+    await put(`teams/t1/${path}`, { name: str('x') }, t.mem),
+    `${path}: createdBy なしでは作成不可`
+  );
   ng(await put(`teams/t1/${path}`, doc('st'), t.mem), `${path}: 他人名義では作成不可`);
   ok(await put(`teams/t1/${path}`, doc('mem'), t.mem), `${path}: メンバーが自分名義で作成`);
-  ok(await patch(`teams/t1/${path}`, { name: str('y'), updatedBy: str('mem') }, t.mem), `${path}: メンバーは編集可`);
-  ng(await patch(`teams/t1/${path}`, { createdBy: str('st') }, t.mem), `${path}: createdBy は書き換え不可`);
+  ok(
+    await patch(`teams/t1/${path}`, { name: str('y'), updatedBy: str('mem') }, t.mem),
+    `${path}: メンバーは編集可`
+  );
+  ng(
+    await patch(`teams/t1/${path}`, { createdBy: str('st') }, t.mem),
+    `${path}: createdBy は書き換え不可`
+  );
   ng(await patch(`teams/t1/${path}`, { name: str('z') }, t.st), `${path}: スタッフは編集不可`);
   ng(await del(`teams/t1/${path}`, t.st), `${path}: スタッフは削除不可`);
 }

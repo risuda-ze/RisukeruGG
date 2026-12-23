@@ -97,7 +97,9 @@ export function subscribeSchedules(
      updateSchedule の楽観的ロックが確定まで必ず不一致になる。createdAt は Cloud Functions（createSchedule）が書くため未確定にならない */
   return onSnapshot(collection(db, 'teams', teamId, 'schedules'), (snap) => {
     callback(
-      snap.docs.map((d) => toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>))
+      snap.docs.map((d) =>
+        toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>)
+      )
     );
   });
 }

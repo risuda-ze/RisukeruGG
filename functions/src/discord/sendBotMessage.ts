@@ -8,10 +8,7 @@ const DISCORD_API = 'https://discord.com/api/v10';
  * channelId が設定されている場合（Sprint 2 以降）に使用する。
  * 送信失敗はログに記録するのみで、呼び出し元の処理を失敗させない。
  */
-export async function sendBotChannelMessage(
-  channelId: string,
-  embed: DiscordEmbed
-): Promise<void> {
+export async function sendBotChannelMessage(channelId: string, embed: DiscordEmbed): Promise<void> {
   const botToken = process.env.DISCORD_BOT_TOKEN;
   if (!botToken) {
     logger.warn('DISCORD_BOT_TOKEN が設定されていません。Bot 通知をスキップします。');

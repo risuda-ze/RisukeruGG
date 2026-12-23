@@ -32,11 +32,7 @@ function truncate(text: string, max: number): string {
  * Deferred Response 後のバックグラウンド処理から呼び出す。
  * flags なし = 通常投稿（チャンネルの全員に見える）。
  */
-export async function sendFollowUp(
-  appId: string,
-  token: string,
-  content: string
-): Promise<void> {
+export async function sendFollowUp(appId: string, token: string, content: string): Promise<void> {
   const res = await fetch(`${DISCORD_API}/webhooks/${appId}/${token}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

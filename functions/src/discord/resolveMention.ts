@@ -70,7 +70,11 @@ export async function resolveMemberMention(
   try {
     await db.doc(`teams/${teamId}/members/${member.userId}`).update({ discordUserId: resolvedId });
   } catch (err) {
-    logger.warn('discordUserId のキャッシュ保存に失敗しました', { teamId, userId: member.userId, err });
+    logger.warn('discordUserId のキャッシュ保存に失敗しました', {
+      teamId,
+      userId: member.userId,
+      err,
+    });
   }
 
   return formatMemberMention({ displayName: member.displayName, discordUserId: resolvedId });

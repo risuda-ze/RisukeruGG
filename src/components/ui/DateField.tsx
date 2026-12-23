@@ -47,7 +47,10 @@ export function DateField({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const [popupPos, setPopupPos] = useState<{ top: number; left: number; openUpward?: boolean }>({ top: 0, left: 0 });
+  const [popupPos, setPopupPos] = useState<{ top: number; left: number; openUpward?: boolean }>({
+    top: 0,
+    left: 0,
+  });
 
   const popupWidth = hideTime ? 300 : 500;
 
@@ -59,7 +62,8 @@ export function DateField({
       if (
         (triggerRef.current && triggerRef.current.contains(target)) ||
         (popupRef.current && popupRef.current.contains(target))
-      ) return;
+      )
+        return;
       setOpen(false);
     }
     document.addEventListener('mousedown', handleClick);
@@ -68,7 +72,10 @@ export function DateField({
 
   /* ポップアップの fixed 座標を計算してから開く */
   function handleOpen() {
-    if (open) { setOpen(false); return; }
+    if (open) {
+      setOpen(false);
+      return;
+    }
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - popupWidth - 8));
@@ -127,36 +134,38 @@ export function DateField({
       </div>
 
       {/* MiniCalendar ポップアップ（portal で transform コンテキスト外に配置） */}
-      {open && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={popupRef}
-          className="animate-pop-modal"
-          style={{
-            position: 'fixed',
-            top: popupPos.top,
-            left: popupPos.left,
-            transform: popupPos.openUpward ? 'translateY(-100%)' : undefined,
-            width: popupWidth,
-            zIndex: 9999,
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '16px',
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <MiniCalendar
-            value={value}
-            onChange={(d) => {
-              /* 日付を変更しても自動で閉じない（時刻も右パネルで調整できるように） */
-              if (d) onChange(d);
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popupRef}
+            className="animate-pop-modal"
+            style={{
+              position: 'fixed',
+              top: popupPos.top,
+              left: popupPos.left,
+              transform: popupPos.openUpward ? 'translateY(-100%)' : undefined,
+              width: popupWidth,
+              zIndex: 9999,
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '16px',
             }}
-            min={min}
-            allDay={hideTime}
-          />
-        </div>,
-        document.body,
-      )}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <MiniCalendar
+              value={value}
+              onChange={(d) => {
+                /* 日付を変更しても自動で閉じない（時刻も右パネルで調整できるように） */
+                if (d) onChange(d);
+              }}
+              min={min}
+              allDay={hideTime}
+            />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

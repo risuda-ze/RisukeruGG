@@ -187,7 +187,10 @@ describe('PlaybooksPage', () => {
       act(() => typeInto(nameInput()!, '新しい進め方'));
       act(() => buttons('工程を追加')[0].click());
       act(() =>
-        typeInto(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!, '工程1')
+        typeInto(
+          container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!,
+          '工程1'
+        )
       );
       await act(async () => buttons('作成する')[0].click());
       expect(repo.createPlaybook).toHaveBeenCalledTimes(1);
@@ -214,7 +217,10 @@ describe('PlaybooksPage', () => {
       act(() => typeInto(nameInput()!, '新しい進め方'));
       act(() => buttons('工程を追加')[0].click());
       act(() =>
-        typeInto(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!, '工程1')
+        typeInto(
+          container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!,
+          '工程1'
+        )
       );
       await act(async () => buttons('作成する')[0].click());
       expect(repo.createPlaybook).toHaveBeenCalledTimes(1);
