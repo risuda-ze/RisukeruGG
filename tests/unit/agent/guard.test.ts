@@ -282,6 +282,10 @@ describe('guard.mjs の gh pr merge の引数', () => {
       'gh pr merge 1 --admin & gh pr merge 372 --squash --delete-branch',
     ],
     ['値の中のマージの形', 'gh pr merge 372 --squash -b "gh pr merge 1 --admin"'],
+    // PowerShell だけが 2 語以上に分ける形
+    ['閉じる引用符の直後のオプション', 'gh pr merge 372 --squash -t "x"--admin'],
+    ['閉じる引用符の直後の PR 指定', "gh pr merge --squash -t 'x'1"],
+    ['- 1 つで始まる語の中の .', 'gh pr merge --squash -t=a.1'],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);
@@ -708,6 +712,114 @@ describe('guard.mjs の gh pr create の base', () => {
     ['base なし', 'gh pr create --head develop --title x'],
     ['main 以外の base', 'gh pr create --base release --head develop --title x'],
   ])('%s は拒否する', (_, command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('PR の base は develop');
+  });
+
+  it.each([
+    'gh pr create -B develop -t x',
+    'gh pr create --base=develop --title x',
+    'gh pr create -B=develop --title x',
+    'gh pr create --title x --body-file a.md --base develop',
+    'gh pr create --base develop --title "a b" --body-file a.md',
+    'gh pr create --base develop --title \'fix(agent): 直す (#617, #580)\' --body-file "C:/a b/body.md"',
+    'gh pr create --base develop --head feature/617-x --title 修正 --label bug --draft',
+    'gh pr create --base develop --title x --body-file a.md 2>&1',
+    'gh pr create --base develop --title x --body-file a.md | tail -1',
+    "gh pr create --base develop --title x --body-file - <<'EOF'\n本文 --base main\nEOF",
+    'git fetch origin && gh pr create --base develop --title x',
+    'GH_PAGER=cat gh pr create --base develop --title x',
+    'gh pr create --base develop -t"x y" --body-file=a.md',
+    'gh pr create --base develop --title=x"a b"',
+    'gh pr create --base main --head=develop -t v0.3.0',
+    'gh pr create -H develop -B main -t v0.3.0 --body-file a.md',
+    // 値の中の文字列は base / head として読まない
+    'gh pr create --base develop --title "--base main"',
+    'gh pr create --base main --head develop --title "--head feature/x"',
+  ])('%s は拒否しない', (command) => {
+    const r = guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    // 他のオプションの値の中の base / head
+    'gh pr create --base main --title "--base develop"',
+    'gh pr create --base main --title "-B develop"',
+    'gh pr create --base main --title "--base=develop"',
+    "gh pr create --base main --title '--base develop'",
+    'gh pr create --base main --body "x --base develop y"',
+    'gh pr create --base main --head feature/x --title "--head develop"',
+    'gh pr create --base main --head feature/x --title "-H develop"',
+    'gh pr create --base main --head feature/x --body "--head=develop"',
+    'gh pr create --title "--base main --head develop"',
+    // 値が次の語（オプションの形の語も値になる）
+    'gh pr create --title --base develop',
+    'gh pr create --base main --title --head develop',
+    'gh pr create --base main --title=--base develop',
+    'gh pr create -t--base=develop --base main',
+    // 重複したオプション
+    'gh pr create --base main --head develop --head feature/x',
+    'gh pr create --base main --head feature/x --head develop',
+    'gh pr create --base develop --base main',
+    'gh pr create --base main --base develop',
+    'gh pr create --base develop -B main',
+    'gh pr create --base develop --base=main',
+    'gh pr create --base develop -Bmain',
+    'gh pr create --base develop -B=main',
+    'gh pr create --base main -H develop --head=feature/x',
+    'gh pr create --base main -H develop -Hfeature/x',
+    'gh pr create --base develop --title x --base "main"',
+    // develop で始まる別の値・値なし
+    'gh pr create --base develop-x --title x',
+    'gh pr create --base develop/x --title x',
+    'gh pr create --base=develop.x --title x',
+    'gh pr create --title x --base',
+    // 位置引数・知らないオプション
+    'gh pr create --base develop x',
+    'gh pr create --base develop -- --base main',
+    'gh pr create --base develop --foo',
+    'gh pr create --base develop --draft=false',
+    'gh pr create --base develop -dB main',
+    // bash と PowerShell で語の範囲が食い違う形・次の行へ続く形
+    'gh pr create --base main --head develop --title "a\\" --head x --title \\"b"',
+    'gh pr create --base develop --title x \\\n--base main',
+    'gh pr create --base develop --title x `\n--base main',
+    'gh pr create --base develop --body "a\nb" --base main',
+    'gh pr create --base develop --title (\n"x") --base main',
+    'gh pr create --base develop --body "$(cat a.md)"',
+    "gh pr create --base develop --title $'a\\'' --base main",
+    'gh pr create --base develop --title \u201ca --base main\u201d',
+    'gh pr create --base develop --title $t',
+    'gh pr create --base develop --title @t',
+    'gh pr create --title #1 --base develop',
+    'gh pr create --base develop --label a,b',
+    'gh pr create --base develop --title *',
+    'gh pr create --base develop --title {a,--base,main}',
+    'gh pr create --title a\u3000--base\u3000develop',
+    'gh pr create --base develop --title x & gh pr create --base main --title y',
+    'gh pr create --base develop --title x >a&b',
+    // PowerShell だけが 2 語以上に分ける形
+    'gh pr create --base develop --title "a"-B=main',
+    "gh pr create --base develop --title 'a'--base=main",
+    'gh pr create --base develop --title "a"\'b\'',
+    'gh pr create --base develop --title "a ""b"" c"',
+    'gh pr create --base develop -Fa.md',
+    'gh pr create --base develop -t=a.b',
+    // セグメントの先頭から gh pr create と書いていない形
+    '(gh pr create --base develop --title x)',
+    'x=$(gh pr create --base develop --title x)',
+    'bash -c "gh pr create --base develop --title x"',
+    'gh -R o/r pr create --base develop --title x',
+    'gh pr -R o/r create --base develop --title x',
+    'GH pr create --base develop --title x',
+    'gh.exe pr create --base develop --title x',
+    'git commit -m "gh pr create --base develop"',
+    // 変更前から拒否している書き方（値を同じ語に続ける・値を引用符で囲む）
+    'gh pr create -Bdevelop --title x',
+    'gh pr create --base "develop" --title x',
+  ])('%s は拒否する', (command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');

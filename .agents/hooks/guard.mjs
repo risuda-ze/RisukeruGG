@@ -127,6 +127,52 @@ const MERGE_BOOL_OPTS = [
 ];
 
 const MERGE_FORM = 'gh pr merge <番号> --squash --delete-branch の形で実行する。';
+// gh pr create の値を取るオプションと値を取らないオプション（gh 2.92.0 の gh pr create --help の FLAGS と INHERITED FLAGS の全部）
+const CREATE_VALUE_OPTS = [
+  '-a',
+  '--assignee',
+  '-B',
+  '--base',
+  '-b',
+  '--body',
+  '-F',
+  '--body-file',
+  '-H',
+  '--head',
+  '-l',
+  '--label',
+  '-m',
+  '--milestone',
+  '-p',
+  '--project',
+  '--recover',
+  '-r',
+  '--reviewer',
+  '-T',
+  '--template',
+  '-t',
+  '--title',
+  '-R',
+  '--repo',
+];
+const CREATE_BOOL_OPTS = [
+  '-d',
+  '--draft',
+  '--dry-run',
+  '-e',
+  '--editor',
+  '-f',
+  '--fill',
+  '--fill-first',
+  '--fill-verbose',
+  '--no-maintainer-edit',
+  '-w',
+  '--web',
+  '--help',
+];
+const CREATE_RULE =
+  'PR の base は develop を明示する（--base develop）。main への PR は develop からのリリース PR（--base main --head develop）だけ。';
+const CREATE_FORM = `gh pr create --base develop --title <タイトル> --body-file <ファイル> の形で実行する。${CREATE_RULE}`;
 const REPO_REASON = `check-review は現在のリポジトリの PR を検査するので、マージのコマンドに別のリポジトリの指定（-R / --repo / GH_REPO / GH_HOST）を書けない。${MERGE_FORM}`;
 /**
  * gh・pr・サブコマンドの間に書ける語の並び。オプション（- で始まる語）かリダイレクト（< > を含む語）と、続く値 1 語（値の前の = の語も含む）。
@@ -142,8 +188,10 @@ const ghPr = (sub) =>
     `(?<!\\w)${escaped('gh')}(?:\\.exe)?${GH_SKIP}\\s+${escaped('pr')}${GH_SKIP}\\s+${escaped(sub)}\\b`,
     'gi'
   );
-// 検査できる形のマージ。gh の前は環境変数の代入だけ
-const CLEAN_MERGE = /^(?:\w+=\S*\s+)*gh\s+pr\s+merge(?=\s|$)/;
+// 検査できる形のマージ・PR 作成。gh の前は環境変数の代入だけ
+const clean = (sub) => new RegExp(`^(?:\\w+=\\S*\\s+)*gh\\s+pr\\s+${sub}(?=\\s|$)`);
+const CLEAN_MERGE = clean('merge');
+const CLEAN_CREATE = clean('create');
 // git とサブコマンドの間のオプション。次の語を値に取るオプションは値ごと読む
 const GIT_VALUE_OPTS =
   '(?:-[Cc]|--(?:git-dir|work-tree|namespace|super-prefix|attr-source|config-env))';
@@ -230,9 +278,9 @@ const REPO_OPTS =
   '(?:\\s+(?:-R|--repo)(?:=*[^\\s=]\\S*|=*(?:\\s+=+)*(?!\\S)(?:\\s+(?!-R|--repo|=+(?!\\S))\\S+)?))+';
 
 /**
- * gh pr merge の引数。pr は PR 指定（オプションとその値を除いた位置引数）で、無ければ null（= 現在のブランチの PR）。
- * opts は値を取らないオプションの一覧（値の中の文字列は含まない）。
- * 知らないオプション・2 つ目の位置引数など確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
+ * gh pr <sub> の引数。targets は位置引数（オプションとその値を除いた語）、opts は値を取らないオプションの一覧（値の中の文字列は含まない）、
+ * values は値を取るオプションの [名前, 値] の一覧（書いた順。重複もそのまま入る）、bare は引数からリダイレクトと引用符の塊を除いた文字列。
+ * 知らないオプションなど確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
  * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
  * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
  * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
@@ -253,23 +301,31 @@ const REDIRECT = new RegExp(
   `(${QUOTED.source})|(?<!\\S)(?:(?:\\d*<[<>]*&?|[1-6]?>>?)\\s*${REDIRECT_TO}|[1-6]?>&[\\d-](?!\\S))`,
   'g'
 );
-function mergeArgs(seg) {
+function ghArgs(seg, sub, valueOpts, boolOpts, form) {
   // 引用符が残る = 引用符が行をまたいでいる。\ と ` が残る = エスケープか、次の行へ続く引数がある。引用符の中の ; | && || も今までどおり拒否する
   if (
     /["'\\`]/.test(seg.replace(QUOTED, '')) ||
     (seg.match(QUOTED) ?? []).some((q) => /&&|\|\||[;|]/.test(q))
   )
     deny(
-      `gh pr merge の引数の範囲を判定できない。引用符の外に \\ と \` を、値に ; | & 改行を含めず、${MERGE_FORM}`
+      `gh pr ${sub} の引数の範囲を判定できない。引用符の外に \\ と \` を、値に ; | & 改行を含めず、${form}`
     );
   const args = seg.replace(REDIRECT, (m, quoted) => quoted ?? ' ');
-  if (/[<>]/.test(args.replace(QUOTED, '')))
-    deny(`gh pr merge のリダイレクトを判定できない。リダイレクトは語の先頭から書き、${MERGE_FORM}`);
+  const bare = args.replace(QUOTED, '');
+  if (/[<>]/.test(bare))
+    deny(`gh pr ${sub} のリダイレクトを判定できない。リダイレクトは語の先頭から書き、${form}`);
+  // PowerShell が bash より多くの語に分ける形（pwsh 7.6.11 と bash 5.3.15 で、引数を表示するコマンドに置き換えて確かめた）。
+  // 閉じる引用符の直後の文字（"a"--admin は a と --admin の 2 語）と、- 1 つで始まる語の中の .（-t=a.b は -t=a と .b の 2 語）
+  if (/\0\S|(?<!\S)-(?!-)\S+\./.test(args.replace(QUOTED, '\0')))
+    deny(
+      `gh pr ${sub} の引数の範囲を判定できない。閉じる引用符の直後に文字を続けず、- 1 つで始まる語に . を含めず（値は空白で分けて引用符で囲む）、${form}`
+    );
   const ws = words(args);
-  const start = ws.findIndex((w, i) => w === 'merge' && ws[i - 1] === 'pr' && ws[i - 2] === 'gh');
-  if (start < 0) deny(`gh pr merge の形を判定できない。${MERGE_FORM}`);
+  const start = ws.findIndex((w, i) => w === sub && ws[i - 1] === 'pr' && ws[i - 2] === 'gh');
+  if (start < 0) deny(`gh pr ${sub} の形を判定できない。${form}`);
   const targets = [];
   const opts = [];
+  const values = [];
   for (let i = start + 1; i < ws.length; i++) {
     const w = ws[i];
     if (w === '--') {
@@ -281,17 +337,24 @@ function mergeArgs(seg) {
       continue;
     }
     const name = w.startsWith('--') ? w.split('=')[0] : w.slice(0, 2);
-    if (name === '-R' || name === '--repo') deny(REPO_REASON);
-    if (MERGE_VALUE_OPTS.includes(name)) {
+    if (valueOpts.includes(name)) {
       // --opt=value・-Xvalue・-X=value は値が同じ語に入っている。それ以外は次の語が値
-      if (w === name) i++;
-    } else if (MERGE_BOOL_OPTS.includes(w)) {
+      values.push([name, w === name ? ws[++i] : w.slice(name.length).replace(/^=/, '')]);
+    } else if (boolOpts.includes(w)) {
       opts.push(w);
+    } else if (name === '-R' || name === '--repo') {
+      // 表に -R / --repo が無いサブコマンド（マージ）
+      deny(REPO_REASON);
     } else {
       // --squash=false や -dm（連結）もここで拒否する
-      deny(`gh pr merge の引数 ${w} を判定できない。${MERGE_FORM}`);
+      deny(`gh pr ${sub} の引数 ${w} を判定できない。${form}`);
     }
   }
+  return { targets, opts, values, bare };
+}
+// gh pr merge の引数。pr は PR 指定で、無ければ null（= 現在のブランチの PR）。2 つ目の位置引数は拒否する
+function mergeArgs(seg) {
+  const { targets, opts } = ghArgs(seg, 'merge', MERGE_VALUE_OPTS, MERGE_BOOL_OPTS, MERGE_FORM);
   if (targets.length > 1) deny(`gh pr merge の引数 ${targets[1]} を判定できない。${MERGE_FORM}`);
   return { pr: targets[0] ?? null, opts };
 }
@@ -374,16 +437,42 @@ for (const [i, { seg, body }] of segments.entries()) {
   }
 
   // base は develop。main へは develop からのリリース PR（--base main --head develop）だけを許す
-  const opt = (names, value) =>
-    new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
-  if (
-    count(ghPr('create')) > 0 &&
-    !/(--base|-B)[\s=]+develop\b/.test(seg) &&
-    !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
-  ) {
-    deny(
-      'PR の base は develop を明示する（--base develop）。main への PR は develop からのリリース PR（--base main --head develop）だけ。'
+  if (count(ghPr('create')) > 0) {
+    // 語に分けて読むのは、bash と PowerShell が同じ語に分けるコマンドだけ。それ以外は拒否する。
+    // 引用符の範囲が同じに読めて（plain）、セグメントの先頭から gh pr create と書いてあること
+    if (!plain || !CLEAN_CREATE.test(seg))
+      deny(
+        `gh pr create の形を判定できない。\\ と \` を書かず（パスの区切りは /）、本文は --body-file で渡し、${CREATE_FORM}`
+      );
+    const { targets, values, bare } = ghArgs(
+      seg,
+      'create',
+      CREATE_VALUE_OPTS,
+      CREATE_BOOL_OPTS,
+      CREATE_FORM
     );
+    // 引用符の外は、文字・数字と _ . / : = - と空白・タブだけ。展開（$ * ~ { }）・コメント（#）・括弧・配列（, @）・Unicode の空白や記号は、
+    // シェルごとに語の数や範囲が変わりうる
+    if (!/^[\p{L}\p{N}_./:= \t-]*$/u.test(bare))
+      deny(
+        `gh pr create の引数を判定できない。引用符の外に書けるのは文字・数字と _ . / : = - だけ（他の記号を含む値は引用符で囲む）。${CREATE_FORM}`
+      );
+    // gh pr create は位置引数を取らない
+    if (targets.length) deny(`gh pr create の引数 ${targets[0]} を判定できない。${CREATE_FORM}`);
+    const of = (...names) => values.filter(([n]) => names.includes(n)).map(([, v]) => v);
+    const base = of('-B', '--base');
+    const head = of('-H', '--head');
+    // gh は重複したオプションの最後の値を使う。どの値を検査するかを決めず、重複そのものを拒否する
+    if (base.length > 1 || head.length > 1) deny(`--base / --head は 1 回だけ書く。${CREATE_FORM}`);
+    // ponytail: 語で読んだ値に加えて、変更前の正規表現の条件も満たす形だけ通す（変更前に拒否していた形を通さない）。
+    // -Bdevelop と、値を引用符で囲んだ --base "develop" は今までどおり拒否する。通す必要が出たら正規表現の条件を外す
+    const opt = (names, value) =>
+      new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
+    const before =
+      /(--base|-B)[\s=]+develop\b/.test(seg) ||
+      (opt('--base|-B', 'main') && opt('--head|-H', 'develop'));
+    if (!before || !(base[0] === 'develop' || (base[0] === 'main' && head[0] === 'develop')))
+      deny(CREATE_RULE);
   }
 
   // マージの形の数。pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
