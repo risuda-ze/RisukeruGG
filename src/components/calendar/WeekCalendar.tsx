@@ -124,7 +124,9 @@ export function WeekCalendar({
           style={{ gridAutoRows: '22px' }}
         >
           {allDayInWeek.map((event) => {
-            const cols = getEventWeekCols(event, days)!;
+            // allDayInWeek は getEventWeekCols が null でないものだけ
+            const cols = getEventWeekCols(event, days);
+            if (!cols) return null;
             const evStyle = getEventStyle(event.categoryId, categories);
             const cat = categories.find((c) => c.id === event.categoryId);
             /* 週の外に伸びている場合は角丸/ボーダーを調整 */

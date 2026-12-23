@@ -209,7 +209,8 @@ async function applyWiden(
   if (confirm && !(await confirm({ before: changes[0].before, after: changes[0].after })))
     return false;
   for (const c of changes) {
-    const a = ancestors.find((x) => x.id === c.id)!;
+    const a = ancestors.find((x) => x.id === c.id);
+    if (!a) throw new Error(`planWiden が祖先にないタスク ${c.id} を返しました`);
     tx.patches.push({ id: c.id, patch: datesFields(c.after) });
     tx.events.push(event(ctx, a, 'item.dates_changed', c.before, c.after));
   }
@@ -561,7 +562,7 @@ export async function generateTaskItemsFromPlaybook(
     linkedScheduleId: null,
   };
 
-  const children: TaskItemDraft[] = playbook.steps.map((s, i) => {
+  const children = playbook.steps.map((s, i) => {
     const childDueDay = addDaysJst(dueDay, -(s.leadDays - minLead));
     return {
       ...base,
@@ -580,7 +581,7 @@ export async function generateTaskItemsFromPlaybook(
       order: (i + 1) * ORDER_STEP,
       playbookId: null,
       playbookVersion: null,
-    };
+    } satisfies TaskItemDraft;
   });
   const parent: TaskItemDraft = {
     ...base,
@@ -588,7 +589,7 @@ export async function generateTaskItemsFromPlaybook(
     title: input.title,
     categoryId: null,
     assigneeId: null,
-    startAt: new Date(Math.min(...children.map((c) => c.startAt!.getTime()))),
+    startAt: new Date(Math.min(...children.map((c) => c.startAt.getTime()))),
     dueAt: addDaysJst(dueDay, 1),
     parentId: null,
     ancestorIds: [],

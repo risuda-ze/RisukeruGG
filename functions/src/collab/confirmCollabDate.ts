@@ -24,11 +24,10 @@ export const confirmCollabDate = onCall(
     const sessionRef = db.doc(`teams/${teamId}/collabSessions/${sessionId}`);
     const sessionSnap = await sessionRef.get();
 
-    if (!sessionSnap.exists) {
+    const session = sessionSnap.data();
+    if (!sessionSnap.exists || !session) {
       throw new HttpsError('not-found', 'セッションが見つかりません');
     }
-
-    const session = sessionSnap.data()!;
 
     if (session.status !== 'open') {
       throw new HttpsError('failed-precondition', 'このセッションは確定できません');

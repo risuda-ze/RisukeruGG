@@ -69,6 +69,11 @@ vi.mock('../../../functions/node_modules/firebase-functions/lib/esm/v2/index.mjs
 }));
 
 import { runTaskItemDigest } from '../../../functions/src/taskItems/taskItemDigest';
+import {
+  buildTaskItemDigest,
+  buildTaskItemReminder,
+  type DigestItem,
+} from '../../../functions/src/taskItems/digest';
 
 const NOW = new Date('2026-12-10T09:00:00+09:00');
 const T = 'teams/t1';
@@ -467,5 +472,47 @@ describe('対象のチーム', () => {
     const before = { ...fake.store.get(`${T}/taskItems/a`) };
     await expect(run()).resolves.toBeUndefined();
     expect(fake.store.get(`${T}/taskItems/a`)).toEqual(before);
+  });
+});
+
+describe('呼び出し側が守る前提が崩れたとき', () => {
+  const child: DigestItem = {
+    id: 'c',
+    title: '子',
+    columnId: 'todo',
+    assigneeId: null,
+    startAt: null,
+    dueAt: null,
+    allDay: true,
+    parentId: 'r',
+    order: 0,
+    rootId: 'r',
+    videoTask: false,
+  };
+
+  it('子の最上位のタイトルが rootTitles に無ければ、「undefined」を本文に出さず例外にする', () => {
+    expect(() =>
+      buildTaskItemDigest({
+        targets: [child],
+        events: [],
+        rootTitles: new Map(),
+        doneStatusIds: new Set(),
+        memberLabel: () => '担当未定',
+        now: NOW,
+      })
+    ).toThrow('最上位タスク r のタイトルが rootTitles にありません');
+  });
+
+  it('締切のないタスクのリマインドは、日付を作らず例外にする', () => {
+    expect(() =>
+      buildTaskItemReminder({
+        teamId: 't1',
+        item: child,
+        days: 1,
+        assigneeLabel: '担当未定',
+        url: 'https://example.com',
+        withDoneButton: false,
+      })
+    ).toThrow('締切のないタスク c のリマインドは作れません');
   });
 });

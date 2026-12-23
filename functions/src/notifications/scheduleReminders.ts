@@ -34,9 +34,9 @@ export const scheduleReminders = onSchedule(
 
       // Discord 未連携チームはスケジュール照会自体をスキップする
       const configSnap = await db.doc(`teams/${teamId}/discord/config`).get();
-      if (!configSnap.exists) continue;
+      const config = configSnap.data();
+      if (!configSnap.exists || !config) continue;
 
-      const config = configSnap.data()!;
       if (!config.channelId && !config.webhookUrl) continue;
 
       for (const { offsetMs, label, flag } of windows) {

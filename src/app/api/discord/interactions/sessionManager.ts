@@ -18,9 +18,9 @@ export function isSessionExpired(session: DiscordSession): boolean {
 export async function getSession(guildId: string): Promise<DiscordSession | null> {
   const db = getAdminFirestore();
   const snap = await db.doc(`discord_sessions/${guildId}`).get();
-  if (!snap.exists) return null;
+  const data = snap.data();
+  if (!snap.exists || !data) return null;
 
-  const data = snap.data()!;
   // 旧形式（pendingProposal: 単一オブジェクト）のセッションが残っている場合は配列に包んで互換を保つ
   const legacyProposal = data.pendingProposal as Record<string, unknown> | undefined;
   const pendingProposals =

@@ -75,7 +75,9 @@ export default function ProfileSettingsPage() {
     setNameError(null);
     setNameSaved(false);
     try {
-      await updateProfile(auth.currentUser!, { displayName: displayName.trim() });
+      const authUser = auth.currentUser;
+      if (!authUser) throw new Error('Firebase Auth にサインインしていません');
+      await updateProfile(authUser, { displayName: displayName.trim() });
       await updateUserProfile(currentUser.uid, currentTeam?.id ?? null, {
         displayName: displayName.trim(),
       });
@@ -103,7 +105,9 @@ export default function ProfileSettingsPage() {
       const storageRef = ref(storage, `avatars/${currentUser.uid}`);
       await uploadBytes(storageRef, file);
       const downloadUrl = await getDownloadURL(storageRef);
-      await updateProfile(auth.currentUser!, { photoURL: downloadUrl });
+      const authUser = auth.currentUser;
+      if (!authUser) throw new Error('Firebase Auth にサインインしていません');
+      await updateProfile(authUser, { photoURL: downloadUrl });
       await updateUserProfile(currentUser.uid, currentTeam?.id ?? null, { avatarUrl: downloadUrl });
       setAvatarPreviewDraft(downloadUrl);
     } catch {

@@ -23,14 +23,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   const db = getAdminFirestore();
   const snap = await db.doc(`discord_bot_invite_pending/${nonce}`).get();
 
-  if (!snap.exists) {
+  const data = snap.data();
+  if (!snap.exists || !data) {
     return Response.json(
       { error: 'チャンネル情報が見つかりません。やり直してください。' },
       { status: 404 }
     );
   }
 
-  const data = snap.data()!;
   const teamId = data.teamId as string;
 
   // 対象チームのメンバーであることを確認

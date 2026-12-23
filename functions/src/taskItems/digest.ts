@@ -52,14 +52,25 @@ export function buildTaskItemDigest(input: TaskItemDigestInput): string | null {
   const { targets, rootTitles, memberLabel, now } = input;
   const line = (i: DigestItem, extra = '') => {
     // 子の最上位は、呼び出し側が rootTitles に必ず入れる（子があれば最上位も存在する）
-    const title = i.rootId === i.id ? i.title : `${rootTitles.get(i.rootId)!} › ${i.title}`;
+    let title = i.title;
+    if (i.rootId !== i.id) {
+      const rootTitle = rootTitles.get(i.rootId);
+      if (rootTitle === undefined) {
+        throw new Error(`最上位タスク ${i.rootId} のタイトルが rootTitles にありません`);
+      }
+      title = `${rootTitle} › ${i.title}`;
+    }
     return `・${title} — ${memberLabel(i.assigneeId)}${extra}`;
   };
 
   const today = targets.filter((i) => daysUntilDue(i, now) === 0);
   const overdue = targets
-    .filter((i) => (daysUntilDue(i, now) ?? 0) < 0)
-    .sort((a, b) => dueDayOf(a)!.getTime() - dueDayOf(b)!.getTime());
+    .flatMap((item) => {
+      const dueDay = dueDayOf(item);
+      const days = daysUntilDue(item, now);
+      return dueDay && days !== null && days < 0 ? [{ item, dueDay, days }] : [];
+    })
+    .sort((a, b) => a.dueDay.getTime() - b.dueDay.getTime());
   // 動画依頼のタスクは担当者が空のまま運用するため出さない
   const unassigned = targets.filter((i) => !i.assigneeId && !i.videoTask);
 
@@ -68,7 +79,7 @@ export function buildTaskItemDigest(input: TaskItemDigestInput): string | null {
   if (overdue.length > 0) {
     sections.push({
       title: '⚠️ 締切を過ぎています',
-      lines: overdue.map((i) => line(i, `（${-daysUntilDue(i, now)!}日超過）`)),
+      lines: overdue.map((o) => line(o.item, `（${-o.days}日超過）`)),
     });
   }
   if (unassigned.length > 0) {
@@ -142,7 +153,9 @@ export function buildTaskItemReminder(args: {
 }): { content: string; components: DiscordActionRow[] } {
   const { teamId, item, days, assigneeLabel, url, withDoneButton } = args;
   const when = days === 0 ? '今日' : days === 1 ? '明日' : `${days}日後`;
-  const content = `⏰ ${assigneeLabel} **【${item.title}】** の締切は ${formatMonthDayJst(dueDayOf(item)!)}（${when}）です\n🔗 ${url}`;
+  const dueDay = dueDayOf(item);
+  if (!dueDay) throw new Error(`締切のないタスク ${item.id} のリマインドは作れません`);
+  const content = `⏰ ${assigneeLabel} **【${item.title}】** の締切は ${formatMonthDayJst(dueDay)}（${when}）です\n🔗 ${url}`;
   if (!withDoneButton || item.videoTask) return { content, components: [] };
   return {
     content,

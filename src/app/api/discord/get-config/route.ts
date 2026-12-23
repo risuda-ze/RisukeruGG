@@ -28,11 +28,11 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const snap = await db.doc(`teams/${teamId}/discord/config`).get();
-  if (!snap.exists) {
+  const data = snap.data();
+  if (!snap.exists || !data) {
     return Response.json({ config: null });
   }
 
-  const data = snap.data()!;
   // 通知トグルは未設定をデフォルト有効（opt-out）として扱う
   const config: DiscordTeamConfig = {
     webhookUrl: (data.webhookUrl as string | undefined) ?? '',
