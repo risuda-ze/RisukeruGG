@@ -153,9 +153,7 @@ export function findOpenIssueByTitle(label, title) {
     '1000',
     '--json',
     'number,title,url,labels',
-  ]).find(
-    (i) => i.labels.some((l) => l.name === label) && i.title.trim().toLowerCase() === want
-  );
+  ]).find((i) => i.labels.some((l) => l.name === label) && i.title.trim().toLowerCase() === want);
 }
 
 export function args(options) {
