@@ -1,5 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { missingBugSections } from '../../../scripts/agent/lib.mjs';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { missingBugSections, findOpenIssueByTitle } from '../../../scripts/agent/lib.mjs';
+
+vi.mock('node:child_process', () => {
+  const spawnSync = vi.fn();
+  return { spawnSync, default: { spawnSync } };
+});
 
 const full = `## 根拠
 src/lib/a.ts:10。手順 1 で 500 が返る
@@ -33,5 +39,54 @@ describe('scripts/agent/lib.mjs の missingBugSections', () => {
     ['空の本文', '', ['根拠', '期待する挙動の出典', '確認していないこと']],
   ])('%s', (_, body, expected) => {
     expect(missingBugSections(body)).toEqual(expected);
+  });
+});
+
+describe('scripts/agent/lib.mjs の findOpenIssueByTitle', () => {
+  const finding = [{ name: 'review-finding' }, { name: 'agent-found' }];
+  const issues = [
+    { number: 1, title: '例外の握りつぶし（補足）', url: 'u1', labels: finding },
+    { number: 2, title: ' Flaky Test を retry で隠す ', url: 'u2', labels: finding },
+    { number: 3, title: '別ラベルの同名', url: 'u3', labels: [{ name: 'bug' }] },
+    { number: 4, title: '別ラベルの同名', url: 'u4', labels: finding },
+    { number: 5, title: 'ラベルなし', url: 'u5', labels: [] },
+  ];
+  beforeEach(() => {
+    vi.mocked(spawnSync).mockReset();
+    vi.mocked(spawnSync).mockReturnValue({
+      status: 0,
+      stdout: JSON.stringify(issues),
+      stderr: '',
+    } as ReturnType<typeof spawnSync>);
+  });
+
+  // gh は --state・--limit・--json 以外の絞り込み（--label・--search など）があると検索 API に切り替える。
+  // gh が実際に使う API はここでは確かめられないので、渡す引数を固定する
+  it('gh issue list に渡す引数は --state・--limit・--json だけ（--label・--search を渡さない）', () => {
+    findOpenIssueByTitle('review-finding', '例外の握りつぶし');
+    const [cmd, ghArgs] = vi.mocked(spawnSync).mock.calls[0];
+    expect(cmd).toBe('gh');
+    expect(ghArgs).toEqual([
+      'issue',
+      'list',
+      '--state',
+      'open',
+      '--limit',
+      '1000',
+      '--json',
+      'number,title,url,labels',
+    ]);
+    expect(ghArgs).not.toContain('--label');
+    expect(ghArgs).not.toContain('--search');
+  });
+
+  it.each([
+    ['前後の空白と大文字小文字を無視して一致', '  flaky test を RETRY で隠す', 2],
+    ['部分一致は重複としない', '例外の握りつぶし', undefined],
+    ['一致なし', '別の指摘', undefined],
+    ['同じタイトルでも別ラベルの Issue は飛ばし、ラベルが合うものを返す', '別ラベルの同名', 4],
+    ['ラベルの無い Issue は重複としない', 'ラベルなし', undefined],
+  ])('%s', (_, title, expected) => {
+    expect(findOpenIssueByTitle('review-finding', title)?.number).toBe(expected);
   });
 });
