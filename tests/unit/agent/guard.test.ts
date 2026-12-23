@@ -737,6 +737,9 @@ describe('guard.mjs の gh pr create の base', () => {
     // 値の中の文字列は base / head として読まない
     'gh pr create --base develop --title "--base main"',
     'gh pr create --base main --head develop --title "--head feature/x"',
+    // 単一引用符の中の $ は展開されない
+    "gh pr create --base develop --title 'a $@ b' --draft",
+    "gh pr create --base develop --title '${a[@]}' --body-file a.md",
   ])('%s は拒否しない', (command) => {
     const r = guard(command);
     expect(r.stderr).toBe('');
@@ -807,6 +810,17 @@ describe('guard.mjs の gh pr create の base', () => {
     'gh pr create --base develop --title "a ""b"" c"',
     'gh pr create --base develop -Fa.md',
     'gh pr create --base develop -t=a.b',
+    // bash だけが 2 語以上に分ける形（二重引用符の中の配列の展開）
+    'a=(x --base main); gh pr create --base develop --title "${a[@]}"',
+    'set -- x --base main; gh pr create --base develop --title "$@" --draft',
+    'set -- x --base main; gh pr create --base develop --title "v${@}" --draft',
+    'set -- x --base main; gh pr create --base develop --title "${@:1}" --draft',
+    'set -- x --base main; gh pr create --base develop --title="$@" --draft',
+    'a=(x --base main); gh pr create --base develop --body-file "${a[@]}"',
+    'a=(x --head feature/x); gh pr create --base main --head develop --title "${a[@]}"',
+    'set -- x --base main; gh pr create --base develop --title "$@"',
+    'gh pr create --base develop --title "$t" --draft',
+    'gh pr create --base develop --title "$*" --draft',
     // セグメントの先頭から gh pr create と書いていない形
     '(gh pr create --base develop --title x)',
     'x=$(gh pr create --base develop --title x)',

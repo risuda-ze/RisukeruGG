@@ -442,7 +442,13 @@ for (const [i, { seg, body }] of segments.entries()) {
     // 引用符の範囲が同じに読めて（plain）、セグメントの先頭から gh pr create と書いてあること
     if (!plain || !CLEAN_CREATE.test(seg))
       deny(
-        `gh pr create の形を判定できない。\\ と \` を書かず（パスの区切りは /）、本文は --body-file で渡し、${CREATE_FORM}`
+        `gh pr create の形を判定できない。\\ と \` を書かず（パスの区切りは /）、本文は --body-file で渡し、${CREATE_FORM}` +
+          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する（コミットメッセージ・コメントの本文はファイルから渡す）。'
+      );
+    // 二重引用符の中の $ は、bash が "$@"・"${a[@]}" を要素の数だけの語に分ける（PowerShell は 1 語）。変数 1 つの展開も区別せず拒否する
+    if ((seg.match(QUOTED) ?? []).some((q) => q[0] === '"' && q.includes('$')))
+      deny(
+        `gh pr create の引数を判定できない。二重引用符の中に $ を書かない（$ を含む値は単一引用符で囲む）。${CREATE_FORM}`
       );
     const { targets, values, bare } = ghArgs(
       seg,
