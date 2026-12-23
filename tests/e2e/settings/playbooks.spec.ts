@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
@@ -61,7 +62,7 @@ test('AC-32: 工程のある進め方が無いと、「タスクを追加」の�
   ).toBeVisible();
   const leftover = page.getByRole('heading', { name: new RegExp(`^${PREFIX}`) });
   while ((await leftover.count()) > 0) {
-    await deletePlaybook(page, (await leftover.first().textContent())!);
+    await deletePlaybook(page, defined(await leftover.first().textContent()));
   }
 
   await page.goto('/gantt');

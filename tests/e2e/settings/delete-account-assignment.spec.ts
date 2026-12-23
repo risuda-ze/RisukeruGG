@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
@@ -27,7 +28,7 @@ async function uidOf(request: APIRequestContext, teamId: string, displayName: st
     ?.name.split('/')
     .pop();
   expect(uid).toBeTruthy();
-  return uid!;
+  return defined(uid);
 }
 
 async function setRole(request: APIRequestContext, teamId: string, uid: string, role: string) {

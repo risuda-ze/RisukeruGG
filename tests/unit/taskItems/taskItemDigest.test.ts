@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ const fake = vi.hoisted(() => {
   type Data = Record<string, unknown>;
   const store = new Map<string, Data>();
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     exists: store.has(path),
     data: () => store.get(path),
     get: (key: string) => store.get(path)?.[key],
@@ -28,7 +29,7 @@ const fake = vi.hoisted(() => {
   const docsOf = (path: string, pred: (d: Data) => boolean) =>
     [...store.keys()]
       .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-      .filter((p) => pred(store.get(p)!))
+      .filter((p) => pred(defined(store.get(p))))
       .map(snap);
   const match = (field: string, op: string, value: unknown) => (d: Data) => {
     const v = d[field];
@@ -50,7 +51,9 @@ const fake = vi.hoisted(() => {
       where: (field: string, op: string, value: unknown) => ({
         get: async () => ({
           docs: [...store.keys()]
-            .filter((p) => p.split('/').at(-2) === name && match(field, op, value)(store.get(p)!))
+            .filter(
+              (p) => p.split('/').at(-2) === name && match(field, op, value)(defined(store.get(p)))
+            )
             .map(snap),
         }),
       }),

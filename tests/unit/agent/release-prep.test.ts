@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -148,7 +149,7 @@ describe('release-prep の collect', () => {
       openPrepPull: null,
       openReleasePull: null,
     });
-    const list = calls.find((c) => c.includes('merged'))!;
+    const list = defined(calls.find((c) => c.includes('merged')));
     expect(list.join(' ')).toContain(`--search merged:>${SINCE}`);
     expect(list.join(' ')).toContain('--limit 1000');
     expect(calls.find((c) => c.includes('diff'))).toEqual([

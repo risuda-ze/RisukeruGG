@@ -1,5 +1,6 @@
 // 操作層ポートの Admin SDK 実装を Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR B）。
 // 実行方法は vitest.emulator.config.ts を参照。
+import { defined } from '../helpers/defined';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -34,8 +35,8 @@ let db: Firestore;
 let port: AdminTaskItemsPort;
 
 const create = async (input: Parameters<typeof createTaskItemInputSchema.parse>[0]) =>
-  (await createTaskItem(port, ctx, createTaskItemInputSchema.parse(input), statuses)).id!;
-const item = async (id: string) => (await port.getItem(TEAM, id))!;
+  defined((await createTaskItem(port, ctx, createTaskItemInputSchema.parse(input), statuses)).id);
+const item = async (id: string) => defined(await port.getItem(TEAM, id));
 const events = async () =>
   (await db.collection(`teams/${TEAM}/taskItemEvents`).get()).docs.map((e) =>
     toTaskItemEvent(e.id, e.data())
@@ -100,7 +101,9 @@ describe('AdminTaskItemsPort（トランザクションなし）', () => {
     });
     const child = await create({ title: '子', parentId: parent });
     await updateTaskItemDates(port, ctx, child, { startAt: d(5), dueAt: d(15), allDay: true });
-    const first = (await events()).find((e) => e.type === 'item.dates_changed' && e.seq === 0)!;
+    const first = defined(
+      (await events()).find((e) => e.type === 'item.dates_changed' && e.seq === 0)
+    );
     const sameOp = await db
       .collection(`teams/${TEAM}/taskItemEvents`)
       .where('opId', '==', first.opId)

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
@@ -159,8 +160,8 @@ describe('/risukerugg の登録', () => {
     await confirm();
     const [item] = [...port.items.values()];
     expect(item.allDay).toBe(true);
-    expect(item.startAt!.toISOString()).toBe('2026-12-19T15:00:00.000Z');
-    expect(item.dueAt!.toISOString()).toBe('2026-12-20T15:00:00.000Z');
+    expect(defined(item.startAt).toISOString()).toBe('2026-12-19T15:00:00.000Z');
+    expect(defined(item.dueAt).toISOString()).toBe('2026-12-20T15:00:00.000Z');
   });
 
   it('AC-45: task_update で締切と担当者を変えると、1 回の保存で両方が変わり、記録 2 件の opId が同じ', async () => {

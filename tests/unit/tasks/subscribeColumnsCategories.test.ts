@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -62,7 +63,7 @@ describe.each([
     const received: unknown[][] = [];
     subscribe('t1', (items: unknown[]) => received.push(items));
 
-    expect(() => fs.listener!({ docs: [pendingDoc('new1', fields)] })).not.toThrow();
+    expect(() => defined(fs.listener)({ docs: [pendingDoc('new1', fields)] })).not.toThrow();
     expect(received[0]).toEqual([
       expect.objectContaining({
         id: 'new1',
@@ -79,7 +80,7 @@ describe('subscribeColumns', () => {
     subscribeColumns('t1', () => {}, onError);
 
     const err = { code: 'permission-denied' };
-    fs.onError!(err);
+    defined(fs.onError)(err);
     expect(onError).toHaveBeenCalledWith(err);
   });
 });

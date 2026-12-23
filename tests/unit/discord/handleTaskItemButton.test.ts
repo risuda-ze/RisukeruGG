@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
@@ -116,7 +117,7 @@ describe('完了ボタン', () => {
     port.put({ id: 'kid', parentId: 'task', ancestorIds: ['task'] });
     actor('u_member', 'member');
     await press();
-    expect(port.items.get('kid')!.columnId).toBe('col_done');
+    expect(defined(port.items.get('kid')).columnId).toBe('col_done');
     expect(port.events).toHaveLength(1);
   });
 
@@ -127,7 +128,7 @@ describe('完了ボタン', () => {
     port.put({ id: 'task', title: '撮影', parentId: 'A', ancestorIds: ['B', 'A'] });
     actor('u_member', 'member');
     await press();
-    expect(port.items.get('task')!.columnId).toBe('col_done');
+    expect(defined(port.items.get('task')).columnId).toBe('col_done');
     expect(discordCalls().edits).toEqual([
       { content: '✅ **【撮影】** 完了しました', components: [] },
     ]);
@@ -146,7 +147,7 @@ describe('完了ボタン', () => {
   it('AC-87: 担当者でないスタッフが押しても変わらず、理由を返して元のメッセージは書き換えない', async () => {
     actor('u_other_staff', 'staff');
     await press();
-    expect(port.items.get('task')!.columnId).toBe('col_todo');
+    expect(defined(port.items.get('task')).columnId).toBe('col_todo');
     expect(port.events).toEqual([]);
     expect(discordCalls()).toEqual({ replies: [PERMISSION], edits: [] });
   });
@@ -155,8 +156,8 @@ describe('完了ボタン', () => {
     port.put({ id: 'kid', parentId: 'task', ancestorIds: ['task'] });
     actor('u_staff', 'staff');
     await press();
-    expect(port.items.get('task')!.columnId).toBe('col_todo');
-    expect(port.items.get('kid')!.columnId).toBe('col_todo');
+    expect(defined(port.items.get('task')).columnId).toBe('col_todo');
+    expect(defined(port.items.get('kid')).columnId).toBe('col_todo');
     expect(discordCalls()).toEqual({ replies: [PERMISSION], edits: [] });
   });
 
@@ -213,7 +214,7 @@ describe('完了ボタン', () => {
     ];
     actor('u_member', 'member');
     await press();
-    expect(port.items.get('task')!.columnId).toBe('col_done');
+    expect(defined(port.items.get('task')).columnId).toBe('col_done');
   });
 
   it.each([

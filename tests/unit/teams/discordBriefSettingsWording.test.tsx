@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -50,11 +51,13 @@ it('AC-97: 見出しが「タスクのスレッドとダイジェスト」にな
 });
 
 it('AC-97: 設定の保存は、従来と同じ API へ同じ項目を送る', async () => {
-  const save = [...container.querySelectorAll('button')].find((b) => b.textContent === '保存する')!;
+  const save = defined(
+    [...container.querySelectorAll('button')].find((b) => b.textContent === '保存する')
+  );
   await act(async () => save.click());
-  const [url, init] = fetchMock.mock.calls.at(-1)!;
+  const [url, init] = defined(fetchMock.mock.calls.at(-1));
   expect(url).toBe('/api/discord/update-brief-settings');
-  expect(JSON.parse(init!.body as string)).toEqual({
+  expect(JSON.parse(defined(init).body as string)).toEqual({
     teamId: 't1',
     briefThreadsEnabled: false,
     briefChannelId: null,
@@ -71,7 +74,7 @@ const reminderChecks = () =>
   Object.fromEntries(
     [...container.querySelectorAll('fieldset label')].map((l) => [
       l.textContent,
-      l.querySelector('input')!.checked,
+      defined(l.querySelector('input')).checked,
     ])
   );
 
@@ -82,17 +85,21 @@ it('AC-113: 設定の無いチームでは「1 日前」だけにチェックが
 
 it('AC-112: 「当日」と「3 日前」にチェックを入れ「1 日前」を外して保存すると、[0, 3] を送る', async () => {
   const box = (label: string) =>
-    [...container.querySelectorAll('fieldset label')]
-      .find((l) => l.textContent === label)!
-      .querySelector('input')!;
+    defined(
+      defined(
+        [...container.querySelectorAll('fieldset label')].find((l) => l.textContent === label)
+      ).querySelector('input')
+    );
   await act(async () => box('3 日前').click());
   await act(async () => box('1 日前').click());
   await act(async () => box('当日').click());
   expect(reminderChecks()).toEqual({ 当日: true, '1 日前': false, '3 日前': true });
-  const save = [...container.querySelectorAll('button')].find((b) => b.textContent === '保存する')!;
+  const save = defined(
+    [...container.querySelectorAll('button')].find((b) => b.textContent === '保存する')
+  );
   await act(async () => save.click());
-  const [, init] = fetchMock.mock.calls.at(-1)!;
-  expect(JSON.parse(init!.body as string).taskReminderDays).toEqual([0, 3]);
+  const [, init] = defined(fetchMock.mock.calls.at(-1));
+  expect(JSON.parse(defined(init).body as string).taskReminderDays).toEqual([0, 3]);
 });
 
 it('AC-112: 保存済みの [0, 3] で開き直すと、同じチェックが入っている', async () => {

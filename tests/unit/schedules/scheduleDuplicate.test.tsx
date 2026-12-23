@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -48,9 +49,11 @@ describe('ScheduleModal の複製新規作成', () => {
       b.textContent.includes(text)
     );
   const titleInput = () =>
-    container.ownerDocument.querySelector<HTMLInputElement>(
-      'input[placeholder="予定のタイトルを入力"]'
-    )!;
+    defined(
+      container.ownerDocument.querySelector<HTMLInputElement>(
+        'input[placeholder="予定のタイトルを入力"]'
+      )
+    );
 
   function render(node: React.ReactNode) {
     act(() => root.render(node));
@@ -89,7 +92,7 @@ describe('ScheduleModal の複製新規作成', () => {
         onDuplicate={onDuplicate}
       />
     );
-    act(() => buttonByText('複製')!.click());
+    act(() => defined(buttonByText('複製')).click());
     expect(onDuplicate).toHaveBeenCalledWith(source);
 
     render(
@@ -120,7 +123,7 @@ describe('ScheduleModal の複製新規作成', () => {
       />
     );
     expect(titleInput().value).toBe('週次配信 #20');
-    await act(async () => buttonByText('保存する')!.click());
+    await act(async () => defined(buttonByText('保存する')).click());
 
     expect(repo.update).not.toHaveBeenCalled();
     expect(repo.create).toHaveBeenCalledWith('team1', {
@@ -161,7 +164,7 @@ describe('ScheduleModal の複製新規作成', () => {
       />
     );
     expect(titleInput().value).toBe('週次配信 #20');
-    await act(async () => buttonByText('保存する')!.click());
+    await act(async () => defined(buttonByText('保存する')).click());
     expect(localStorage.getItem(DRAFT_KEYS.SCHEDULE_NEW)).toBe(before);
   });
 });

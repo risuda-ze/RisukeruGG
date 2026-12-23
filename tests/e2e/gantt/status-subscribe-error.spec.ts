@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
@@ -78,7 +79,7 @@ test.beforeAll(async ({ request }) => {
       timeout: 60000,
     })
     .not.toBeNull();
-  user = { email, uid, teamId, member: member! };
+  user = { email, uid, teamId, member: defined(member) };
 
   const team = `teams/${teamId}`;
   const now = { timestampValue: new Date().toISOString() };

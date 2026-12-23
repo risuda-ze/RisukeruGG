@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
@@ -165,7 +166,7 @@ describe('/risukerugg のコンテキスト', () => {
       '%%PROPOSAL%%{"type":"task_update","taskId":"open_task","changes":{"dueDate":"2026-12-20","assigneeName":"佐藤"}}%%/PROPOSAL%%';
     await run('動画編集の締切を20日にして佐藤さんに');
     const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body as string));
-    const embed = bodies.find((b) => b.embeds)!.embeds[0];
+    const embed = defined(bodies.find((b) => b.embeds)).embeds[0];
     expect(embed.fields[0].value).toContain('**動画編集**');
     expect(embed.fields[0].value).toContain('期限: 2026-12-15 → **2026-12-20**');
     expect(embed.fields[0].value).toContain('担当: 田中 → **佐藤**');

@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ const fake = vi.hoisted(() => {
   type Data = Record<string, unknown>;
   const store = new Map<string, Data>();
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     exists: store.has(path),
     data: () => store.get(path),
     get: (key: string) => store.get(path)?.[key],
@@ -34,7 +35,7 @@ const fake = vi.hoisted(() => {
   const docsOf = (path: string, pred: (d: Data) => boolean) =>
     [...store.keys()]
       .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-      .filter((p) => pred(store.get(p)!))
+      .filter((p) => pred(defined(store.get(p))))
       .map(snap);
   const db = {
     doc,
@@ -87,7 +88,7 @@ const item = (id: string, data: Record<string, unknown> = {}) =>
   });
 const child = (id: string, order: number, data: Record<string, unknown> = {}) =>
   item(id, { parentId: 'root', ancestorIds: ['root'], order, ...data });
-const stored = (id: string) => fake.store.get(`${T}/taskItems/${id}`)!;
+const stored = (id: string) => defined(fake.store.get(`${T}/taskItems/${id}`));
 const LINK = { threadId: 'thread1', summaryMessageId: 'sum1', channelId: 'ch_brief' };
 
 const created = (itemId: string, rootId = itemId) => ({
@@ -232,7 +233,7 @@ describe('スレッドの作成', () => {
     );
     await sync(created('root'));
     expect(sent()[2]).toEqual(['thread1', '**【編集】** <@222>']);
-    expect(fake.store.get(`${T}/members/u_sato`)!.discordUserId).toBe('222');
+    expect(defined(fake.store.get(`${T}/members/u_sato`)).discordUserId).toBe('222');
   });
 
   it('親チャンネルが未設定なら通知チャンネルにスレッドを作る', async () => {

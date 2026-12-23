@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -55,8 +56,8 @@ const requests = `teams/${TEAM}/videoRequests`;
 const call = (data: unknown) => ({ data, auth: { uid: ME } }) as never;
 /** JST のその日の 00:00 */
 const jst = (day: number) => new Date(`2026-12-${day}T00:00:00+09:00`);
-const item = (id: string) => store.get(`${items}/${id}`)!;
-const request = (id: string) => store.get(`${requests}/${id}`)!;
+const item = (id: string) => defined(store.get(`${items}/${id}`));
+const request = (id: string) => defined(store.get(`${requests}/${id}`));
 const eventsOf = (itemId: string) => docsIn(events).filter((e) => e.itemId === itemId);
 
 const input = {

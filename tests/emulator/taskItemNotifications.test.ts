@@ -1,5 +1,6 @@
 // タスクの作成・変更の通知（変更仕様 briefs-to-task-items の PR F）を、操作層が Firestore Emulator に書いた記録を 1 件ずつ処理に渡し（トリガーと同じ入力）、
 // 送る Embed を見て確かめる。差し替えるのは Discord への送信だけ。実行方法は vitest.emulator.config.ts を参照。
+import { defined } from '../helpers/defined';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -55,7 +56,10 @@ let port: AdminTaskItemsPort;
 const create = async (
   input: Parameters<typeof createTaskItemInputSchema.parse>[0],
   context = ctx
-) => (await createTaskItem(port, context, createTaskItemInputSchema.parse(input), statuses)).id!;
+) =>
+  defined(
+    (await createTaskItem(port, context, createTaskItemInputSchema.parse(input), statuses)).id
+  );
 
 /** まだ渡していない記録を、トリガーと同じく 1 件ずつ通知の処理に渡し、送った Embed を返す */
 const delivered = new Set<string>();

@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -66,17 +67,23 @@ describe('状態の設定画面の状態の数の上限', () => {
 
   const render = () => act(async () => root.render(<CategorySettingsPage />));
   const statusInput = () =>
-    container.querySelector<HTMLInputElement>('input[placeholder="ステータス名"]')!;
+    defined(container.querySelector<HTMLInputElement>('input[placeholder="ステータス名"]'));
   const addButton = () =>
-    statusInput().closest('form')!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    defined(
+      defined(statusInput().closest('form')).querySelector<HTMLButtonElement>(
+        'button[type="submit"]'
+      )
+    );
   const typeName = (value: string) =>
     act(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      const setter = defined(
+        defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')).set
+      );
       setter.call(statusInput(), value);
       statusInput().dispatchEvent(new Event('input', { bubbles: true }));
     });
   const submit = () => act(async () => addButton().click());
-  const statusCard = () => statusInput().closest('form')!.parentElement!;
+  const statusCard = () => defined(defined(statusInput().closest('form')).parentElement);
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

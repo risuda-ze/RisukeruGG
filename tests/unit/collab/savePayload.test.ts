@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { describe, expect, it } from 'vitest';
 import { buildCollabSavePayload } from '@/lib/collab/savePayload';
 import type { CollabSession } from '@/types/entities';
@@ -29,9 +30,9 @@ const unedited = () => ({
   title: session.title,
   content: '',
   icon: 'mic',
-  participants: session.participants!,
+  participants: defined(session.participants),
   proposedDates: session.proposedDates,
-  participantResponses: session.participantResponses!,
+  participantResponses: defined(session.participantResponses),
 });
 
 describe('buildCollabSavePayload', () => {
@@ -46,7 +47,7 @@ describe('buildCollabSavePayload', () => {
 
   it('参加者だけを変えた保存は participants を書くがロックは要らない', () => {
     const participants = [
-      ...session.participants!,
+      ...defined(session.participants),
       { id: 'ext_1', name: 'B', type: 'external' as const },
     ];
     const { payload, needsLock } = buildCollabSavePayload(session, { ...unedited(), participants });

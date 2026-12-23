@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskItem } from '@/types/taskItems';
 
@@ -30,17 +31,17 @@ describe('useTaskItemsStore の重複除去', () => {
   });
 
   it('日時を外した直後、古い日時ありの写しより新しい日時なしを残す', () => {
-    cbs.dated!([item('a', new Date(1000))]);
-    cbs.undated!([item('a', new Date(2000))]);
+    defined(cbs.dated)([item('a', new Date(1000))]);
+    defined(cbs.undated)([item('a', new Date(2000))]);
     expect(ids()).toEqual({ dated: [], undated: ['a'] });
     // 日時ありの購読から消えた後も日時なしに残る
-    cbs.dated!([]);
+    defined(cbs.dated)([]);
     expect(ids()).toEqual({ dated: [], undated: ['a'] });
   });
 
   it('日時を入れた直後、古い日時なしの写しより新しい日時ありを残す', () => {
-    cbs.undated!([item('a', new Date(1000))]);
-    cbs.dated!([item('a', new Date(2000))]);
+    defined(cbs.undated)([item('a', new Date(1000))]);
+    defined(cbs.dated)([item('a', new Date(2000))]);
     expect(ids()).toEqual({ dated: ['a'], undated: [] });
     expect(useTaskItemsStore.getState().loading).toBe(false);
   });
