@@ -233,11 +233,13 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
   const total = participants.length;
   const responded = countResponded(collab);
   const pct = total > 0 ? (responded / total) * 100 : 0;
+  const fixedDate = isFixed ? collab.confirmedDate : null;
 
   return (
     <Card
       accent={isFixed ? 'success' : 'primary'}
       interactive
+      data-testid="collab-card"
       className={cn('flex flex-col gap-2.25', POP_IN)}
       onClick={() => onOpen(collab)}
     >
@@ -259,19 +261,26 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
           {format(collab.createdAt, 'M/d', { locale: ja })}
         </span>
       </div>
-      {isFixed && collab.confirmedDate ? (
-        <div className="font-num flex items-center gap-1.5 text-sm font-bold text-success">
-          <Icon name="event_available" size={15} />
-          {format(collab.confirmedDate, 'M/d(E) HH:mm', { locale: ja })}
-        </div>
-      ) : total > 0 ? (
+      {(fixedDate !== null || total > 0 || onDelete !== undefined) && (
         <div className="flex items-center gap-2.5">
-          <div className="h-1.25 flex-1 overflow-hidden rounded-full bg-surface">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-          </div>
-          <span className="shrink-0 text-caption whitespace-nowrap text-text-2">
-            {responded}/{total}人回答
-          </span>
+          {fixedDate ? (
+            <div className="font-num flex items-center gap-1.5 text-sm font-bold text-success">
+              <Icon name="event_available" size={15} />
+              {format(fixedDate, 'M/d(E) HH:mm', { locale: ja })}
+            </div>
+          ) : (
+            total > 0 && (
+              <>
+                <div className="h-1.25 flex-1 overflow-hidden rounded-full bg-surface">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="shrink-0 text-caption whitespace-nowrap text-text-2">
+                  {responded}/{total}人回答
+                </span>
+              </>
+            )
+          )}
+          {/* 削除は状態・参加者数によらずメンバーに出す（CO-031） */}
           {onDelete && (
             <span
               onClick={(e) => {
@@ -285,7 +294,7 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
             </span>
           )}
         </div>
-      ) : null}
+      )}
     </Card>
   );
 }
@@ -499,6 +508,7 @@ export default function CollabsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedSession, setSelectedSession] = useState<CollabSession | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [duplicateSource, setDuplicateSource] = useState<CollabSession | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const isMobile = useMediaQuery(768);
 
@@ -579,7 +589,18 @@ export default function CollabsPage() {
           onDeleted={handleCloseModal}
           onSaved={handleCloseModal}
           onReopen={handleCloseModal}
-          onDuplicate={() => {}}
+          onDuplicate={setDuplicateSource}
+        />
+      )}
+
+      {/* コピーして新規作成（CO-020）。元の詳細画面は onDuplicate の後に閉じる */}
+      {duplicateSource && (
+        <CollabDetailModal
+          session={null}
+          duplicateFrom={duplicateSource}
+          canEdit={canEdit}
+          onClose={() => setDuplicateSource(null)}
+          onDeleted={() => setDuplicateSource(null)}
         />
       )}
     </div>
