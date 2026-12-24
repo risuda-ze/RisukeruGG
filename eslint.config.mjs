@@ -69,6 +69,14 @@ const firestoreImport = {
   message:
     'firebase/firestore は src/lib/ の中だけで使う（src/lib/repositories/* など）。画面・store からはその関数を呼ぶ。',
 };
+// 動的 import は no-restricted-imports の対象外なので、構文で止める
+const firestoreDynamicImportRules = [
+  {
+    selector: String.raw`ImportExpression[source.value=/^firebase\/firestore(\/|$)/]`,
+    message:
+      'firebase/firestore は動的 import（await import(…)）でも src/lib/ の中だけで使う。Firestore の読み書きを 1 か所に集めるため。画面・store からは src/lib/repositories/* の関数を呼ぶ。',
+  },
+];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -81,7 +89,7 @@ const eslintConfig = defineConfig([
       eqeqeq: ['error', 'smart'],
       'local/todo-needs-issue': 'error',
       'local/max-comment-lines': 'warn',
-      // src/**/*.tsx では下の ui 部品のブロックが上書きするので、そちらにも emptyCatchRules を並べる
+      // src では下のブロックが上書きするので、そちらにも emptyCatchRules を並べる
       'no-restricted-syntax': ['error', ...emptyCatchRules],
       'no-empty': ['error', { allowEmptyCatch: false }],
       'prefer-const': 'error',
@@ -123,10 +131,29 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ['src/**/*.tsx'],
-    ignores: ['src/components/ui/**'],
+    // no-restricted-syntax を別の設定で足すと上書きになる。足すときは、重なるブロックすべてに並べる
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/**'],
     rules: {
-      // no-restricted-syntax を別の設定で足すと上書きになる。足すときは下のルールと並べる
+      'no-restricted-syntax': ['error', ...emptyCatchRules, ...firestoreDynamicImportRules],
+    },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/components/ui/**', 'src/lib/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...emptyCatchRules,
+        ...firestoreDynamicImportRules,
+        ...uiPartsRulesExceptCard,
+        ...cardRules,
+      ],
+    },
+  },
+  {
+    files: ['src/lib/**/*.tsx'],
+    rules: {
       'no-restricted-syntax': [
         'error',
         ...emptyCatchRules,
