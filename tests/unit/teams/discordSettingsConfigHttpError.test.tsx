@@ -13,11 +13,19 @@ const mocks = vi.hoisted(() => ({
   // 描画ごとに作り直すと、searchParams に依存する effect が回り続ける
   search: new URLSearchParams(),
   toast: { success: vi.fn(), error: vi.fn() },
+  // ページが読む認証ストアの状態。チームの切り替えのテストで currentTeam を差し替える
+  auth: {
+    idToken: 'token',
+    currentUser: { uid: 'u1' },
+    currentTeam: { id: 't1' },
+    members: [{ userId: 'u1', role: 'member' }],
+  },
 }));
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: (selector: (state: unknown) => unknown) => selector({ idToken: 'token' }),
+  useAuthStore: (selector: (state: unknown) => unknown) => selector(mocks.auth),
 }));
+vi.mock('@/components/layout/TopBar', () => ({ TopBar: () => null }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.search,
 }));
@@ -30,6 +38,7 @@ vi.mock('@/components/team/DiscordBriefSettings', () => ({
 }));
 
 import { DiscordSettingsSection } from '@/components/team/DiscordSettingsSection';
+import DiscordIntegrationPage from '@/app/(protected)/integrations/discord/page';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -61,6 +70,7 @@ beforeEach(() => {
   fetchMock.mockClear();
   mocks.toast.success.mockClear();
   mocks.search = new URLSearchParams();
+  mocks.auth.currentTeam = { id: 't1' };
   container = document.body.appendChild(document.createElement('div'));
   root = createRoot(container);
 });
@@ -128,4 +138,19 @@ it('AC-2: スレッドとダイジェストの保存後の再読み込みが 500
   await click('brief-saved');
   expect(container.textContent).toContain(LOAD_ERROR);
   expect(container.textContent).toContain('Discord Bot 接続済み');
+});
+
+it('回帰: チームが切り替わった後の読み込みが 500 なら、前のチームの接続済み表示を残さない', async () => {
+  getConfig = () => Response.json({ config: CONNECTED });
+  await act(async () => root.render(<DiscordIntegrationPage />));
+  expect(container.textContent).toContain('Discord Bot 接続済み');
+
+  // 別タブ・別端末での切り替え（users/{uid} の購読で currentTeam が変わる）
+  mocks.auth.currentTeam = { id: 't2' };
+  getConfig = httpError;
+  await act(async () => root.render(<DiscordIntegrationPage />));
+  expect(fetchMock.mock.calls.some(([url]) => url.includes('teamId=t2'))).toBe(true);
+  expect(container.textContent).toContain(LOAD_ERROR);
+  expect(container.textContent).not.toContain('Discord Bot 接続済み');
+  expect(container.textContent).not.toContain('通知チャンネルを変更する');
 });
