@@ -6,7 +6,7 @@ import { defined } from '../../helpers/defined';
 const h = vi.hoisted(() => ({
   calls: [] as string[],
   authCallback: null as null | ((user: unknown) => void),
-  listeners: {} as Record<string, (snap: unknown) => void>,
+  listeners: new Map<string, (snap: unknown) => void>(),
 }));
 
 vi.mock('@/lib/firebase/client', () => ({ auth: {}, db: {} }));
@@ -24,7 +24,7 @@ vi.mock('firebase/firestore', () => ({
   doc: (_db: unknown, ...segments: string[]) => segments.join('/'),
   onSnapshot: (path: string, cb: (snap: unknown) => void) => {
     h.calls.push(`subscribe:${path}`);
-    h.listeners[path] = cb;
+    h.listeners.set(path, cb);
     return () => h.calls.push(`unsubscribe:${path}`);
   },
 }));
@@ -42,7 +42,7 @@ import { subscribeUserDoc } from '@/lib/repositories/users';
 
 const emitAuth = (user: { uid: string } | null) => defined(h.authCallback)(user);
 const emitUserDoc = (uid: string, data: Record<string, unknown> | null) =>
-  defined(h.listeners[`users/${uid}`])({ exists: () => data !== null, data: () => data });
+  defined(h.listeners.get(`users/${uid}`))({ exists: () => data !== null, data: () => data });
 
 describe('subscribeUserDoc', () => {
   beforeEach(() => {
