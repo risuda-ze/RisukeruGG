@@ -86,7 +86,8 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
       headers: { Authorization: `Bearer ${idToken}` },
     });
-    if (!res.ok) return null;
+    // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
+    if (!res.ok) throw new Error(`get-config: ${res.status}`);
     const data = (await res.json()) as { config: DiscordTeamConfig | null };
     return data.config;
   }, [idToken, teamId]);
@@ -228,8 +229,10 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setPendingGuildId(null);
       setAvailableChannels([]);
       showToast('success', 'Discord Botを接続しました！');
-      const updated = await fetchConfig();
-      setConfig(updated);
+      // 保存は成功している。再読み込みの失敗を保存の失敗として表示しない
+      await fetchConfig()
+        .then(setConfig)
+        .catch(() => setError('設定の読み込みに失敗しました'));
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
     } finally {
@@ -288,8 +291,10 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       }
       setChannelEditOpen(false);
       showToast('success', '通知チャンネルを変更しました');
-      const updated = await fetchConfig();
-      setConfig(updated);
+      // 変更は成功している。再読み込みの失敗を変更の失敗として表示しない
+      await fetchConfig()
+        .then(setConfig)
+        .catch(() => setError('設定の読み込みに失敗しました'));
     } catch (err) {
       setError(err instanceof Error ? err.message : '通知チャンネルの変更に失敗しました');
     } finally {
@@ -598,9 +603,11 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             idToken={idToken}
             config={config}
             onSaved={() => {
-              void fetchConfig().then((cfg) => {
-                if (cfg) setConfig(cfg);
-              });
+              void fetchConfig()
+                .then((cfg) => {
+                  if (cfg) setConfig(cfg);
+                })
+                .catch(() => setError('設定の読み込みに失敗しました'));
             }}
           />
         )}
