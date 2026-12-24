@@ -39,14 +39,15 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 
 `/risukerugg` AI ボットの会話セッション。サーバー単位で全メンバー共有。
 
-| フィールド                | 型 / 例                                                 | 意味                                                                                                           |
-| ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `guildId`                 | string                                                  | Discord サーバー ID（セッションキー）                                                                          |
-| `teamId`                  | string                                                  | 対応する RisukeruGG チーム ID                                                                                  |
-| `messages`                | Array<{ role: 'user' \| 'assistant'; content: string }> | Claude へ渡す会話履歴（最大 20 件）                                                                            |
-| `pendingProposals?`       | Array\<object\>                                         | 確認待ちの `%%PROPOSAL%%` データ。1 応答に複数ブロックがある場合は全件保持する。未設定は確認待ちなしとして扱う |
-| `initiatorDiscordUserId?` | string                                                  | 提案を発行させた Discord ユーザー ID。登録・修正操作を本人に限定するためのバインドキー                         |
-| `updatedAt`               | timestamp                                               | 最終更新日時。30 分無操作で自動リセット判定に使用                                                              |
+| フィールド                | 型 / 例                                                 | 意味                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `guildId`                 | string                                                  | Discord サーバー ID（セッションキー）                                                                                                  |
+| `teamId`                  | string                                                  | 対応する RisukeruGG チーム ID                                                                                                          |
+| `messages`                | Array<{ role: 'user' \| 'assistant'; content: string }> | Claude へ渡す会話履歴（最大 20 件）                                                                                                    |
+| `pendingProposals?`       | Array\<object\>                                         | 確認待ちの `%%PROPOSAL%%` データ。1 応答に複数ブロックがある場合は全件保持する。未設定は確認待ちなしとして扱う                         |
+| `initiatorDiscordUserId?` | string                                                  | 提案を発行させた Discord ユーザー ID。登録・修正操作を本人に限定するためのバインドキー                                                 |
+| `confirmStartedAt?`       | timestamp                                               | 「登録する」の処理中の印。処理を始めた日時（サーバー時刻）。未設定、または記録から 10 分たった値は、処理中でないとして扱う（IN-020-4） |
+| `updatedAt`               | timestamp                                               | 最終更新日時。30 分無操作で自動リセット判定に使用                                                                                      |
 
 ## 招待フロー一時データ
 
