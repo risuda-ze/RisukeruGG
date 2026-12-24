@@ -98,11 +98,14 @@ export function ScheduleModal({
   const resizeStart = useRef({ mouseX: 0, mouseY: 0, width: 0, height: 0 });
 
   function handleResizePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    // ハンドルはカードの中にあるため、押せるときは cardRef が必ず入っている
+    const card = cardRef.current;
+    if (!card) return;
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     isResizing.current = true;
-    const rect = cardRef.current!.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
     resizeStart.current = {
       mouseX: e.clientX,
       mouseY: e.clientY,
@@ -250,8 +253,10 @@ export function ScheduleModal({
   }
 
   async function handleDelete() {
+    // 削除ボタンは既存の予定（!isNew）にだけ出す
+    if (!schedule) return;
     if (!confirm('この予定を削除しますか？')) return;
-    await deleteSchedule(teamId, schedule!.id);
+    await deleteSchedule(teamId, schedule.id);
     clearDraft(draftKey);
     onDeleted();
     onClose();

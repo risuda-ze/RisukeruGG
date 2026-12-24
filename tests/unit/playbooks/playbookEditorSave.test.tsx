@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -104,11 +105,16 @@ describe('進め方の保存で、型から外した項目を消す', () => {
   let root: Root;
 
   const buttonByText = (text: string) =>
-    [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes(text)
-    )!;
+    defined(
+      [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+        b.textContent.includes(text)
+      )
+    );
   const typeInto = (input: HTMLInputElement, value: string) => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    defined(defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')).set).call(
+      input,
+      value
+    );
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
   const render = (
@@ -149,7 +155,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
 
     render(playbook, (input) => updatePlaybook('t1', playbook.id, input));
     typeInto(
-      container.querySelector<HTMLInputElement>('input[placeholder^="例: YouTube"]')!,
+      defined(container.querySelector<HTMLInputElement>('input[placeholder^="例: YouTube"]')),
       '動画（編集あり）改'
     );
     await act(async () => buttonByText('保存する').click());
@@ -186,12 +192,12 @@ describe('進め方の保存で、型から外した項目を消す', () => {
       await createPlaybook('t1', input);
     });
     typeInto(
-      container.querySelector<HTMLInputElement>('input[placeholder^="例: YouTube"]')!,
+      defined(container.querySelector<HTMLInputElement>('input[placeholder^="例: YouTube"]')),
       '新しい進め方'
     );
     act(() => buttonByText('工程を追加').click());
     typeInto(
-      container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')!,
+      defined(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')),
       'サムネ作成'
     );
     await act(async () => buttonByText('作成する').click());
@@ -215,7 +221,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
       container.querySelectorAll<HTMLButtonElement>('button[aria-label="詳細"]')[1].click()
     );
 
-    const text = container.textContent ?? '';
+    const text = container.textContent;
     for (const label of ['親の締切の何日前まで', '所要日数', '既定の担当', '既定のカテゴリ']) {
       expect(text).toContain(label);
     }

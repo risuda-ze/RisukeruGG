@@ -17,7 +17,7 @@ export async function cleanupDeletedVideoTaskItem(
 ): Promise<void> {
   const videoRequestId = deleted.videoRequestId as string | null | undefined;
   const thumbnailRequestId = deleted.thumbnailRequestId as string | null | undefined;
-  const requestId = videoRequestId || thumbnailRequestId;
+  const requestId = videoRequestId ?? thumbnailRequestId;
   if (!requestId) return;
   const requestRef = db.doc(`teams/${teamId}/videoRequests/${requestId}`);
   const items = db.collection(`teams/${teamId}/taskItems`);

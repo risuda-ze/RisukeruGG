@@ -47,7 +47,7 @@ export const removeTeamMember = onCall(
       const userSnap = await tx.get(db.doc(`users/${targetUserId}`));
       const membersSnap = await tx.get(db.collection(`teams/${teamId}/members`));
       const teamDocSnap = await tx.get(db.doc(`teams/${teamId}`));
-      const currentTeamIds = (userSnap.data()?.teamIds as string[]) ?? [];
+      const currentTeamIds = (userSnap.data()?.teamIds as string[] | undefined) ?? [];
       const newTeamIds = currentTeamIds.filter((id) => id !== teamId).concat(soloTeamId);
 
       tx.delete(db.doc(`teams/${teamId}/members/${targetUserId}`));

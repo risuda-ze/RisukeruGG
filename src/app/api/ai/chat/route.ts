@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
 
   const { messages: rawMessages, context } = (await req.json()) as {
     messages: Array<{ role: 'user' | 'assistant'; content: string }>;
-    context: AiChatContext;
+    context?: AiChatContext;
   };
   // AI SDK の ModelMessage 型にキャスト
   const messages = rawMessages as ModelMessage[];

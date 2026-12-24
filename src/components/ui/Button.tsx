@@ -57,7 +57,7 @@ export function Button({
   return (
     <button
       data-slot="button"
-      disabled={disabled || loading}
+      disabled={disabled === true || loading}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >

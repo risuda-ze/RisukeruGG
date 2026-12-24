@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
@@ -107,7 +108,7 @@ describe('並びと締切の表示', () => {
       'normal',
       'normal',
     ]);
-    expect(getOverDays(dueDayOf(sorted[0])!)).toBe(2);
+    expect(getOverDays(defined(dueDayOf(sorted[0])))).toBe(2);
     // 完了の状態なら、締切を過ぎていても「完了」
     expect(getUrgencyLevel(dueDayOf(sorted[0]), true)).toBe('done');
   });

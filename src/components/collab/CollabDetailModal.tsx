@@ -270,7 +270,8 @@ export function CollabDetailModal({
    * updatedAt が開いた時点と同じときだけ書く（違えば Error('CONFLICT')）。
    */
   async function persistLocalChanges() {
-    const { payload, needsLock } = buildCollabSavePayload(session!, {
+    if (!session) throw new Error('保存するコラボがありません');
+    const { payload, needsLock } = buildCollabSavePayload(session, {
       title: titleValue,
       content: contentValue,
       icon: iconValue,
@@ -281,13 +282,13 @@ export function CollabDetailModal({
     if (needsLock) {
       await updateCollabSessionIfUnchanged(
         teamId,
-        session!.id,
+        session.id,
         payload,
-        session!.updatedAt,
+        session.updatedAt,
         currentUser?.uid
       );
     } else {
-      await updateCollabSession(teamId, session!.id, payload, currentUser?.uid);
+      await updateCollabSession(teamId, session.id, payload, currentUser?.uid);
     }
   }
 
@@ -448,7 +449,8 @@ export function CollabDetailModal({
     setCancelling(true);
     setActionError(null);
     try {
-      await cancelCollabSession({ teamId, sessionId: session!.id });
+      if (!session) throw new Error('削除するコラボがありません');
+      await cancelCollabSession({ teamId, sessionId: session.id });
       onDeleted();
     } catch (err) {
       setActionError(firebaseFunctionsErrorMessage(err, '削除に失敗しました'));

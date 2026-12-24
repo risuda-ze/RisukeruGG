@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
@@ -208,7 +209,9 @@ test('メンバー: 詳細の「AIに相談」で、タスクをピン留めし�
   await expect(page.locator('button[type="submit"]')).toBeEnabled();
   await page.keyboard.press('Enter');
   await expect(page.getByText('わかったよ')).toBeVisible();
-  expect(context!.pinnedTask?.title).toBe(SEED_ITEM_TITLE);
+  expect(defined(context as { pinnedTask?: { title: string } } | null).pinnedTask?.title).toBe(
+    SEED_ITEM_TITLE
+  );
 });
 
 test('スタッフ: 自分が担当者で子を持たないタスクは、状態だけ変えられる（briefs-to-task-items AC-1・AC-3）', async ({
@@ -361,7 +364,7 @@ test.describe('モバイル幅', () => {
     const tabsBox = await tabs.boundingBox();
     const badgeBox = await badge.boundingBox();
     // 切り替えの下の行に落ちず、同じ行に並ぶ
-    expect(badgeBox!.y).toBeLessThan(tabsBox!.y + tabsBox!.height);
+    expect(defined(badgeBox).y).toBeLessThan(defined(tabsBox).y + defined(tabsBox).height);
     await expect(page.getByText('ここで作ったタスクだけが表示されます')).toHaveCount(0);
   });
 
@@ -395,8 +398,8 @@ test.describe('モバイル幅', () => {
     await childColumn.scrollIntoViewIfNeeded();
     const parentBox = await column.boundingBox();
     const childBox = await childColumn.boundingBox();
-    expect(childBox!.x).toBeGreaterThan(parentBox!.x);
-    expect(childBox!.width).toBe(parentBox!.width);
+    expect(defined(childBox).x).toBeGreaterThan(defined(parentBox).x);
+    expect(defined(childBox).width).toBe(defined(parentBox).width);
 
     // 親の見出しで子の列を開閉する
     await column.getByRole('button', { name: `${title}の子タスクを閉じる` }).click();

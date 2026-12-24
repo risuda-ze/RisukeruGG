@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ const fake = vi.hoisted(() => {
   type Data = Record<string, unknown>;
   const store = new Map<string, Data>();
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     exists: store.has(path),
     data: () => store.get(path),
     get: (key: string) => store.get(path)?.[key],
@@ -28,7 +29,7 @@ const fake = vi.hoisted(() => {
   const docsOf = (path: string, pred: (d: Data) => boolean) =>
     [...store.keys()]
       .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-      .filter((p) => pred(store.get(p)!))
+      .filter((p) => pred(defined(store.get(p))))
       .map(snap);
   const match = (field: string, op: string, value: unknown) => (d: Data) => {
     const v = d[field];
@@ -50,7 +51,9 @@ const fake = vi.hoisted(() => {
       where: (field: string, op: string, value: unknown) => ({
         get: async () => ({
           docs: [...store.keys()]
-            .filter((p) => p.split('/').at(-2) === name && match(field, op, value)(store.get(p)!))
+            .filter(
+              (p) => p.split('/').at(-2) === name && match(field, op, value)(defined(store.get(p)))
+            )
             .map(snap),
         }),
       }),
@@ -69,6 +72,11 @@ vi.mock('../../../functions/node_modules/firebase-functions/lib/esm/v2/index.mjs
 }));
 
 import { runTaskItemDigest } from '../../../functions/src/taskItems/taskItemDigest';
+import {
+  buildTaskItemDigest,
+  buildTaskItemReminder,
+  type DigestItem,
+} from '../../../functions/src/taskItems/digest';
 
 const NOW = new Date('2026-12-10T09:00:00+09:00');
 const T = 'teams/t1';
@@ -467,5 +475,47 @@ describe('対象のチーム', () => {
     const before = { ...fake.store.get(`${T}/taskItems/a`) };
     await expect(run()).resolves.toBeUndefined();
     expect(fake.store.get(`${T}/taskItems/a`)).toEqual(before);
+  });
+});
+
+describe('呼び出し側が守る前提が崩れたとき', () => {
+  const child: DigestItem = {
+    id: 'c',
+    title: '子',
+    columnId: 'todo',
+    assigneeId: null,
+    startAt: null,
+    dueAt: null,
+    allDay: true,
+    parentId: 'r',
+    order: 0,
+    rootId: 'r',
+    videoTask: false,
+  };
+
+  it('子の最上位のタイトルが rootTitles に無ければ、「undefined」を本文に出さず例外にする', () => {
+    expect(() =>
+      buildTaskItemDigest({
+        targets: [child],
+        events: [],
+        rootTitles: new Map(),
+        doneStatusIds: new Set(),
+        memberLabel: () => '担当未定',
+        now: NOW,
+      })
+    ).toThrow('最上位タスク r のタイトルが rootTitles にありません');
+  });
+
+  it('締切のないタスクのリマインドは、日付を作らず例外にする', () => {
+    expect(() =>
+      buildTaskItemReminder({
+        teamId: 't1',
+        item: child,
+        days: 1,
+        assigneeLabel: '担当未定',
+        url: 'https://example.com',
+        withDoneButton: false,
+      })
+    ).toThrow('締切のないタスク c のリマインドは作れません');
   });
 });

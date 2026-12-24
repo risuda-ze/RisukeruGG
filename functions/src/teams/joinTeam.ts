@@ -6,7 +6,7 @@ import { LIGHT_PLAN_LIMITS } from '../lib/constants';
 import { isPartyPlan } from '../lib/plan';
 
 interface JoinTeamData {
-  teamCode: string;
+  teamCode?: string;
 }
 
 export const joinTeam = onCall(
@@ -20,11 +20,12 @@ export const joinTeam = onCall(
     }
 
     const codeSnap = await db.doc(`teamCodes/${teamCode.toUpperCase()}`).get();
-    if (!codeSnap.exists) {
+    const codeData = codeSnap.data();
+    if (!codeSnap.exists || !codeData) {
       throw new HttpsError('not-found', '無効なチームコードです');
     }
 
-    const teamId = codeSnap.data()!.teamId as string;
+    const teamId = codeData.teamId as string;
     const userData = await getUserDoc(uid);
     const currentTeamIds =
       (userData.teamIds as string[] | undefined) ??

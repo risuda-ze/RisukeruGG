@@ -162,7 +162,7 @@ describe('ダッシュボードのタスクの集計', () => {
     );
     expect(cards()[0].textContent).toBe('item112月1日（火）');
     const all = [...container.querySelectorAll('a')].find((a) =>
-      a.textContent?.includes('すべて見る')
+      a.textContent.includes('すべて見る')
     );
     expect(all?.getAttribute('href')).toBe('/gantt/list');
   });

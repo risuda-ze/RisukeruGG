@@ -17,8 +17,8 @@ import { discordBotToken } from '../discord/botToken';
 export const scheduleReminders = onSchedule(
   { schedule: '* * * * *', region: 'asia-northeast1', secrets: [discordBotToken] },
   async (event) => {
-    // scheduleTime が取れない場合（手動実行など）は現在時刻にフォールバック
-    const base = new Date(event.scheduleTime ?? Date.now());
+    // 手動実行などで発火時刻のヘッダーが無いときは、firebase-functions が現在時刻を scheduleTime に入れる
+    const base = new Date(event.scheduleTime);
     base.setSeconds(0, 0);
 
     const windows: Array<{ offsetMs: number; label: string; flag: string }> = [
@@ -34,9 +34,9 @@ export const scheduleReminders = onSchedule(
 
       // Discord 未連携チームはスケジュール照会自体をスキップする
       const configSnap = await db.doc(`teams/${teamId}/discord/config`).get();
-      if (!configSnap.exists) continue;
+      const config = configSnap.data();
+      if (!configSnap.exists || !config) continue;
 
-      const config = configSnap.data()!;
       if (!config.channelId && !config.webhookUrl) continue;
 
       for (const { offsetMs, label, flag } of windows) {

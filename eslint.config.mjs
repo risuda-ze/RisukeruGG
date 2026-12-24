@@ -114,6 +114,12 @@ const eslintConfig = defineConfig([
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
       '@typescript-eslint/restrict-template-expressions': 'error',
+      // 実行時にありうる値を守る条件は消さず、型を実態に合わせる（`| undefined` を足す・zod で検証する）
+      '@typescript-eslint/no-unnecessary-condition': 'error',
+      // `!` の代わりに絞り込むか、明示的にエラーにする。テストは tests/helpers/defined.ts の defined()
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      // 空文字・0・false でも右辺を使いたいときは、`||` ではなく明示的な比較で書く
+      '@typescript-eslint/prefer-nullish-coalescing': 'error',
     },
   },
   {

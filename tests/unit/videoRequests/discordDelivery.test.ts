@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   deliveryModal,
@@ -30,8 +31,8 @@ const thumbInput = {
   channel: 'thumb-thread',
   buttonId: '111111111111111111',
 };
-const request = () => store.get('teams/team/videoRequests/request')!;
-const item = (id: string) => store.get(`teams/team/taskItems/${id}`)!;
+const request = () => defined(store.get('teams/team/videoRequests/request'));
+const item = (id: string) => defined(store.get(`teams/team/taskItems/${id}`));
 const events = () => docsIn('teams/team/taskItemEvents');
 
 function setup(overrides: Record<string, unknown> = {}) {

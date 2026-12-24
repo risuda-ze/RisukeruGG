@@ -28,7 +28,7 @@ function toDigestItem(id: string, data: FirebaseFirestore.DocumentData): DigestI
   return {
     ...toSummaryItem(id, data),
     rootId: (data.ancestorIds as string[] | undefined)?.[0] ?? id,
-    videoTask: Boolean(data.videoRequestId || data.thumbnailRequestId),
+    videoTask: Boolean(data.videoRequestId) || Boolean(data.thumbnailRequestId),
   };
 }
 
@@ -146,6 +146,6 @@ export const taskItemDigest = onSchedule(
     secrets: [discordBotToken],
   },
   async (event) => {
-    await runTaskItemDigest(new Date(event.scheduleTime ?? Date.now()));
+    await runTaskItemDigest(new Date(event.scheduleTime));
   }
 );

@@ -222,7 +222,7 @@ function ProposalCard({
   onReject,
   resolveTask,
 }: ProposalCardProps) {
-  const first = proposals[0];
+  const first = proposals[0] as (typeof proposals)[number] | undefined;
   if (!first) return null;
   const isMultiple = proposals.length > 1;
   const confirmLabel = isMultiple
@@ -536,7 +536,7 @@ export function AIChatPage() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
 
-      while (true) {
+      for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
@@ -592,8 +592,8 @@ export function AIChatPage() {
               proposedDates: (p.proposedDates ?? []).map((d) => new Date(d).toISOString()),
               expiresInDays: 7,
             });
-          } else if (p.type === 'task_update') {
-            // 既存タスクの部分更新。changes に含まれる項目だけを 1 回の保存で変える
+          } else {
+            // task_update: 既存タスクの部分更新。changes に含まれる項目だけを 1 回の保存で変える
             await registerTaskUpdateProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
           }
         })

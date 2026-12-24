@@ -82,7 +82,7 @@ const NOTIFIED_CHANGES = ['item.title_changed', 'item.assignee_changed'];
  * 使うのは操作の対象のタスク（seq 0 の itemId）の記録だけ。自動で広がった親の記録は使わない。
  */
 export function selectTaskItemNotice(events: TaskItemNoticeEvent[]): TaskItemNotice {
-  const head = events[0];
+  const head = events[0] as TaskItemNoticeEvent | undefined;
   if (!head) return null;
   if (head.type === 'item.created') {
     // Discord からの作成は Bot の返信と重なるため送らない
@@ -218,8 +218,8 @@ async function buildNoticeEmbed(
     ]);
     return buildTaskItemCreatedEmbed({
       title: after.title,
-      statusName: statuses[item.columnId] ?? null,
-      assigneeName: members[item.assigneeId] ?? null,
+      statusName: statuses[item.columnId as string] ?? null,
+      assigneeName: members[item.assigneeId as string] ?? null,
       rootTitle: (root?.data()?.title as string | undefined) ?? null,
       childCount: after.childCount ?? null,
     });

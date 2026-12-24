@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -57,9 +58,11 @@ describe('CollabDetailModal の保存と失敗表示', () => {
   const onClose = vi.fn();
 
   const buttonByText = (text: string) =>
-    [...container.ownerDocument.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-      b.textContent?.includes(text)
-    )!;
+    defined(
+      [...container.ownerDocument.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+        b.textContent.includes(text)
+      )
+    );
   const dateDeleteButtons = () => [
     ...container.ownerDocument.querySelectorAll<HTMLButtonElement>('button[title="削除"]'),
   ];
@@ -191,17 +194,13 @@ describe('CollabDetailModal の再調整の失敗表示', () => {
     );
     const reopenButtons = () =>
       [...document.querySelectorAll<HTMLButtonElement>('button')].filter((b) =>
-        b.textContent?.includes('再調整する')
+        b.textContent.includes('再調整する')
       );
     // フッターの「再調整する」で確認を開き、確認の「再調整する」で実行する
     act(() => reopenButtons()[0].click());
     expect(reopenButtons()).toHaveLength(2);
     const footer = reopenButtons().find((b) => b.querySelector('svg'));
-    await act(async () =>
-      reopenButtons()
-        .find((b) => b !== footer)!
-        .click()
-    );
+    await act(async () => defined(reopenButtons().find((b) => b !== footer)).click());
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       '確定済みのコラボだけ再調整できます'
     );

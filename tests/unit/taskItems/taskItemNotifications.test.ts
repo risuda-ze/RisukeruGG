@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -10,7 +11,7 @@ const fake = vi.hoisted(() => {
   type Data = Record<string, unknown>;
   const store = new Map<string, Data>();
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     exists: store.has(path),
     data: () => store.get(path),
   });
@@ -20,7 +21,7 @@ const fake = vi.hoisted(() => {
       where: (field: string, _op: '==', value: unknown) => ({
         get: async () => ({
           docs: [...store.keys()]
-            .filter((p) => p.startsWith(`${path}/`) && store.get(p)![field] === value)
+            .filter((p) => p.startsWith(`${path}/`) && defined(store.get(p))[field] === value)
             .map(snap),
         }),
       }),

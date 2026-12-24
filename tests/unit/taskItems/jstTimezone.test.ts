@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TaskItem } from '@/types/taskItems';
 import { toDatesInput } from '@/components/gantt/TaskItemDatesFields';
@@ -72,7 +73,7 @@ describe.each(['UTC', 'Asia/Tokyo', 'America/Los_Angeles'])('時刻帯 %s', (tz)
   });
 
   it('終日で開始だけ 12/15 なら、表示は 2026/12/15〜2026/12/15', () => {
-    const range = normalizeDates({ startAt: jst(12, 15), dueAt: null, allDay: true })!;
+    const range = defined(normalizeDates({ startAt: jst(12, 15), dueAt: null, allDay: true }));
     expect(formatDateRange(range)).toBe('2026/12/15〜2026/12/15');
     expect(barLabel(task(range), '未着手')).toBe('編集、未着手、2026/12/15〜2026/12/15');
     expect(formatDue(task(range))).toBe('12/15');
@@ -94,7 +95,7 @@ describe.each(['UTC', 'Asia/Tokyo', 'America/Los_Angeles'])('時刻帯 %s', (tz)
     const range = ganttRangeAround(now);
     expect(range.from).toEqual(new Date(2026, 10, 15));
     expect(dayIndex(now, range)).toBe(30);
-    const item = task(normalizeDates({ startAt: jst(12, 15), dueAt: null, allDay: true })!);
+    const item = task(defined(normalizeDates({ startAt: jst(12, 15), dueAt: null, allDay: true })));
     expect(barPosition(item, range)).toEqual({ startIndex: 30, span: 1 });
     const timed = task({ startAt: jst(12, 15, 23), dueAt: jst(12, 16, 0, 30), allDay: false });
     expect(barPosition(timed, range)).toEqual({ startIndex: 30, span: 2 });
@@ -119,11 +120,11 @@ describe.each(['UTC', 'Asia/Tokyo', 'America/Los_Angeles'])('時刻帯 %s', (tz)
     // DateField はローカル時刻の Date を返す
     const picked = fromJstWallClock(new Date(2026, 11, 15));
     expect(picked).toEqual(jst(12, 15));
-    const saved = normalizeDates({ startAt: picked, dueAt: null, allDay: true })!;
+    const saved = defined(normalizeDates({ startAt: picked, dueAt: null, allDay: true }));
     expect(saved).toEqual({ startAt: jst(12, 15), dueAt: jst(12, 16), allDay: true });
     const input = toDatesInput(saved);
-    expect(toJstWallClock(input.startAt!)).toEqual(new Date(2026, 11, 15));
-    expect(toJstWallClock(input.dueAt!)).toEqual(new Date(2026, 11, 15));
+    expect(toJstWallClock(defined(input.startAt))).toEqual(new Date(2026, 11, 15));
+    expect(toJstWallClock(defined(input.dueAt))).toEqual(new Date(2026, 11, 15));
 
     const time = fromJstWallClock(new Date(2026, 11, 15, 10, 30));
     expect(time).toEqual(jst(12, 15, 10, 30));

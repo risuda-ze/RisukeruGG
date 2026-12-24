@@ -109,6 +109,8 @@ export async function handleButtonClick({
 
   // タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。拒否したら同じ確定のスケジュール・コラボも登録せず、セッションは残す。
   // 状態・カテゴリもこのときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）
+  const taskSetupMissing =
+    'タスクの提案があるのに、操作者の照合と状態・カテゴリの読み込みが済んでいません';
   let taskCtx: TaskItemContext | null = null;
   let lookups: DiscordTaskLookups | null = null;
   if (proposals.some((p) => p.type === 'task' || p.type === 'task_update')) {
@@ -147,10 +149,12 @@ export async function handleButtonClick({
         const id = await registerSchedule(teamId, proposal, members);
         completionLines.push(`✅ スケジュール「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task') {
-        const id = await registerTask(port, taskCtx!, proposal, lookups!);
+        if (!taskCtx || !lookups) throw new Error(taskSetupMissing);
+        const id = await registerTask(port, taskCtx, proposal, lookups);
         completionLines.push(`✅ タスク「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task_update') {
-        const title = await registerTaskUpdate(port, taskCtx!, proposal, lookups!);
+        if (!taskCtx || !lookups) throw new Error(taskSetupMissing);
+        const title = await registerTaskUpdate(port, taskCtx, proposal, lookups);
         completionLines.push(`✏️ タスク「${title}」を更新したよ！`);
       } else {
         const id = await registerCollab(session.teamId, proposal);

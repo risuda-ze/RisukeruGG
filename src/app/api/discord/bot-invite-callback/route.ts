@@ -44,11 +44,11 @@ async function handleCallback(baseUrl: string, state: string, guildId: string): 
 
   // nonce を検証して teamId を取得
   const nonceSnap = await db.doc(`discord_bot_invite_requests/${state}`).get();
-  if (!nonceSnap.exists) {
+  const nonceData = nonceSnap.data();
+  if (!nonceSnap.exists || !nonceData) {
     return Response.redirect(`${baseUrl}/integrations/discord?discord=error&reason=invalid-nonce`);
   }
 
-  const nonceData = nonceSnap.data()!;
   const expiresAt = (nonceData.expiresAt as { toDate: () => Date }).toDate();
   if (new Date() > expiresAt) {
     await db.doc(`discord_bot_invite_requests/${state}`).delete();

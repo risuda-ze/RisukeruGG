@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -52,7 +53,7 @@ describe('subscribeSchedules', () => {
     const received: unknown[][] = [];
     subscribeSchedules('t1', (items) => received.push(items));
 
-    fs.listener!({ docs: [pendingDoc('s1')] });
+    defined(fs.listener)({ docs: [pendingDoc('s1')] });
     expect(received[0]).toEqual([
       expect.objectContaining({
         id: 's1',
@@ -67,6 +68,7 @@ describe('subscribeSchedules', () => {
     const base = pendingDoc('s2').data();
     const broken = { id: 's2', data: () => ({ ...base, createdAt: null, updatedAt: null }) };
 
-    expect(() => fs.listener!({ docs: [broken] })).toThrow();
+    const listener = defined(fs.listener);
+    expect(() => listener({ docs: [broken] })).toThrow();
   });
 });

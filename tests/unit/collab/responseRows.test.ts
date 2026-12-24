@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { describe, it, expect } from 'vitest';
 import { buildResponseRows, respondentNameResolver } from '@/lib/collab/responseRows';
 import type { CollabComment, CollabParticipant } from '@/types/entities';
@@ -53,7 +54,7 @@ describe('buildResponseRows', () => {
       a.localeCompare(b, 'ja')
     );
     expect(rows.map((r) => r.name)).toEqual(expectedOrder);
-    const guest = rows.find((r) => r.key === 'ゲスト_A')!;
+    const guest = defined(rows.find((r) => r.key === 'ゲスト_A'));
     expect(guest.answers.map((a) => [a.dateIndex, a.mark])).toEqual([
       [1, 'ng'],
       [0, 'ok'],
@@ -83,11 +84,11 @@ describe('buildResponseRows', () => {
       participantResponses: { ゲスト_A: { '0': 'ok' }, 'uid-taro': { '0': 'ok' } },
       comments,
     });
-    expect(rows.find((r) => r.key === 'ゲスト_A')!.comments.map((c) => c.text)).toEqual([
+    expect(defined(rows.find((r) => r.key === 'ゲスト_A')).comments.map((c) => c.text)).toEqual([
       '一回目',
       '二回目',
     ]);
-    expect(rows.find((r) => r.key === 'uid-taro')!.comments).toEqual([]);
+    expect(defined(rows.find((r) => r.key === 'uid-taro')).comments).toEqual([]);
     expect(rows.flatMap((r) => r.comments).some((c) => c.id === 'team_1')).toBe(false);
     /* 入力の配列は並べ替えない */
     expect(comments.map((c) => c.id)).toEqual(['resp_2', 'team_1', 'resp_1']);

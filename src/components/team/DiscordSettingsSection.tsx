@@ -101,7 +101,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
         if (cancelled) return;
         setConfig(cfg);
         if (cfg) {
-          setWebhookUrl(cfg.webhookUrl ?? '');
+          setWebhookUrl(cfg.webhookUrl);
           setNotifyOnTaskCreate(cfg.notifyOnTaskCreate);
           setNotifyOnTaskUpdate(cfg.notifyOnTaskUpdate);
           setNotifyOnCollabCreate(cfg.notifyOnCollabCreate);
@@ -257,7 +257,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setGuildChannels(data.channels);
       // 現在の通知チャンネルを初期選択（削除済みの場合は先頭）
       const current = data.channels.find((c) => c.id === config?.channelId);
-      setEditChannelId(current?.id ?? data.channels[0]?.id ?? '');
+      setEditChannelId(
+        current?.id ?? (data.channels[0] as (typeof data.channels)[number] | undefined)?.id ?? ''
+      );
       setChannelEditOpen(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'チャンネル一覧の取得に失敗しました');
@@ -388,7 +390,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     );
   }
 
-  const isConnected = !!config?.guildId && !!config?.channelId;
+  const isConnected = !!config?.guildId && !!config.channelId;
   const isChannelSelectMode = !!pendingNonce && availableChannels.length > 0;
 
   return (
@@ -589,7 +591,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
         )}
 
         {/* ── タスクのスレッドとダイジェスト（IN-023 / IN-027） ── */}
-        {isConnected && idToken && config && (
+        {isConnected && idToken && (
           <DiscordBriefSettings
             key={`${config.briefChannelId ?? ''}:${config.digestChannelId ?? ''}:${config.digestTime ?? ''}`}
             teamId={teamId}

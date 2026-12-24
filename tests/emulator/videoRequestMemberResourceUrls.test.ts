@@ -1,5 +1,6 @@
 // 動画依頼のメンバー共有資料（memberResourceUrls）の書き込みを Firestore Emulator で確かめる
 // （変更仕様 member-resource-urls の AC-2b・AC-4・AC-5）。実行方法は vitest.emulator.config.ts を参照。
+import { defined } from '../helpers/defined';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -22,7 +23,7 @@ const call = (data: unknown, uid = ME) => ({ data, auth: { uid } }) as never;
 let db: Firestore;
 const team = () => db.doc(`teams/${TEAM}`);
 const request = async (id: string) =>
-  (await team().collection('videoRequests').doc(id).get()).data()!;
+  defined((await team().collection('videoRequests').doc(id).get()).data());
 const columnOf = async (taskId: string) =>
   (await team().collection('taskItems').doc(taskId).get()).get('columnId');
 

@@ -111,7 +111,7 @@ export default function CollabResponseForm({
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   /* OK/NG/未定のどれも未選択の日程 */
-  const unselected = session.proposedDates.filter((_, i) => !dates[i.toString()]);
+  const unselected = session.proposedDates.filter((_, i) => !(i.toString() in dates));
 
   /* session.participants から type=member のみアイコン表示候補として使用（認証不要） */
   const memberParticipants: CollabParticipant[] = (session.participants ?? []).filter(

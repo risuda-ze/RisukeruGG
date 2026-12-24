@@ -1,5 +1,6 @@
 // 動画依頼のタスクへの書き込みを Firestore Emulator で確かめる（変更仕様 briefs-to-task-items の PR G）。実行方法は vitest.emulator.config.ts を参照。
 // 対象は、tests/unit/videoRequests/ の代替の Firestore では確かめられない実物のトランザクション（読み書きの順序、トランザクション内のクエリ）
+import { defined } from '../helpers/defined';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -40,7 +41,7 @@ let db: Firestore;
 const team = () => db.doc(`teams/${TEAM}`);
 const item = async (id: string) => {
   const snap = await team().collection('taskItems').doc(id).get();
-  return snap.exists ? toTaskItem(snap.id, snap.data()!) : null;
+  return snap.exists ? toTaskItem(snap.id, defined(snap.data())) : null;
 };
 const events = async () =>
   (await team().collection('taskItemEvents').get()).docs.map((e) =>
@@ -51,7 +52,7 @@ const request = async (id: string) =>
 
 async function create() {
   const { videoRequestId, taskId } = await createVideoRequest.run(call(input));
-  const thumbnailTaskId = (await request(videoRequestId))!.thumbnailTaskId as string;
+  const thumbnailTaskId = defined(await request(videoRequestId)).thumbnailTaskId as string;
   return { videoRequestId, taskId, thumbnailTaskId };
 }
 
@@ -131,8 +132,8 @@ describe('動画依頼の Functions', () => {
       'discord.status': 'created',
     });
     await approveVideoRequest.run(call({ teamId: TEAM, videoRequestId }));
-    expect((await item(taskId))!.columnId).toBe('done_b');
-    expect((await item(child))!.columnId).toBe('done_b');
+    expect(defined(await item(taskId)).columnId).toBe('done_b');
+    expect(defined(await item(child)).columnId).toBe('done_b');
 
     const all = await events();
     expect(
@@ -142,8 +143,8 @@ describe('動画依頼の Functions', () => {
         .sort()
     ).toEqual(['item.created', 'item.status_changed', 'item.title_changed']);
     const thumbnailEdit = all.filter((e) => e.itemId === thumbnailTaskId && e.opId && e.seq >= 0);
-    const dates = thumbnailEdit.find((e) => e.type === 'item.dates_changed')!;
-    const title = thumbnailEdit.find((e) => e.type === 'item.title_changed')!;
+    const dates = defined(thumbnailEdit.find((e) => e.type === 'item.dates_changed'));
+    const title = defined(thumbnailEdit.find((e) => e.type === 'item.title_changed'));
     expect([title.seq, dates.seq, title.opId]).toEqual([0, 1, dates.opId]);
     expect(dates.after).toEqual({ startAt: jst(10), dueAt: jst(26), allDay: true });
   });
@@ -152,7 +153,7 @@ describe('動画依頼の Functions', () => {
     const { videoRequestId, taskId, thumbnailTaskId } = await create();
     const child = await addChild(thumbnailTaskId);
     const ref = team().collection('taskItems').doc(taskId);
-    const deleted = (await ref.get()).data()!;
+    const deleted = defined((await ref.get()).data());
     await ref.delete();
 
     await cleanupDeletedVideoTaskItem(TEAM, taskId, deleted);
@@ -204,7 +205,7 @@ describe('動画の納品', () => {
     await handleDelivery(delivery);
 
     expect(await item(taskId)).toMatchObject({ columnId: 'review', updatedBy: 'discord-bot' });
-    expect((await item(child))!.columnId).toBe('review');
+    expect(defined(await item(child)).columnId).toBe('review');
     expect(await request(videoRequestId)).toMatchObject({
       status: 'review_requested',
       deliveryUrls: ['https://example.com/delivery'],

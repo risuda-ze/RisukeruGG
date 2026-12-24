@@ -90,7 +90,7 @@ function guardUntilSettled<T>(write: Promise<T>): Promise<T> {
 
 /** 表示範囲の先頭からの時間数 → その 1 時間が対応不可か。範囲外は false */
 function isUnavailableAt(dates: string[], days: DayMasks, hourIndex: number): boolean {
-  const date = dates[Math.floor(hourIndex / 24)];
+  const date = dates[Math.floor(hourIndex / 24)] as string | undefined;
   return date !== undefined && ((days[date] ?? 0) & (1 << (hourIndex % 24))) !== 0;
 }
 

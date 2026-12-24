@@ -401,7 +401,7 @@ export default function SchedulePage() {
             onDateClick={
               canCreate
                 ? (d) => {
-                    setClickedDate(d ?? null);
+                    setClickedDate(d);
                     setShowCreate(true);
                   }
                 : undefined
@@ -420,7 +420,7 @@ export default function SchedulePage() {
             onDateClick={
               canCreate
                 ? (d) => {
-                    setClickedDate(d ?? null);
+                    setClickedDate(d);
                     setShowCreate(true);
                   }
                 : undefined

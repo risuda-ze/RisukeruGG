@@ -22,11 +22,12 @@ export const resetTeamCode = onCall(
 
     return await db.runTransaction(async (tx) => {
       const teamSnap = await tx.get(db.doc(`teams/${teamId}`));
-      if (!teamSnap.exists) {
+      const teamData = teamSnap.data();
+      if (!teamSnap.exists || !teamData) {
         throw new HttpsError('not-found', 'チームが見つかりません');
       }
 
-      const oldCode = teamSnap.data()!.teamCode as string;
+      const oldCode = teamData.teamCode as string;
 
       let newCode = randomBytes(6)
         .toString('base64url')

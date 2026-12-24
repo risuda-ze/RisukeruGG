@@ -151,7 +151,7 @@ async function runAiConversation(
     const data = d.data();
     const startAt = (data.startAt as { toDate: () => Date }).toDate();
     const endAt = (data.endAt as { toDate: () => Date }).toDate();
-    const allDay = (data.allDay as boolean) ?? false;
+    const allDay = (data.allDay as boolean | undefined) ?? false;
     /* 終日予定は排他的終了（翌日00:00）のため、AIには「含まれる最終日」を渡す。表記は実行環境の時刻帯に依らず JST */
     const displayEnd = allDay ? jstDayOf(new Date(endAt.getTime() - 1)) : toJstWallClock(endAt);
     return {

@@ -48,19 +48,20 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // pending データの検証（改ざん防止）
   const pendingSnap = await db.doc(`discord_bot_invite_pending/${nonce}`).get();
-  if (!pendingSnap.exists) {
+  const pendingData = pendingSnap.data();
+  if (!pendingSnap.exists || !pendingData) {
     return Response.json(
       { error: '招待セッションが見つかりません。やり直してください。' },
       { status: 400 }
     );
   }
-  const pendingData = pendingSnap.data()!;
   if (pendingData.teamId !== teamId || pendingData.guildId !== guildId) {
     return Response.json({ error: '不正なリクエストです' }, { status: 403 });
   }
 
   // channelId が pending のチャンネル一覧に含まれるか検証
-  const validChannels = (pendingData.channels as Array<{ id: string; name: string }>) ?? [];
+  const validChannels =
+    (pendingData.channels as Array<{ id: string; name: string }> | undefined) ?? [];
   const selectedChannel = validChannels.find((c) => c.id === channelId);
   if (!selectedChannel) {
     return Response.json({ error: '無効なチャンネル ID です' }, { status: 400 });

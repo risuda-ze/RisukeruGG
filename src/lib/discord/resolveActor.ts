@@ -27,7 +27,7 @@ export async function resolveDiscordActor(
     if (!value) continue;
     const snap = await members.where(field, '==', value).get();
     if (snap.size > 1) return { ok: false, reason: 'ambiguous' };
-    const doc = snap.docs[0];
+    const doc = snap.docs[0] as (typeof snap.docs)[number] | undefined;
     if (doc) return { ok: true, uid: doc.id, role: doc.get('role') as TeamRole };
   }
   return { ok: false, reason: 'unregistered' };

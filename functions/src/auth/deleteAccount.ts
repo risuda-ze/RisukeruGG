@@ -21,7 +21,7 @@ interface DeleteAccountData {
  */
 export const deleteAccount = onCall(
   { region: 'asia-northeast1' },
-  async (request: CallableRequest<DeleteAccountData>) => {
+  async (request: CallableRequest<DeleteAccountData | null>) => {
     const uid = requireAuth(request);
     const assignments = request.data?.memberAssignments ?? [];
     const userData = await getUserDoc(uid);
@@ -47,9 +47,10 @@ export const deleteAccount = onCall(
         db.collection(`teams/${teamId}/members`).get(),
         db.doc(`teams/${teamId}`).get(),
       ]);
-      if (!memberSnap.exists) continue;
+      const memberData = memberSnap.data();
+      if (!memberSnap.exists || !memberData) continue;
 
-      const role = memberSnap.data()!.role as string;
+      const role = memberData.role as string;
       const memberCount = membersSnap.size;
       const teamCode = teamSnap.data()?.teamCode as string | undefined;
       const isMember = toTeamRole(role) === 'member';

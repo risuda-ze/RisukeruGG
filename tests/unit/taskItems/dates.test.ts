@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { describe, expect, it } from 'vitest';
 import { normalizeDates, planWiden, widenToFit, InvalidDatesError } from '@/lib/taskItems/dates';
 
@@ -7,7 +8,7 @@ const d = (day: number, h = 0, m = 0, s = 0, ms = 0) =>
 
 describe('normalizeDates', () => {
   it('締切 12/20 の終日は、実行環境の時刻帯に依らず JST の日の境界で保存する', () => {
-    const r = normalizeDates({ startAt: null, dueAt: d(20, 23), allDay: true })!;
+    const r = defined(normalizeDates({ startAt: null, dueAt: d(20, 23), allDay: true }));
     expect(r.startAt.toISOString()).toBe('2026-12-19T15:00:00.000Z');
     expect(r.dueAt.toISOString()).toBe('2026-12-20T15:00:00.000Z');
   });
@@ -52,20 +53,20 @@ describe('normalizeDates', () => {
 
   it('AC-6: 秒未満を 0 に切り捨てる（秒は残す）', () => {
     expect(
-      normalizeDates({ startAt: null, dueAt: d(12, 15, 0, 30, 500), allDay: false })!.dueAt
+      defined(normalizeDates({ startAt: null, dueAt: d(12, 15, 0, 30, 500), allDay: false })).dueAt
     ).toEqual(d(12, 15, 0, 30));
   });
 
   it('AC-51: 終日の締切 12/12 と時刻ありの 12/13 00:00 は同じ dueAt で、allDay で区別する', () => {
-    const a = normalizeDates({ startAt: null, dueAt: d(12), allDay: true })!;
-    const b = normalizeDates({ startAt: null, dueAt: d(13), allDay: false })!;
+    const a = defined(normalizeDates({ startAt: null, dueAt: d(12), allDay: true }));
+    const b = defined(normalizeDates({ startAt: null, dueAt: d(13), allDay: false }));
     expect(a.dueAt).toEqual(d(13));
     expect(b.dueAt).toEqual(d(13));
     expect([a.allDay, b.allDay]).toEqual([true, false]);
   });
 
   it('AC-53: 時刻ありから終日にすると日の境界まで広がる。終日を外すと保存値はそのまま', () => {
-    const allDay = normalizeDates({ startAt: d(10, 10), dueAt: d(12, 15), allDay: true })!;
+    const allDay = defined(normalizeDates({ startAt: d(10, 10), dueAt: d(12, 15), allDay: true }));
     expect(allDay).toEqual({ startAt: d(10), dueAt: d(13), allDay: true });
     expect(normalizeDates({ ...allDay, allDay: false })).toEqual({
       startAt: d(10),

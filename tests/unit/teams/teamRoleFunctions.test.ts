@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -25,7 +26,7 @@ const fake = vi.hoisted(() => {
   };
 
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     ref: docRef(path),
     exists: store.has(path),
     data: () => store.get(path),
@@ -34,7 +35,7 @@ const fake = vi.hoisted(() => {
   function docRef(path: string) {
     return {
       path,
-      id: path.split('/').pop()!,
+      id: defined(path.split('/').pop()),
       get: async () => snap(path),
       update: async (data: Data) => write('update', path, data),
     };
@@ -46,7 +47,7 @@ const fake = vi.hoisted(() => {
       get: async () => {
         const docs = [...store.keys()]
           .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-          .filter((p) => filter(store.get(p)!))
+          .filter((p) => filter(defined(store.get(p))))
           .map(snap);
         return { docs, size: docs.length };
       },

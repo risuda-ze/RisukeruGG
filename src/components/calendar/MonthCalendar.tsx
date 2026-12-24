@@ -448,7 +448,7 @@ export function MonthCalendar({
   const [dayTooltip, setDayTooltip] = useState<DayTooltip>(null);
 
   /* allDay フラグ付き単日イベントも複数日バーとして扱う（終了境界は排他的に解釈） */
-  const multiDaySchedules = schedules.filter((s) => s.allDay || isMultiDayEvent(s));
+  const multiDaySchedules = schedules.filter((s) => s.allDay === true || isMultiDayEvent(s));
   const singleDaySchedules = schedules.filter((s) => !s.allDay && !isMultiDayEvent(s));
 
   return (

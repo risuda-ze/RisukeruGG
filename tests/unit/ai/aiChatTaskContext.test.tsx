@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -108,14 +109,16 @@ describe('AI 相談のコンテキストのタスク', () => {
 
   /** メッセージを送り、API へ渡した context を返す */
   async function send(text: string) {
-    const textarea = container.querySelector('textarea')!;
-    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    const textarea = defined(container.querySelector('textarea'));
+    const setValue = defined(
+      defined(Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')).set
+    );
     await act(async () => {
       setValue.call(textarea, text);
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => container.querySelector('form')!.requestSubmit());
-    const body = JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string);
+    await act(async () => defined(container.querySelector('form')).requestSubmit());
+    const body = JSON.parse(defined(fetchMock.mock.calls.at(-1))[1].body as string);
     return body.context;
   }
 
@@ -178,16 +181,18 @@ describe('AI 相談のコンテキストのタスク', () => {
   it('タスクを読み終えるまでは送らない（タスクの無いコンテキストで答えさせない）', async () => {
     mocks.fetchTaskItemsInStatuses.mockReturnValue(new Promise(() => {}));
     await act(async () => root.render(<AIChatPage />));
-    const textarea = container.querySelector('textarea')!;
-    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    const textarea = defined(container.querySelector('textarea'));
+    const setValue = defined(
+      defined(Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')).set
+    );
     await act(async () => {
       setValue.call(textarea, 'こんにちは');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
-      true
-    );
-    await act(async () => container.querySelector('form')!.requestSubmit());
+    expect(
+      defined(container.querySelector<HTMLButtonElement>('button[type="submit"]')).disabled
+    ).toBe(true);
+    await act(async () => defined(container.querySelector('form')).requestSubmit());
     expect(fetchMock).not.toHaveBeenCalled();
     expect(textarea.value).toBe('こんにちは');
   });

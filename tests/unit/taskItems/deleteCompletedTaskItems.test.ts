@@ -59,7 +59,9 @@ function put(
     columnId: 'done_a',
     updatedAt: OLD,
     parentId: parentId ?? null,
-    ancestorIds: parentId ? [...((parent?.ancestorIds as string[]) ?? []), parentId] : [],
+    ancestorIds: parentId
+      ? [...((parent?.ancestorIds as string[] | undefined) ?? []), parentId]
+      : [],
     ...rest,
   });
 }

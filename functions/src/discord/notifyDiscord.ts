@@ -27,9 +27,9 @@ export async function notifyDiscord(
   buildEmbed: () => DiscordEmbed | null | Promise<DiscordEmbed | null>
 ): Promise<void> {
   const snap = await db.doc(`teams/${teamId}/discord/config`).get();
-  if (!snap.exists) return;
+  const config = snap.data();
+  if (!snap.exists || !config) return;
 
-  const config = snap.data()!;
   // channelId（Bot 通知）または webhookUrl（フォールバック）が無ければ送信先なし
   if (!config.channelId && !config.webhookUrl) return;
   // 未設定はデフォルト有効。明示的に false のときだけスキップ。
