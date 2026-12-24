@@ -125,48 +125,55 @@ describe('コラボ調整画面の「コピーして新規作成」（CO-020）'
     Object.values(repo).forEach((fn) => fn.mockReset());
   });
 
-  it('確定済みコラボの詳細から押すと、タイトルを引き継いだ新規作成フォームが開く', () => {
-    act(() => buttonByText('詳細').click());
-    expect(titleInput()).toBeNull();
-    act(() => buttonByText('コピーして新規作成').click());
+  describe('確定済みコラボの詳細から「コピーして新規作成」を押す', () => {
+    beforeEach(() => {
+      act(() => buttonByText('詳細').click());
+      expect(titleInput()).toBeNull();
+      act(() => buttonByText('コピーして新規作成').click());
+    });
 
-    expect(titleInput()?.value).toBe('確定済みコラボ');
-    expect(buttonByText('新規追加')).toBeTruthy();
-    // 元のコラボの詳細画面（再調整する）は閉じている
-    expect(document.body.textContent).not.toContain('再調整する');
-  });
+    it('タイトルを引き継いだ新規作成フォームが開き、元の詳細画面は閉じる', () => {
+      expect(titleInput()?.value).toBe('確定済みコラボ');
+      expect(buttonByText('新規追加')).toBeTruthy();
+      expect(document.body.textContent).not.toContain('再調整する');
+    });
 
-  it('作成すると、タイトル・パートナー名・有効期限を引き継ぎ、元のコラボは変更しない', async () => {
-    repo.create.mockResolvedValue('s2');
-    act(() => buttonByText('詳細').click());
-    act(() => buttonByText('コピーして新規作成').click());
+    it('作成すると、タイトル・パートナー名・有効期限を引き継ぎ、元のコラボは変更しない', async () => {
+      repo.create.mockResolvedValue('s2');
 
-    // 参加者と候補日程は引き継がないので入力する
-    const externalInput = defined(
-      document.querySelector<HTMLInputElement>('input[placeholder="外部参加者の名前"]')
-    );
-    act(() => typeInto(externalInput, '新しい相手'));
-    act(() => buttonsByExactText('追加')[0].click());
-    act(() => buttonByText('別の日程を提案する').click());
-    act(() => buttonByText('日付を選ぶ').click());
-    act(() => defined(buttonsByExactText('追加').at(-1)).click());
-    await act(async () => buttonByText('新規追加').click());
+      // 参加者と候補日程は引き継がないので入力する
+      const externalInput = defined(
+        document.querySelector<HTMLInputElement>('input[placeholder="外部参加者の名前"]')
+      );
+      act(() => typeInto(externalInput, '新しい相手'));
+      act(() => buttonsByExactText('追加')[0].click());
+      act(() => buttonByText('別の日程を提案する').click());
+      act(() => buttonByText('日付を選ぶ').click());
+      act(() => defined(buttonsByExactText('追加').at(-1)).click());
+      await act(async () => buttonByText('新規追加').click());
 
-    expect(repo.create).toHaveBeenCalledTimes(1);
-    expect(repo.create).toHaveBeenCalledWith(
-      't1',
-      expect.objectContaining({
-        title: '確定済みコラボ',
-        partnerName: 'ゲーム実況者D',
-        expiresInDays: 12,
-        participants: [expect.objectContaining({ name: '新しい相手', type: 'external' })],
-        proposedDates: [NEW_DATE],
-      })
-    );
-    for (const fn of [repo.update, repo.updateIfUnchanged, repo.confirm, repo.cancel, repo.reopen])
-      expect(fn).not.toHaveBeenCalled();
-    // 作成後は新規作成フォームが閉じる
-    expect(titleInput()).toBeNull();
+      expect(repo.create).toHaveBeenCalledTimes(1);
+      expect(repo.create).toHaveBeenCalledWith(
+        't1',
+        expect.objectContaining({
+          title: '確定済みコラボ',
+          partnerName: 'ゲーム実況者D',
+          expiresInDays: 12,
+          participants: [expect.objectContaining({ name: '新しい相手', type: 'external' })],
+          proposedDates: [NEW_DATE],
+        })
+      );
+      for (const fn of [
+        repo.update,
+        repo.updateIfUnchanged,
+        repo.confirm,
+        repo.cancel,
+        repo.reopen,
+      ])
+        expect(fn).not.toHaveBeenCalled();
+      // 作成後は新規作成フォームが閉じる
+      expect(titleInput()).toBeNull();
+    });
   });
 
   it('通常の新規作成は、パートナー名・有効期限を渡さない', async () => {
