@@ -39,6 +39,11 @@ export function parseProposedDates(values: string[]): ParsedProposedDates {
   return { dates, invalidIndices };
 }
 
+/** 有効期限の日数は 1〜30 の整数（collab/model.md の制約） */
+export function isValidExpiresInDays(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 30;
+}
+
 /**
  * 参加者配列を `{ id, name, type }` に正規化する。
  * - id/name が文字列でない不正要素は除去する

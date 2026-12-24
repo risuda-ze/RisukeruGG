@@ -41,3 +41,29 @@ for (const viewport of [
     });
   }
 }
+
+// モバイルは、確定済みのカードと参加者なしの調整中カードにも削除ボタンを出す（CO-031）
+for (const user of [
+  { role: 'スタッフ', email: 'kenta@example.com', deleteCount: 0 },
+  { role: 'メンバー', email: 'taro@example.com', deleteCount: 1 },
+]) {
+  test(`モバイル: ${user.role}の確定済み・参加者なしのカードの削除ボタン`, async ({ page }) => {
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await openCollabsAs(page, user.email);
+    const card = (title: string) => page.getByTestId('collab-card').filter({ hasText: title });
+
+    // シードの collab001（open・参加者なし）
+    const noParticipants = card('ゲームコラボ企画 w/ ゲーム実況者B');
+    await expect(noParticipants).toBeVisible({ timeout: 10000 });
+    await expect(noParticipants.locator('[title="削除"]')).toHaveCount(user.deleteCount);
+
+    // シードの collab003（confirmed）
+    await page
+      .getByTestId('collab-zone-tabs')
+      .getByRole('button', { name: /予定確定/ })
+      .click();
+    const confirmed = card('確定済みコラボ配信');
+    await expect(confirmed).toBeVisible();
+    await expect(confirmed.locator('[title="削除"]')).toHaveCount(user.deleteCount);
+  });
+}

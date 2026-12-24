@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   role: 'member',
   cancel: vi.fn(),
   toastError: vi.fn(),
+  sessions: [] as CollabSession[],
 }));
 
 vi.mock('@/stores/auth', () => ({
@@ -22,7 +23,7 @@ vi.mock('@/stores/auth', () => ({
 }));
 vi.mock('@/lib/repositories/collabs', () => ({
   subscribeCollabSessions: (_teamId: string, cb: (s: CollabSession[]) => void) => {
-    cb([session]);
+    cb(mocks.sessions);
     return () => {};
   },
   cancelCollabSession: mocks.cancel,
@@ -58,6 +59,7 @@ describe('コラボ一覧の削除（CO-031）', () => {
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('confirm', () => true);
+    mocks.sessions = [session];
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
   });
@@ -95,6 +97,50 @@ describe('コラボ一覧の削除（CO-031）', () => {
       expect(deleteButtons()).toHaveLength(1);
     });
   }
+
+  describe('モバイル: 状態と参加者数によらず全カードに出す', () => {
+    const noParticipants: CollabSession = { ...session, id: 's2', participants: [] };
+    const confirmed: CollabSession = {
+      ...session,
+      id: 's3',
+      status: 'confirmed',
+      confirmedDate: new Date('2026-12-01T10:00:00Z'),
+    };
+    const zoneTab = (label: string) =>
+      [...container.querySelectorAll<HTMLElement>('[data-testid="collab-zone-tabs"] button')].find(
+        (b) => b.textContent.includes(label)
+      );
+
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      mocks.sessions = [session, noParticipants, confirmed];
+    });
+
+    it('メンバー: 参加者なしの調整中カードと確定済みカードにも削除ボタンを出す', async () => {
+      mocks.role = 'member';
+      act(() => root.render(<CollabsPage />));
+      // 調整中: 参加者あり・参加者なしの 2 枚
+      expect(deleteButtons()).toHaveLength(2);
+      act(() => zoneTab('予定確定')?.click());
+      // 予定確定: 1 枚
+      expect(deleteButtons()).toHaveLength(1);
+      await act(async () => deleteButtons()[0].click());
+      expect(mocks.cancel).toHaveBeenCalledWith({ teamId: 't1', sessionId: 's3' });
+    });
+
+    it('スタッフ: どのカードにも出さない', () => {
+      mocks.role = 'staff';
+      act(() => root.render(<CollabsPage />));
+      expect(deleteButtons()).toHaveLength(0);
+      act(() => zoneTab('予定確定')?.click());
+      expect(container.textContent).toContain('コラボ配信');
+      expect(deleteButtons()).toHaveLength(0);
+    });
+  });
 
   it('削除が失敗したらトーストで理由を出し、一覧に残す', async () => {
     vi.stubGlobal('matchMedia', () => ({

@@ -22,6 +22,7 @@ import { DialogShell } from '@/components/ui/Dialog';
 import { COLLAB_STATUS_LABELS } from '@/types/entities';
 import type { CollabSession, CollabParticipant } from '@/types/entities';
 import { buildCollabSavePayload } from '@/lib/collab/savePayload';
+import { inheritedExpiresInDays } from '@/lib/collab/duplicate';
 import {
   buildResponseRows,
   respondentNameResolver,
@@ -40,6 +41,8 @@ interface CollabDetailModalProps {
   onSaved?: () => void;
   onReopen?: () => void;
   onDuplicate?: (session: CollabSession) => void;
+  /* 「コピーして新規作成」の元のコラボ（CO-020）。session が null（新規作成）のときだけ使う */
+  duplicateFrom?: CollabSession;
 }
 
 /* コラボアイコン候補 */
@@ -153,6 +156,7 @@ export function CollabDetailModal({
   onSaved,
   onReopen,
   onDuplicate,
+  duplicateFrom,
 }: CollabDetailModalProps) {
   const currentUser = useAuthStore((s) => s.currentUser);
   const currentTeam = useAuthStore((s) => s.currentTeam);
@@ -177,7 +181,7 @@ export function CollabDetailModal({
 
   /* タイトル編集 */
   const [editingTitle, setEditingTitle] = useState(isNew);
-  const [titleValue, setTitleValue] = useState(session?.title ?? '');
+  const [titleValue, setTitleValue] = useState(session?.title ?? duplicateFrom?.title ?? '');
 
   /* 内容編集 */
   const [editingContent, setEditingContent] = useState(false);
@@ -340,6 +344,10 @@ export function CollabDetailModal({
         participants,
         proposedDates,
         icon: iconValue,
+        ...(duplicateFrom && {
+          partnerName: duplicateFrom.partnerName,
+          expiresInDays: inheritedExpiresInDays(duplicateFrom),
+        }),
       });
       onSaved?.();
       onClose();
