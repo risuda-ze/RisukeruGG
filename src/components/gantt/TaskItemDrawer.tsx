@@ -33,7 +33,7 @@ import {
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
 import { useAIChatStore } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import type { Category, TaskStatus, TeamMember } from '@/types/entities';
 import type { TaskItem, TaskItemEvent } from '@/types/taskItems';
@@ -170,6 +170,7 @@ function TaskItemDetail({
   const members = useAuthStore((s) => s.members);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const { confirmWiden, dialog } = useConfirmWiden();
 
   /** 直下の子。読み込みが済むまで null（子の有無が分かるまで、スタッフに状態の入力欄を出さない） */
@@ -288,6 +289,13 @@ function TaskItemDetail({
     </p>
   );
 
+  // カテゴリを読めないときは、「なし」の表示・選択肢で代えない
+  const categoryErrorLine = categoriesError ? (
+    <p role="alert" className="text-caption text-danger">
+      {CATEGORY_LOAD_ERROR}
+    </p>
+  ) : null;
+
   const statusField = (
     <Field label="状態">
       <Dropdown
@@ -324,10 +332,12 @@ function TaskItemDetail({
           </Field>
         )}
         <Field label="カテゴリ">
-          <p className="flex items-center gap-1.5 text-sm">
-            {category?.icon && <MaterialIcon name={category.icon} />}
-            {category?.name ?? 'なし'}
-          </p>
+          {categoryErrorLine ?? (
+            <p className="flex items-center gap-1.5 text-sm">
+              {category?.icon && <MaterialIcon name={category.icon} />}
+              {category?.name ?? 'なし'}
+            </p>
+          )}
         </Field>
         <Field label="担当者">
           <p className="text-sm">{assignee?.displayName ?? 'なし'}</p>
@@ -366,23 +376,25 @@ function TaskItemDetail({
       />
       {statusField}
       <Field label="カテゴリ">
-        <Dropdown
-          aria-label="カテゴリ"
-          size="sm"
-          disabled={busy}
-          value={item.categoryId ?? NONE}
-          options={[
-            { value: NONE, label: 'なし' },
-            ...categories.map((c) => ({
-              value: c.id,
-              label: c.name,
-              leading: c.icon ? <MaterialIcon name={c.icon} /> : undefined,
-            })),
-          ]}
-          onChange={(v) =>
-            void run(() => updateTaskItem(port, ctx, item.id, { categoryId: v || null }))
-          }
-        />
+        {categoryErrorLine ?? (
+          <Dropdown
+            aria-label="カテゴリ"
+            size="sm"
+            disabled={busy}
+            value={item.categoryId ?? NONE}
+            options={[
+              { value: NONE, label: 'なし' },
+              ...categories.map((c) => ({
+                value: c.id,
+                label: c.name,
+                leading: c.icon ? <MaterialIcon name={c.icon} /> : undefined,
+              })),
+            ]}
+            onChange={(v) =>
+              void run(() => updateTaskItem(port, ctx, item.id, { categoryId: v || null }))
+            }
+          />
+        )}
       </Field>
       <Field label="担当者">
         <Dropdown

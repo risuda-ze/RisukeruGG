@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   subscribe: vi.fn(),
   members: [],
   categories: [],
+  categoriesError: false,
   subscribeCategories: () => () => {},
 }));
 
@@ -21,8 +22,13 @@ vi.mock('@/stores/auth', () => ({
     selector({ currentTeam: { id: state.teamId }, members: state.members }),
 }));
 vi.mock('@/stores/categories', () => ({
+  CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
   useCategoryStore: (selector: (s: unknown) => unknown) =>
-    selector({ categories: state.categories, subscribe: state.subscribeCategories }),
+    selector({
+      categories: state.categories,
+      error: state.categoriesError,
+      subscribe: state.subscribeCategories,
+    }),
 }));
 vi.mock('@/hooks/useTaskItemContext', () => ({
   useTaskItemContext: () => ({ ctx: null, canWrite: true }),
@@ -71,6 +77,7 @@ describe('PlaybooksPage', () => {
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
     state.teamId = 't1';
+    state.categoriesError = false;
   });
 
   afterEach(() => {
@@ -115,6 +122,19 @@ describe('PlaybooksPage', () => {
     state.teamId = 't2';
     render();
     expect(container.textContent).not.toContain('チーム1の進め方');
+  });
+
+  it('カテゴリの購読に失敗したら、エラーを表示する', () => {
+    state.subscribe.mockImplementation((_t: string, next: (p: Playbook[]) => void) => {
+      next([playbook('a', '進め方A')]);
+      return () => {};
+    });
+    render();
+    expect(alertText()).toBeNull();
+
+    state.categoriesError = true;
+    render();
+    expect(alertText()).toBe('カテゴリを読み込めませんでした');
   });
 
   it('A の編集を開いたまま B の「編集」を押すと、フォームが B の内容になる', () => {
@@ -237,7 +257,46 @@ describe('PlaybooksPage', () => {
       act(() => buttons('編集')[0].click());
       await act(async () => buttons('保存する（版を上げる）')[0].click());
       expect(nameInput()?.value).toBe('進め方A');
-      expect(container.textContent).toContain('書き込みに失敗');
+      // フォーム内に 1 回だけ出す（ページ側には出さない）
+      expect(container.textContent.split('書き込みに失敗')).toHaveLength(2);
+      expect(alertText()).toBeNull();
+    });
+
+    it('A の保存中に B の編集を開いた後で A の保存が失敗すると、A の保存失敗をページに出し、B のフォームは残る', async () => {
+      const save = deferred();
+      repo.updatePlaybook.mockReturnValue(save.promise);
+      render();
+      act(() => buttons('編集')[0].click());
+      await act(async () => buttons('保存する（版を上げる）')[0].click());
+
+      act(() => buttons('編集')[1].click());
+      act(() => typeInto(defined(nameInput()), '進め方B改'));
+      await act(async () => save.reject(new Error('書き込みに失敗')));
+
+      expect(alertText()).toBe('「進め方A」の保存に失敗しました（書き込みに失敗）');
+      expect(nameInput()?.value).toBe('進め方B改');
+    });
+
+    it('新規作成の保存中に A の編集を開いた後で作成が失敗すると、作成の失敗をページに出す', async () => {
+      const save = deferred();
+      repo.createPlaybook.mockReturnValue(save.promise);
+      render();
+      act(() => buttons('進め方を作る')[0].click());
+      act(() => typeInto(defined(nameInput()), '新しい進め方'));
+      act(() => buttons('工程を追加')[0].click());
+      act(() =>
+        typeInto(
+          defined(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')),
+          '工程1'
+        )
+      );
+      await act(async () => buttons('作成する')[0].click());
+
+      act(() => buttons('編集')[0].click());
+      await act(async () => save.reject(new Error('書き込みに失敗')));
+
+      expect(alertText()).toBe('新しい進め方の保存に失敗しました（書き込みに失敗）');
+      expect(nameInput()?.value).toBe('進め方A');
     });
   });
 });
