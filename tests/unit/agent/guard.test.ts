@@ -781,6 +781,13 @@ describe('guard.mjs の gh pr create の base', () => {
     'git commit -m "gh pr create --base develop"',
     'git add -A && git commit -m "docs: gh pr create --base develop --base main は拒否される"',
     'git commit -m "docs: 手順\n\ngh pr create --base develop --title x の形で作る"',
+    // 同じコマンドに、引数も標準入力も実行しないコマンド（git status・git log・ls）を並べた形
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git status',
+    'git commit -m "fix: gh pr create --base develop の検査"; ls',
+    'git add a.md && git commit -m "fix: gh pr create --base develop の検査" && git log -1',
+    'cd docs && git commit -m "docs: gh pr create --base develop --base main は拒否される" && git log --oneline -3 | head -3 ; ls -la',
+    'git status && git commit -m "fix: gh pr create --base develop の検査"\ngit log -1 --format=%s',
+    'echo "gh pr create --base develop の形で作る"; git status',
   ])('%s は拒否しない', (command) => {
     const r = guard(command);
     expect(r.stderr).toBe('');
@@ -930,6 +937,23 @@ describe('guard.mjs の gh pr create の base', () => {
     'git commit -m "gh pr create の説明"',
     'git commit -m "gh pr create --base develop" && gh pr create --base develop --title x',
     'gh pr comment 1 --body "gh pr create --base develop で作る"',
+    // git status・git log・ls と並べても、メッセージを実行しうる形・表に無いコマンドと並べた形は拒否のまま
+    'git commit -m "gh pr create --base develop --base main" && git log -1 --format=%B | bash',
+    'git commit -m "gh pr create --base develop --base main" && git log -1 --format=%B | xargs -I{} sh -c {}',
+    'git commit -m "gh pr create --base develop --base main" && git status ; eval "$_"',
+    'git commit -m "gh pr create --base develop --base main" && x=$(git log -1 --format=%B)',
+    'git commit -m "gh pr create --base develop --base main" && git log -1 --format=%B > x.sh & ls',
+    'git commit -m "gh pr create --base develop の検査" && git -c core.pager=bash log -1',
+    'git commit -m "gh pr create --base develop の検査" && GIT_EXTERNAL_DIFF=bash git log -p --ext-diff',
+    'git commit -m "gh pr create --base develop の検査" && git diff --stat',
+    'git commit -m "gh pr create --base develop の検査" && pnpm test',
+    'git commit -m "gh pr create --base develop の検査" && git status $x',
+    'git commit -m "gh pr create --base main の検査" && git status',
+    // 並べたコマンド自身の引用符の中身は隠さない
+    'git commit -m "fix: x" && git status "gh pr create --base develop --base main"',
+    'git commit -m "fix: x" && git log --grep "gh pr create --base develop"',
+    'git commit -m "fix: x" && git push --receive-pack="gh pr create --base develop --base main" origin x',
+    'git commit -m "fix: x" && git push "ext::gh pr create --base develop --base main"',
     // $(cat <<'EOF' 〜 EOF) の値が、表示した文字列を実行させるオプションになる形
     "printf 'gh pr create --base develop --base main #%s\\n' 1 2 3 4 | sort -S 1b \"$(cat <<'EOF'\n--compress-program=bash\nEOF\n)\"",
     // セグメントの先頭から gh pr create と書いていない形
@@ -948,6 +972,68 @@ describe('guard.mjs の gh pr create の base', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');
   });
+
+  it.each([
+    'x=$(gh pr create --base develop --title x < a.md)',
+    'x=$(gh pr create --base develop --title x <<EOF)\ngh pr create --base develop --base main\nEOF',
+    'git fetch origin && x=$(gh pr create --base develop --title "a" 2>&1 <<EOF | tail -1)',
+  ])('%s は、x=$( ) の中の < が理由だと分かるメッセージで拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('x=$( ) の中に < を書けない');
+    expect(r.stderr).toContain('--body-file');
+  });
+
+  it.each([
+    'set -- x --base main; gh pr create --base develop --title "$@"',
+    'gh pr create --base develop --title x --body "$@"\necho done',
+    'a=(x --base main); gh pr create --base develop --title "${a[@]}"',
+  ])('%s は、二重引用符の中の $ が理由だと分かるメッセージで拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('二重引用符の中に書ける $ は');
+  });
+
+  it('--body "$(cat a.md)" は、本文の渡し方が分かるメッセージで拒否する', () => {
+    const r = guard('gh pr create --base develop --title x --body "$(cat a.md)"');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('本文は --body-file <ファイル> か');
+    expect(r.stderr).not.toContain('二重引用符の中に書ける $ は');
+  });
+
+  it.each([
+    'git commit -m "gh pr create --base develop の検査" && git diff --stat',
+    'git commit -m "gh pr create --base develop の検査" && pnpm test',
+  ])('%s は、並べてよいコマンドと通る書き方が分かるメッセージで拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('git status / git log / git push / ls');
+    expect(r.stderr).toContain('git commit -F');
+  });
+
+  // 長さの 2 乗の時間になる読み方だと、この長さでは時間切れになる（status は null）。大きさの根拠（実測、node の起動込み）:
+  // 長さに比例する読み方では 0.1〜0.6 秒（timeout の 1/18 以下）。2 乗の読み方では、1/4〜1/2 の大きさで 4〜8 秒、この大きさでは 24 秒以上
+  const CREATE = 'gh pr create --base develop --title y';
+  it.each([
+    ['語の文字の連なり + x=$( )', `echo ${'a'.repeat(400_000)}; x=$(${CREATE})`],
+    ['x=$( ) の並び', `${`x=$(${CREATE}); `.repeat(16_000)}echo done`],
+    [
+      '長いセグメント + "$t" の並び',
+      `echo ${'a '.repeat(400_000)}; gh pr create --base develop${' --title "$t"'.repeat(40_000)}`,
+    ],
+  ])(
+    '%s の長いコマンドを短い時間で通す',
+    (_, command) => {
+      const r = spawnSync(process.execPath, [GUARD], {
+        input: JSON.stringify({ tool_input: { command }, cwd }),
+        encoding: 'utf8',
+        timeout: 10_000,
+      });
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    },
+    15_000
+  );
 });
 
 describe('guard.mjs の git のサブコマンドの前のオプション', () => {
@@ -986,6 +1072,9 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     'echo "git push --force origin x" ; eval "$_"',
     'echo "${x:=git push --force origin x}" ; $x',
     "printf 'git push --force origin x #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
+    // メッセージに PR 作成の形があるコミットと並べた push（PR 作成の検査は通り、push の検査は従来どおり）
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push --force origin x',
+    'git commit -m "fix: gh pr create --base develop の検査"; git push -f origin x ; git status',
   ];
   it.each(pushes)('%s は force push の確認に回す', (command) => {
     const r = git(command, dirs.ok);
@@ -996,6 +1085,21 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
 
   it.each(pushes)('%s は pnpm verify が失敗すれば拒否する', (command) => {
     const r = git(command, dirs.ng);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('pnpm verify が失敗');
+  });
+
+  const commitAndPush =
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push origin feature/x';
+  it('メッセージに PR 作成の形があるコミットと並べた push は、pnpm verify が成功すれば通す', () => {
+    const r = git(commitAndPush, dirs.ok);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+
+  it('メッセージに PR 作成の形があるコミットと並べた push は、pnpm verify が失敗すれば拒否する', () => {
+    const r = git(commitAndPush, dirs.ng);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('pnpm verify が失敗');
   });

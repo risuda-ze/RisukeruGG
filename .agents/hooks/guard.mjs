@@ -441,6 +441,12 @@ const CAPTURED =
  * 誤拒否が問題になったら、引数を実行しないと確かめたコマンドを足す
  */
 const MESSAGE_CMD = /^git\s+(?:add|commit)(?=\s|$)/;
+/**
+ * 引数も標準入力も実行せず、変数にも保存しないコマンド（PR 作成の検査だけで、MESSAGE_CMD や検索・表示のコマンドと同じコマンドに書いてよい）。
+ * このセグメント自身の引用符の中身は隠さない（git push の --receive-pack / --exec と ext:: の URL は、自分の引数の文字列を実行する）。
+ * git push の検査（pnpm verify・force push の確認）は、この表と関係なくセグメントごとに行う
+ */
+const LOOK_CMD = /^(?:git\s+(?:status|log|push)|ls)(?=\s|$)/;
 // 値が引用符の塊と記号の少ない文字だけの代入（t="..."）。コマンドを起動しない
 const ASSIGN = new RegExp(`^\\w+=(?:${QUOTED.source}|[\\w./:=,@%+-])*$`);
 const CREATE_BODY =
@@ -461,32 +467,44 @@ function createView(cmd) {
     re.lastIndex = i;
     return re.exec(cmd);
   };
-  let out = '';
+  // 読み替えた後の断片。引用符・エスケープの外の文字は 1 文字ずつ入れる。
+  // 処理時間を入力の長さに比例させるため、つないだ文字列を途中で読み直さない（1 つにつなぐのは最後の 1 回だけ）
+  const out = [];
   for (let i = 0; i < cmd.length; ) {
     let m;
     if (cmd[i] === "'") {
       if (!(m = at(/'[^']*'/y, i))) return cmd;
-      out += m[0].replace(/\n/g, ' ');
+      out.push(m[0].replace(/\n/g, ' '));
     } else if (cmd[i] === '"') {
       if ((m = at(HEREDOC_VALUE, i))) {
         // 空白か = の直後だけ。-b"$(...)" は、本文が空だと bash が -b だけの語にして次の語を値に取る
-        if (!/(?:^|[\s=])$/.test(out)) return cmd;
-        out += "''";
+        if (i > 0 && !/[\s=]/.test(cmd[i - 1])) return cmd;
+        out.push("''");
       } else if ((m = at(/"[^"]*"/y, i)) && !/`|\$[({]|\\(?![\p{L}\p{N}_.])/u.test(m[0]))
-        out += m[0].replace(/\n/g, ' ');
+        out.push(m[0].replace(/\n/g, ' '));
       else return cmd;
     } else if (cmd.startsWith('$(', i)) {
-      if (!/(?:^|[;&|\n])[ \t]*\w+=$/.test(out) || !(m = at(CAPTURED, i))) return cmd;
-      out = out.replace(/\w+=$/, '') + m[1];
+      // 直前が、行・セグメントの先頭の x= であること。$( から前へ読む（= ・名前・空白とタブ・先頭か ; & | 改行）。
+      // 名前と空白は引用符の外の文字なので、out の末尾にも同じ文字が 1 文字ずつ入っている
+      let from = i - 1;
+      while (from > 0 && /\w/.test(cmd[from - 1])) from--;
+      let head = from;
+      while (head > 0 && (cmd[head - 1] === ' ' || cmd[head - 1] === '\t')) head--;
+      if (cmd[i - 1] !== '=' || from === i - 1 || (head > 0 && !';&|\n'.includes(cmd[head - 1])))
+        return cmd;
+      if (!(m = at(CAPTURED, i))) return cmd;
+      // 名前と = を外して、中のコマンドを入れる
+      out.length -= i - from;
+      out.push(m[1]);
     } else if (at(/[`#%]|\\(?![\p{L}\p{N}_.])|\$[{'"]|@['"]|<</uy, i)) {
       return cmd;
     } else {
-      out += cmd[i++];
+      out.push(cmd[i++]);
       continue;
     }
     i += m[0].length;
   }
-  return out;
+  return out.join('');
 }
 
 /**
@@ -508,12 +526,25 @@ function checkCreate() {
       ls,
       segs,
       ls.every(({ line }) => isPlain(line)),
-      [MESSAGE_CMD]
+      [MESSAGE_CMD, LOOK_CMD]
     );
+  // "$name" と並べられないセグメント（1 回だけ求める）
+  let rest;
   for (const { seg } of segs) {
     // 引用符の中身を隠すのは、検索・表示のコマンドと MESSAGE_CMD のセグメントだけ
     const hide = calm && (inert(seg, DATA_CMD) || inert(seg, MESSAGE_CMD));
     if (!views(seg, hide).some((v) => ghPr('create').test(v))) continue;
+    // 二重引用符の中の $ は、bash が "$@"・"${a[@]}" を要素の数だけの語に分ける（PowerShell は 1 語）。通すのは、展開されない $（次が空白・" . ,）と $1 と $name だけ。
+    // 行末の "$@" は下の readable も false にする（@" の並び）ので、理由が分かるよう先に見る。"$( )" は見ない（readable が false になり、下のメッセージが本文の渡し方を示す）
+    if ((seg.match(QUOTED) ?? []).some((q) => q[0] === '"' && /\$(?![\w\s".,(])/.test(q)))
+      deny(
+        `gh pr create の引数を判定できない。二重引用符の中に書ける $ は、文字としての $（次が空白・. , か引用符の終わり）と "$name"・"$1" だけ（$ を含む値は単一引用符で囲む）。${CREATE_FORM}`
+      );
+    // x=$( ) の中の <（CAPTURED が認めず、読み替えていない）
+    if (!readable && /=\$\(gh\s[^()\n]*</.test(flat))
+      deny(
+        `gh pr create の x=$( ) の中に < を書けない（入力のリダイレクト・ヒアドキュメントは、) を外して読むと次の行が検査から外れる）。本文は --body-file <ファイル> で渡す。${CREATE_FORM}`
+      );
     if (!readable)
       deny(
         `gh pr create の引用符の範囲を判定できない。\` と、パスの区切り以外の \\（行末の \\・\\" など）を書かず、1 行で書く。${CREATE_BODY}` +
@@ -522,7 +553,7 @@ function checkCreate() {
     if (!CLEAN_CREATE.test(seg))
       deny(
         `gh pr create の形を判定できない。行・セグメントの先頭から gh pr create と書く（括弧・bash -c・gh.exe は使えない。-R は gh pr create -R <リポジトリ> の位置に書く）。${CREATE_FORM}` +
-          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する（git add / git commit だけのコマンドは通す。コメントの本文などはファイルから渡す）。'
+          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する。通すのは、同じコマンドの他の部分が git add / git commit と git status / git log / git push / ls、検索・表示、cd だけで、変数の展開が無いとき（他のコマンドは別のコマンドに分けるか、メッセージをファイルから渡す: git commit -F・--body-file）。'
       );
     // 複数行の --body "..." の 2 行目以降は、下の本文の検査（1 行ずつ）からは gh の引数に見えない。ここで値の全体を見る
     if (MARKER.test(seg))
@@ -534,26 +565,19 @@ function checkCreate() {
         deny(
           `gh pr create の引数を判定できない。"$name" は空白か = の直後に書く（-t"$t" ではなく --title "$t"）。${CREATE_FORM}`
         );
-      // 二重引用符の中の $ は、bash が "$@"・"${a[@]}" を要素の数だけの語に分ける（PowerShell は 1 語）。
-      // 通すのは、展開されない $（次が空白・" . ,）と $1 と $name だけ
-      if (/\$(?![\w\s".,])/.test(q))
-        deny(
-          `gh pr create の引数を判定できない。二重引用符の中に書ける $ は、文字としての $（次が空白・. , か引用符の終わり）と "$name"・"$1" だけ（$ を含む値は単一引用符で囲む）。${CREATE_FORM}`
-        );
       // "$name" は、name が配列への名前参照（declare -n）だと bash が語を増やす。名前参照を作れないコマンド（代入と、検索・表示・フォルダの移動）としか並べられない
-      if (
-        /\$[A-Za-z_]/.test(q) &&
-        !segs.every(
-          (s) =>
-            s.seg === seg ||
-            ASSIGN.test(s.seg) ||
-            inert(s.seg, FILTER_CMD) ||
-            inert(s.seg, MOVE_CMD)
-        )
-      )
-        deny(
-          `gh pr create の引数を判定できない。"$name" を使うときは、同じコマンドに書けるのは代入（name='値'）と検索・表示のコマンドだけ（値を直接書くか、単一引用符で囲む）。${CREATE_FORM}`
+      if (/\$[A-Za-z_]/.test(q)) {
+        rest ??= new Set(
+          segs
+            .map((s) => s.seg)
+            .filter((x) => !(ASSIGN.test(x) || inert(x, FILTER_CMD) || inert(x, MOVE_CMD)))
         );
+        // 残ってよいのは、この PR 作成のセグメント（と同じ文字列のセグメント）だけ
+        if (rest.size > (rest.has(seg) ? 1 : 0))
+          deny(
+            `gh pr create の引数を判定できない。"$name" を使うときは、同じコマンドに書けるのは代入（name='値'）と検索・表示のコマンドだけ（値を直接書くか、単一引用符で囲む）。${CREATE_FORM}`
+          );
+      }
     }
     const { targets, values, bare } = ghArgs(
       seg,
