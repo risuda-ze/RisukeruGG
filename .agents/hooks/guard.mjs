@@ -225,7 +225,7 @@ const lines = stripHeredocs(command);
  * ponytail: どちらのシェルのコマンドかを見ない。\ を含む PowerShell のパスや、" " の中に \ を書いた検索パターンがあると false になる。
  * 誤拒否が問題になったら、hook の入力の tool_name でシェルごとに読み分ける
  */
-const plain = lines.every(({ line }) => {
+function isPlain(line) {
   const outside = line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q));
   return (
     !/[\\`]|\$\(|<#/.test(outside) &&
@@ -234,7 +234,8 @@ const plain = lines.every(({ line }) => {
     !/\$'/.test(line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? "'" : ''))) &&
     !/["']/.test(line.replace(new RegExp(ATOM, 'g'), ''))
   );
-});
+}
+const plain = lines.every(({ line }) => isPlain(line));
 
 // コマンド名 names のどれかで始まるセグメント（前の環境変数の代入は読み飛ばす）
 const startsWith = (names) =>
@@ -289,7 +290,7 @@ const REPO_OPTS =
  */
 /**
  * 引用符の塊（そのまま残す）か、語の先頭から始まるリダイレクト。外すのは、bash と PowerShell が同じ範囲をリダイレクトと読む形
- * （PowerShell が構文エラーにして何も実行しない形を含む）だけ。残りは外さず、mergeArgs の「リダイレクトを判定できない」で拒否する。
+ * （PowerShell が構文エラーにして何も実行しない形を含む）だけ。残りは外さず、ghArgs の「リダイレクトを判定できない」で拒否する。
  * - 入力（[n]< << <<- <<< <> <&）: PowerShell は構文エラー
  * - 出力（> >>）: 前の数字は 1〜6 の 1 桁まで（PowerShell は他の数字と前置の & をリダイレクトの一部と読まない）
  * - fd の複製（[n]>&m・>&-）: 2>&1 以外は PowerShell では構文エラー
@@ -301,11 +302,12 @@ const REDIRECT = new RegExp(
   `(${QUOTED.source})|(?<!\\S)(?:(?:\\d*<[<>]*&?|[1-6]?>>?)\\s*${REDIRECT_TO}|[1-6]?>&[\\d-](?!\\S))`,
   'g'
 );
-function ghArgs(seg, sub, valueOpts, boolOpts, form) {
-  // 引用符が残る = 引用符が行をまたいでいる。\ と ` が残る = エスケープか、次の行へ続く引数がある。引用符の中の ; | && || も今までどおり拒否する
+function ghArgs(seg, sub, valueOpts, boolOpts, form, loose = false) {
+  // 引用符が残る = 引用符が行をまたいでいる。\ と ` が残る = エスケープか、次の行へ続く引数がある。引用符の中の ; | && || も今までどおり拒否する。
+  // loose（PR 作成）では、呼び出し側が確かめた \（SAFE_ESC）と、引用符の中の ; | && || を通す
   if (
-    /["'\\`]/.test(seg.replace(QUOTED, '')) ||
-    (seg.match(QUOTED) ?? []).some((q) => /&&|\|\||[;|]/.test(q))
+    (loose ? /["'`]/ : /["'\\`]/).test(seg.replace(QUOTED, '')) ||
+    (!loose && (seg.match(QUOTED) ?? []).some((q) => /&&|\|\||[;|]/.test(q)))
   )
     deny(
       `gh pr ${sub} の引数の範囲を判定できない。引用符の外に \\ と \` を、値に ; | & 改行を含めず、${form}`
@@ -364,25 +366,29 @@ function mergeArgs(seg) {
  * （行頭のセグメントには直前に閉じた here-string の本文も）と、直前の区切りがパイプか（piped。行末の | は次の行へつながる）を持たせる。
  * 閉じない引用符の中の区切りで << の数が行全体と合わないときは、行の本文をすべてのセグメントに持たせる（拒否側に倒す）
  */
-const segments = [];
-let piped = false;
-for (const { line, bodies, lead } of lines) {
-  const parts = splitOutside(line, '&&|\\|\\||[;|]');
-  const counts = parts.map((p, k) => (k % 2 ? 0 : heredocTags(p).length));
-  const exact = counts.reduce((a, b) => a + b, 0) === bodies.length;
-  let next = 0;
-  let first = lead;
-  for (let k = 0; k < parts.length; k += 2) {
-    const own = exact ? bodies.slice(next, (next += counts[k])) : bodies;
-    const seg = parts[k].trim();
-    if (seg) {
-      segments.push({ seg, body: first + own.join(''), piped });
-      first = '';
-      piped = false;
+function toSegments(lines) {
+  const segments = [];
+  let piped = false;
+  for (const { line, bodies, lead } of lines) {
+    const parts = splitOutside(line, '&&|\\|\\||[;|]');
+    const counts = parts.map((p, k) => (k % 2 ? 0 : heredocTags(p).length));
+    const exact = counts.reduce((a, b) => a + b, 0) === bodies.length;
+    let next = 0;
+    let first = lead;
+    for (let k = 0; k < parts.length; k += 2) {
+      const own = exact ? bodies.slice(next, (next += counts[k])) : bodies;
+      const seg = parts[k].trim();
+      if (seg) {
+        segments.push({ seg, body: first + own.join(''), piped });
+        first = '';
+        piped = false;
+      }
+      if (k + 1 < parts.length) piped = parts[k + 1] === '|';
     }
-    if (k + 1 < parts.length) piped = parts[k + 1] === '|';
   }
+  return segments;
 }
+const segments = toSegments(lines);
 
 /**
  * 引用符の中身がどこでも実行されないコマンドか（コマンド全体で 1 回求める）。次の 3 つをすべて満たすときだけ true。
@@ -395,17 +401,189 @@ for (const { line, bodies, lead } of lines) {
  * 今までどおり引用符の中の形があるとみなす（検索を別のコマンドに分ければ通る）。誤拒否が問題になったら、
  * 引数も標準入力も実行しないと確かめたコマンドを表に足す（引数を実行するオプションがあれば SELF_EXEC にも足す）。
  * ファイルに保存して表のコマンドで実行する形（> g.sh ; rg --pre sh x g.sh）は見ない
+ * also は、条件 1 の表に足すコマンド（PR 作成の検査だけで使う）
  */
-const quiet =
-  plain &&
-  segments.every((s) => inert(s.seg, FILTER_CMD) || inert(s.seg, MOVE_CMD)) &&
-  lines.every(
-    ({ line }) =>
-      !/\$(?![?"\s|)]|$)/.test(line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q)))
-  ) &&
-  !segments.some((s) =>
-    SELF_EXEC.some(([cmd, option]) => cmd.test(s.seg) && option.test(views(s.seg)[0]))
+function quietOf(lines, segments, plain, also = []) {
+  return (
+    plain &&
+    segments.every((s) => [FILTER_CMD, MOVE_CMD, ...also].some((cmd) => inert(s.seg, cmd))) &&
+    lines.every(
+      ({ line }) =>
+        !/\$(?![?"\s|)]|$)/.test(
+          line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q))
+        )
+    ) &&
+    !segments.some((s) =>
+      SELF_EXEC.some(([cmd, option]) => cmd.test(s.seg) && option.test(views(s.seg)[0]))
+    )
   );
+}
+const quiet = quietOf(lines, segments, plain);
+
+// PR 作成の検査で通す \。次が文字・数字・_ . のもの（C:\a\b.md）。bash は \ を外し、PowerShell は \ をそのまま読むが、
+// どちらも語の数と引用符の範囲は変わらない（値の文字だけが変わる）
+const SAFE_ESC = /\\(?=[\p{L}\p{N}_.])/gu;
+/**
+ * --body "$(cat <<'EOF' 〜 EOF 〜 )" の形の値。終端語を単一引用符で囲んだ形だけ（本文は展開されない）。
+ * 本文に終端語で始まる行（前の空白・タブは除く）が無く、終端語だけの行の次が )" で始まること。
+ * bash 5.3 は $( ) の中で、EOF) や後ろに空白のある EOF の行でも本文を終える（実測）ので、終端語で始まる行は本文と認めない。
+ * bash は本文を 1 語の値にし、PowerShell は < を構文エラーにして何も実行しない
+ */
+const HEREDOC_VALUE = /"\$\(cat <<'([A-Za-z_]\w*)'\n(?:(?![ \t]*\1)[^\n]*\n)*\1\n\)"/y;
+// x=$(gh pr create ...) の $( から ) まで。中は 1 行で、引用符の外に括弧・$・\ ・` ・# が無く、二重引用符の中に $ ・\ ・` が無いこと
+const CAPTURED =
+  /\$\((gh\s+pr\s+create\s(?:'[^'\n]*'|"[^"\n\\$`]*"|[^()$'"\n\\`#])*)\)(?=[ \t]*(?:[;&|\n]|$))/y;
+/**
+ * 引用符の中身を実行しないコマンド（PR 作成の検査だけで、検索・表示のコマンドと同じに扱う）。
+ * git の前に環境変数の代入（GIT_EDITOR など）やオプション（-c）がある形は含めない。
+ * ponytail: 表で決める。gh pr comment --body "..." など表に無いコマンドは今までどおり拒否する。
+ * 誤拒否が問題になったら、引数を実行しないと確かめたコマンドを足す
+ */
+const MESSAGE_CMD = /^git\s+(?:add|commit)(?=\s|$)/;
+// 値が引用符の塊と記号の少ない文字だけの代入（t="..."）。コマンドを起動しない
+const ASSIGN = new RegExp(`^\\w+=(?:${QUOTED.source}|[\\w./:=,@%+-])*$`);
+const CREATE_BODY =
+  '本文は --body-file <ファイル> か --body "$(cat <<\'EOF\' 〜 EOF 〜 )" の形（終端語は単一引用符で囲む）で渡す。';
+
+/**
+ * PR 作成の検査のために、コマンドを 1 行ずつ読める形に直す。直せない形はコマンドをそのまま返す（そのまま検査して拒否側に倒す）。
+ * - 閉じた引用符の中の改行は空白にする（複数行の --body "..."。bash も PowerShell も 1 語の値として読む）
+ * - HEREDOC_VALUE は空の値 '' にする
+ * - 行・セグメントの先頭の x=$(gh pr create ...) は、中のコマンドにする（bash は中を実行する。PowerShell は全体をコマンド名と読み、何も実行しない）
+ * 引用符の範囲を bash と PowerShell が同じに読める文字だけでできていること。次のどれかがあれば直さない:
+ * 引用符の外の ` # % << $( ${ $' $" @' @"、SAFE_ESC 以外の \、二重引用符の中の ` $( ${、閉じない引用符、Unicode の引用符
+ * （# はコメント、% は PowerShell の --%。どちらも、後ろの引用符を片方のシェルだけが引用符として読まない）
+ */
+function createView(cmd) {
+  if (/[\u2018-\u201f]/.test(cmd)) return cmd;
+  const at = (re, i) => {
+    re.lastIndex = i;
+    return re.exec(cmd);
+  };
+  let out = '';
+  for (let i = 0; i < cmd.length; ) {
+    let m;
+    if (cmd[i] === "'") {
+      if (!(m = at(/'[^']*'/y, i))) return cmd;
+      out += m[0].replace(/\n/g, ' ');
+    } else if (cmd[i] === '"') {
+      if ((m = at(HEREDOC_VALUE, i))) {
+        // 空白か = の直後だけ。-b"$(...)" は、本文が空だと bash が -b だけの語にして次の語を値に取る
+        if (!/(?:^|[\s=])$/.test(out)) return cmd;
+        out += "''";
+      } else if ((m = at(/"[^"]*"/y, i)) && !/`|\$[({]|\\(?![\p{L}\p{N}_.])/u.test(m[0]))
+        out += m[0].replace(/\n/g, ' ');
+      else return cmd;
+    } else if (cmd.startsWith('$(', i)) {
+      if (!/(?:^|[;&|\n])[ \t]*\w+=$/.test(out) || !(m = at(CAPTURED, i))) return cmd;
+      out = out.replace(/\w+=$/, '') + m[1];
+    } else if (at(/[`#%]|\\(?![\p{L}\p{N}_.])|\$[{'"]|@['"]|<</uy, i)) {
+      return cmd;
+    } else {
+      out += cmd[i++];
+      continue;
+    }
+    i += m[0].length;
+  }
+  return out;
+}
+
+/**
+ * gh pr create を語に分けて検査する。base は develop、または main（head が develop のとき）だけ。
+ * 語に分けて読むのは、bash と PowerShell が同じ語に分けるコマンドだけ。それ以外は拒否する。
+ * 通す形は、偽の gh（引数を記録するだけ）で bash 5.3.15 と pwsh 7.6.11 から実行し、両方の引数の base / head が検査した値と同じことを確かめた
+ * ponytail: 確かめたのは pwsh 7.3 以降の既定の引数の渡し方だけ。PowerShell 5.1 と $PSNativeCommandArgumentPassing = 'Legacy' では、
+ * 空の値（""・空の "$name"）が引数から消えて次の語が値になる。その環境で使うことになったら、空になりうる値を拒否する
+ */
+function checkCreate() {
+  const flat = createView(command);
+  const ls = stripHeredocs(flat);
+  const segs = toSegments(ls);
+  const readable = ls.every(({ line }) => isPlain(line.replace(SAFE_ESC, '')));
+  // HEREDOC_VALUE を '' に読み替えたコマンドでは、引用符の中身を隠さない（値が sort の --compress-program= のようなオプションでも '' に見える）
+  const calm =
+    !(flat !== command && command.includes('"$(cat <<')) &&
+    quietOf(
+      ls,
+      segs,
+      ls.every(({ line }) => isPlain(line)),
+      [MESSAGE_CMD]
+    );
+  for (const { seg } of segs) {
+    // 引用符の中身を隠すのは、検索・表示のコマンドと MESSAGE_CMD のセグメントだけ
+    const hide = calm && (inert(seg, DATA_CMD) || inert(seg, MESSAGE_CMD));
+    if (!views(seg, hide).some((v) => ghPr('create').test(v))) continue;
+    if (!readable)
+      deny(
+        `gh pr create の引用符の範囲を判定できない。\` と、パスの区切り以外の \\（行末の \\・\\" など）を書かず、1 行で書く。${CREATE_BODY}` +
+          `$( ) は x=$(gh pr create ...) と上の --body の形だけ。${CREATE_FORM}`
+      );
+    if (!CLEAN_CREATE.test(seg))
+      deny(
+        `gh pr create の形を判定できない。行・セグメントの先頭から gh pr create と書く（括弧・bash -c・gh.exe は使えない。-R は gh pr create -R <リポジトリ> の位置に書く）。${CREATE_FORM}` +
+          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する（git add / git commit だけのコマンドは通す。コメントの本文などはファイルから渡す）。'
+      );
+    // 複数行の --body "..." の 2 行目以降は、下の本文の検査（1 行ずつ）からは gh の引数に見えない。ここで値の全体を見る
+    if (MARKER.test(seg))
+      deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
+    for (const { 0: q, index } of seg.matchAll(QUOTED)) {
+      if (q[0] !== '"') continue;
+      // 展開は空になりうる。-t"$t" は、空だと -t だけの語になって次の語を値に取る（--title "$t"・--title="$t" は空でも 1 語の値）
+      if (/\$\w/.test(q) && index > 0 && !/[\s=]/.test(seg[index - 1]))
+        deny(
+          `gh pr create の引数を判定できない。"$name" は空白か = の直後に書く（-t"$t" ではなく --title "$t"）。${CREATE_FORM}`
+        );
+      // 二重引用符の中の $ は、bash が "$@"・"${a[@]}" を要素の数だけの語に分ける（PowerShell は 1 語）。
+      // 通すのは、展開されない $（次が空白・" . ,）と $1 と $name だけ
+      if (/\$(?![\w\s".,])/.test(q))
+        deny(
+          `gh pr create の引数を判定できない。二重引用符の中に書ける $ は、文字としての $（次が空白・. , か引用符の終わり）と "$name"・"$1" だけ（$ を含む値は単一引用符で囲む）。${CREATE_FORM}`
+        );
+      // "$name" は、name が配列への名前参照（declare -n）だと bash が語を増やす。名前参照を作れないコマンド（代入と、検索・表示・フォルダの移動）としか並べられない
+      if (
+        /\$[A-Za-z_]/.test(q) &&
+        !segs.every(
+          (s) =>
+            s.seg === seg ||
+            ASSIGN.test(s.seg) ||
+            inert(s.seg, FILTER_CMD) ||
+            inert(s.seg, MOVE_CMD)
+        )
+      )
+        deny(
+          `gh pr create の引数を判定できない。"$name" を使うときは、同じコマンドに書けるのは代入（name='値'）と検索・表示のコマンドだけ（値を直接書くか、単一引用符で囲む）。${CREATE_FORM}`
+        );
+    }
+    const { targets, values, bare } = ghArgs(
+      seg,
+      'create',
+      CREATE_VALUE_OPTS,
+      CREATE_BOOL_OPTS,
+      CREATE_FORM,
+      true
+    );
+    // 引用符の外は、文字・数字と _ . / : = - と空白・タブ、SAFE_ESC の \、文字・数字にはさまれた , # だけ。
+    // 展開（$ * ~ { }）・語頭の #（コメント）・括弧・@（PowerShell は @me を展開して引数を消す）・Unicode の空白や記号は、シェルごとに語の数や範囲が変わりうる
+    const outside = bare
+      .replace(SAFE_ESC, '')
+      .replace(/(?<=[\p{L}\p{N}_])[,#](?=[\p{L}\p{N}_])/gu, '');
+    if (!/^[\p{L}\p{N}_./:= \t-]*$/u.test(outside))
+      deny(
+        `gh pr create の引数を判定できない。引用符の外に書けるのは文字・数字と _ . / : = - だけ（$t は "$t"、@me は "@me"、#1 を含む値は "..." のように引用符で囲む）。${CREATE_FORM}`
+      );
+    // gh pr create は位置引数を取らない
+    if (targets.length) deny(`gh pr create の引数 ${targets[0]} を判定できない。${CREATE_FORM}`);
+    const of = (...names) => values.filter(([n]) => names.includes(n)).map(([, v]) => v);
+    const base = of('-B', '--base');
+    const head = of('-H', '--head');
+    // gh は重複したオプションの最後の値を使う。どの値を検査するかを決めず、重複そのものを拒否する
+    if (base.length > 1 || head.length > 1) deny(`--base / --head は 1 回だけ書く。${CREATE_FORM}`);
+    // 値は develop・main との完全一致で読む（引用符の中の $ や \ を含む値は一致しない）
+    if (!(base[0] === 'develop' || (base[0] === 'main' && head[0] === 'develop')))
+      deny(`${CREATE_RULE}base / head の値は展開・置換を使わず、そのまま書く。`);
+  }
+}
+checkCreate();
 
 for (const [i, { seg, body }] of segments.entries()) {
   // 引用符の中身を隠すのは、検索・表示のコマンドのセグメントだけ
@@ -436,49 +614,19 @@ for (const [i, { seg, body }] of segments.entries()) {
     }
   }
 
-  // base は develop。main へは develop からのリリース PR（--base main --head develop）だけを許す
-  if (count(ghPr('create')) > 0) {
-    // 語に分けて読むのは、bash と PowerShell が同じ語に分けるコマンドだけ。それ以外は拒否する。
-    // 引用符の範囲が同じに読めて（plain）、セグメントの先頭から gh pr create と書いてあること
-    if (!plain || !CLEAN_CREATE.test(seg))
-      deny(
-        `gh pr create の形を判定できない。\\ と \` を書かず（パスの区切りは /）、本文は --body-file で渡し、${CREATE_FORM}` +
-          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する（コミットメッセージ・コメントの本文はファイルから渡す）。'
-      );
-    // 二重引用符の中の $ は、bash が "$@"・"${a[@]}" を要素の数だけの語に分ける（PowerShell は 1 語）。変数 1 つの展開も区別せず拒否する
-    if ((seg.match(QUOTED) ?? []).some((q) => q[0] === '"' && q.includes('$')))
-      deny(
-        `gh pr create の引数を判定できない。二重引用符の中に $ を書かない（$ を含む値は単一引用符で囲む）。${CREATE_FORM}`
-      );
-    const { targets, values, bare } = ghArgs(
-      seg,
-      'create',
-      CREATE_VALUE_OPTS,
-      CREATE_BOOL_OPTS,
-      CREATE_FORM
+  // base は develop。main へは develop からのリリース PR（--base main --head develop）だけを許す。
+  // ここは文字列の条件だけ（語に分けた検査は checkCreate）。語の検査をどう変えても、この条件が拒否する形は通らない
+  const opt = (names, value) =>
+    new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
+  if (
+    count(ghPr('create')) > 0 &&
+    !/(--base|-B)[\s=]+develop\b/.test(seg) &&
+    !(opt('--base|-B', 'main') && opt('--head|-H', 'develop'))
+  ) {
+    deny(
+      `${CREATE_RULE}base は gh pr create と同じ行に（複数行の値より前に）、--base develop / -B develop の形で書く（-Bdevelop・--base "develop" は使えない）。` +
+        '複数行の引用符の中の行と、別のコマンドの引用符の中に gh pr create と書いた文にも同じ条件を掛ける（その文はファイルから渡す: --body-file・git commit -F）。'
     );
-    // 引用符の外は、文字・数字と _ . / : = - と空白・タブだけ。展開（$ * ~ { }）・コメント（#）・括弧・配列（, @）・Unicode の空白や記号は、
-    // シェルごとに語の数や範囲が変わりうる
-    if (!/^[\p{L}\p{N}_./:= \t-]*$/u.test(bare))
-      deny(
-        `gh pr create の引数を判定できない。引用符の外に書けるのは文字・数字と _ . / : = - だけ（他の記号を含む値は引用符で囲む）。${CREATE_FORM}`
-      );
-    // gh pr create は位置引数を取らない
-    if (targets.length) deny(`gh pr create の引数 ${targets[0]} を判定できない。${CREATE_FORM}`);
-    const of = (...names) => values.filter(([n]) => names.includes(n)).map(([, v]) => v);
-    const base = of('-B', '--base');
-    const head = of('-H', '--head');
-    // gh は重複したオプションの最後の値を使う。どの値を検査するかを決めず、重複そのものを拒否する
-    if (base.length > 1 || head.length > 1) deny(`--base / --head は 1 回だけ書く。${CREATE_FORM}`);
-    // ponytail: 語で読んだ値に加えて、変更前の正規表現の条件も満たす形だけ通す（変更前に拒否していた形を通さない）。
-    // -Bdevelop と、値を引用符で囲んだ --base "develop" は今までどおり拒否する。通す必要が出たら正規表現の条件を外す
-    const opt = (names, value) =>
-      new RegExp(`(?:${names})[\\s=]+(["']?)${value}\\1(?=[\\s)]|$)`).test(seg);
-    const before =
-      /(--base|-B)[\s=]+develop\b/.test(seg) ||
-      (opt('--base|-B', 'main') && opt('--head|-H', 'develop'));
-    if (!before || !(base[0] === 'develop' || (base[0] === 'main' && head[0] === 'develop')))
-      deny(CREATE_RULE);
   }
 
   // マージの形の数。pr と merge の間が -R / --repo だけの並びは、個数の上限なしで対象にする
