@@ -52,6 +52,11 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     ['<<"EOF"', `gh pr comment 1 --body-file - <<"EOF"\n${MARK}\nEOF`],
     ['<<-EOF', `gh pr comment 1 --body-file - <<-EOF\n\t${MARK}\n\tEOF`],
     ['$(cat <<EOF)', `gh pr comment 1 --body "$(cat <<'EOF'\n${MARK}\nEOF\n)"`],
+    [
+      'PR 作成の $(cat <<EOF)',
+      `gh pr create --base develop --title x --body "$(cat <<'EOF'\n本文\n${MARK}\nEOF\n)"`,
+    ],
+    ['PR 作成の複数行の --body', `gh pr create --base develop --body "本文\n${MARK}\n続き"`],
     ['echo のパイプ', `echo '${MARK}' | gh pr comment 1 --body-file -`],
     ['printf のパイプ', `printf '%s' '${MARK}' | gh pr comment 1 -F -`],
     ['< のリダイレクト', 'gh pr comment 1 --body-file - < m.md'],
@@ -282,6 +287,10 @@ describe('guard.mjs の gh pr merge の引数', () => {
       'gh pr merge 1 --admin & gh pr merge 372 --squash --delete-branch',
     ],
     ['値の中のマージの形', 'gh pr merge 372 --squash -b "gh pr merge 1 --admin"'],
+    // PowerShell だけが 2 語以上に分ける形
+    ['閉じる引用符の直後のオプション', 'gh pr merge 372 --squash -t "x"--admin'],
+    ['閉じる引用符の直後の PR 指定', "gh pr merge --squash -t 'x'1"],
+    ['- 1 つで始まる語の中の .', 'gh pr merge --squash -t=a.1'],
   ])('%s は判定できないので拒否する', (_, command) => {
     const r = merge(command);
     expect(r.status).toBe(2);
@@ -712,6 +721,319 @@ describe('guard.mjs の gh pr create の base', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');
   });
+
+  it.each([
+    'gh pr create -B develop -t x',
+    'gh pr create --base=develop --title x',
+    'gh pr create -B=develop --title x',
+    'gh pr create --title x --body-file a.md --base develop',
+    'gh pr create --base develop --title "a b" --body-file a.md',
+    'gh pr create --base develop --title \'fix(agent): 直す (#617, #580)\' --body-file "C:/a b/body.md"',
+    'gh pr create --base develop --head feature/617-x --title 修正 --label bug --draft',
+    'gh pr create --base develop --title x --body-file a.md 2>&1',
+    'gh pr create --base develop --title x --body-file a.md | tail -1',
+    "gh pr create --base develop --title x --body-file - <<'EOF'\n本文 --base main\nEOF",
+    'git fetch origin && gh pr create --base develop --title x',
+    'GH_PAGER=cat gh pr create --base develop --title x',
+    'gh pr create --base develop -t"x y" --body-file=a.md',
+    'gh pr create --base develop --title=x"a b"',
+    'gh pr create --base main --head=develop -t v0.3.0',
+    'gh pr create -H develop -B main -t v0.3.0 --body-file a.md',
+    // 値の中の文字列は base / head として読まない
+    'gh pr create --base develop --title "--base main"',
+    'gh pr create --base main --head develop --title "--head feature/x"',
+    // 単一引用符の中の $ は展開されない
+    "gh pr create --base develop --title 'a $@ b' --draft",
+    "gh pr create --base develop --title '${a[@]}' --body-file a.md",
+    // 本文を $(cat <<'EOF' 〜 EOF) で渡す形。本文はデータで、bash は 1 語の値にする（PowerShell は構文エラーで実行しない）
+    'gh pr create --base develop --title "x" --body "$(cat <<\'EOF\'\n## 概要\n- gh pr create --base main の説明\n$(echo x) `y` "q" \'r\'\nEOF\n)"',
+    'gh pr create --base develop --title x --body "$(cat <<\'EOF\'\n本文\nEOF\n)" --draft',
+    'gh pr create --base main --head develop --title v0.3.0 --body "$(cat <<\'BODY\'\n本文\n EOF\nBODY\n)"',
+    'git commit -m "$(cat <<\'EOF\'\nfix: x\nEOF\n)" && gh pr create --base develop --title x --body-file a.md',
+    // 複数行の引用符の値は、bash も PowerShell も 1 語として読む
+    'gh pr create --base develop --title x --body "1 行目\n2 行目 --head x\n3 行目" --draft',
+    "gh pr create --base develop --title x --body '1 行目\n--base main\n3 行目'",
+    // 二重引用符の中の、文字としての $・$1・$name は 1 語のまま
+    'gh pr create --base develop --title "cost $" --draft',
+    'gh pr create --base develop --title "a $ b $. c" --draft',
+    'gh pr create --base develop --title "$1" --draft',
+    'gh pr create --base develop --title "$t" --draft',
+    'gh pr create --title="$t" --base develop',
+    'gh pr create --base develop --body="$(cat <<\'EOF\'\n本文\nEOF\n)"',
+    't=\'x --base main\'; gh pr create --base develop --title "$t" --body-file a.md | tail -1',
+    'cd docs && gh pr create --base develop --title "v$VERSION" --draft',
+    // パスの区切りの \ は語の数を変えない（bash は \ を外すだけ）
+    'gh pr create --base develop --title x --body-file C:\\a\\b.md',
+    'gh pr create --base develop --title x --body-file "C:\\a b\\c.md"',
+    'gh pr create --base develop --title x --body-file=.\\a.md',
+    // 文字・数字にはさまれた , # と、引用符の中の ; | &&
+    'gh pr create --base develop --title x --label a,b',
+    'gh pr create --base develop --title x#1',
+    'gh pr create --base develop --title "a;b"',
+    'gh pr create --base develop --title "a | b && c || d" --draft',
+    // 出力を変数に受ける形（中を先頭から gh pr create と書いた 1 行のコマンドとして検査する）
+    'x=$(gh pr create --base develop --title x)',
+    "url=$(gh pr create --base develop --title 'fix(agent): x' --body-file a.md | tail -1)",
+    'git fetch origin && x=$(gh pr create --base main --head develop --title v0.3.0); echo done',
+    'x=$(gh pr create --base develop --title x 2>&1)',
+    'x=$(gh pr create --base develop --title x >out.txt)',
+    // 引用符の中に PR 作成の形を書いただけの git add / git commit
+    'git commit -m "gh pr create --base develop"',
+    'git add -A && git commit -m "docs: gh pr create --base develop --base main は拒否される"',
+    'git commit -m "docs: 手順\n\ngh pr create --base develop --title x の形で作る"',
+    // 同じコマンドに、引数も標準入力も実行しないコマンド（git status・git log・ls）を並べた形
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git status',
+    'git commit -m "fix: gh pr create --base develop の検査"; ls',
+    'git add a.md && git commit -m "fix: gh pr create --base develop の検査" && git log -1',
+    'cd docs && git commit -m "docs: gh pr create --base develop --base main は拒否される" && git log --oneline -3 | head -3 ; ls -la',
+    'git status && git commit -m "fix: gh pr create --base develop の検査"\ngit log -1 --format=%s',
+    'echo "gh pr create --base develop の形で作る"; git status',
+  ])('%s は拒否しない', (command) => {
+    const r = guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    // 他のオプションの値の中の base / head
+    'gh pr create --base main --title "--base develop"',
+    'gh pr create --base main --title "-B develop"',
+    'gh pr create --base main --title "--base=develop"',
+    "gh pr create --base main --title '--base develop'",
+    'gh pr create --base main --body "x --base develop y"',
+    'gh pr create --base main --head feature/x --title "--head develop"',
+    'gh pr create --base main --head feature/x --title "-H develop"',
+    'gh pr create --base main --head feature/x --body "--head=develop"',
+    'gh pr create --title "--base main --head develop"',
+    // 値が次の語（オプションの形の語も値になる）
+    'gh pr create --title --base develop',
+    'gh pr create --base main --title --head develop',
+    'gh pr create --base main --title=--base develop',
+    'gh pr create -t--base=develop --base main',
+    // 重複したオプション
+    'gh pr create --base main --head develop --head feature/x',
+    'gh pr create --base main --head feature/x --head develop',
+    'gh pr create --base develop --base main',
+    'gh pr create --base main --base develop',
+    'gh pr create --base develop -B main',
+    'gh pr create --base develop --base=main',
+    'gh pr create --base develop -Bmain',
+    'gh pr create --base develop -B=main',
+    'gh pr create --base main -H develop --head=feature/x',
+    'gh pr create --base main -H develop -Hfeature/x',
+    'gh pr create --base develop --title x --base "main"',
+    // develop で始まる別の値・値なし
+    'gh pr create --base develop-x --title x',
+    'gh pr create --base develop/x --title x',
+    'gh pr create --base=develop.x --title x',
+    'gh pr create --title x --base',
+    // 位置引数・知らないオプション
+    'gh pr create --base develop x',
+    'gh pr create --base develop -- --base main',
+    'gh pr create --base develop --foo',
+    'gh pr create --base develop --draft=false',
+    'gh pr create --base develop -dB main',
+    // bash と PowerShell で語の範囲が食い違う形・次の行へ続く形
+    'gh pr create --base main --head develop --title "a\\" --head x --title \\"b"',
+    'gh pr create --base develop --title x \\\n--base main',
+    'gh pr create --base develop --title x `\n--base main',
+    'gh pr create --base develop --body "a\nb" --base main',
+    'gh pr create --base develop --title (\n"x") --base main',
+    'gh pr create --base develop --body "$(cat a.md)"',
+    "gh pr create --base develop --title $'a\\'' --base main",
+    'gh pr create --base develop --title \u201ca --base main\u201d',
+    'gh pr create --base develop --title $t',
+    'gh pr create --base develop --title @t',
+    'gh pr create --title #1 --base develop',
+    // , は文字・数字にはさまれたものだけ通す。語頭の # 以降はコメントで、後ろの --base は実行されない
+    'gh pr create --base develop --label a, --base main',
+    'gh pr create --base develop --label a,--base,main',
+    'gh pr create --base develop --label ,a',
+    'gh pr create --draft # --base develop',
+    'gh pr create --base develop --assignee @me',
+    'gh pr create --base develop --title *',
+    'gh pr create --base develop --title {a,--base,main}',
+    'gh pr create --title a\u3000--base\u3000develop',
+    'gh pr create --base develop --title x & gh pr create --base main --title y',
+    'gh pr create --base develop --title x >a&b',
+    // PowerShell だけが 2 語以上に分ける形
+    'gh pr create --base develop --title "a"-B=main',
+    "gh pr create --base develop --title 'a'--base=main",
+    'gh pr create --base develop --title "a"\'b\'',
+    'gh pr create --base develop --title "a ""b"" c"',
+    'gh pr create --base develop -Fa.md',
+    'gh pr create --base develop -t=a.b',
+    // bash だけが 2 語以上に分ける形（二重引用符の中の配列の展開）
+    'a=(x --base main); gh pr create --base develop --title "${a[@]}"',
+    'set -- x --base main; gh pr create --base develop --title "$@" --draft',
+    'set -- x --base main; gh pr create --base develop --title "v${@}" --draft',
+    'set -- x --base main; gh pr create --base develop --title "${@:1}" --draft',
+    'set -- x --base main; gh pr create --base develop --title="$@" --draft',
+    'a=(x --base main); gh pr create --base develop --body-file "${a[@]}"',
+    'a=(x --head feature/x); gh pr create --base main --head develop --title "${a[@]}"',
+    'set -- x --base main; gh pr create --base develop --title "$@"',
+    'gh pr create --base develop --title "$*" --draft',
+    'gh pr create --base develop --title "${t}" --draft',
+    'gh pr create --base develop --title "a$" --title "$#" --draft',
+    // "$name" は、名前参照（declare -n）を作れるコマンドと並べると bash が語を増やしうる
+    'declare -n t=\'a[@]\'; a=(x --base main); gh pr create --base develop --title "$t"',
+    'x=declare; $x -n t=\'a[@]\'; a=(x --base main); gh pr create --base develop --title "$t"',
+    'git fetch origin && gh pr create --base develop --title "$t"',
+    // 展開が空だと、短いオプションだけの語になって次の語（--base=...）を値に取る形
+    'gh pr create -t"$t" --base=develop',
+    'gh pr create --base main --head develop -t"$1" --head=feature/x',
+    'gh pr create --base develop -b"$(cat <<\'EOF\'\n本文\nEOF\n)" --base=main',
+    'gh pr create -b"$(cat <<\'EOF\'\nEOF\n)" --title --base=develop',
+    // base / head の値そのものに展開・置換がある形
+    'gh pr create --base "$b" --title x',
+    'b=develop; gh pr create --base "$b" --title x',
+    'gh pr create --base main --head "$h" --title x',
+    'gh pr create --base "$(cat <<\'EOF\'\ndevelop\nEOF\n)" --title x',
+    // bash は $( ) の中で、EOF) や後ろに空白のある EOF の行でも本文を終える。その後ろは引数になる
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\nx\nEOF)" --base main --title "\nEOF\n)"',
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\nx\nEOF \n)" --base main --title "\nEOF\n)"',
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\nx\n\tEOF\n)" --base main --title "\nEOF\n)"',
+    // $(cat <<'EOF' 〜 EOF) の後ろの引数・通す形から外れるヒアドキュメント
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\n本文\nEOF\n)" --base main',
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\n本文\nEOF\n)"--base=main',
+    'gh pr create --base main --head develop --body "$(cat <<\'EOF\'\n本文\nEOF\n)" --head feature/x',
+    'gh pr create --base develop --body "$(cat <<EOF\n本文 $(echo x)\nEOF\n)"',
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\n本文\nEOF\ngh pr create --base develop --base main\nEOF\n)"',
+    'gh pr create --base develop --body "$(cat <<\'EOF\'\n本文\nEOF\n) --base main"',
+    'gh pr create --base develop --body "$(cat a.md <<\'EOF\'\n本文\nEOF\n)"',
+    'gh pr create --base main --title x --body "$(cat <<\'EOF\'\n--base develop\nEOF\n)"',
+    // 複数行の引用符の後ろの引数・エスケープを含む複数行の値
+    'gh pr create --base develop --body "a\nb" --head x --head y',
+    'gh pr create --base develop --body "a\n\\" --base main \\"\nb"',
+    'gh pr create --base develop --body "a\n$(echo x)\nb"',
+    "gh pr create --base develop --title x # don't\ngh pr create --base develop --base main # it's",
+    'echo --% "\ngh pr create --base develop --base main\necho "',
+    // パスの区切りでない \（bash が語をつなぐ・引用符をエスケープする）と、\ を含む base / オプション名
+    'gh pr create --base develop --title a\\ --base main',
+    'gh pr create --base develop --body-file C:\\a\\ --base main',
+    'gh pr create --base develop --body-file "C:\\a\\" --base main --title "x"',
+    'gh pr create --base dev\\elop --title x',
+    'gh pr create --base develop --ba\\se main',
+    // 出力を変数に受ける形の中も同じ検査をする。先頭以外・引用符の中の $( ) は通さない
+    'x=$(gh pr create --base develop --base main)',
+    'x=$(gh pr create --base main --title x)',
+    'x=$(gh pr create --base develop --title x) --base main',
+    'echo x=$(gh pr create --base develop --title x)',
+    'x="$(gh pr create --base develop --title x)"',
+    'x=$(gh pr create --base develop --title $(echo --base main))',
+    'echo "a; x=$(gh pr create --base develop --base main)"',
+    // 出力を変数に受ける形の中の <。) を外すと <<EOF がヒアドキュメントの開始に読め、PowerShell が実行する次の行が検査から外れる
+    'x=$(gh pr create --base develop --title x <<EOF)\ngh pr create --base develop --base main\nEOF',
+    'x=$(gh pr create --base develop --title x <<EOF )\ngh pr create --base develop --base main\nEOF',
+    'x=$(gh pr create --base develop --title x <<\'EOF\')\ngh pr create --base main --title "--base develop"\nEOF',
+    'x=$(gh pr create --base develop --title x <<-EOF)\ngh pr create -R o/r --base develop --head a --head b\nEOF',
+    'x=$(gh pr create --base develop --title x < a.md)',
+    'x=$(gh pr create --base develop --title x <a.md)',
+    // 引用符の中が実行されうるコマンド・git add / git commit 以外と並べた形
+    'GIT_EDITOR="gh pr create --base develop --base main" git commit',
+    'git -c core.editor="gh pr create --base develop --base main" commit',
+    'git commit -m "gh pr create --base develop --base main" ; eval "$_"',
+    'git commit -m "gh pr create --base develop $x"',
+    'git commit -m "gh pr create の説明"',
+    'git commit -m "gh pr create --base develop" && gh pr create --base develop --title x',
+    'gh pr comment 1 --body "gh pr create --base develop で作る"',
+    // git status・git log・ls と並べても、メッセージを実行しうる形・表に無いコマンドと並べた形は拒否のまま
+    'git commit -m "gh pr create --base develop --base main" && git log -1 --format=%B | bash',
+    'git commit -m "gh pr create --base develop --base main" && git log -1 --format=%B | xargs -I{} sh -c {}',
+    'git commit -m "gh pr create --base develop --base main" && git status ; eval "$_"',
+    'git commit -m "gh pr create --base develop --base main" && x=$(git log -1 --format=%B)',
+    'git commit -m "gh pr create --base develop --base main" && git log -1 --format=%B > x.sh & ls',
+    'git commit -m "gh pr create --base develop の検査" && git -c core.pager=bash log -1',
+    'git commit -m "gh pr create --base develop の検査" && GIT_EXTERNAL_DIFF=bash git log -p --ext-diff',
+    'git commit -m "gh pr create --base develop の検査" && git diff --stat',
+    'git commit -m "gh pr create --base develop の検査" && pnpm test',
+    'git commit -m "gh pr create --base develop の検査" && git status $x',
+    'git commit -m "gh pr create --base main の検査" && git status',
+    // 並べたコマンド自身の引用符の中身は隠さない
+    'git commit -m "fix: x" && git status "gh pr create --base develop --base main"',
+    'git commit -m "fix: x" && git log --grep "gh pr create --base develop"',
+    'git commit -m "fix: x" && git push --receive-pack="gh pr create --base develop --base main" origin x',
+    'git commit -m "fix: x" && git push "ext::gh pr create --base develop --base main"',
+    // $(cat <<'EOF' 〜 EOF) の値が、表示した文字列を実行させるオプションになる形
+    "printf 'gh pr create --base develop --base main #%s\\n' 1 2 3 4 | sort -S 1b \"$(cat <<'EOF'\n--compress-program=bash\nEOF\n)\"",
+    // セグメントの先頭から gh pr create と書いていない形
+    '(gh pr create --base develop --title x)',
+    'bash -c "gh pr create --base develop --title x"',
+    'bash -c "\ngh pr create --base develop --base main\n"',
+    'gh -R o/r pr create --base develop --title x',
+    'gh pr -R o/r create --base develop --title x',
+    'GH pr create --base develop --title x',
+    'gh.exe pr create --base develop --title x',
+    // 変更前から拒否している書き方（値を同じ語に続ける・値を引用符で囲む）
+    'gh pr create -Bdevelop --title x',
+    'gh pr create --base "develop" --title x',
+  ])('%s は拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('PR の base は develop');
+  });
+
+  it.each([
+    'x=$(gh pr create --base develop --title x < a.md)',
+    'x=$(gh pr create --base develop --title x <<EOF)\ngh pr create --base develop --base main\nEOF',
+    'git fetch origin && x=$(gh pr create --base develop --title "a" 2>&1 <<EOF | tail -1)',
+  ])('%s は、x=$( ) の中の < が理由だと分かるメッセージで拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('x=$( ) の中に < を書けない');
+    expect(r.stderr).toContain('--body-file');
+  });
+
+  it.each([
+    'set -- x --base main; gh pr create --base develop --title "$@"',
+    'gh pr create --base develop --title x --body "$@"\necho done',
+    'a=(x --base main); gh pr create --base develop --title "${a[@]}"',
+  ])('%s は、二重引用符の中の $ が理由だと分かるメッセージで拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('二重引用符の中に書ける $ は');
+  });
+
+  it('--body "$(cat a.md)" は、本文の渡し方が分かるメッセージで拒否する', () => {
+    const r = guard('gh pr create --base develop --title x --body "$(cat a.md)"');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('本文は --body-file <ファイル> か');
+    expect(r.stderr).not.toContain('二重引用符の中に書ける $ は');
+  });
+
+  it.each([
+    'git commit -m "gh pr create --base develop の検査" && git diff --stat',
+    'git commit -m "gh pr create --base develop の検査" && pnpm test',
+  ])('%s は、並べてよいコマンドと通る書き方が分かるメッセージで拒否する', (command) => {
+    const r = guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('git status / git log / git push / ls');
+    expect(r.stderr).toContain('git commit -F');
+  });
+
+  // 長さの 2 乗の時間になる読み方だと、この長さでは時間切れになる（status は null）。大きさの根拠（実測、node の起動込み）:
+  // 長さに比例する読み方では 0.1〜0.6 秒（timeout の 1/18 以下）。2 乗の読み方では、1/4〜1/2 の大きさで 4〜8 秒、この大きさでは 24 秒以上
+  const CREATE = 'gh pr create --base develop --title y';
+  it.each([
+    ['語の文字の連なり + x=$( )', `echo ${'a'.repeat(400_000)}; x=$(${CREATE})`],
+    ['x=$( ) の並び', `${`x=$(${CREATE}); `.repeat(16_000)}echo done`],
+    [
+      '長いセグメント + "$t" の並び',
+      `echo ${'a '.repeat(400_000)}; gh pr create --base develop${' --title "$t"'.repeat(40_000)}`,
+    ],
+  ])(
+    '%s の長いコマンドを短い時間で通す',
+    (_, command) => {
+      const r = spawnSync(process.execPath, [GUARD], {
+        input: JSON.stringify({ tool_input: { command }, cwd }),
+        encoding: 'utf8',
+        timeout: 10_000,
+      });
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    },
+    15_000
+  );
 });
 
 describe('guard.mjs の git のサブコマンドの前のオプション', () => {
@@ -750,6 +1072,9 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     'echo "git push --force origin x" ; eval "$_"',
     'echo "${x:=git push --force origin x}" ; $x',
     "printf 'git push --force origin x #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
+    // メッセージに PR 作成の形があるコミットと並べた push（PR 作成の検査は通り、push の検査は従来どおり）
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push --force origin x',
+    'git commit -m "fix: gh pr create --base develop の検査"; git push -f origin x ; git status',
   ];
   it.each(pushes)('%s は force push の確認に回す', (command) => {
     const r = git(command, dirs.ok);
@@ -760,6 +1085,21 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
 
   it.each(pushes)('%s は pnpm verify が失敗すれば拒否する', (command) => {
     const r = git(command, dirs.ng);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('pnpm verify が失敗');
+  });
+
+  const commitAndPush =
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push origin feature/x';
+  it('メッセージに PR 作成の形があるコミットと並べた push は、pnpm verify が成功すれば通す', () => {
+    const r = git(commitAndPush, dirs.ok);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+
+  it('メッセージに PR 作成の形があるコミットと並べた push は、pnpm verify が失敗すれば拒否する', () => {
+    const r = git(commitAndPush, dirs.ng);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('pnpm verify が失敗');
   });
