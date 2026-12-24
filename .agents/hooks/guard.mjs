@@ -78,14 +78,90 @@ function stripHeredocs(cmd) {
   return out;
 }
 
+/**
+ * text の閉じた引用符の塊（QUOTED と同じ読み方）を closed(塊) に、閉じない引用符を unclosed に置き換える。
+ * 引用符の中身を、閉じる引用符の手前か、それ以上読めない位置（文字列の終わり・改行の前の \）まで読む。そこで閉じなければ、
+ * 読んだ範囲にある同じ種類の引用符も同じ位置で止まって閉じない（" は前の " から読むと \ の直後にあり、そこから先は同じ読み方になる。' は後ろに ' が無い）。
+ * 読んだ範囲を読み直さないので、時間は長さに比例する
+ */
+function replaceQuoted(text, closed, unclosed) {
+  const inside = { '"': /"(?:\\.|[^"\\])*/y, "'": /'[^']*/y };
+  // この位置より前で始まる引用符は閉じない
+  const dead = { '"': 0, "'": 0 };
+  const open = /["']/g;
+  let out = '';
+  let last = 0;
+  for (let m; (m = open.exec(text)); ) {
+    const c = m[0];
+    let end = m.index;
+    if (end >= dead[c]) {
+      inside[c].lastIndex = end;
+      end += inside[c].exec(text)[0].length;
+      if (text[end] !== c) dead[c] = end;
+    }
+    const piece = m.index < dead[c] ? (unclosed ?? c) : closed(text.slice(m.index, end + 1));
+    out += text.slice(last, m.index) + piece;
+    last = open.lastIndex = m.index < dead[c] ? m.index + 1 : end + 1;
+  }
+  return out + text.slice(last);
+}
+// 閉じた引用符の塊を取り除く（閉じない引用符はそのまま残す）
+const dropQuoted = (text) => replaceQuoted(text, () => '');
+// words と同じ語分割。閉じない引用符は words でも語の区切りなので、先に空白にして、words が閉じない引用符を読み直さないようにする
+const wordsOf = (seg) => words(replaceQuoted(seg, (q) => q, ' '));
+
 // text の中で始まるヒアドキュメントの終端語（<< の出現順）
 function heredocTags(text) {
-  const bare = text
-    .replace(/(?<!<)<<(-?)\s*(['"])([A-Za-z_]\w*)\2/g, '<<$1$3')
-    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '')
+  const bare = dropQuoted(text.replace(/(?<!<)<<(-?)\s*(['"])([A-Za-z_]\w*)\2/g, '<<$1$3'))
     // 語頭の # 以降はコメント。コメント内の << でヒアドキュメントは始まらない
     .replace(/(^|[\s;&|()])#.*$/, '$1');
   return [...bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g)].map((m) => m[1]);
+}
+
+// ファイルを本文として読む gh のオプション（--input は gh api）
+const FILE_OPT = /^(?:--body-file|--input|-F)(.*)$/;
+/**
+ * gh のセグメントで、ファイルを本文として読むオプションの値を全部集める（- は標準入力）。gh が使う値を 1 つに決めず、次の両方を検査の対象にする。
+ * - 語に分けた読み方: -F m.md・--body-file=m.md・-Fm.md・-F-。重複も、他のオプションの値になっている語も入る
+ * - セグメントの文字列への正規表現の一致の全部（引用符の中の --body-file x も入る）
+ * 値は、そのままの形・key=@m.md（gh api の -F）の m.md・後ろの閉じ括弧を外した形（(gh ... -F m.md)）のどれも候補にする
+ */
+function optionFiles(seg) {
+  const ws = wordsOf(seg);
+  return [
+    ...ws.flatMap((w, k) => {
+      const m = w.match(FILE_OPT);
+      return m ? [m[1] ? m[1].replace(/^=/, '') : ws[k + 1]] : [];
+    }),
+    ...[...seg.matchAll(/(?:--body-file|-F)[\s=]+("[^"]+"|'[^']+'|\S+)/g)].map((m) =>
+      m[1].replace(/^["']|["']$/g, '')
+    ),
+  ].flatMap((v) => (v ? [v, v.replace(/^[^=]*=@/, ''), v.replace(/\)+$/, '')] : []));
+}
+// /bin/cat・\cat・(cat・cat.exe もコマンド名で判定する
+const READ_CMD = /^[({]?\\?(?:\S*[\\/])?(?:cat|get-content|gc|type)(?:\.exe)?$/i;
+/**
+ * seg の中で読まれるファイルの候補。cat などの引数（最初の cat などより後ろの、- で始まらない語の全部）と、< のリダイレクト先。
+ * 引用符を外した語（空白を含むパス）と、引用符・括弧・$ ・` を空白にした語（"$(cat m.md)"・`cat m.md`・$(< m.md) の中）の両方で読む
+ */
+function readFiles(seg) {
+  return [wordsOf(seg), seg.replace(/["'`(){}$]/g, ' ').split(/\s+/)].flatMap((ws) => {
+    // < file・<file・0<file（<< と <( は除く）
+    const files = ws.flatMap((w, k) => {
+      const m = w.match(/^\d*<(?![<(&])(.*)$/);
+      return m ? [m[1] || ws[k + 1]] : [];
+    });
+    const c = ws.findIndex((w) => READ_CMD.test(w));
+    if (c >= 0)
+      files.push(
+        ...ws
+          .slice(c + 1)
+          .filter((w) => !w.startsWith('-'))
+          // (cat m.md) の閉じ括弧は引数から外す
+          .map((w) => w.replace(/\)+$/, ''))
+      );
+    return files;
+  });
 }
 
 // 複合コマンドの開始・終了・区切りの語で始まるか、括弧で終わるセグメント
@@ -215,7 +291,43 @@ function splitOutside(text, sep) {
   return parts;
 }
 
-const lines = stripHeredocs(command);
+/**
+ * 行継続（行末の \ + 改行。\ は奇数個）を連結したコマンド。bash は \ と改行を取り除いて次の行とつなぐ。ヒアドキュメントの本文の中は連結しない。
+ * PowerShell は行末の \ で行をつながないので、連結しない読み方（1 行ずつ）と連結した読み方の両方を判定し、どちらかが拒否すれば拒否する
+ * ponytail: 単一引用符の中の行末の \（bash はつながない）も連結する。連結した読み方は足すだけなので、拒否が増える側にしか働かない
+ */
+function joinContinued(cmd) {
+  const out = [];
+  const pending = [];
+  const src = cmd.split('\n');
+  const continued = (line) => {
+    let k = line.length;
+    while (k > 0 && line[k - 1] === '\\') k--;
+    return (line.length - k) % 2 === 1;
+  };
+  for (let n = 0; n < src.length; n++) {
+    let line = src[n];
+    if (pending.length) {
+      if (line.trim() === pending[0]) pending.shift();
+    } else {
+      // つないだ行は最後に 1 回だけ連結する（処理時間を長さに比例させる）
+      const head = [];
+      while (n + 1 < src.length && continued(line)) {
+        head.push(line.slice(0, -1));
+        line = src[++n];
+      }
+      if (head.length) line = head.join('') + line;
+      pending.push(...heredocTags(line));
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+const joined = joinContinued(command);
+// 判定する読み方。行継続が無ければ 1 つ
+const readings = joined === command ? [command] : [command, joined];
+const lineSets = readings.map((r) => stripHeredocs(r));
+const lines = lineSets.flat();
 /**
  * 引用符の範囲を、bash と PowerShell のどちらでも同じに読めるコマンドか。次のどれかがあると読み方が食い違いうる。
  * - 単一引用符の外の \ と `（片方のシェルだけでエスケープになる）・$(（中で引用符が入れ子になる）・<#（PowerShell のコメント）
@@ -388,7 +500,8 @@ function toSegments(lines) {
   }
   return segments;
 }
-const segments = toSegments(lines);
+// 読み方ごとに分ける（パイプのつながりを読み方の間でまたがない）
+const segments = lineSets.flatMap((ls) => toSegments(ls));
 
 /**
  * 引用符の中身がどこでも実行されないコマンドか（コマンド全体で 1 回求める）。次の 3 つをすべて満たすときだけ true。
@@ -443,10 +556,10 @@ const CAPTURED =
 const MESSAGE_CMD = /^git\s+(?:add|commit)(?=\s|$)/;
 /**
  * 引数も標準入力も実行せず、変数にも保存しないコマンド（PR 作成の検査だけで、MESSAGE_CMD や検索・表示のコマンドと同じコマンドに書いてよい）。
- * このセグメント自身の引用符の中身は隠さない（git push の --receive-pack / --exec と ext:: の URL は、自分の引数の文字列を実行する）。
- * git push の検査（pnpm verify・force push の確認）は、この表と関係なくセグメントごとに行う
+ * このセグメント自身の引用符の中身は隠さない。
+ * git push は入れない（--receive-pack / --exec の値と ext:: の URL をシェルに渡して実行するので、並べたコミットのメッセージを読み出して実行できる）
  */
-const LOOK_CMD = /^(?:git\s+(?:status|log|push)|ls)(?=\s|$)/;
+const LOOK_CMD = /^(?:git\s+(?:status|log)|ls)(?=\s|$)/;
 // 値が引用符の塊と記号の少ない文字だけの代入（t="..."）。コマンドを起動しない
 const ASSIGN = new RegExp(`^\\w+=(?:${QUOTED.source}|[\\w./:=,@%+-])*$`);
 const CREATE_BODY =
@@ -514,7 +627,7 @@ function createView(cmd) {
  * ponytail: 確かめたのは pwsh 7.3 以降の既定の引数の渡し方だけ。PowerShell 5.1 と $PSNativeCommandArgumentPassing = 'Legacy' では、
  * 空の値（""・空の "$name"）が引数から消えて次の語が値になる。その環境で使うことになったら、空になりうる値を拒否する
  */
-function checkCreate() {
+function checkCreate(command) {
   const flat = createView(command);
   const ls = stripHeredocs(flat);
   const segs = toSegments(ls);
@@ -553,7 +666,7 @@ function checkCreate() {
     if (!CLEAN_CREATE.test(seg))
       deny(
         `gh pr create の形を判定できない。行・セグメントの先頭から gh pr create と書く（括弧・bash -c・gh.exe は使えない。-R は gh pr create -R <リポジトリ> の位置に書く）。${CREATE_FORM}` +
-          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する。通すのは、同じコマンドの他の部分が git add / git commit と git status / git log / git push / ls、検索・表示、cd だけで、変数の展開が無いとき（他のコマンドは別のコマンドに分けるか、メッセージをファイルから渡す: git commit -F・--body-file）。'
+          '別のコマンドの引用符の中に gh pr create と書いた形も拒否する。通すのは、同じコマンドの他の部分が git add / git commit と git status / git log / ls、検索・表示、cd だけで、変数の展開が無いとき（git push など他のコマンドは別のコマンドに分けるか、メッセージをファイルから渡す: git commit -F・--body-file）。'
       );
     // 複数行の --body "..." の 2 行目以降は、下の本文の検査（1 行ずつ）からは gh の引数に見えない。ここで値の全体を見る
     if (MARKER.test(seg))
@@ -608,8 +721,10 @@ function checkCreate() {
       deny(`${CREATE_RULE}base / head の値は展開・置換を使わず、そのまま書く。`);
   }
 }
-checkCreate();
+readings.forEach(checkCreate);
 
+// pnpm verify の結果（最初の push で実行する）
+let verified;
 for (const [i, { seg, body }] of segments.entries()) {
   // 引用符の中身を隠すのは、検索・表示のコマンドのセグメントだけ
   const hide = quiet && inert(seg, DATA_CMD);
@@ -632,7 +747,9 @@ for (const [i, { seg, body }] of segments.entries()) {
     // force push は拒否せずユーザー確認に回す（他の判定を通過した後に ask を返す）
     if (/--force|\s-f(\s|$)|\s\+\S/.test(seg)) askReason = 'force push を実行しようとしている。';
     // push 前に CI と同じ検証を通す（CI の Lint & TypeScript / Unit Tests と同じスクリプト）
-    const r = runPnpm(['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    // 同じコマンドの中では 1 回だけ実行する（行継続のある push は 2 つの読み方の両方にある）
+    verified ??= runPnpm(['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const r = verified;
     if (r.status !== 0) {
       const out = `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-40).join('\n');
       deny(`pnpm verify が失敗したので push を拒否した。直してから再度 push する。\n${out}`);
@@ -708,63 +825,37 @@ for (const [i, { seg, body }] of segments.entries()) {
         `post-review はレビュアー（${REVIEWERS.join(' / ')}）だけが実行できる（実行者: ${agent || 'メインセッション'}）。`
       );
     }
-  } else if (/\bgh\b/.test(seg)) {
+  } else if (/\bgh\b/i.test(seg)) {
     if (MARKER.test(seg) || MARKER.test(body))
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
-    // gh が標準入力から本文を読むときは、つながるセグメントの文字列・本文と、cat などの引数・< のリダイレクト先のファイルを検査する。
+    const posted =
+      'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。';
+    const given = optionFiles(seg);
+    // gh 自身（--body "$(cat m.md)"・--body (Get-Content m.md) の置換で読むファイルも検査する）
+    let sources = [segments[i]];
+    // gh が標準入力から本文を読むときは、つながるセグメントの文字列・本文と、cat などの引数・< のリダイレクト先のファイルも検査する。
     // ponytail: 任意プログラムの出力や変数（$body | gh ...）は検査できず、ruleset と目視に頼る。迂回が起きたら gh を専用スクリプト経由に限る
-    if (/(?:--body-file|-F|--input)[\s=]+-(?=[\s)]|$)|=@-(?=[\s)]|$)/.test(seg)) {
-      // gh 自身と、パイプで直前につながるセグメント
-      let sources = [segments[i]];
+    if (
+      given.includes('-') ||
+      /(?:--body-file|-F|--input)[\s=]+-(?=[\s)]|$)|=@-(?=[\s)]|$)/.test(seg)
+    ) {
+      // パイプで直前につながるセグメント
       for (let j = i; j > 0 && segments[j].piped; j--) sources.push(segments[j - 1]);
       // 複合コマンド（{ cat m.md; } | gh・{ gh ...; } < m.md）はつながるセグメントを特定できないので、全体を検査する（拒否側に倒す）
       if (segments.some((s) => COMPOUND.test(s.seg))) sources = segments;
-      for (const s of sources) {
-        if (MARKER.test(s.seg) || MARKER.test(s.body))
-          deny(
-            'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。'
-          );
-        const ws = words(s.seg);
-        // < file・<file・0<file（<< と <( は除く）
-        const files = ws.flatMap((w, k) => {
-          const m = w.match(/^\d*<(?![<(&])(.*)$/);
-          return m ? [m[1] || ws[k + 1]] : [];
-        });
-        // /bin/cat・\cat・(cat・cat.exe もコマンド名で判定する。(cat m.md) の閉じ括弧は引数から外す
-        const c = ws.findIndex((w) =>
-          /^[({]?\\?(?:\S*[\\/])?(?:cat|get-content|gc|type)(?:\.exe)?$/i.test(w)
-        );
-        if (c >= 0)
-          files.push(
-            ...ws
-              .slice(c + 1)
-              .filter((w) => !w.startsWith('-'))
-              .map((w) => w.replace(/\)+$/, ''))
-          );
-        for (const f of files) {
-          if (!f) continue;
-          const path = resolve(cwd, f);
-          if (
-            existsSync(path) &&
-            statSync(path).isFile() &&
-            MARKER.test(readFileSync(path, 'utf8'))
-          )
-            deny(
-              'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。'
-            );
-        }
-      }
+      if (sources.some((s) => MARKER.test(s.seg) || MARKER.test(s.body))) deny(posted);
     }
-    const file = seg
-      .match(/(?:--body-file|-F)[\s=]+("[^"]+"|'[^']+'|\S+)/)?.[1]
-      ?.replace(/^["']|["']$/g, '');
-    if (
-      file &&
-      file !== '-' &&
-      existsSync(resolve(cwd, file)) &&
-      MARKER.test(readFileSync(resolve(cwd, file), 'utf8'))
-    ) {
-      deny('review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。');
+    // 同じ名前は 1 回だけ読む
+    const files = new Set(
+      [...given, ...sources.flatMap((s) => readFiles(s.seg))].filter((f) => f && f !== '-')
+    );
+    // 本文のファイルは同じコマンドの中で書ける（cat > n.md <<EOF 〜 の次の行で投稿する形。hook の時点ではファイルが無いか、古い中身）。
+    // ファイルを読む gh と同じコマンドのどこかにマーカーがあれば拒否する
+    if (files.size && readings.some((r) => MARKER.test(r))) deny(posted);
+    for (const f of files) {
+      const path = resolve(cwd, f);
+      if (existsSync(path) && statSync(path).isFile() && MARKER.test(readFileSync(path, 'utf8')))
+        deny(posted);
     }
   }
 }
