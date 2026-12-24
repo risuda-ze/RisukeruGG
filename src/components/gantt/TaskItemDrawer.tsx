@@ -275,7 +275,7 @@ function TaskItemDetail({
                 {format(toJstWallClock(e.createdAt), 'yyyy/M/d HH:mm')}
               </span>{' '}
               {members.find((m) => m.userId === e.actorId)?.displayName ?? '—'}:{' '}
-              {describeEvent(e, statuses, categories, members)}
+              {describeEvent(e, statuses, categories, categoriesError, members)}
             </li>
           ))}
         </ul>
@@ -569,6 +569,7 @@ function describeEvent(
   e: TaskItemEvent,
   statuses: TaskStatus[],
   categories: Category[],
+  categoriesError: boolean,
   members: TeamMember[]
 ): string {
   const after = e.after;
@@ -586,6 +587,8 @@ function describeEvent(
     case 'item.dates_changed':
       return `日時を ${formatDateRange(asRange(e.before))} から ${formatDateRange(asRange(after))} に変更`;
     case 'item.category_changed':
+      // カテゴリを読めないときは、変更先の名前を「なし」で代えない
+      if (categoriesError && after != null) return `カテゴリを変更（${CATEGORY_LOAD_ERROR}）`;
       return `カテゴリを「${categories.find((c) => c.id === after)?.name ?? 'なし'}」に変更`;
     case 'item.parent_changed':
       return '親タスクを変更';
