@@ -775,6 +775,8 @@ describe('guard.mjs の gh pr create の base', () => {
     'x=$(gh pr create --base develop --title x)',
     "url=$(gh pr create --base develop --title 'fix(agent): x' --body-file a.md | tail -1)",
     'git fetch origin && x=$(gh pr create --base main --head develop --title v0.3.0); echo done',
+    'x=$(gh pr create --base develop --title x 2>&1)',
+    'x=$(gh pr create --base develop --title x >out.txt)',
     // 引用符の中に PR 作成の形を書いただけの git add / git commit
     'git commit -m "gh pr create --base develop"',
     'git add -A && git commit -m "docs: gh pr create --base develop --base main は拒否される"',
@@ -913,6 +915,13 @@ describe('guard.mjs の gh pr create の base', () => {
     'x="$(gh pr create --base develop --title x)"',
     'x=$(gh pr create --base develop --title $(echo --base main))',
     'echo "a; x=$(gh pr create --base develop --base main)"',
+    // 出力を変数に受ける形の中の <。) を外すと <<EOF がヒアドキュメントの開始に読め、PowerShell が実行する次の行が検査から外れる
+    'x=$(gh pr create --base develop --title x <<EOF)\ngh pr create --base develop --base main\nEOF',
+    'x=$(gh pr create --base develop --title x <<EOF )\ngh pr create --base develop --base main\nEOF',
+    'x=$(gh pr create --base develop --title x <<\'EOF\')\ngh pr create --base main --title "--base develop"\nEOF',
+    'x=$(gh pr create --base develop --title x <<-EOF)\ngh pr create -R o/r --base develop --head a --head b\nEOF',
+    'x=$(gh pr create --base develop --title x < a.md)',
+    'x=$(gh pr create --base develop --title x <a.md)',
     // 引用符の中が実行されうるコマンド・git add / git commit 以外と並べた形
     'GIT_EDITOR="gh pr create --base develop --base main" git commit',
     'git -c core.editor="gh pr create --base develop --base main" commit',
