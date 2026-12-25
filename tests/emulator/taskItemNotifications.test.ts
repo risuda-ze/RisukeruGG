@@ -68,7 +68,7 @@ async function notices(): Promise<string[][]> {
   const snap = await db.collection(`${T}/taskItemEvents`).get();
   for (const doc of snap.docs.filter((e) => !delivered.has(e.id))) {
     delivered.add(doc.id);
-    await notifyTaskItemOperation(TEAM, doc.data());
+    await notifyTaskItemOperation(TEAM, doc.id, doc.data());
   }
   return send.mock.calls.map(([, embed]) => {
     const e = embed as { title: string; fields: { name: string; value: string }[] };
@@ -108,6 +108,20 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
   it('Discord からの作成は送らない', async () => {
     await create({ title: '備品購入' }, { ...ctx, source: 'discord' });
     expect(await notices()).toEqual([]);
+  });
+
+  it('同じ記録が 2 回届いても 1 通だけ送り、処理済みの記録を 1 件残す（IN-003-5）', async () => {
+    await create({ title: '備品購入' });
+    const [record] = (await db.collection(`${T}/taskItemEvents`).get()).docs;
+    send.mockClear();
+    await Promise.all([
+      notifyTaskItemOperation(TEAM, record.id, record.data()),
+      notifyTaskItemOperation(TEAM, record.id, record.data()),
+    ]);
+    await notifyTaskItemOperation(TEAM, record.id, record.data());
+    expect(send).toHaveBeenCalledTimes(1);
+    const claimed = await db.collection(`${T}/discordNotifiedEvents`).get();
+    expect(claimed.docs.map((d) => d.id)).toEqual([record.id]);
   });
 
   it('AC-54: 進め方（工程 5 件）からの生成は 1 通だけ', async () => {
