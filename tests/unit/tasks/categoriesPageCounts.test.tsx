@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   count: vi.fn(),
   members: [{ userId: 'u_me', role: 'member' }],
   categories: [],
+  categoriesError: false,
 }));
 
 vi.mock('@/stores/auth', () => ({
@@ -46,8 +47,13 @@ vi.mock('@/stores/taskStatuses', () => ({
     selector({ statuses: state.statuses, error: state.statusesError, subscribe: state.subscribe }),
 }));
 vi.mock('@/stores/categories', () => ({
+  CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
   useCategoryStore: (selector: (s: unknown) => unknown) =>
-    selector({ categories: state.categories, subscribe: state.subscribe }),
+    selector({
+      categories: state.categories,
+      error: state.categoriesError,
+      subscribe: state.subscribe,
+    }),
 }));
 vi.mock('@/lib/repositories/taskItems', () => ({ countTaskItemsByStatus: state.count }));
 vi.mock('@/lib/repositories/taskStatuses', () => ({
@@ -89,6 +95,7 @@ describe('状態の設定画面のタスク件数', () => {
     root = createRoot(container);
     state.statuses = STATUSES;
     state.statusesError = false;
+    state.categoriesError = false;
   });
 
   afterEach(() => {
@@ -130,5 +137,17 @@ describe('状態の設定画面のタスク件数', () => {
       'ステータスを読み込めませんでした'
     );
     expect(container.textContent).not.toContain('ステータスがありません');
+  });
+
+  it('カテゴリの購読に失敗したら、「カテゴリがありません」で代えずエラーを表示する', async () => {
+    state.count.mockResolvedValue({ todo: 0, done: 0 });
+    await render();
+    expect(container.textContent).toContain('カテゴリがありません');
+
+    state.categoriesError = true;
+    await render();
+    const alerts = [...container.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
+    expect(alerts).toEqual(['カテゴリを読み込めませんでした']);
+    expect(container.textContent).not.toContain('カテゴリがありません');
   });
 });

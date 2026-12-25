@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/auth';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import type { TaskStatus, Category } from '@/types/entities';
 import {
   createColumn,
@@ -572,6 +572,7 @@ function CategorySettings() {
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribe = useCategoryStore((s) => s.subscribe);
   const teamId = currentTeam?.id;
 
@@ -666,8 +667,15 @@ function CategorySettings() {
 
       {/* カテゴリ一覧 */}
       <Card noPadding>
-        {categories.length === 0 && (
-          <p className="px-[18px] py-3 text-sm text-text-muted">カテゴリがありません</p>
+        {/* 読み込みに失敗したら、空の一覧で代えない */}
+        {categoriesError ? (
+          <p role="alert" className="px-[18px] py-3 text-sm text-danger">
+            {CATEGORY_LOAD_ERROR}
+          </p>
+        ) : (
+          categories.length === 0 && (
+            <p className="px-[18px] py-3 text-sm text-text-muted">カテゴリがありません</p>
+          )
         )}
         <div className="divide-y divide-border">
           {categories.map((cat) => (

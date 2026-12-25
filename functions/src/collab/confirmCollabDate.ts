@@ -43,10 +43,8 @@ export const confirmCollabDate = onCall(
 
       tx.set(scheduleRef, {
         title: `[コラボ] ${session.title}（${session.partnerName}さんと）`,
-        type: 'stream',
         startAt: confirmedDateObj,
         endAt: endDate,
-        platform: null,
         description: `コラボ相手: ${session.partnerName}`,
         participantIds: [],
         collabPartnerName: session.partnerName,
