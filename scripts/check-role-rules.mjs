@@ -161,9 +161,13 @@ for (const path of ['playbooks/p1', 'categories/c1', 'taskStatuses/k1']) {
   ng(await del(`teams/t1/${path}`, t.st), `${path}: スタッフは削除不可`);
 }
 
-// ── チーム設定: メンバーのみ ──
+// ── チーム設定: 変更はメンバーのみ。削除はクライアントから誰もできない（Admin SDK のみ） ──
 assert.equal(await put('teams/t1', { name: str('t') }, OWNER), 200);
+ng(await del('teams/t1', t.mem), 'メンバーでもチームのドキュメントは削除不可');
+ng(await del('teams/t1', t.st), 'スタッフはチームのドキュメントを削除不可');
+ng(await del('teams/t1', t.out), '部外者はチームのドキュメントを削除不可');
 ng(await patch('teams/t1', { name: str('y') }, t.st), 'スタッフはチーム設定を変更不可');
+// patch は currentDocument.exists=true 付き。削除の拒否のあともドキュメントが残っていることも確かめる
 ok(await patch('teams/t1', { name: str('y') }, t.mem), 'メンバーはチーム設定を変更可');
 
 console.log('role rules: OK');
