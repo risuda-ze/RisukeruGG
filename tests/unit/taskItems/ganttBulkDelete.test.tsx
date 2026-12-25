@@ -58,8 +58,9 @@ vi.mock('@/stores/taskStatuses', () => ({
     selector({ statuses: STATUSES, error: false, subscribe: noop }),
 }));
 vi.mock('@/stores/categories', () => ({
+  CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
   useCategoryStore: (selector: (s: unknown) => unknown) =>
-    selector({ categories: EMPTY, subscribe: noop }),
+    selector({ categories: EMPTY, error: false, subscribe: noop }),
 }));
 vi.mock('@/lib/repositories/taskItems', () => {
   const port = () => defined(mocks.port);
