@@ -21,7 +21,7 @@ import {
   type TaskItemDatesInput,
 } from '@/lib/validations/taskItems';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import type { Playbook } from '@/types/playbooks';
 import type { TaskItem } from '@/types/taskItems';
@@ -52,6 +52,7 @@ export function AddTaskItemModal({ onClose, parent }: Props) {
   const members = useAuthStore((s) => s.members);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const { confirmWiden, dialog } = useConfirmWiden();
 
   const [mode, setMode] = useState<Mode>('single');
@@ -120,6 +121,11 @@ export function AddTaskItemModal({ onClose, parent }: Props) {
         }
         if (!playbook) next.playbookId ??= '必須項目です。';
         setErrors(next);
+        return;
+      }
+      // カテゴリを読めないまま生成すると、工程の既定のカテゴリが付かないタスクができる
+      if (categoriesError) {
+        setErrors({ form: CATEGORY_LOAD_ERROR });
         return;
       }
       await generateTaskItemsFromPlaybook(

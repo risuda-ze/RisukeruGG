@@ -15,6 +15,7 @@ const { mocks, select, noop } = vi.hoisted(() => ({
     getItems: vi.fn(),
     statuses: [] as TaskStatus[],
     statusesError: false,
+    categoriesError: false,
   },
   select: (state: unknown) => (selector: (s: unknown) => unknown) => selector(state),
   noop: () => () => {},
@@ -30,7 +31,14 @@ vi.mock('@/stores/auth', () => ({
 }));
 vi.mock('@/stores/schedule', () => ({ useScheduleStore: select({ schedules: [] }) }));
 vi.mock('@/stores/categories', () => ({
-  useCategoryStore: select({ categories: [], subscribe: noop }),
+  CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
+  useCategoryStore: select({
+    categories: [],
+    subscribe: noop,
+    get error() {
+      return mocks.categoriesError;
+    },
+  }),
 }));
 vi.mock('@/stores/taskStatuses', () => ({
   useTaskStatusesStore: (selector: (s: unknown) => unknown) =>
@@ -130,6 +138,7 @@ describe('AI 相談のコンテキストのタスク', () => {
     mocks.statuses = [status('todo', null, 0), status('doing', null, 1), status('done', 'done', 2)];
     mocks.getItems.mockResolvedValue([]);
     mocks.statusesError = false;
+    mocks.categoriesError = false;
     useAIChatStore.getState().clearMessages();
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
@@ -217,5 +226,17 @@ describe('AI 相談のコンテキストのタスク', () => {
     const context = await send('こんにちは');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(context.tasks).toEqual([]);
+  });
+
+  it('カテゴリの購読に失敗したら、エラーを表示し、送信はできる', async () => {
+    mocks.categoriesError = true;
+    mocks.fetchTaskItemsInStatuses.mockResolvedValue([]);
+    await act(async () => root.render(<AIChatPage />));
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'カテゴリを読み込めませんでした'
+    );
+    await send('こんにちは');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

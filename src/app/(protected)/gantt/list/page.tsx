@@ -20,7 +20,7 @@ import { subscribeTaskItemsForList } from '@/lib/repositories/taskItems';
 import { EMPTY_GANTT_SEARCH, isSearching, type GanttSearch } from '@/lib/taskItems/gantt';
 import { doneStatusIds, filterTaskItems, sortByDue } from '@/lib/taskItems/list';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import type { TaskItem } from '@/types/taskItems';
 
@@ -48,6 +48,7 @@ function ListContent() {
   const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
 
   // ?assignee={uid} で、担当者を指定して開ける
@@ -187,6 +188,11 @@ function ListContent() {
         {rootTitleError && (
           <p role="alert" className="px-4 pt-4 text-sm text-danger md:px-7">
             最上位タスクのタイトルを読み込めませんでした
+          </p>
+        )}
+        {categoriesError && (
+          <p role="alert" className="px-4 pt-4 text-sm text-danger md:px-7">
+            {CATEGORY_LOAD_ERROR}
           </p>
         )}
         {loadError || statusesError ? (

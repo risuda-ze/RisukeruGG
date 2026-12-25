@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useScheduleStore } from '@/stores/schedule';
 import { subscribeCollabSessions } from '@/lib/repositories/collabs';
@@ -39,6 +39,7 @@ export default function DashboardPage() {
   const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const schedules = useScheduleStore((s) => s.schedules);
   const subscribeSchedules = useScheduleStore((s) => s.subscribe);
@@ -262,6 +263,12 @@ export default function DashboardPage() {
               }
             />
             <div className="px-[18px] py-[14px]">
+              {/* カテゴリを読めないときは、カテゴリなしの表示で代えない */}
+              {categoriesError && (
+                <p role="alert" className="pb-2 text-center text-[12px] text-danger">
+                  {CATEGORY_LOAD_ERROR}
+                </p>
+              )}
               {tasksError ? (
                 <p role="alert" className="py-4 text-center text-[12px] text-danger">
                   タスクを読み込めませんでした

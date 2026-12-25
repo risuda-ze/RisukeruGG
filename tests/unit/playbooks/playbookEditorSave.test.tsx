@@ -128,6 +128,7 @@ describe('進め方の保存で、型から外した項目を消す', () => {
           members={[]}
           categories={[]}
           onSave={onSave}
+          onSaveErrorAfterUnmount={() => {}}
           onCancel={() => {}}
         />
       )
