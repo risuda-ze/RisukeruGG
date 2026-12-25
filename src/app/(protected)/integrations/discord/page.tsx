@@ -126,7 +126,8 @@ export default function DiscordIntegrationPage() {
 
             {/* 右: 設定セクション */}
             <div className="space-y-5">
-              <DiscordSettingsSection teamId={teamId} isMember={isMember} />
+              {/* チームを切り替えたら、前のチームの設定と入力を持ち越さない */}
+              <DiscordSettingsSection key={teamId} teamId={teamId} isMember={isMember} />
               {!isMember && (
                 <p className="text-[12px] text-center pb-4" style={{ color: 'var(--text-muted)' }}>
                   Discord連携の設定はチームの「メンバー」のみが行えます。
