@@ -5,6 +5,7 @@ import {
   changeTaskItemStatus,
   createTaskItem,
   deleteTaskItem,
+  deleteTaskItems,
   generateTaskItemsFromPlaybook,
   MAX_DESCENDANTS,
   moveTaskItem,
@@ -437,6 +438,44 @@ describe('削除', () => {
 
   it('存在しないタスクは not-found', async () => {
     await expect(deleteTaskItem(port, ctx, 'none')).rejects.toBeInstanceOf(TaskItemOperationError);
+  });
+});
+
+describe('まとめて削除（gantt-bulk-delete）', () => {
+  const removed = () => port.commits.map((c) => c.events.map((e) => [e.itemId, e.type]));
+
+  it('AC-14: 途中の commit が失敗したら止める。前の分は取り消さず、残りは削除しない', async () => {
+    port.put({ id: 'a' });
+    port.put({ id: 'a1', parentId: 'a', ancestorIds: ['a'] });
+    port.put({ id: 'b' });
+    port.put({ id: 'b1', parentId: 'b', ancestorIds: ['b'] });
+    port.put({ id: 'c' });
+    const failure = new Error('unavailable');
+    const commit = port.commit.bind(port);
+    port.commit = (teamId, tx) =>
+      tx.deletes.includes('b') ? Promise.reject(failure) : commit(teamId, tx);
+
+    await expect(deleteTaskItems(port, ctx, ['a', 'b', 'c'])).rejects.toBe(failure);
+    expect([...port.items.keys()]).toEqual(['b', 'b1', 'c']);
+    expect(removed()).toEqual([[['a', 'item.removed']]]);
+  });
+
+  it('AC-15: すでに無い対象は削除済みとして次へ進み、何も書かない', async () => {
+    port.put({ id: 'a' });
+    await expect(deleteTaskItems(port, ctx, ['x', 'a'])).resolves.toBeUndefined();
+    expect(port.items.size).toBe(0);
+    expect(removed()).toEqual([[['a', 'item.removed']]]);
+  });
+
+  it('AC-20: スタッフは permission-denied で、どのタスクも消えず記録も追記されない', async () => {
+    port.put({ id: 'a', assigneeId: 'u_me' });
+    port.put({ id: 'b' });
+    await expect(deleteTaskItems(port, staff, ['a', 'b'])).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    expect([...port.items.keys()]).toEqual(['a', 'b']);
+    expect(port.commits).toHaveLength(0);
+    expect(port.events).toHaveLength(0);
   });
 });
 

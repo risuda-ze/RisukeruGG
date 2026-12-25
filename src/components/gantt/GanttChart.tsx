@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { format, isWeekend } from 'date-fns';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +20,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import type { Category, TaskStatus, TeamMember } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
+import type { GanttSelection } from './useGanttBulkDelete';
 import { useGanttScroll } from './useGanttScroll';
 
 /** 1 日の幅と行の高さ（px） */
@@ -27,8 +28,8 @@ const DAY_WIDTH = 28;
 const ROW_HEIGHT = 36;
 /** 左の列: タイトル・担当者・カテゴリ */
 const LEFT_COLUMNS = [220, 44, 72];
-const LEFT_WIDTH = LEFT_COLUMNS.reduce((a, b) => a + b, 0);
-const LEFT_TEMPLATE = LEFT_COLUMNS.map((w) => `${w}px`).join(' ');
+/** 編集モードの間、左端に足すチェックボックスの列 */
+const CHECK_WIDTH = 32;
 const HEADERS = ['タイトル', '担当', 'カテゴリ'];
 
 interface Props {
@@ -44,11 +45,16 @@ interface Props {
   onOpen: (itemId: string) => void;
   /** 時間軸の端まで来たとき */
   onExtend: (direction: 'past' | 'future') => void;
+  /** 編集モードの選択。渡している間は、行のクリックと Enter / Space がチェックの切り替えになる */
+  selection?: GanttSelection;
+  /** 行として出しているタスク（上から）が変わったとき。行を出さなくなったら空 */
+  onRowsChange?: (items: TaskItem[]) => void;
 }
 
 /**
  * ガントチャート（PC）。左にタスクの列、右に日単位の時間軸を CSS grid で並べる。
- * 行は roving tabindex で、↑↓ で移動、→← で親の開閉、Enter / Space で詳細を開く。
+ * 行は roving tabindex で、↑↓ で移動、→← で親の開閉、Enter / Space で詳細を開く
+ * （編集モードの間はチェックの切り替え）。
  */
 export function GanttChart({
   items,
@@ -61,6 +67,8 @@ export function GanttChart({
   sort,
   onOpen,
   onExtend,
+  selection,
+  onRowsChange,
 }: Props) {
   // 開閉は保存しない（開き直すと全展開に戻る）
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
@@ -86,7 +94,15 @@ export function GanttChart({
       }),
     [items, collapsedIds, sort, statuses, search]
   );
+  useEffect(() => {
+    onRowsChange?.(rows.map((r) => r.item));
+    return () => onRowsChange?.([]);
+  }, [rows, onRowsChange]);
   const todayIndex = dayIndex(today, range);
+  const leftColumns = selection ? [CHECK_WIDTH, ...LEFT_COLUMNS] : LEFT_COLUMNS;
+  const leftWidth = leftColumns.reduce((a, b) => a + b, 0);
+  const leftTemplate = leftColumns.map((w) => `${w}px`).join(' ');
+  const activate = selection?.onToggle ?? onOpen;
   const timelineTemplate = `repeat(${days.length}, ${DAY_WIDTH}px)`;
   const focusable = Math.min(activeIndex, rows.length - 1);
 
@@ -120,7 +136,7 @@ export function GanttChart({
         break;
       case 'Enter':
       case ' ':
-        onOpen(row.item.id);
+        activate(row.item.id);
         break;
       default:
         return;
@@ -137,13 +153,14 @@ export function GanttChart({
       data-testid="gantt-chart"
       className="relative h-full overflow-auto [overflow-anchor:none]"
     >
-      <div className="relative" style={{ width: LEFT_WIDTH + days.length * DAY_WIDTH }}>
+      <div className="relative" style={{ width: leftWidth + days.length * DAY_WIDTH }}>
         {/* 見出し */}
         <div role="row" className="sticky top-0 z-[3] flex border-b border-border bg-surface">
           <div
             className="sticky left-0 z-[1] grid shrink-0 border-r border-border bg-surface"
-            style={{ gridTemplateColumns: LEFT_TEMPLATE, height: ROW_HEIGHT }}
+            style={{ gridTemplateColumns: leftTemplate, height: ROW_HEIGHT }}
           >
+            {selection && <div role="columnheader" aria-label="選択" />}
             {HEADERS.map((label) => (
               <div
                 key={label}
@@ -182,7 +199,7 @@ export function GanttChart({
             data-testid="gantt-today-line"
             aria-hidden="true"
             className="pointer-events-none absolute top-0 bottom-0 z-[1] w-0.5 bg-danger"
-            style={{ left: LEFT_WIDTH + todayIndex * DAY_WIDTH + DAY_WIDTH / 2 - 1 }}
+            style={{ left: leftWidth + todayIndex * DAY_WIDTH + DAY_WIDTH / 2 - 1 }}
           />
         )}
 
@@ -192,7 +209,9 @@ export function GanttChart({
               key={row.item.id}
               row={row}
               range={range}
+              leftTemplate={leftTemplate}
               timelineTemplate={timelineTemplate}
+              checked={selection?.checkedIds.has(row.item.id)}
               status={statuses.find((s) => s.id === row.item.columnId)}
               category={categories.find((c) => c.id === row.item.categoryId)}
               assignee={members.find((m) => m.userId === row.item.assigneeId)}
@@ -201,14 +220,14 @@ export function GanttChart({
               onFocus={() => setActiveIndex(i)}
               onKeyDown={(e) => onRowKeyDown(e, row)}
               onToggle={() => toggle(row.item.id)}
-              onOpen={() => onOpen(row.item.id)}
+              onActivate={() => activate(row.item.id)}
             />
           ))}
         </div>
         {rows.length === 0 && (
           <p
             className="sticky left-0 px-4 py-10 text-sm text-text-muted"
-            style={{ width: LEFT_WIDTH }}
+            style={{ width: leftWidth }}
           >
             {isSearching(search) ? '該当のタスクはありません' : 'この期間のタスクはありません'}
           </p>
@@ -221,7 +240,10 @@ export function GanttChart({
 interface RowProps {
   row: GanttRow;
   range: GanttRange;
+  leftTemplate: string;
   timelineTemplate: string;
+  /** 編集モードのチェック。編集モードでなければ undefined */
+  checked: boolean | undefined;
   status: TaskStatus | undefined;
   category: Category | undefined;
   assignee: TeamMember | undefined;
@@ -230,13 +252,16 @@ interface RowProps {
   onFocus: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
   onToggle: () => void;
-  onOpen: () => void;
+  /** 行のクリック・Enter / Space（詳細を開く。編集モードの間はチェックの切り替え） */
+  onActivate: () => void;
 }
 
 function Row({
   row,
   range,
+  leftTemplate,
   timelineTemplate,
+  checked,
   status,
   category,
   assignee,
@@ -245,7 +270,7 @@ function Row({
   onFocus,
   onKeyDown,
   onToggle,
-  onOpen,
+  onActivate,
 }: RowProps) {
   const { item, depth, hasChildren } = row;
   const bar = barPosition(item, range);
@@ -256,19 +281,34 @@ function Row({
       role="row"
       aria-level={depth + 1}
       aria-expanded={hasChildren ? !collapsed : undefined}
+      aria-selected={checked}
       data-testid="gantt-row"
       data-item-id={item.id}
       tabIndex={tabIndex}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
-      onClick={onOpen}
+      onClick={onActivate}
       className="group flex cursor-pointer border-b border-border outline-none focus-visible:bg-surface-2 hover:bg-surface"
       style={{ height: ROW_HEIGHT }}
     >
       <div
         className="sticky left-0 z-[2] grid shrink-0 border-r border-border bg-card text-[12px] text-text group-hover:bg-surface group-focus-visible:bg-surface-2"
-        style={{ gridTemplateColumns: LEFT_TEMPLATE }}
+        style={{ gridTemplateColumns: leftTemplate }}
       >
+        {checked !== undefined && (
+          <div role="gridcell" className="flex items-center justify-center">
+            {/* キーボードは行で操作するので、行の中のボタンと同じく tabIndex は -1 */}
+            <input
+              type="checkbox"
+              tabIndex={-1}
+              aria-label={`${item.title}を選択`}
+              checked={checked}
+              onChange={onActivate}
+              onClick={(e) => e.stopPropagation()}
+              className="cursor-pointer"
+            />
+          </div>
+        )}
         <div
           role="gridcell"
           className="flex min-w-0 items-center gap-1 pr-2"

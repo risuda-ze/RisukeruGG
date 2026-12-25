@@ -530,6 +530,25 @@ export async function deleteTaskItem(
   return { committed: true };
 }
 
+/**
+ * 複数のタスクを、渡された順に 1 件ずつ deleteTaskItem で削除する（対象 1 件が 1 操作）。
+ * すでに無い対象は削除済みとして次へ進む。それ以外の失敗はそこで止めて投げ、前の分は取り消さない
+ */
+export async function deleteTaskItems(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  ids: readonly string[]
+): Promise<void> {
+  assertCanWriteTaskItems(ctx);
+  for (const id of ids) {
+    try {
+      await deleteTaskItem(port, ctx, id);
+    } catch (e) {
+      if (!(e instanceof TaskItemOperationError && e.code === 'not-found')) throw e;
+    }
+  }
+}
+
 /* ── 進め方から生成 ───────────────────────────────────── */
 
 /**

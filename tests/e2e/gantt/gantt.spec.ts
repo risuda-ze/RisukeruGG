@@ -49,6 +49,29 @@ async function isAbove(page: Page, first: string, second: string) {
 const rowOf = (page: Page, title: string) =>
   page.getByTestId('gantt-row').filter({ hasText: title });
 
+/* ── 編集モード（gantt-bulk-delete） ── */
+const editButton = (page: Page) => page.getByRole('button', { name: '編集', exact: true });
+const endEditButton = (page: Page) => page.getByRole('button', { name: '編集を終了' });
+const bulkDeleteButton = (page: Page) => page.getByRole('button', { name: '削除', exact: true });
+const bulkConfirm = (page: Page) => page.getByRole('dialog', { name: 'タスクの削除' });
+const checkboxOf = (page: Page, title: string) =>
+  rowOf(page, title).getByRole('checkbox', { name: `${title}を選択` });
+const selectedCount = (page: Page, n: number) => page.getByText(`${n} 件選択中`, { exact: true });
+
+/** 親の詳細ドロワーから子タスクを追加する */
+async function addChildren(page: Page, parentTitle: string, childTitles: string[]) {
+  await rowOf(page, parentTitle).click();
+  const drawer = page.getByTestId('task-item-drawer');
+  for (const childTitle of childTitles) {
+    await drawer.getByRole('button', { name: '子タスクを追加' }).click();
+    await page.locator('#task-item-new-title').fill(childTitle);
+    await page.getByRole('button', { name: '追加する' }).click();
+    await expect(drawer.getByTestId('task-item-children')).toContainText(childTitle);
+  }
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+}
+
 test('メンバー: 単発タスクを作り、詳細で日時を入れ、子を追加して削除する', async ({ page }) => {
   const title = `E2E親 ${Date.now()}`;
   const childTitle = `E2E子 ${Date.now()}`;
@@ -175,6 +198,8 @@ test('メンバー: 存在しない ID を直接開くと「タスクが見つ�
 test('スタッフ: 閲覧はできるが、追加・編集・削除のボタンは出ない（AC-27）', async ({ page }) => {
   await openGanttAs(page, 'kenta@example.com');
   await expect(page.getByRole('button', { name: 'タスクを追加' })).toHaveCount(0);
+  // 編集モードに入る「編集」も出ない（gantt-bulk-delete AC-19）
+  await expect(editButton(page)).toHaveCount(0);
 
   await rowOf(page, SEED_ITEM_TITLE).click();
   const drawer = page.getByTestId('task-item-drawer');
@@ -348,6 +373,263 @@ test('メンバー: 並び順で並び替え、タイトルと担当者で検索
   await expect(rowOf(page, undated)).toHaveCount(0);
 });
 
+test('メンバー: 編集モードで行を選び、まとめて削除する（gantt-bulk-delete AC-1〜AC-3・AC-5〜AC-8・AC-11・AC-12・AC-22・AC-23）', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const [a, b, c] = ['A', 'B', 'C'].map((k) => `E2E一括 ${k} ${stamp}`);
+  await openGanttAs(page, 'taro@example.com');
+  const confirm = bulkConfirm(page);
+  const drawer = page.getByTestId('task-item-drawer');
+
+  // 通常の表示: 「タスクを追加」の左に「編集」。チェックボックスと件数は出ない（AC-1）
+  const editBox = await editButton(page).boundingBox();
+  const addBox = await page.getByRole('button', { name: 'タスクを追加' }).boundingBox();
+  expect(defined(editBox).x).toBeLessThan(defined(addBox).x);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText('件選択中')).toHaveCount(0);
+
+  for (const title of [a, b, c]) {
+    await addItem(page, title);
+    await expect(rowOf(page, title)).toBeVisible();
+  }
+
+  // 編集モード: 最上位・子の全行にチェックの入っていないチェックボックス（AC-2）
+  await editButton(page).click();
+  await expect(endEditButton(page)).toBeVisible();
+  await expect(editButton(page)).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(await page.getByTestId('gantt-row').count());
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  for (const title of [a, b, c, 'シードの子タスク']) {
+    await expect(checkboxOf(page, title)).toBeVisible();
+  }
+  await expect(selectedCount(page, 0)).toBeVisible();
+  await expect(bulkDeleteButton(page)).toBeDisabled();
+
+  // クリック・Space・Enter でチェックが入り、ドロワーは開かない（AC-3）
+  await rowOf(page, a).click();
+  await rowOf(page, b).focus();
+  await page.keyboard.press('Space');
+  await rowOf(page, c).focus();
+  await page.keyboard.press('Enter');
+  for (const title of [a, b, c]) {
+    await expect(checkboxOf(page, title)).toBeChecked();
+    await expect(rowOf(page, title)).toHaveAttribute('aria-selected', 'true');
+  }
+  await expect(selectedCount(page, 3)).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await expect(page).toHaveURL(/\/gantt$/);
+  await rowOf(page, a).click();
+  await expect(checkboxOf(page, a)).not.toBeChecked();
+  await expect(selectedCount(page, 2)).toBeVisible();
+
+  // 検索で表示から外れた行は数えず、戻るとチェックが入ったまま（AC-11）
+  await page.getByRole('button', { name: '検索条件' }).click();
+  const titleSearch = page.getByRole('searchbox', { name: 'タイトル' });
+  await titleSearch.fill(b);
+  await expect(rowOf(page, c)).toHaveCount(0);
+  await expect(selectedCount(page, 1)).toBeVisible();
+  await titleSearch.fill('');
+  await expect(checkboxOf(page, c)).toBeChecked();
+  await expect(selectedCount(page, 2)).toBeVisible();
+
+  // 表示から外れた行は削除しない（AC-12）
+  await titleSearch.fill(b);
+  await expect(selectedCount(page, 1)).toBeVisible();
+  await bulkDeleteButton(page).click();
+  await expect(confirm).toContainText('選択した 1 件のタスクを削除しますか？');
+  await confirm.getByRole('button', { name: '削除する' }).click();
+  await expect(confirm).toHaveCount(0);
+  await titleSearch.fill('');
+  await expect(rowOf(page, c)).toBeVisible();
+  await expect(rowOf(page, b)).toHaveCount(0);
+  await expect(checkboxOf(page, c)).toBeChecked();
+  await expect(selectedCount(page, 1)).toBeVisible();
+
+  // 単発 2 件の確認には配下の件数の文が出ない。「キャンセル」ではチェックが残る（AC-6・AC-8）
+  await rowOf(page, a).click();
+  await expect(selectedCount(page, 2)).toBeVisible();
+  await bulkDeleteButton(page).click();
+  await expect(confirm).toContainText('選択した 2 件のタスクを削除しますか？');
+  await expect(confirm.getByRole('button', { name: '削除する' })).toBeEnabled();
+  await expect(confirm).not.toContainText('配下');
+  await confirm.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(confirm).toHaveCount(0);
+  for (const title of [a, c]) await expect(checkboxOf(page, title)).toBeChecked();
+
+  // 「編集を終了」で通常の表示に戻る（AC-5）
+  await endEditButton(page).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText('件選択中')).toHaveCount(0);
+  await expect(bulkDeleteButton(page)).toHaveCount(0);
+
+  // 通常の表示の行のクリックとドロワーからの削除の確認は変わらない（AC-23）
+  await rowOf(page, a).click();
+  await expect(page).toHaveURL(/\/gantt\?item=/);
+  await drawer.getByRole('button', { name: 'タスクを削除' }).click();
+  const drawerConfirm = page.getByTestId('task-item-delete-confirm');
+  await expect(drawerConfirm).toContainText(`「${a}」を削除しますか？`);
+  await page.getByRole('button', { name: 'キャンセル' }).click();
+  await expect(drawerConfirm).toHaveCount(0);
+  await drawer.getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+
+  // キーボードだけで、編集モードに入り、2 行を選んで削除する（AC-22）。入り直すとチェックは外れている（AC-5）
+  await editButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(selectedCount(page, 0)).toBeVisible();
+  await rowOf(page, a).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await expect(rowOf(page, c)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(rowOf(page, a)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect(selectedCount(page, 2)).toBeVisible();
+  await bulkDeleteButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toContainText('選択した 2 件のタスクを削除しますか？');
+  const confirmDelete = confirm.getByRole('button', { name: '削除する' });
+  await expect(confirmDelete).toBeEnabled();
+  await confirmDelete.focus();
+  await page.keyboard.press('Enter');
+
+  // 2 件の行が消え、ダイアログが閉じ、編集モードのまま 0 件になる（AC-7）
+  await expect(confirm).toHaveCount(0);
+  for (const title of [a, c]) await expect(rowOf(page, title)).toHaveCount(0);
+  await expect(selectedCount(page, 0)).toBeVisible();
+  await expect(endEditButton(page)).toBeVisible();
+});
+
+test('メンバー: 編集モードで親を選ぶと配下ごと削除し、選択していない配下の件数を確認に出す（gantt-bulk-delete AC-4・AC-9・AC-10・AC-13）', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const p1 = `E2E一括親1 ${stamp}`;
+  const p1Children = [`E2E一括子1a ${stamp}`, `E2E一括子1b ${stamp}`];
+  const p2 = `E2E一括親2 ${stamp}`;
+  const p2Children = [`E2E一括子2a ${stamp}`, `E2E一括子2b ${stamp}`];
+  await openGanttAs(page, 'taro@example.com');
+  const confirm = bulkConfirm(page);
+  for (const [parent, children] of [
+    [p1, p1Children],
+    [p2, p2Children],
+  ] as const) {
+    await addItem(page, parent);
+    await expect(rowOf(page, parent)).toBeVisible();
+    await addChildren(page, parent, [...children]);
+  }
+  await editButton(page).click();
+
+  // 親にチェックを入れても、子のチェックは変わらない（AC-4）
+  await rowOf(page, p1).click();
+  await expect(checkboxOf(page, p1)).toBeChecked();
+  for (const title of p1Children) await expect(checkboxOf(page, title)).not.toBeChecked();
+  await expect(selectedCount(page, 1)).toBeVisible();
+  await rowOf(page, p1).click();
+  await expect(selectedCount(page, 0)).toBeVisible();
+
+  // 親を閉じて隠れた子は数えない（AC-13）
+  await rowOf(page, p1Children[0]).click();
+  await expect(selectedCount(page, 1)).toBeVisible();
+  await rowOf(page, p1).getByRole('button', { name: '子タスクを閉じる' }).click();
+  await expect(rowOf(page, p1Children[0])).toHaveCount(0);
+  await expect(selectedCount(page, 0)).toBeVisible();
+  await expect(bulkDeleteButton(page)).toBeDisabled();
+  await rowOf(page, p1).getByRole('button', { name: '子タスクを開く' }).click();
+  await expect(checkboxOf(page, p1Children[0])).toBeChecked();
+  await rowOf(page, p1Children[0]).click();
+  await expect(selectedCount(page, 0)).toBeVisible();
+
+  // 親だけの選択: 子 2 件は「選択していない配下」（AC-9）
+  await rowOf(page, p1).click();
+  await bulkDeleteButton(page).click();
+  await expect(confirm).toContainText('選択した 1 件のタスクを削除しますか？');
+  await expect(confirm).toContainText('選択していない配下のタスク 2 件も削除されます。');
+  await confirm.getByRole('button', { name: '削除する' }).click();
+  await expect(confirm).toHaveCount(0);
+  for (const title of [p1, ...p1Children]) await expect(rowOf(page, title)).toHaveCount(0);
+
+  // 親と子 1 件の選択: 選択していない配下は残りの 1 件（AC-10）
+  await rowOf(page, p2).click();
+  await rowOf(page, p2Children[0]).click();
+  await expect(selectedCount(page, 2)).toBeVisible();
+  await bulkDeleteButton(page).click();
+  await expect(confirm).toContainText('選択した 2 件のタスクを削除しますか？');
+  await expect(confirm).toContainText('選択していない配下のタスク 1 件も削除されます。');
+  await confirm.getByRole('button', { name: '削除する' }).click();
+  await expect(confirm).toHaveCount(0);
+  for (const title of [p2, ...p2Children]) await expect(rowOf(page, title)).toHaveCount(0);
+  await expect(selectedCount(page, 0)).toBeVisible();
+});
+
+test('メンバー: 編集モードのまま幅を md 未満にすると表示を出さず、戻すと選択が残る（gantt-bulk-delete AC-24・AC-25）', async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const a = `E2E一括幅 A ${stamp}`;
+  const b = `E2E一括幅 B ${stamp}`;
+  await openGanttAs(page, 'taro@example.com');
+  const confirm = bulkConfirm(page);
+  for (const title of [a, b]) {
+    await addItem(page, title);
+    await expect(rowOf(page, title)).toBeVisible();
+  }
+  await editButton(page).click();
+  await rowOf(page, a).click();
+  await rowOf(page, b).click();
+  await expect(selectedCount(page, 2)).toBeVisible();
+
+  // 767px の間は編集モードの表示が出ず、モバイル表示は通常どおり（AC-24）
+  await page.setViewportSize({ width: 767, height: 900 });
+  await expect(page.getByTestId('gantt-mobile')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^編集/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText('件選択中')).toHaveCount(0);
+  await expect(bulkDeleteButton(page)).toHaveCount(0);
+  await page
+    .getByTestId('gantt-mobile-column')
+    .filter({ hasText: a })
+    .getByRole('button')
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/gantt\?item=/);
+  await page.getByTestId('task-item-drawer').getByRole('button', { name: '閉じる' }).click();
+  await expect(page).toHaveURL(/\/gantt$/);
+
+  // 1440px に戻すと、同じ 2 行にチェックが入っている（AC-24）
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(endEditButton(page)).toBeVisible();
+  for (const title of [a, b]) await expect(checkboxOf(page, title)).toBeChecked();
+  await expect(selectedCount(page, 2)).toBeVisible();
+
+  // 確認ダイアログを出したまま 767px にすると閉じ、戻しても出し直さない（AC-25）
+  await bulkDeleteButton(page).click();
+  await expect(confirm.getByRole('button', { name: '削除する' })).toBeEnabled();
+  await page.setViewportSize({ width: 767, height: 900 });
+  await expect(confirm).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const title of [a, b]) await expect(checkboxOf(page, title)).toBeChecked();
+  await expect(selectedCount(page, 2)).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+
+  // 後片付け
+  await bulkDeleteButton(page).click();
+  await confirm.getByRole('button', { name: '削除する' }).click();
+  await expect(confirm).toHaveCount(0);
+  for (const title of [a, b]) await expect(rowOf(page, title)).toHaveCount(0);
+});
+
+test('メンバー: 一覧（/gantt/list）には「編集」とチェックボックスを出さない（gantt-bulk-delete AC-21）', async ({
+  page,
+}) => {
+  await openGanttAs(page, 'taro@example.com', '/gantt/list', 'task-item-list');
+  await expect(editButton(page)).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+});
+
 test.describe('モバイル幅', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
@@ -375,6 +657,9 @@ test.describe('モバイル幅', () => {
     const childTitle = `E2Eモバイル子 ${Date.now()}`;
     await openGanttAs(page, 'taro@example.com', '/gantt', 'gantt-mobile');
     await expect(page.getByTestId('gantt-chart')).toBeHidden();
+    // md 未満には編集モードを置かない（gantt-bulk-delete AC-21）
+    await expect(editButton(page)).toHaveCount(0);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
     await expect(page.getByTestId('gantt-mobile-today-line')).toBeAttached();
 
     // 列の見出しにタイトルと状態名が文字で出る
