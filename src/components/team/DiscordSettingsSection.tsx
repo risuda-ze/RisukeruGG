@@ -18,6 +18,12 @@ interface DiscordSettingsSectionProps {
   isMember: boolean;
 }
 
+// 設定の読み込みの失敗の文言。読み込みが成功したとき、この文言の表示だけを消す
+const LOAD_ERROR_MESSAGE = '設定の読み込みに失敗しました';
+
+// 読み込みの失敗の表示だけを消す（error は他の操作の失敗も入るので、他の文言は残す）
+const clearLoadError = (prev: string | null) => (prev === LOAD_ERROR_MESSAGE ? null : prev);
+
 // Bot 招待後、保存前のサーバーのチャンネル一覧を取る
 async function fetchPendingChannels(nonce: string, idToken: string) {
   const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
@@ -100,6 +106,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     fetchConfig()
       .then((cfg) => {
         if (cancelled) return;
+        setError(clearLoadError);
         setConfig(cfg);
         if (cfg) {
           setWebhookUrl(cfg.webhookUrl);
@@ -121,7 +128,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       })
       .catch(() => {
         if (!cancelled) {
-          setError('設定の読み込みに失敗しました');
+          setError(LOAD_ERROR_MESSAGE);
         }
       })
       .finally(() => {
@@ -156,7 +163,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       showToast('success', 'Discord Botを接続しました！');
       fetchConfig()
         .then(setConfig)
-        .catch(() => setError('設定の読み込みに失敗しました'));
+        .catch(() => setError(LOAD_ERROR_MESSAGE));
     } else if (discordParam === 'cancelled') {
       showToast('error', 'Bot招待がキャンセルされました');
     } else if (discordParam === 'error') {
@@ -232,7 +239,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       // 保存は成功している。再読み込みの失敗を保存の失敗として表示しない
       await fetchConfig()
         .then(setConfig)
-        .catch(() => setError('設定の読み込みに失敗しました'));
+        .catch(() => setError(LOAD_ERROR_MESSAGE));
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
     } finally {
@@ -294,7 +301,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       // 変更は成功している。再読み込みの失敗を変更の失敗として表示しない
       await fetchConfig()
         .then(setConfig)
-        .catch(() => setError('設定の読み込みに失敗しました'));
+        .catch(() => setError(LOAD_ERROR_MESSAGE));
     } catch (err) {
       setError(err instanceof Error ? err.message : '通知チャンネルの変更に失敗しました');
     } finally {
@@ -605,9 +612,10 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             onSaved={() => {
               void fetchConfig()
                 .then((cfg) => {
+                  setError(clearLoadError);
                   if (cfg) setConfig(cfg);
                 })
-                .catch(() => setError('設定の読み込みに失敗しました'));
+                .catch(() => setError(LOAD_ERROR_MESSAGE));
             }}
           />
         )}
