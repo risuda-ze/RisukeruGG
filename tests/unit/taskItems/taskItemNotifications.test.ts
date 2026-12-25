@@ -628,7 +628,7 @@ describe('同じ変更の記録が 2 回届いたとき（IN-003-5）', () => {
     const created = createdRecord();
     const url = 'https://discord.com/api/webhooks/1/abc';
     fake.store.set(`${T}/discord/config`, { webhookUrl: url });
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    const fetchMock = vi.fn(async (_url: string) => new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
     await notifyTaskItemOperation('t1', created, 'e9');
     await notifyTaskItemOperation('t1', created, 'e9');
