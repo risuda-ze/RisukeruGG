@@ -9,7 +9,7 @@ import { ja } from 'date-fns/locale';
 import { useAIChatStore } from '@/stores/aiChat';
 import type { ChatMessage, Proposal, ProposalStatus } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useScheduleStore } from '@/stores/schedule';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useTaskItemRootTitles } from '@/hooks/useTaskItemRootTitles';
@@ -320,6 +320,7 @@ export function AIChatPage() {
   const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const schedules = useScheduleStore((s) => s.schedules);
   const lookups: AiTaskLookups = useMemo(
@@ -718,6 +719,12 @@ export function AIChatPage() {
         タスクを読み込めませんでした。AI にタスクの情報を渡せていません
       </p>
     ) : null;
+  // カテゴリを読めないときも、カテゴリの無いコンテキストで相談していることを隠さない
+  const categoryErrorLine = categoriesError ? (
+    <p role="alert" className="text-[12px] text-live">
+      {CATEGORY_LOAD_ERROR}。AI にカテゴリの情報を渡せていません
+    </p>
+  ) : null;
 
   // ── レンダリング ──────────────────────────────────────────────
   return (
@@ -806,6 +813,7 @@ export function AIChatPage() {
           <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex flex-col gap-2">
             {pinnedChip}
             {taskErrorLine}
+            {categoryErrorLine}
             {/* 定型指示（会話中はコンパクトに表示。AI-023） */}
             {aiSettings.presets.length > 0 && (
               <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -873,6 +881,7 @@ export function AIChatPage() {
           <div className="w-full max-w-[600px] flex flex-col gap-3">
             {pinnedChip}
             {taskErrorLine}
+            {categoryErrorLine}
             <form onSubmit={handleSubmit} className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}

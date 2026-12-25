@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseProposedDates,
   normalizeParticipants,
+  isValidExpiresInDays,
   type ParticipantInput,
 } from '../../../functions/src/collab/draftValidation';
 
@@ -63,5 +64,12 @@ describe('normalizeParticipants', () => {
     for (const p of result) {
       expect(Object.values(p).every((v) => v !== undefined)).toBe(true);
     }
+  });
+});
+
+describe('isValidExpiresInDays', () => {
+  it('1〜30 の整数だけを通す', () => {
+    expect([1, 12, 30].every(isValidExpiresInDays)).toBe(true);
+    expect([0, 31, 1.5, '12', null, undefined, Number.NaN].some(isValidExpiresInDays)).toBe(false);
   });
 });

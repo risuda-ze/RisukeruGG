@@ -22,7 +22,9 @@ skills: pt-test-design, run-and-debug, file-issue
    - 差分に E2E（`tests/e2e/`・`tests/helpers/`）があれば、共有の状態（シードのユーザー・チームなど、Emulator に残り他の spec が前提にするデータ）を書き換える箇所を grep し、止まり方（失敗・タイムアウト・実行の中断）ごとに次の実行へ残らないかを確かめる。残って別の spec の前提を崩すなら要修正にする
    - E2E で前提のガードに使う否定のアサーション（`toHaveCount(0)`・`not.toBeVisible()`・`toBeHidden()` など）は、対象の描画前でも通る。その前に同じ領域の描画完了を肯定のアサーションで確かめているかを見る。ヘルパー関数ではその中で確かめ、呼び出し元に頼らない
    - 副作用（記録・起票・通知など）を持つ処理・手順を変える PR では、再実行・再起動・途中中断後のやり直しの経路を確かめる。処理済みの判別手段（区切りの記録、ID による重複除外など）が同じ変更に無く、副作用が重複するなら要修正にする
+   - lint ルール（`eslint.config.mjs`・`eslint-rules/*`）を足す・変える PR では、「違反にしない」除外条件を洗い出し、除外条件ごとに「除外条件に似ているが違反」の例がテストにあることを確かめる。無い除外条件と、見逃す書き方は指摘する
 3. pt-test-design で受入条件ごとにテストケースを導出し、自動化・既存・手動に分類する
+   - PR が足した・変えたテストは `pnpm vitest run <ファイル> -t "<テスト名>"` で単体実行して確かめる。ファイル全体の実行でしか成功しないものは指摘する
 4. run-and-debug でアプリを動かし、手動ケースと変更箇所を実際に操作して確認する（コンソールエラー・失敗リクエストも見る）。full のセットでは、画面が変わる箇所のスクリーンショットを `review-artifacts/pr-<番号>/` に変更前（develop）・変更後の組で保存する
 5. pt-test-design の review-report.md 形式で報告を書き、要修正0件なら pass、それ以外は fail で投稿する
    `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`

@@ -55,7 +55,8 @@ describe.each([
   },
   {
     name: 'subscribeCategories',
-    subscribe: subscribeCategories,
+    subscribe: (teamId: string, cb: (items: unknown[]) => void) =>
+      subscribeCategories(teamId, cb, () => {}),
     fields: { name: '雑談', order: 0, color: '#888' },
   },
 ])('$name', ({ subscribe, fields }) => {
@@ -74,10 +75,13 @@ describe.each([
   });
 });
 
-describe('subscribeColumns', () => {
+describe.each([
+  { name: 'subscribeColumns', subscribe: subscribeColumns },
+  { name: 'subscribeCategories', subscribe: subscribeCategories },
+])('$name', ({ subscribe }) => {
   it('購読の失敗を onError で呼び出し元へ渡す', () => {
     const onError = vi.fn();
-    subscribeColumns('t1', () => {}, onError);
+    subscribe('t1', () => {}, onError);
 
     const err = { code: 'permission-denied' };
     defined(fs.onError)(err);
