@@ -23,7 +23,7 @@ Web の AI 相談で、登録の途中で失敗したら登録できた分と理
 - 含まない:
   - 提案の `allDay` を無視して時刻指定で保存する件（#638）
   - 提案カードの日時の表示（画面の表示は NFR-010 でブラウザの時刻帯が JST である前提。JST 以外での表示は保証しない）
-  - Web の提案の Zod 検証（Discord は確定時に全件を再検証する。Web は今どおり検証しない）
+  - Web の提案の Zod 検証（Discord は確定時に全件を再検証する。Web は今どおり検証しない。#734）
   - 失敗した提案の自動の再試行、登録できた提案の取り消し
   - Discord `/risukerugg` の確定（IN-020-3。変更なし）
 
@@ -35,9 +35,9 @@ Web の AI 相談で、登録の途中で失敗したら登録できた分と理
   - AI-009-2（新規）: コンテキストのスケジュールの開始・終了と「今日」は、ブラウザ・サーバーの時刻帯に依らず JST
   - AI-012: 途中で失敗した後の「もう一度登録する」と肯定応答
   - AI-013-2: 順に登録して途中で止めること、登録できた分・理由・残りの件数を伝えること、確認待ちの提案の扱い、再登録
-  - AI-014-2（新規）: 提案の日時は、時刻帯の指定が無ければ JST として解釈する
+  - AI-014-2（新規）: 提案の日時の形式（日付と時刻を持つ ISO 8601）。時刻帯の指定が無ければ JST として解釈する。時刻を持たない値を持つ提案の登録は「それ以外のエラー」で止まる
 - `ai/flows.md`: 会話フロー 手順 3（スケジュールの表記）、提案・登録フロー 手順 2〜6
-- `ai/model.md`: Proposal の `startAt`・`endAt`・`proposedDates` の時刻帯、ストア状態の `pendingProposals`・`proposalStatus`
+- `ai/model.md`: Proposal の `startAt`・`endAt`・`proposedDates` の形式と時刻帯、ストア状態の `pendingProposals`・`proposalStatus`
 - `画面遷移.md` AIに相談: 途中で失敗したときの行を足した
 - 共通用語: 変更なし
 
@@ -73,12 +73,14 @@ Web の AI 相談で、登録の途中で失敗したら登録できた分と理
   - 「修正する」は今と同じ（確認待ちの提案を空にし、カードを消し、「わかった！どこを修正したい？教えてね。」を足す）。登録できた分は、手順 5-6 のメッセージとして会話に残り、次の送信の会話履歴に入る
 - 処理の流れ（日時）:
   - AI に渡すスケジュール: `{ title, startAt, endAt, allDay }` から AI 用の表記を作る関数 `toAiScheduleContext` を `src/lib/ai/scheduleContext.ts` に新しく置く。中身は今の `handleRisukerugg.ts:150-163` と同じ（開始は `toJstWallClock` を `yyyy/MM/dd HH:mm` に、終了は、終日なら `jstDayOf(終了 − 1 ミリ秒)`、それ以外は `toJstWallClock`）。`AIChatPage.tsx` の `buildContext` と `handleRisukerugg.ts` の両方がこれを呼ぶ。選ぶ範囲（開始が 7 日前以降・開始の早い順・60 件まで）は変えない
-  - 提案の登録: `schedule` の `startAt`・`endAt` と `collab` の `proposedDates` を、`new Date(...)` でなく `parseProposalDateTime`（`src/lib/ai/parseProposal.ts`）で Date にする
+  - 提案の登録: `schedule` の `startAt`・`endAt` と `collab` の `proposedDates` を、`new Date(...)` でなく `parseProposalDateTime`（`src/lib/ai/parseProposal.ts`）で Date にする。提案の形式は今どおり検証しない。`parseProposalDateTime` は、時刻帯の指定が無い値の末尾に `+09:00` を足して `new Date(...)` に渡すので、時刻を持たない値（日付だけの `2026-12-15`、年月だけの `2026-12`）は Invalid Date になる。Invalid Date は `toISOString()` が例外を投げ、その提案の登録は手順 5 の「それ以外」のエラーで止まる（理由は「登録中にエラーが発生しました」）
 - 再利用: `toJstWallClock`・`jstDayOf`（`src/lib/taskItems/dates.ts`）、`parseProposalDateTime`、`TaskItemOperationError`、`canRegisterProposals`。新しく作るのは `toAiScheduleContext` だけ（Web と Discord で同じ変換を 2 か所に書かないため）
 - 互換性:
   - 全件登録できたときの表示・メッセージは変わらない。登録が並行から逐次になる
   - 失敗したとき、今は提案カードにボタンが出ず登録し直せない。ボタンが出て、残りを登録し直せるようになる
-  - JST のブラウザでは、AI に渡す表記・登録する日時は変わらない。JST 以外のブラウザでだけ変わる
+  - AI に渡す表記: JST のブラウザでは変わらない。JST 以外のブラウザでだけ変わる
+  - 登録する日時（提案の値が、日付と時刻を持つ ISO 8601 の形式。AI-014-2）: JST のブラウザでは変わらない。JST 以外のブラウザでだけ変わる（時刻帯の指定が無い値）
+  - 登録する日時（提案の値が、`new Date(値)` では有効な日時になり、`new Date(値 + '+09:00')` では Invalid Date になる値。確かめた値は `2026-12-15`・`2026-12`・`2026`・`2026/12/15` で、どれも時刻を持たない）: JST のブラウザを含め、ブラウザの時刻帯に依らず変わる。今は 00:00 の日時として登録される（`2026-12-15`・`2026-12`・`2026` は UTC の 00:00、`2026/12/15` はブラウザの時刻帯の 00:00）。変更後は登録に失敗し、手順 5 の「登録中にエラーが発生しました」で止まる。`schedule` の `startAt`・`endAt` と `collab` の `proposedDates` で同じ
   - Discord `/risukerugg` が AI に渡す表記は変わらない
 
 ## 受入条件
@@ -103,10 +105,11 @@ Web の AI 相談で、登録の途中で失敗したら登録できた分と理
 | AC-14 | 実行環境の時刻帯を UTC にし、`startAt` が `2026-12-15T20:00:00`、`endAt` が `2026-12-15T22:00:00` の `schedule` の提案を登録                                                           | `createSchedule` に渡る `startAt` が 2026-12-15T11:00:00.000Z、`endAt` が 2026-12-15T13:00:00.000Z                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | AC-15 | AC-14 の `startAt` を `2026-12-15T20:00:00+09:00`、`endAt` を `2026-12-15T13:00:00Z` にして登録                                                                                        | `createSchedule` に渡る `startAt` が 2026-12-15T11:00:00.000Z、`endAt` が 2026-12-15T13:00:00.000Z（時刻帯の指定があればそれに従う）                                                                                                                                                                                                                                                                                                                                                                                                       |
 | AC-16 | 実行環境の時刻帯を UTC にし、`proposedDates` が [`2026-12-15T20:00:00`] の `collab` の提案を登録                                                                                       | `createCollabSession` に渡る `proposedDates` が [`2026-12-15T11:00:00.000Z`]                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| AC-17 | `proposedDates` が [`2026-12-15`]（時刻を持たない値）の `collab` の提案 K だけで、提案カードの登録のボタンを押す                                                                       | `createCollabSession` は呼ばれない。メッセージは「❌ 登録中にエラーが発生しました」「残りの提案 1 件は…」の 2 行。エラーが `console.error` に渡る。`pendingProposals` は [K]                                                                                                                                                                                                                                                                                                                                                               |
 
 検証方法:
 
-- AC-1〜AC-12・AC-14〜AC-16: ユニットテスト。`tests/unit/ai/aiChatTaskContext.test.tsx` と同じ方式で `AIChatPage` を描画し、`fetch`（`/api/ai/chat`）とリポジトリ関数（`createSchedule`・`createCollabSession`・`firestoreTaskItemsPort`・`fetchTaskItemsInStatuses`）を差し替える。メッセージ・「登録済み」・ボタンは描画した DOM の文字列、プレースホルダは入力欄の `placeholder` 属性、`pendingProposals` は `useAIChatStore.getState()`、登録の回数と引数は差し替えた関数の呼び出し、`console.error` は `vi.spyOn` で確かめる。時刻帯は `process.env.TZ = 'UTC'` で差し替える（`tests/unit/ai/aiToday.test.ts` と同じ方式）。AC-12 の現在時刻は `vi.useFakeTimers({ toFake: ['Date'] })` と `vi.setSystemTime` で固定する（`tests/unit/discord/handleRisukerugg.test.ts` の「/risukerugg の日時」と同じ方式。コンテキストに入るのは開始が現在時刻の 7 日前以降のスケジュールだけなので）
+- AC-1〜AC-12・AC-14〜AC-17: ユニットテスト。`tests/unit/ai/aiChatTaskContext.test.tsx` と同じ方式で `AIChatPage` を描画し、`fetch`（`/api/ai/chat`）とリポジトリ関数（`createSchedule`・`createCollabSession`・`firestoreTaskItemsPort`・`fetchTaskItemsInStatuses`）を差し替える。メッセージ・「登録済み」・ボタンは描画した DOM の文字列、プレースホルダは入力欄の `placeholder` 属性、`pendingProposals` は `useAIChatStore.getState()`、登録の回数と引数は差し替えた関数の呼び出し、`console.error` は `vi.spyOn` で確かめる。時刻帯は `process.env.TZ = 'UTC'` で差し替える（`tests/unit/ai/aiToday.test.ts` と同じ方式）。AC-12 の現在時刻は `vi.useFakeTimers({ toFake: ['Date'] })` と `vi.setSystemTime` で固定する（`tests/unit/discord/handleRisukerugg.test.ts` の「/risukerugg の日時」と同じ方式。コンテキストに入るのは開始が現在時刻の 7 日前以降のスケジュールだけなので）
 - AC-13: 既存の `tests/unit/discord/handleRisukerugg.test.ts` が変更なしで通る
 - AC-1・AC-2 は E2E（emulator プロジェクト）でも確かめる。`page.route('**/api/ai/chat')` で固定の応答を返す（`tests/e2e/gantt/gantt.spec.ts` と同じ方式）。登録されたスケジュールの件数は見ず、画面の文字列（メッセージの 3 行・「登録済み」・ボタン）で確かめる
 
@@ -135,7 +138,9 @@ Web の AI 相談で、登録の途中で失敗したら登録できた分と理
   - `:644-648` 肯定応答は `proposalStatus === 'pending'` のときだけ登録する。`:838` プレースホルダも同じ条件
   - `:670-689` 提案カードはメッセージから解析した提案を描画し、状態はストアの `proposalStatus` 1 つ。`src/stores/aiChat.ts:52-53` 確認待ちの提案はストアの `pendingProposals`（Firestore に保存しない）
   - `:461-471` AI に渡すスケジュールを date-fns の `format`（ブラウザの時刻帯）で作る。終日の終了は `getEventLastDay`（`src/lib/utils/eventDays.ts:27-29`。ブラウザの時刻帯の日）
-  - `:576-577` 提案の `startAt`・`endAt` を `new Date(...)`、`:592` `proposedDates` を `new Date(d)` で読む（時刻帯の指定が無い文字列はブラウザの時刻帯で解釈される）
+  - `:576-577` 提案の `startAt`・`endAt` を `new Date(...)`、`:592` `proposedDates` を `new Date(d)` で読む。時刻帯の指定が無い文字列のうち、日付と時刻を持つ値（`2026-12-15T20:00:00`）と ISO 8601 でない日付だけの値（`2026/12/15`）はブラウザの時刻帯で、ISO 8601 の日付だけの形式（`2026-12-15`・`2026-12`・`2026`）は UTC で解釈される。`:93-108` 提案は `JSON.parse` の結果をそのまま使い、形式を検証しない。`src/lib/repositories/schedules.ts:51-52` `createSchedule` は `toISOString()` で送るので、Invalid Date は例外になる
+  - `src/lib/ai/parseProposal.ts:136-149` `parseProposalDateTime` は、末尾に時刻帯の指定が無い値に `+09:00` を足して `new Date(...)` に渡す
+  - 日時の解釈の実測（システムの時刻帯が JST の Node。左が今の `new Date(値)`、右が `parseProposalDateTime(値)`）: `2026-12-15T20:00:00`・`2026-12-15T20:00`・`2026-12-15 20:00`・`2026/12/15 20:00` はどちらも 2026-12-15T11:00:00.000Z。`2026-12-15` は 2026-12-15T00:00:00.000Z → Invalid Date。`2026-12` は 2026-12-01T00:00:00.000Z → Invalid Date。`2026` は 2026-01-01T00:00:00.000Z → Invalid Date。`2026/12/15` は 2026-12-14T15:00:00.000Z → Invalid Date。Node 以外のブラウザの実装では確かめていない
   - `src/lib/ai/systemPrompt.ts:124` AI は時刻帯を付けず JST の壁時計時刻で日時を返す。`src/lib/ai/today.ts` 「今日」は JST
   - Discord 側: `src/app/api/discord/interactions/handlers/handleRisukerugg.ts:150-163`（JST の表記）、`register/registerSchedule.ts:28-29`・`register/registerCollab.ts`（`parseProposalDateTime`）、`handlers/handleButtonClick.ts:144-184`（順に登録して途中で止める）
 - 採用と理由（軸: 既存との関係）:
