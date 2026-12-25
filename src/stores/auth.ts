@@ -10,6 +10,7 @@ import {
 import { auth } from '@/lib/firebase/client';
 import { subscribeTeam, subscribeMembers, leaveSpecificTeam } from '@/lib/repositories/teams';
 import { parseGoogleCalendarExports } from '@/lib/repositories/googleCalendarExports';
+import { subscribeUserDoc } from '@/lib/repositories/users';
 import { useGoogleCalendarExportStore } from '@/stores/googleCalendarExport';
 import { parseThemePreference } from '@/lib/utils/theme';
 import type { GoogleCalendarExport, Team, TeamMember, ThemePreference } from '@/types/entities';
@@ -118,21 +119,16 @@ async function syncIdToken(user: FirebaseUser | null) {
   }
 }
 
-/** ログイン状態の変化に合わせて、ユーザー・チームの購読を張り替える */
+/** ログイン状態の変化に合わせて、ユーザー・チームの購読を張り替える。async は例外を rejection として出すため */
 async function syncAuthUser(user: FirebaseUser | null) {
   if (user) {
     useAuthStore.setState({ currentUser: user, loading: false });
-
-    const { doc, onSnapshot } = await import('firebase/firestore');
-    const { db } = await import('@/lib/firebase/client');
 
     // 古いユーザードキュメント購読を解除して再設定
     unsubUser?.();
 
     // users/{uid} をリアルタイム購読 → currentTeamId / teamIds の変化に追従
-    unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-      if (!snap.exists()) return;
-      const data = snap.data();
+    unsubUser = subscribeUserDoc(user.uid, (data) => {
       const newTeamId = data.currentTeamId as string | null;
       const newTeamIds = (data.teamIds as string[] | undefined) ?? (newTeamId ? [newTeamId] : []);
       const prev = useAuthStore.getState().currentTeamId;

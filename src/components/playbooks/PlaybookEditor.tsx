@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
@@ -14,6 +14,8 @@ interface PlaybookEditorProps {
   members: TeamMember[];
   categories: Category[];
   onSave: (input: PlaybookInput) => Promise<void>;
+  /** フォームを閉じた・別の対象に替えた後で保存が失敗したとき（フォーム内には出せないので呼び出し元で表示する） */
+  onSaveErrorAfterUnmount: (message: string) => void;
   onCancel: () => void;
 }
 
@@ -51,6 +53,7 @@ export function PlaybookEditor({
   members,
   categories,
   onSave,
+  onSaveErrorAfterUnmount,
   onCancel,
 }: PlaybookEditorProps) {
   const [name, setName] = useState(initial?.name ?? '');
@@ -61,6 +64,13 @@ export function PlaybookEditor({
     null
   );
   const [saving, setSaving] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const takenKeys = () => new Set(steps.map((s) => s.key));
 
@@ -120,7 +130,9 @@ export function PlaybookEditor({
     try {
       await onSave(parsed.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存に失敗しました');
+      const message = err instanceof Error ? err.message : '保存に失敗しました';
+      if (mounted.current) setError(message);
+      else onSaveErrorAfterUnmount(message);
     } finally {
       setSaving(false);
     }

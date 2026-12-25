@@ -17,6 +17,8 @@ import { signInWithEmulator } from '../../helpers/auth';
  * タスク（taskItems）の購読・読み込みは 1 の前に済んでいて、変更が無いので拒否されない。
  * よってエラーの表示は、状態の購読の権限拒否からだけ出る。
  * （1 で members の購読も評価し直されて拒否されるが、タスクの表示には使わない）
+ *
+ * カテゴリ（categories）の購読の失敗も、同じ利用者・チームと同じやり方（2 でカテゴリを書き換える）で確かめる。
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -49,6 +51,15 @@ const statusFields = () => ({
   order: { integerValue: '0' },
   color: str('#7c3aed'),
   role: NULL,
+  createdAt: { timestampValue: new Date().toISOString() },
+});
+
+const CATEGORY_NAME = '購読エラー確認用のカテゴリ';
+const categoryFields = () => ({
+  name: str(CATEGORY_NAME),
+  order: { integerValue: '0' },
+  color: str('#7c3aed'),
+  icon: NULL,
   createdAt: { timestampValue: new Date().toISOString() },
 });
 
@@ -89,6 +100,7 @@ test.beforeAll(async ({ request }) => {
     displayName: str('other'),
   });
   await writeDoc(request, `${team}/taskStatuses/todo`, statusFields());
+  await writeDoc(request, `${team}/categories/cat`, categoryFields());
   // 締切が近い担当タスク。ダッシュボード・ガント・一覧・所属者の画面のどれにも出る
   await writeDoc(request, `${team}/taskItems/assigned`, {
     title: str('状態の購読エラー確認用のタスク'),
@@ -126,14 +138,16 @@ async function openAsMember(page: Page, path: string) {
   await page.goto(path);
 }
 
-/** メンバーから外し、状態を書き換えて、状態の購読だけをルールで拒否させる */
-async function denyStatuses(page: Page) {
+/** メンバーから外し、指定のドキュメントを書き換えて、その購読だけをルールで拒否させる */
+async function deny(page: Page, path: string, fields: Fields) {
   const res = await page.request.delete(`${FIRESTORE}/teams/${user.teamId}/members/${user.uid}`, {
     headers: OWNER,
   });
   expect(res.ok()).toBe(true);
-  await writeDoc(page.request, `teams/${user.teamId}/taskStatuses/todo`, statusFields());
+  await writeDoc(page.request, `teams/${user.teamId}/${path}`, fields);
 }
+const denyStatuses = (page: Page) => deny(page, 'taskStatuses/todo', statusFields());
+const denyCategories = (page: Page) => deny(page, 'categories/cat', categoryFields());
 
 const loadError = (page: Page) =>
   page.getByRole('alert').filter({ hasText: 'タスクを読み込めませんでした' });
@@ -173,4 +187,38 @@ test('/team/{uid}: 担当中のタスクの件数を出さず、エラーを出�
   await expect(loadError(page)).toBeVisible();
   await expect(page.getByTestId('assigned-task-items')).toHaveCount(0);
   await expect(page.getByText('担当しているタスクはありません')).toHaveCount(0);
+});
+
+test.describe('カテゴリの購読の失敗', () => {
+  const categoryError = (page: Page) =>
+    page.getByRole('alert').filter({ hasText: 'カテゴリを読み込めませんでした' });
+
+  // 画面ごとに、読み込みが済んだことが分かる表示を待ってから失敗させる。タスクの表示は残る
+  for (const { path, ready } of [
+    { path: '/dashboard', ready: (page: Page) => page.getByTestId('upcoming-task-item') },
+    { path: '/gantt', ready: (page: Page) => page.getByTestId('gantt-row') },
+    { path: '/gantt/list', ready: (page: Page) => page.getByTestId('task-item-row') },
+    { path: '/schedule', ready: (page: Page) => page.getByRole('button', { name: '予定を追加' }) },
+    {
+      path: '/settings/playbooks',
+      ready: (page: Page) => page.getByText('進め方がまだありません'),
+    },
+  ]) {
+    test(`${path}: エラーを出す`, async ({ page }) => {
+      await openAsMember(page, path);
+      await expect(ready(page).first()).toBeVisible({ timeout: 30000 });
+      await expect(categoryError(page)).toHaveCount(0);
+      await denyCategories(page);
+      await expect(categoryError(page)).toBeVisible();
+    });
+  }
+
+  test('/settings/categories: 「カテゴリがありません」で代えず、エラーを出す', async ({ page }) => {
+    await openAsMember(page, '/settings/categories');
+    await expect(page.getByText(CATEGORY_NAME).first()).toBeVisible({ timeout: 30000 });
+    await denyCategories(page);
+    await expect(categoryError(page)).toBeVisible();
+    await expect(page.getByText(CATEGORY_NAME)).toHaveCount(0);
+    await expect(page.getByText('カテゴリがありません')).toHaveCount(0);
+  });
 });
