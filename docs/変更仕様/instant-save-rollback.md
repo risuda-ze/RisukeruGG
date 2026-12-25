@@ -3,7 +3,7 @@
 **作成日**: 2026-12-25
 **状態**: 仕様確定。実装は未着手
 **Issue**: #591
-**正本**: `docs/仕様・計画/ui/requirements.md` UI-044、`docs/仕様・計画/integration/requirements.md` IN-003-5、`docs/仕様・計画/integration/flows.md`「通知タイミングの切り替えフロー（接続済み）」
+**正本**: `docs/仕様・計画/ui/requirements.md` UI-044、`docs/仕様・計画/integration/requirements.md` IN-003-6、`docs/仕様・計画/integration/flows.md`「通知タイミングの切り替えフロー（接続済み）」
 
 ## 変更名
 
@@ -37,7 +37,7 @@ Discord 連携の設定画面で、通知タイミングのトグルの保存に
 - 仕様変更の有無: あり
 - `docs/仕様・計画/ui/requirements.md`: 「保存に失敗したときの表示」の節と UI-044 を追加（即時保存の範囲は書かず、共通用語を指す）
 - `docs/仕様・計画/ui/README.md`: 対象範囲に「保存に失敗したときの表示（即時保存の失敗）」を追加
-- `docs/仕様・計画/integration/requirements.md`: IN-003-5 を追加
+- `docs/仕様・計画/integration/requirements.md`: IN-003-6 を追加
 - `docs/仕様・計画/integration/flows.md`: 「通知タイミングの切り替えフロー（接続済み）」を追加
 - `docs/共通用語/共通用語.md`: 「即時保存」を追加（当たる操作の判定基準 3 つ。範囲の定義はここだけに置く）
 - 参照のみ（変更なし）: `ui/requirements.md` UI-036、`ui/flows.md`「テーマ切り替えフロー」手順 5、`unavailability/requirements.md` UN-071、`unavailability/flows.md`、`schedule/flows.md`（楽観的ロック）、`collab/requirements.md` CO-032
@@ -96,9 +96,9 @@ AC-1〜AC-7 はユニットテスト（`updateDiscordSettings`・設定の取得
 
 - 根拠（Issue）: Issue #591「失敗時に直前の値へ state を戻す、または保存成功後に state を更新する。どちらにするかは仕様で決める」
 - 現行の挙動（コード）:
-  - `src/components/team/DiscordSettingsSection.tsx:364-377` `persistNotify` は `updateDiscordSettings` を待たずに呼び、失敗時は toast だけを出す。state は戻さない
-  - 同 `:612-701` 6 つの `ToggleRow` が、state の更新の直後に `persistNotify` を呼ぶ。`disabled` は渡していない
-  - 同 `:340-361` Webhook フォームは「保存する」で保存する（即時保存ではない）
+  - `src/components/team/DiscordSettingsSection.tsx:376-389` `persistNotify` は `updateDiscordSettings` を待たずに呼び、失敗時は toast だけを出す。state は戻さない
+  - 同 `:627-716` 6 つの `ToggleRow` が、state の更新の直後に `persistNotify` を呼ぶ。`disabled` は渡していない
+  - 同 `:352-373` Webhook フォームは「保存する」で保存する（即時保存ではない）
   - `functions/src/teams/updateDiscordSettings.ts:52-` 6 トグルの値を 1 回の `set`（merge）でまとめて書く
   - Base UI の `Switch` は `disabled` のとき `data-disabled` 属性を付ける（`node_modules/@base-ui/react/switch/root/SwitchRootDataAttributes.d.ts`）
 - 比較した案（実現層はどちらもクライアントのみ）:
@@ -115,7 +115,7 @@ AC-1〜AC-7 はユニットテスト（`updateDiscordSettings`・設定の取得
 - 仮定:
   - ステータスの並び替えは、失敗時に Firestore SDK が保留中の書き込みを取り消し、表示が保存済みの並びに戻る（コードと SDK の仕様からの判断。失敗させて確かめてはいない）
   - 切り替えたスイッチに `disabled` を渡して外した後もフォーカスが残るかは、動かして確かめていない。残らない場合の扱いは「設計」のフォーカスの項のとおりで、AC-9 で確かめる
-- ユーザー確認が必要な点: なし（A・B の選択は Issue が仕様に委ねている。B にしたい場合は UI-044・IN-003-5 と AC-3 を変える。保存後に応答だけが届かない場合の食い違いを受け入れない場合は、「設計」の失敗時の扱いと UI-044 の 3 つめの補足を変える）
+- ユーザー確認が必要な点: なし（A・B の選択は Issue が仕様に委ねている。B にしたい場合は UI-044・IN-003-6 と AC-3 を変える。保存後に応答だけが届かない場合の食い違いを受け入れない場合は、「設計」の失敗時の扱いと UI-044 の 3 つめの補足を変える）
 
 ## 用語追加候補
 
