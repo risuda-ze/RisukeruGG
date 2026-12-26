@@ -49,6 +49,7 @@ export default defineConfig({
         '**/e2e/unavailability/unavailability-view.spec.ts',
         '**/e2e/unavailability/unavailability-edit.spec.ts',
         '**/e2e/schedule/schedule-duplicate.spec.ts',
+        '**/e2e/chat/chat-partial-register.spec.ts',
         '**/e2e/settings/delete-account-assignment.spec.ts',
         '**/e2e/settings/discord-thread-settings.spec.ts',
         '**/e2e/settings/discord-config-load-error.spec.ts',

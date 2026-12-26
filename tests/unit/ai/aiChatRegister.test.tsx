@@ -1,0 +1,422 @@
+import { defined } from '../../helpers/defined';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TaskStatus } from '@/types/entities';
+
+/* /chat の提案の登録: 先頭から順に登録し、途中で失敗したら登録できた分・理由・残りを伝える。日時は JST で読む */
+
+const { mocks, select, noop } = vi.hoisted(() => ({
+  mocks: {
+    fetchTaskItemsInStatuses: vi.fn(),
+    getItem: vi.fn(),
+    getItems: vi.fn(),
+    commit: vi.fn(),
+    createSchedule: vi.fn(),
+    createCollabSession: vi.fn(),
+    schedules: [] as Array<{ title: string; startAt: Date; endAt: Date; allDay: boolean }>,
+    statuses: [] as TaskStatus[],
+  },
+  select: (state: unknown) => (selector: (s: unknown) => unknown) => selector(state),
+  noop: () => () => {},
+}));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: select({
+    currentUser: { uid: 'me' },
+    currentTeamId: 't1',
+    members: [{ userId: 'me', displayName: '自分', role: 'member' }],
+  }),
+}));
+vi.mock('@/stores/schedule', () => ({
+  useScheduleStore: (selector: (s: unknown) => unknown) => selector({ schedules: mocks.schedules }),
+}));
+vi.mock('@/stores/categories', () => ({
+  useCategoryStore: select({ categories: [], subscribe: noop }),
+}));
+vi.mock('@/stores/taskStatuses', () => ({
+  useTaskStatusesStore: (selector: (s: unknown) => unknown) =>
+    selector({ statuses: mocks.statuses, loading: false, error: false, subscribe: noop }),
+}));
+vi.mock('@/lib/repositories/aiSettings', () => ({
+  subscribeTeamAiSettings: noop,
+  EMPTY_AI_SETTINGS: { teamInstructions: '', presets: [] },
+}));
+vi.mock('@/lib/repositories/schedules', () => ({ createSchedule: mocks.createSchedule }));
+vi.mock('@/lib/repositories/collabs', () => ({ createCollabSession: mocks.createCollabSession }));
+vi.mock('@/lib/repositories/taskItems', () => ({
+  fetchTaskItemsInStatuses: mocks.fetchTaskItemsInStatuses,
+  firestoreTaskItemsPort: {
+    newId: () => 'new-task',
+    getItem: mocks.getItem,
+    getItems: mocks.getItems,
+    commit: mocks.commit,
+  },
+}));
+
+import { AIChatPage } from '@/components/ai/AIChatPage';
+import { useAIChatStore } from '@/stores/aiChat';
+import type { Proposal } from '@/stores/aiChat';
+
+const A: Proposal = {
+  type: 'schedule',
+  title: 'A予定',
+  startAt: '2026-12-15T20:00:00',
+  endAt: '2026-12-15T22:00:00',
+};
+const C: Proposal = { ...A, title: 'C予定' };
+/** 存在しない taskId の task_update（操作層が「更新対象のタスクが見つかりません」で失敗する） */
+const B: Proposal = { type: 'task_update', taskId: 'missing', changes: { title: 'B変更' } };
+const T: Proposal = { type: 'task', title: 'Tタスク' };
+
+const NOT_FOUND = '❌ 更新対象のタスクが見つかりません';
+const UNKNOWN = '❌ 登録中にエラーが発生しました';
+const rest = (n: number) =>
+  `残りの提案 ${n} 件は「もう一度登録する」で登録できるよ。直すなら「修正する」を押してね。`;
+const OLD_ERROR = '登録に失敗しました。もう一度お試しください。';
+const CONFIRM_PLACEHOLDER = '「OK」で登録、修正内容も話せます';
+
+describe('AI 相談の提案の登録', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const fetchMock = vi.fn();
+  const store = () => useAIChatStore.getState();
+
+  async function send(text: string) {
+    const textarea = defined(container.querySelector('textarea'));
+    const setValue = defined(
+      defined(Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')).set
+    );
+    await act(async () => {
+      setValue.call(textarea, text);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      defined(container.querySelector('form')).requestSubmit();
+      // 応答の読み込みと、肯定の返答から始まる登録が終わるまで待つ
+      await vi.waitFor(() => {
+        expect(store().isLoading).toBe(false);
+        expect(store().proposalStatus).not.toBe('loading');
+      });
+    });
+  }
+
+  /** 画面を開き、AI の応答として提案を出す */
+  async function propose(proposals: Proposal[]) {
+    const reply = `提案だよ\n${proposals
+      .map((p) => `%%PROPOSAL%%${JSON.stringify(p)}%%/PROPOSAL%%`)
+      .join('\n')}`;
+    fetchMock.mockImplementation(async () => new Response(reply));
+    await act(async () => root.render(<AIChatPage />));
+    await send('登録して欲しい');
+    expect(store().pendingProposals).toEqual(proposals);
+  }
+
+  const buttons = () => [...container.querySelectorAll('button')];
+  const buttonLabels = () => buttons().map((b) => b.textContent);
+
+  async function click(label: string) {
+    const button = defined(buttons().find((b) => b.textContent === label));
+    await act(async () => {
+      button.click();
+      await vi.waitFor(() => expect(store().proposalStatus).not.toBe('loading'));
+    });
+  }
+
+  /** 会話に出ている最後のメッセージの文字列 */
+  const lastMessage = () =>
+    defined([...container.querySelectorAll('span.whitespace-pre-wrap')].at(-1)).textContent;
+  /** 「登録済み」が出ている提案の行の文字列 */
+  const registeredRows = () =>
+    [...container.querySelectorAll('[data-slot="badge"]')].map(
+      (b) => defined(b.parentElement).textContent
+    );
+  const placeholder = () => defined(container.querySelector('textarea')).placeholder;
+  const scheduleTitles = () =>
+    mocks.createSchedule.mock.calls.map((c) => (c[1] as { title: string }).title);
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('fetch', fetchMock);
+    Element.prototype.scrollIntoView = vi.fn();
+    mocks.statuses = [
+      { id: 'todo', name: 'todo', order: 0, color: '#000', role: null, icon: null } as TaskStatus,
+    ];
+    mocks.schedules = [];
+    mocks.fetchTaskItemsInStatuses.mockResolvedValue([]);
+    mocks.getItem.mockResolvedValue(null);
+    mocks.getItems.mockResolvedValue([]);
+    mocks.commit.mockResolvedValue(undefined);
+    mocks.createSchedule.mockResolvedValue('s-id');
+    mocks.createCollabSession.mockResolvedValue({ data: {} });
+    useAIChatStore.getState().clearMessages();
+    container = document.body.appendChild(document.createElement('div'));
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    for (const m of [
+      mocks.fetchTaskItemsInStatuses,
+      mocks.getItem,
+      mocks.getItems,
+      mocks.commit,
+      mocks.createSchedule,
+      mocks.createCollabSession,
+      fetchMock,
+    ]) {
+      m.mockReset();
+    }
+  });
+
+  /** AC-1 の結果（A は登録済み、B が残る）になっていること */
+  function expectAfterAB() {
+    expect(registeredRows()).toHaveLength(1);
+    expect(registeredRows()[0]).toContain('A予定');
+    expect(buttonLabels()).toContain('もう一度登録する（1件）');
+    expect(buttonLabels()).toContain('修正する');
+    expect(container.textContent).not.toContain(OLD_ERROR);
+    expect(placeholder()).toBe(CONFIRM_PLACEHOLDER);
+    expect(store().pendingProposals).toEqual([B]);
+  }
+
+  it('AC-1: [A, B] は A を登録し、登録できた分・理由・残りの 3 行を伝え、残りを登録し直せる', async () => {
+    await propose([A, B]);
+    await click('まとめて登録する（2件）');
+
+    expect(scheduleTitles()).toEqual(['A予定']);
+    expect(lastMessage()).toBe(
+      ['「A予定」をスケジュールに追加したよ。', NOT_FOUND, rest(1)].join('\n')
+    );
+    expectAfterAB();
+  });
+
+  it('AC-2: 「もう一度登録する」は残りだけを登録し、A を二重に登録しない', async () => {
+    await propose([A, B]);
+    await click('まとめて登録する（2件）');
+    await click('もう一度登録する（1件）');
+
+    expect(scheduleTitles()).toEqual(['A予定']);
+    expect(lastMessage()).toBe([NOT_FOUND, rest(1)].join('\n'));
+    expectAfterAB();
+  });
+
+  it('AC-3: [A, B, C] は B で止め、C を登録しない', async () => {
+    await propose([A, B, C]);
+    await click('まとめて登録する（3件）');
+
+    expect(scheduleTitles()).toEqual(['A予定']);
+    expect(store().pendingProposals).toEqual([B, C]);
+    expect(lastMessage()).toContain(rest(2));
+    expect(buttonLabels()).toContain('もう一度登録する（2件）');
+    expect(registeredRows()).toHaveLength(1);
+    expect(registeredRows()[0]).toContain('A予定');
+  });
+
+  it('AC-4: [B, A] は 1 件も登録せず、タスクを読み直さない', async () => {
+    await propose([B, A]);
+    await click('まとめて登録する（2件）');
+
+    expect(mocks.createSchedule).not.toHaveBeenCalled();
+    expect(lastMessage()).toBe([NOT_FOUND, rest(2)].join('\n'));
+    expect(registeredRows()).toEqual([]);
+    expect(buttonLabels()).toContain('もう一度登録する（2件）');
+    expect(mocks.fetchTaskItemsInStatuses).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-5・AC-6: 操作層以外のエラーは定型の理由を伝えてコンソールに残し、直れば残りを登録して完了にする', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('network');
+    mocks.createSchedule.mockImplementation(async (_teamId: string, data: { title: string }) => {
+      if (data.title === 'C予定') throw failure;
+      return 's-id';
+    });
+    await propose([A, C]);
+    await click('まとめて登録する（2件）');
+
+    expect(lastMessage()).toBe(
+      ['「A予定」をスケジュールに追加したよ。', UNKNOWN, rest(1)].join('\n')
+    );
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
+    expect(registeredRows()).toHaveLength(1);
+    expect(registeredRows()[0]).toContain('A予定');
+    expect(buttonLabels()).toContain('もう一度登録する（1件）');
+    expect(store().pendingProposals).toEqual([C]);
+
+    mocks.createSchedule.mockReset();
+    mocks.createSchedule.mockResolvedValue('s-id');
+    await click('もう一度登録する（1件）');
+
+    // A は通算 1 回（上の mockReset の前）で、ここでは C だけ
+    expect(scheduleTitles()).toEqual(['C予定']);
+    expect(container.textContent).toContain('登録しました！');
+    expect(container.textContent).toContain('確認する →');
+    expect(registeredRows()).toEqual([]);
+    expect(lastMessage()).toBe(
+      '完了したよ！「C予定」をスケジュールに追加したよ 🎉 他にも何かあれば気軽に話しかけてね！'
+    );
+    expect(store().pendingProposals).toEqual([]);
+  });
+
+  it('AC-7: 全件登録できるときは、今と同じ完了の表示とメッセージ', async () => {
+    await propose([A, C]);
+    await click('まとめて登録する（2件）');
+
+    expect(scheduleTitles()).toEqual(['A予定', 'C予定']);
+    expect(container.textContent).toContain('登録しました！');
+    expect(container.textContent).toContain('確認する →');
+    expect(registeredRows()).toEqual([]);
+    expect(lastMessage()).toBe(
+      '完了したよ！「A予定」をスケジュールに追加、「C予定」をスケジュールに追加したよ 🎉 他にも何かあれば気軽に話しかけてね！'
+    );
+  });
+
+  it('AC-8: 途中で失敗した後の「OK」は、AI を呼ばずに残りを登録する', async () => {
+    await propose([A, B]);
+    await click('まとめて登録する（2件）');
+    await send('OK');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(store().messages.at(-2)).toMatchObject({ role: 'user', content: 'OK' });
+    expect(scheduleTitles()).toEqual(['A予定']);
+    expect(lastMessage()).toBe([NOT_FOUND, rest(1)].join('\n'));
+    expectAfterAB();
+  });
+
+  it('AC-9: 「修正する」は残りを破棄し、登録できた分のメッセージは次の送信の履歴に入る', async () => {
+    await propose([A, B]);
+    await click('まとめて登録する（2件）');
+    await click('修正する');
+
+    expect(container.querySelector('[data-slot="badge"]')).toBeNull();
+    expect(buttonLabels()).not.toContain('修正する');
+    expect(lastMessage()).toBe('わかった！どこを修正したい？教えてね。');
+    expect(store().pendingProposals).toEqual([]);
+
+    fetchMock.mockImplementation(async () => new Response('わかった'));
+    await send('B はやめる');
+    const body = JSON.parse(defined(fetchMock.mock.calls.at(-1))[1].body as string);
+    expect(body.messages).toContainEqual({
+      role: 'assistant',
+      content: ['「A予定」をスケジュールに追加したよ。', NOT_FOUND, rest(1)].join('\n'),
+    });
+  });
+
+  it('AC-10: タスクを登録できたら、途中で失敗してもコンテキストのタスクを読み直す', async () => {
+    await propose([T, B]);
+    expect(mocks.fetchTaskItemsInStatuses).toHaveBeenCalledTimes(1);
+    await click('まとめて登録する（2件）');
+
+    expect(mocks.commit).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchTaskItemsInStatuses).toHaveBeenCalledTimes(2);
+    expect(lastMessage().split('\n')[0]).toBe('「Tタスク」をタスクに追加したよ。');
+  });
+
+  it('AC-11: [B] だけの「更新する」も、理由と残りを伝えて登録し直せる', async () => {
+    await propose([B]);
+    await click('更新する');
+
+    expect(lastMessage()).toBe([NOT_FOUND, rest(1)].join('\n'));
+    expect(buttonLabels()).toContain('もう一度登録する（1件）');
+    expect(buttonLabels()).toContain('修正する');
+  });
+
+  it('AC-17: 時刻を持たない日時（2026-12-15）の提案は登録せず、定型の理由で止める', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const K: Proposal = {
+      type: 'collab',
+      title: 'Kコラボ',
+      partnerName: '相手',
+      proposedDates: ['2026-12-15'],
+    };
+    await propose([K]);
+    await click('登録する');
+
+    expect(mocks.createCollabSession).not.toHaveBeenCalled();
+    expect(lastMessage()).toBe([UNKNOWN, rest(1)].join('\n'));
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), expect.any(RangeError));
+    expect(store().pendingProposals).toEqual([K]);
+  });
+
+  describe('実行環境の時刻帯が UTC', () => {
+    const originalTz = process.env.TZ;
+    beforeEach(() => {
+      process.env.TZ = 'UTC';
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      process.env.TZ = originalTz;
+    });
+
+    it('AC-12: AI に渡すスケジュールの開始・終了は JST の表記', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // JST 2026-12-14 03:00
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 13, 18)));
+      mocks.schedules = [
+        {
+          title: '配信',
+          startAt: new Date(Date.UTC(2026, 11, 14, 20 - 9)),
+          endAt: new Date(Date.UTC(2026, 11, 14, 22 - 9)),
+          allDay: false,
+        },
+        {
+          title: '遠征',
+          // 終日 JST 12/15〜12/16（終了は排他的に 12/17 00:00）
+          startAt: new Date(Date.UTC(2026, 11, 15, -9)),
+          endAt: new Date(Date.UTC(2026, 11, 17, -9)),
+          allDay: true,
+        },
+      ];
+      fetchMock.mockImplementation(async () => new Response('はい'));
+      await act(async () => root.render(<AIChatPage />));
+      await send('今週の予定は？');
+
+      const body = JSON.parse(defined(fetchMock.mock.calls.at(-1))[1].body as string);
+      expect(body.context.schedules).toEqual([
+        { title: '配信', startAt: '2026/12/14 20:00', endAt: '2026/12/14 22:00', allDay: false },
+        { title: '遠征', startAt: '2026/12/15 00:00', endAt: '2026/12/16 00:00', allDay: true },
+      ]);
+    });
+
+    it('AC-14: 時刻帯の指定が無い schedule の日時は JST として登録する', async () => {
+      await propose([A]);
+      await click('登録する');
+
+      const data = mocks.createSchedule.mock.calls[0][1] as { startAt: Date; endAt: Date };
+      expect(data.startAt.toISOString()).toBe('2026-12-15T11:00:00.000Z');
+      expect(data.endAt.toISOString()).toBe('2026-12-15T13:00:00.000Z');
+    });
+
+    it('AC-15: 時刻帯の指定（+09:00・Z）があれば、それに従う', async () => {
+      await propose([
+        { ...A, startAt: '2026-12-15T20:00:00+09:00', endAt: '2026-12-15T13:00:00Z' },
+      ]);
+      await click('登録する');
+
+      const data = mocks.createSchedule.mock.calls[0][1] as { startAt: Date; endAt: Date };
+      expect(data.startAt.toISOString()).toBe('2026-12-15T11:00:00.000Z');
+      expect(data.endAt.toISOString()).toBe('2026-12-15T13:00:00.000Z');
+    });
+
+    it('AC-16: 時刻帯の指定が無い collab の候補日時は JST として登録する', async () => {
+      await propose([
+        {
+          type: 'collab',
+          title: 'コラボ',
+          partnerName: '相手',
+          proposedDates: ['2026-12-15T20:00:00'],
+        },
+      ]);
+      await click('登録する');
+
+      expect(mocks.createCollabSession).toHaveBeenCalledWith(
+        expect.objectContaining({ proposedDates: ['2026-12-15T11:00:00.000Z'] })
+      );
+    });
+  });
+});
