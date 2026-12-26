@@ -1,7 +1,7 @@
 'use client';
 
 import { toast } from 'sonner';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -82,6 +82,8 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [notifyBefore15min, setNotifyBefore15min] = useState(true);
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [savingNotify, setSavingNotify] = useState(false);
+  // 登録解除でトグルを初期値に戻した回数。解除をまたいだ保存の失敗で、初期値を書き換えないために見る
+  const notifyResetCount = useRef(0);
 
   const loading = isMember && loadedTeamId !== teamId;
   const pendingNonce =
@@ -338,6 +340,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setConfig(null);
       setChannelEditOpen(false);
       setWebhookUrl('');
+      notifyResetCount.current += 1;
       setNotifyOnTaskCreate(true);
       setNotifyOnTaskUpdate(true);
       setNotifyOnCollabCreate(true);
@@ -388,6 +391,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   ) {
     // 1 回の保存が 6 値をまとめて書くので、保存を重ねると、片方だけ失敗したときに表示と保存済みの値が食い違う
     if (savingNotify) return;
+    const resetCount = notifyResetCount.current;
     setValue(value);
     setSavingNotify(true);
     try {
@@ -397,7 +401,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
         ...next,
       });
     } catch {
-      setValue(!value);
+      if (notifyResetCount.current === resetCount) setValue(!value);
       showToast('error', '保存に失敗しました。もう一度お試しください。');
     } finally {
       setSavingNotify(false);

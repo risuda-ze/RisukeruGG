@@ -171,3 +171,38 @@ it('AC-7: 未接続の Webhook フォームのトグルは、切り替えても�
   expect(checked(TASK_CREATE)).toBe('false');
   expect(mocks.save).not.toHaveBeenCalled();
 });
+
+it.each(['解除の前', '解除の応答待ちの間'])(
+  '回帰: %sに始めた保存が登録解除の後に失敗しても、解除で戻した初期値を変えない',
+  async (timing) => {
+    vi.stubGlobal('confirm', () => true);
+    const save = holdSave();
+    await render({ ...CONNECTED, notifyOnTaskCreate: false });
+    let finishDisconnect!: (res: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (finishDisconnect = resolve)))
+    );
+    const disconnect = () =>
+      act(async () =>
+        defined(
+          [...container.querySelectorAll('button')].find((b) => b.textContent === '登録を解除する')
+        ).click()
+      );
+
+    if (timing === '解除の前') {
+      await toggle(TASK_CREATE);
+      await disconnect();
+    } else {
+      await disconnect();
+      await toggle(TASK_CREATE);
+    }
+    expect(mocks.save).toHaveBeenCalledOnce();
+    await act(async () => finishDisconnect(Response.json({})));
+    expect(container.textContent).not.toContain('Discord Bot 接続済み');
+
+    await save.fail();
+    expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
+    expect(mocks.toast.error).toHaveBeenCalledWith(SAVE_ERROR);
+  }
+);
