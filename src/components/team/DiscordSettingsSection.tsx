@@ -183,10 +183,16 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     setWebhookNotify(cfg ? pickNotify(cfg) : DEFAULT_NOTIFY);
   }, []);
 
-  /** 操作の後に読み直した設定を反映する。未接続のフォームが出ていたら、入力中の値を変えない */
+  /**
+   * 操作の後に読み直した設定を反映する。
+   * 6 トグルは「設定を読み込む」effect のほうが新しい値を持つことがあるので、接続済みの間は変えない。
+   * 未接続のフォームが出ていたら、入力中の値を変えない
+   */
   function applyReloadedConfig(cfg: DiscordTeamConfig | null) {
-    if (connected.current) applyConfig(cfg);
-    else setConfig(cfg);
+    if (!connected.current) setConfig(cfg);
+    else if (cfg?.guildId && cfg.channelId) {
+      setConfig((prev) => (prev ? { ...cfg, ...pickNotify(prev) } : cfg));
+    } else applyConfig(cfg);
   }
 
   // 設定を読み込む

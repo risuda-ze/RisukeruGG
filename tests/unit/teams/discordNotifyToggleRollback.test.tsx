@@ -2,7 +2,7 @@ import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* Discord 連携の「通知タイミング」6 トグルの即時保存（docs/変更仕様/instant-save-rollback.md） */
 
@@ -405,6 +405,8 @@ const START_READ = {
   スレッド設定の保存: () => act(async () => mocks.briefSaved()),
 };
 const READS = Object.keys(START_READ) as (keyof typeof START_READ)[];
+/** 操作の後の読み直し。6 トグルは変えない */
+const RELOADS = ['通知チャンネルの変更', 'スレッド設定の保存'] as const;
 const connected = () => container.textContent.includes('Discord Bot 接続済み');
 const urlInput = () => defined(container.querySelector<HTMLInputElement>('input[type="url"]'));
 const typeUrl = () =>
@@ -480,23 +482,51 @@ it('保存の後の読み直しを待つ間に登録を解除したら、読み�
   expect(urlInput().value).toBe('https://x');
 });
 
-it.each(READS)(
-  '%sの読み直しが保存をまたいで別のメンバーの変更を返したら、すぐに表示し、次の保存でも残す',
+it('トークンの更新の読み直しが保存をまたいで別のメンバーの変更を返したら、すぐに表示し、次の保存でも残す', async () => {
+  const reads = await readAcrossSave('トークンの更新', OTHER);
+  expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+  await toggle('コラボ調整の作成時に通知');
+  expect(mocks.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      notifyOnTaskCreate: false,
+      notifyOnTaskUpdate: false,
+      notifyOnCollabCreate: false,
+    })
+  );
+  await defined(reads[1])('error');
+  expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+});
+
+it.each(RELOADS)(
+  '%sの読み直しが保存をまたいだら、別のメンバーの変更を、続く読み直しで表示する',
   async (source) => {
     const reads = await readAcrossSave(source, OTHER);
-    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
-    await toggle('コラボ調整の作成時に通知');
-    expect(mocks.save).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        notifyOnTaskCreate: false,
-        notifyOnTaskUpdate: false,
-        notifyOnCollabCreate: false,
-      })
-    );
-    await defined(reads[1])('error');
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'true']);
+    await defined(reads[1])(BOTH_SAVED);
     expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
   }
 );
+
+describe.each(RELOADS)('%sの読み直しが、トークンの更新の読み直しより遅く届いたとき', (source) => {
+  it.each(['先', '後'])(
+    '%sに始まっていても、別のメンバーの変更を残し、トグル以外は読み直した値にする',
+    async (order) => {
+      await render({ ...CONNECTED, channelName: '総合' });
+      const reads = holdReads();
+      const sources = [source, 'トークンの更新'] as const;
+      for (const s of order === '先' ? sources : sources.toReversed()) await START_READ[s]();
+      const [reload, refresh] = order === '先' ? [reads[0], reads[1]] : [reads[1], reads[0]];
+      await defined(refresh)({ ...OTHER, channelName: '総合' });
+      await defined(reload)({ ...CONNECTED, channelName: '雑談' });
+      expect(checked(TASK_UPDATE)).toBe('false');
+      expect(container.textContent).toContain('#雑談');
+      await toggle(TASK_CREATE);
+      expect(mocks.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ notifyOnTaskCreate: false, notifyOnTaskUpdate: false })
+      );
+    }
+  );
+});
 
 it('読み直しが保存をまたいで別のメンバーの解除を返したら、すぐに未接続にする', async () => {
   const reads = await readAcrossSave('トークンの更新', null);
