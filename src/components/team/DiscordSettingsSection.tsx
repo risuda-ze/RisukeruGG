@@ -1,7 +1,7 @@
 'use client';
 
 import { toast } from 'sonner';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -81,6 +81,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [notifyBefore1h, setNotifyBefore1h] = useState(true);
   const [notifyBefore15min, setNotifyBefore15min] = useState(true);
   const [savingWebhook, setSavingWebhook] = useState(false);
+  const [savingNotify, setSavingNotify] = useState(false);
+  // 登録解除でトグルを初期値に戻した回数。解除をまたいだ保存の失敗で、初期値を書き換えないために見る
+  const notifyResetCount = useRef(0);
 
   const loading = isMember && loadedTeamId !== teamId;
   const pendingNonce =
@@ -337,6 +340,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setConfig(null);
       setChannelEditOpen(false);
       setWebhookUrl('');
+      notifyResetCount.current += 1;
       setNotifyOnTaskCreate(true);
       setNotifyOnTaskUpdate(true);
       setNotifyOnCollabCreate(true);
@@ -372,20 +376,36 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     }
   }
 
-  /** 接続済みトグルの即時保存。teamId / webhookUrl の共通項をまとめる（送信は fire-and-forget） */
-  function persistNotify(next: {
-    notifyOnTaskCreate: boolean;
-    notifyOnTaskUpdate: boolean;
-    notifyOnCollabCreate: boolean;
-    notifyOnCollabResponse: boolean;
-    notifyBefore1h: boolean;
-    notifyBefore15min: boolean;
-  }) {
-    void updateDiscordSettings({
-      teamId,
-      webhookUrl: config?.webhookUrl ?? '',
-      ...next,
-    }).catch(() => showToast('error', '保存に失敗しました。もう一度お試しください。'));
+  /** 接続済みトグルの即時保存。表示を先に切り替え、保存に失敗したら戻す（UI-044） */
+  async function persistNotify(
+    setValue: (v: boolean) => void,
+    value: boolean,
+    next: {
+      notifyOnTaskCreate: boolean;
+      notifyOnTaskUpdate: boolean;
+      notifyOnCollabCreate: boolean;
+      notifyOnCollabResponse: boolean;
+      notifyBefore1h: boolean;
+      notifyBefore15min: boolean;
+    }
+  ) {
+    // 1 回の保存が 6 値をまとめて書くので、保存を重ねると、片方だけ失敗したときに表示と保存済みの値が食い違う
+    if (savingNotify) return;
+    const resetCount = notifyResetCount.current;
+    setValue(value);
+    setSavingNotify(true);
+    try {
+      await updateDiscordSettings({
+        teamId,
+        webhookUrl: config?.webhookUrl ?? '',
+        ...next,
+      });
+    } catch {
+      if (notifyResetCount.current === resetCount) setValue(!value);
+      showToast('error', '保存に失敗しました。もう一度お試しください。');
+    } finally {
+      setSavingNotify(false);
+    }
   }
 
   // メンバー以外には表示しない
@@ -627,9 +647,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="タスク作成時に通知"
               checked={notifyOnTaskCreate}
+              disabled={savingNotify}
               onChange={(v) => {
-                setNotifyOnTaskCreate(v);
-                persistNotify({
+                void persistNotify(setNotifyOnTaskCreate, v, {
                   notifyOnTaskCreate: v,
                   notifyOnTaskUpdate,
                   notifyOnCollabCreate,
@@ -642,9 +662,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="タスク変更時に通知"
               checked={notifyOnTaskUpdate}
+              disabled={savingNotify}
               onChange={(v) => {
-                setNotifyOnTaskUpdate(v);
-                persistNotify({
+                void persistNotify(setNotifyOnTaskUpdate, v, {
                   notifyOnTaskCreate,
                   notifyOnTaskUpdate: v,
                   notifyOnCollabCreate,
@@ -657,9 +677,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="コラボ調整の作成時に通知"
               checked={notifyOnCollabCreate}
+              disabled={savingNotify}
               onChange={(v) => {
-                setNotifyOnCollabCreate(v);
-                persistNotify({
+                void persistNotify(setNotifyOnCollabCreate, v, {
                   notifyOnTaskCreate,
                   notifyOnTaskUpdate,
                   notifyOnCollabCreate: v,
@@ -672,9 +692,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="コラボ調整への回答時に通知"
               checked={notifyOnCollabResponse}
+              disabled={savingNotify}
               onChange={(v) => {
-                setNotifyOnCollabResponse(v);
-                persistNotify({
+                void persistNotify(setNotifyOnCollabResponse, v, {
                   notifyOnTaskCreate,
                   notifyOnTaskUpdate,
                   notifyOnCollabCreate,
@@ -687,9 +707,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="スケジュール開始1時間前に通知"
               checked={notifyBefore1h}
+              disabled={savingNotify}
               onChange={(v) => {
-                setNotifyBefore1h(v);
-                persistNotify({
+                void persistNotify(setNotifyBefore1h, v, {
                   notifyOnTaskCreate,
                   notifyOnTaskUpdate,
                   notifyOnCollabCreate,
@@ -702,9 +722,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="スケジュール開始15分前に通知"
               checked={notifyBefore15min}
+              disabled={savingNotify}
               onChange={(v) => {
-                setNotifyBefore15min(v);
-                persistNotify({
+                void persistNotify(setNotifyBefore15min, v, {
                   notifyOnTaskCreate,
                   notifyOnTaskUpdate,
                   notifyOnCollabCreate,
@@ -725,10 +745,12 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 function ToggleRow({
   label,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
@@ -736,6 +758,7 @@ function ToggleRow({
       label={label}
       checked={checked}
       onCheckedChange={onChange}
+      disabled={disabled}
       className="flex justify-between"
     />
   );
