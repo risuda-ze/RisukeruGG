@@ -229,6 +229,17 @@ export function buildGanttRows(
   return rows;
 }
 
+/**
+ * まとめて削除の対象の ID。選択したタスク（行の表示順）から、祖先が選択に含まれるものを除く
+ * （祖先の削除で配下として消えるため）。並びは渡された順のまま
+ */
+export function bulkDeleteTargetIds(
+  selected: readonly Pick<TaskItem, 'id' | 'ancestorIds'>[]
+): string[] {
+  const selectedIds = new Set(selected.map((i) => i.id));
+  return selected.filter((i) => !i.ancestorIds.some((id) => selectedIds.has(id))).map((i) => i.id);
+}
+
 /* ── 日時の表示 ─────────────────────────────────────────── */
 
 const DATE_FORMAT = 'yyyy/M/d';

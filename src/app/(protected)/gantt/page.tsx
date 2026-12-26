@@ -8,6 +8,7 @@ import { GanttMobile } from '@/components/gantt/GanttMobile';
 import { GanttSearchFields } from '@/components/gantt/GanttSearchFields';
 import { GanttViewTabs } from '@/components/gantt/GanttViewTabs';
 import { TaskItemDrawer } from '@/components/gantt/TaskItemDrawer';
+import { useGanttBulkDelete } from '@/components/gantt/useGanttBulkDelete';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -83,6 +84,8 @@ function GanttContent() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   // 初期は開始日の早い順（PC のみ。モバイルは初期の並びのまま）
   const [sort, setSort] = useState<GanttSort>({ key: 'startAt', desc: false });
+  // 編集モード（行にチェックを入れて、まとめて削除する）
+  const bulkDelete = useGanttBulkDelete();
   const onExtend = (direction: 'past' | 'future') =>
     setRange((r) => extendGanttRange(r, direction));
 
@@ -125,10 +128,14 @@ function GanttContent() {
     <div className="flex flex-1 flex-col overflow-hidden">
       <TopBar title="ガントチャート" subtitle="タスクを日付の軸で見る（β）">
         {canWrite && (
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Icon name="add" size={14} />
-            タスクを追加
-          </Button>
+          // 1 つにまとめる（スタッフには TopBar の区切り線も出さない）
+          <>
+            {bulkDelete.editButton}
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Icon name="add" size={14} />
+              タスクを追加
+            </Button>
+          </>
         )}
       </TopBar>
       {/* 検索条件。対応不可時間と同じ作りで、初期は折り畳む */}
@@ -147,6 +154,7 @@ function GanttContent() {
             {isSearching(search) && <Badge variant="info">指定中</Badge>}
           </Button>
           <Badge variant="info">β</Badge>
+          {bulkDelete.toolbar}
         </div>
         {filtersOpen && (
           // 読み込み済みのタスクを画面側で絞る（条件同士は AND）
@@ -207,6 +215,8 @@ function GanttContent() {
                 sort={sort}
                 onOpen={openItem}
                 onExtend={onExtend}
+                selection={bulkDelete.selection}
+                onRowsChange={bulkDelete.onRowsChange}
               />
             </div>
             <div className="h-full md:hidden">
@@ -225,6 +235,7 @@ function GanttContent() {
       </div>
 
       {adding && <AddTaskItemModal onClose={() => setAdding(false)} />}
+      {bulkDelete.dialog}
       {itemId && (
         <TaskItemDrawer
           itemId={itemId}
