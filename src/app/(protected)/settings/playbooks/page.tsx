@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useTaskItemContext } from '@/hooks/useTaskItemContext';
 import {
   createPlaybook,
@@ -34,6 +34,7 @@ export default function PlaybooksPage() {
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const { canWrite: isMember } = useTaskItemContext();
   // 読み込み結果はチームごとに持ち、チームを切り替えたら前のチームの一覧とエラーを出さない
@@ -87,7 +88,17 @@ export default function PlaybooksPage() {
         )}
       </TopBar>
       <div className="flex-1 overflow-y-auto px-4 py-6 md:px-7 max-w-3xl space-y-4">
-        {error && <p className="text-[12px] text-live">{error}</p>}
+        {error && (
+          <p role="alert" className="text-[12px] text-live">
+            {error}
+          </p>
+        )}
+        {/* カテゴリを読めないときは、工程の既定のカテゴリを「なし」だけの選択肢で代えない */}
+        {categoriesError && (
+          <p role="alert" className="text-[12px] text-danger">
+            {CATEGORY_LOAD_ERROR}
+          </p>
+        )}
 
         {editor.mode !== 'closed' && teamId && (
           <Card>
@@ -100,6 +111,11 @@ export default function PlaybooksPage() {
               members={members}
               categories={categories}
               onCancel={() => setEditor({ mode: 'closed' })}
+              onSaveErrorAfterUnmount={(message) =>
+                setError(
+                  `${editor.mode === 'new' ? '新しい進め方' : `「${editor.playbook.name}」`}の保存に失敗しました（${message}）`
+                )
+              }
               onSave={async (input) => {
                 const saved = editor;
                 if (saved.mode === 'new') {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addMonths, subMonths, addWeeks, subWeeks, format } from 'date-fns';
 import { useAuthStore } from '@/stores/auth';
 import { useScheduleStore } from '@/stores/schedule';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { TopBar } from '@/components/layout/TopBar';
 import { MonthCalendar } from '@/components/calendar/MonthCalendar';
 import { WeekCalendar } from '@/components/calendar/WeekCalendar';
@@ -74,6 +74,7 @@ export default function SchedulePage() {
   const loading = useScheduleStore((s) => s.loading);
   const subscribe = useScheduleStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<CalendarView>('month');
@@ -383,6 +384,13 @@ export default function SchedulePage() {
         <HintBar onDismiss={dismissHint}>
           カレンダーの日付をクリックすると週表示に切り替わります。「予定を追加」ボタンまたはセルをクリックして予定を追加できます。
         </HintBar>
+      )}
+
+      {/* カテゴリを読めないときは、カテゴリなしの表示で代えない */}
+      {categoriesError && (
+        <p role="alert" className="shrink-0 px-4 py-2 text-sm text-danger md:px-7">
+          {CATEGORY_LOAD_ERROR}
+        </p>
       )}
 
       {/* カレンダー本体 */}

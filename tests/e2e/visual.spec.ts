@@ -24,7 +24,10 @@ const TEST_USER = {
 /** /team?tab=team を開いた状態から、チームスイッチャーで別のチームへ切り替える */
 async function switchToTeam(page: Page, targetTeamName: string, expectedTeamCode: string) {
   const info = page.getByRole('main').locator('dl');
-  await expect(info).toBeVisible();
+  // 「無いこと」の確認はチームコードの描画前でも通る。今のチームのコードが出てから確かめる
+  await expect(info.locator('div').filter({ hasText: 'チームコード' }).locator('dd')).toHaveText(
+    /\S/
+  );
   // 切替先が既にアクティブだと押しても再読み込みされず、下の待ちが終わらない。先に確かめる
   await expect(info.getByText(expectedTeamCode, { exact: true })).toHaveCount(0);
   await page.getByTestId('team-switcher').press('Enter');

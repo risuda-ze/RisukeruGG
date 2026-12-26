@@ -64,11 +64,27 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 | ----------- | --------- | ------------------------------------------ |
 | `createdAt` | timestamp | 処理済みとして記録した日時（サーバー時刻） |
 
+## タスク通知の処理済みの記録
+
+コレクション: `teams/{teamId}/discordNotifiedEvents/{eventId}`。タスク作成通知・タスク変更通知（IN-003-5）が、通知チャンネルへ送る前に作る。ドキュメント ID は変更の記録（`taskItemEvents`）のドキュメント ID。削除しない
+
+| フィールド  | 型        | 意味                                       |
+| ----------- | --------- | ------------------------------------------ |
+| `createdAt` | timestamp | 処理済みとして記録した日時（サーバー時刻） |
+
+## ダイジェストの処理済みの記録
+
+コレクション: `teams/{teamId}/discordDigestRuns/{runId}`。朝ダイジェスト・締切前リマインドの起動（IN-027-3）が、そのチームへ送る前に作る。ドキュメント ID は起動の予定時刻を JST の `yyyy-MM-ddTHH` にした文字列（例: `2026-12-10T09`）。削除しない
+
+| フィールド  | 型        | 意味                                       |
+| ----------- | --------- | ------------------------------------------ |
+| `createdAt` | timestamp | 処理済みとして記録した日時（サーバー時刻） |
+
 ## 制約（アクセス制御）
 
 - `teams/{teamId}/discord/{doc}` は Firestore ルールでメンバーのみ読み書き可（Webhook URL をスタッフから隠す）。Cloud Functions / API Route（Admin SDK）はルールをバイパスして読み取る
 - `discord_sessions` / `discord_bot_invite_requests` / `discord_bot_invite_pending` はルールで `allow read, write: if false`（Admin SDK 専用。クライアント不可）
-- `teams/{teamId}/discordSyncedEvents` はルールに規則を持たない（クライアントは読み書きできない。Functions だけが書く）
+- `teams/{teamId}/discordSyncedEvents` / `discordNotifiedEvents` / `discordDigestRuns` はルールに規則を持たない（クライアントは読み書きできない。Functions だけが書く）
 - 同一 `guildId` を複数チームの config が持つことは禁止（1 サーバー 1 チーム。招待時に重複チェック）
 
 ## 関連する隣接モデル

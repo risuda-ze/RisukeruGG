@@ -28,7 +28,7 @@ import {
   type GanttSort,
 } from '@/lib/taskItems/gantt';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { LOAD_ERROR, useTaskItemsStore } from '@/stores/taskItems';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 
@@ -71,6 +71,7 @@ function GanttContent() {
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
 
   const [today] = useState(() => new Date());
@@ -177,6 +178,11 @@ function GanttContent() {
           </div>
         )}
       </div>
+      {categoriesError && (
+        <p role="alert" className="shrink-0 px-4 pt-4 text-sm text-danger md:px-7">
+          {CATEGORY_LOAD_ERROR}
+        </p>
+      )}
       <div className="min-h-0 flex-1">
         {loadError ? (
           <p role="alert" className="px-4 py-4 text-sm text-danger md:px-7">

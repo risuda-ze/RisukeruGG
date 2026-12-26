@@ -147,7 +147,9 @@ service cloud.firestore {
     match /teams/{teamId} {
       allow read: if isTeamMember(teamId);
       allow create: if request.auth != null && passesBetaGate();
-      allow update, delete: if isMemberRole(teamId);
+      allow update: if isMemberRole(teamId);
+      // チームのドキュメントの削除は Callable Function（Admin SDK）経由のみ（ソロチームの退出・アカウント削除）
+      allow delete: if false;
 
       match /members/{memberId} {
         allow read: if isTeamMember(teamId);

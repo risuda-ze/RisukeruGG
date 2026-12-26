@@ -40,12 +40,32 @@ describe('guard.mjs のヒアドキュメント', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
   });
+
+  // 閉じない引用符ごとに行末まで読み直す読み方（長さの 2 乗の時間）だと、この長さでは時間切れになる（status は null）。大きさの根拠（実測、node の起動込み）:
+  // 長さに比例する読み方では 0.1〜0.5 秒（timeout の 1/20 以下）。2 乗の読み方では、1/4 の大きさで 3 秒、1/2 の大きさで 10 秒以上。gh の行は本文の検査の語分割も同じ長さを読む
+  it.each(['echo', 'gh issue comment 1 --body'])(
+    '閉じない引用符の多い長い 1 行（%s）を短い時間で通す',
+    (head) => {
+      const r = spawnSync(process.execPath, [GUARD], {
+        input: JSON.stringify({
+          tool_input: { command: `${head} {${'\\"a\\":1,'.repeat(20_000)}}` },
+          cwd,
+        }),
+        encoding: 'utf8',
+        timeout: 10_000,
+      });
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    },
+    15_000
+  );
 });
 
 describe('guard.mjs の標準入力の本文の review マーカー', () => {
   const MARK = '<!-- review: pass -->';
   writeFileSync(join(cwd, 'm.md'), `${MARK}\n`);
   writeFileSync(join(cwd, 'my m.md'), `${MARK}\n`);
+  writeFileSync(join(cwd, 'ok.md'), '本文\n');
   it.each([
     ["<<'EOF'", `gh pr comment 1 --body-file - <<'EOF'\n${MARK}\nEOF`],
     ['<<EOF', `gh pr comment 1 --body-file - <<EOF\n${MARK}\nEOF`],
@@ -94,6 +114,59 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     ['`" の後の @"', 'Write-Host `"; @"\n' + MARK + '\n"@ | gh pr comment 1 --body-file -'],
     ['"a`"" の後の @\'', 'Write-Host "a`""; @\'\n' + MARK + "\n'@ | gh pr comment 1 --body-file -"],
     ['"a`"" の後の @"', 'Write-Host "a`""; @"\n' + MARK + '\n"@ | gh pr comment 1 --body-file -'],
+    // 大文字のコマンド名（Windows では GH・GH.EXE でも gh が起動する）
+    ['GH.EXE の --body', `GH.EXE pr comment 1 --body "${MARK}"`],
+    ['GH の --body', `GH pr review 1 --body "${MARK}"`],
+    ['GH の --body-file', 'GH pr comment 1 --body-file m.md'],
+    // --body の値の置換で読むファイル
+    ['--body "$(cat ...)"', 'gh pr comment 1 --body "$(cat m.md)"'],
+    ['--body $(cat ...)', 'gh pr comment 1 --body $(cat m.md)'],
+    ['--body "`cat ...`"', 'gh pr comment 1 --body "`cat m.md`"'],
+    ['--body "$(< ...)"', 'gh pr comment 1 --body "$(< m.md)"'],
+    ['--body (Get-Content ...)', 'gh pr comment 1 --body (Get-Content m.md -Raw)'],
+    ['--body (gc ...)', 'gh pr comment 1 --body (gc m.md)'],
+    ['--body (type ...)', 'gh pr comment 1 --body (type m.md)'],
+    ['--body (gc ... | Out-String)', 'gh pr comment 1 --body (gc m.md | Out-String)'],
+    // 標準入力につながるセグメントの置換の中の cat
+    ['echo "$(cat ...)" のパイプ', 'echo "$(cat m.md)" | gh pr comment 1 --body-file -'],
+    ['<<< "$(cat ...)"', 'gh pr comment 1 --body-file - <<< "$(cat m.md)"'],
+    ['echo "`cat ...`" のパイプ', 'echo "`cat m.md`" | gh pr comment 1 --body-file -'],
+    // 行継続
+    ['行継続の次の行の --body-file -', `gh pr comment 1 \\\n--body-file - <<'EOF'\n${MARK}\nEOF`],
+    ['行継続の次の行の --body-file', 'gh pr comment 1 \\\n--body-file m.md'],
+    ['行継続でつながるマーカー', 'gh pr comment 1 --body "<!-- \\\nreview: pass -->"'],
+    // ヒアドキュメントの本文の中の行末の \ は連結しない（連結すると終端行が無くなり、後ろの gh が本文に入って検査から外れる）
+    [
+      '本文の行末が \\ のヒアドキュメントの後ろ',
+      "cat > a.md <<'EOF'\n本文 \\\nEOF\ngh pr comment 1 --body-file m.md",
+    ],
+    // 同じコマンドの中で書いたファイル（hook の時点では n.md が無い）
+    [
+      'cat > n.md <<EOF の次の行',
+      `cat > n.md <<'EOF'\n${MARK}\nEOF\ngh pr comment 1 --body-file n.md`,
+    ],
+    ['echo > n.md の次', `echo '${MARK}' > n.md; gh pr comment 1 --body-file n.md`],
+    [
+      '書いたファイルの cat のパイプ',
+      `cat > n.md <<'EOF'\n${MARK}\nEOF\ncat n.md | gh pr comment 1 -F -`,
+    ],
+    [
+      '既にあるファイルへの上書き',
+      `cat > ok.md <<'EOF'\n${MARK}\nEOF\ngh pr comment 1 --body-file ok.md`,
+    ],
+    // 重複したオプション・他のオプションの値の中の --body-file
+    ['2 回目の --body-file', 'gh pr comment 1 --body-file ok.md --body-file m.md'],
+    ['1 回目の --body-file', 'gh pr comment 1 --body-file m.md --body-file ok.md'],
+    ['2 回目の -F', 'gh pr comment 1 -F ok.md -F m.md'],
+    ['値の中の --body-file の後ろ', 'gh pr comment 1 --body "--body-file ok.md" --body-file m.md'],
+    ['値の中の -F の後ろ', 'gh issue create --title "-F ok.md" -F m.md'],
+    ['値を続けた -Fm.md', 'gh pr comment 1 -Fm.md'],
+    ['-F- と echo のパイプ', `echo '${MARK}' | gh pr comment 1 -F-`],
+    ['-F- と cat のパイプ', 'cat m.md | gh pr comment 1 -F-'],
+    ['-F- と < のリダイレクト', 'gh pr comment 1 -F- < m.md'],
+    ['(gh ... -F m.md)', '(gh pr comment 1 -F m.md)'],
+    ['gh api の -F body=@m.md', 'gh api x -F body=@m.md'],
+    ['gh api の --input m.md', 'gh api x --input m.md'],
   ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
@@ -112,6 +185,15 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
       '標準入力につながらない cat の引数',
       'cat m.md; gh pr comment 1 --body-file - <<EOF\n本文\nEOF',
     ],
+    ['マーカーの無いファイルの $(cat ...)', 'gh pr comment 1 --body "$(cat ok.md)"'],
+    [
+      'マーカーの無いファイルの (Get-Content ...)',
+      'gh pr comment 1 --body (Get-Content ok.md -Raw)',
+    ],
+    ['マーカーの無いファイルの重複した -F', 'gh pr comment 1 -F ok.md -F ok.md'],
+    ['マーカーの無い -F-', 'echo 本文 | gh pr comment 1 -F-'],
+    ['マーカーの無い行継続', "gh pr comment 1 \\\n--body-file - <<'EOF'\n本文\nEOF"],
+    ['フォルダを指す --body-file', 'gh pr comment 1 --body-file .'],
   ])('%s は通す', (_, command) => {
     const r = guard(command);
     expect(r.stderr).toBe('');
@@ -143,6 +225,46 @@ describe('guard.mjs の gh pr merge の引数', () => {
       expect(r.stderr).not.toContain('ARGS=');
     }
   );
+
+  it.each([
+    ['gh pr \\\nmerge 372 --merge', 'gh pr merge 372 --merge'],
+    ['gh \\\npr merge 372 --squash --delete-branch', 'gh pr merge 372 --squash --delete-branch'],
+    ['gh pr mer\\\nge 372 --squash', 'gh pr merge 372 --squash'],
+    ['gh pr \\\nmerge 372 \\\n--squash --auto', 'gh pr merge 372 --squash --auto'],
+  ])('行継続で分けた %s は、1 行に書いた %s と同じ判定になる', (command, oneLine) => {
+    for (const agent of ['lane-owner', 'orchestrator']) {
+      const r = merge(command, agent);
+      const one = merge(oneLine, agent);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toBe(one.stderr);
+    }
+    expect(merge(command, 'lane-owner').stderr).toContain('gh pr merge は orchestrator だけ');
+  });
+
+  it('行継続で分けた orchestrator のマージは check-review に進む', () => {
+    const r = merge('gh pr \\\nmerge 372 --squash --delete-branch');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('ARGS=["372"]');
+  });
+
+  it.each([
+    ['本文の中の行継続', "cat > a.md <<'EOF'\ngh pr \\\nmerge 1 --merge\nEOF"],
+    ['開始行の行継続', 'cat <<EOF \\\n > a.md\ngh pr merge 1 --merge\nEOF'],
+  ])('ヒアドキュメントの %s はマージとして判定しない', (_, command) => {
+    const r = merge(command, 'lane-owner');
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  it.each([
+    ['偶数個の \\ の次の行', 'echo a\\\\\ngh pr merge 1 --merge'],
+    ['行継続の次の行（PowerShell は 2 行目を実行する）', 'echo x \\\ngh pr merge 1 --merge'],
+    ['本文の行末の \\ の後ろ', 'cat <<EOF > a.md\nx \\\nEOF\ngh pr merge 1 --merge'],
+  ])('%s の gh pr merge は従来どおり拒否する', (_, command) => {
+    const r = merge(command, 'lane-owner');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+  });
 
   it('プラグイン形式の orchestrator のマージは check-review に進む', () => {
     const r = merge('gh pr merge 372 --squash --delete-branch', 'risukeru-agents:orchestrator');
@@ -954,6 +1076,21 @@ describe('guard.mjs の gh pr create の base', () => {
     'git commit -m "fix: x" && git log --grep "gh pr create --base develop"',
     'git commit -m "fix: x" && git push --receive-pack="gh pr create --base develop --base main" origin x',
     'git commit -m "fix: x" && git push "ext::gh pr create --base develop --base main"',
+    // git push は、並べたコミットのメッセージを読み出して実行できる（--receive-pack / --exec の値と ext:: の URL）ので、並べられない
+    'git commit -m "gh pr create --base develop --base main" && git push --receive-pack=\'git log -1 --format=%B | bash;\' .',
+    'git commit -m "gh pr create --base develop --base main" && git push --receive-pack \'git log -1 --format=%B | bash;\' .',
+    'git commit -m "gh pr create --base develop --base main" && git push --exec=\'git log -1 --format=%B | bash;\' .',
+    'git commit -m "gh pr create --base develop --base main" && git push --rece=\'git log -1 --format=%B | bash;\' .',
+    'git commit -m "gh pr create --base develop --base main" && git push . --exec \'git log -1 --format=%B | bash;\'',
+    'git commit -m "gh pr create --base develop --base main" && git push "ext::sh -c \'git log -1 --format=%B | bash\'"',
+    "git commit -m 'gh pr create --base main --title \"--base develop\"' && git push --receive-pack='git log -1 --format=%B|sh;' .",
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push origin feature/x',
+    'git commit -m "fix: gh pr create --base develop の検査" && git push -u origin HEAD 2>&1 | tail -5',
+    'git commit -m "fix: gh pr create --base develop の検査" && git push --recurse-submodules=check origin feature/x',
+    // 行継続で分けた PR 作成
+    'gh pr \\\ncreate --base main --title x',
+    'gh pr create \\\n--base main --title x',
+    'gh pr \\\ncreate --base develop --base main --title x',
     // $(cat <<'EOF' 〜 EOF) の値が、表示した文字列を実行させるオプションになる形
     "printf 'gh pr create --base develop --base main #%s\\n' 1 2 3 4 | sort -S 1b \"$(cat <<'EOF'\n--compress-program=bash\nEOF\n)\"",
     // セグメントの先頭から gh pr create と書いていない形
@@ -1007,7 +1144,8 @@ describe('guard.mjs の gh pr create の base', () => {
   ])('%s は、並べてよいコマンドと通る書き方が分かるメッセージで拒否する', (command) => {
     const r = guard(command);
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain('git status / git log / git push / ls');
+    expect(r.stderr).toContain('git status / git log / ls');
+    expect(r.stderr).toContain('git push など他のコマンドは別のコマンドに分ける');
     expect(r.stderr).toContain('git commit -F');
   });
 
@@ -1072,9 +1210,6 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     'echo "git push --force origin x" ; eval "$_"',
     'echo "${x:=git push --force origin x}" ; $x',
     "printf 'git push --force origin x #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
-    // メッセージに PR 作成の形があるコミットと並べた push（PR 作成の検査は通り、push の検査は従来どおり）
-    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push --force origin x',
-    'git commit -m "fix: gh pr create --base develop の検査"; git push -f origin x ; git status',
   ];
   it.each(pushes)('%s は force push の確認に回す', (command) => {
     const r = git(command, dirs.ok);
@@ -1091,17 +1226,35 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
 
   const commitAndPush =
     'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push origin feature/x';
-  it('メッセージに PR 作成の形があるコミットと並べた push は、pnpm verify が成功すれば通す', () => {
-    const r = git(commitAndPush, dirs.ok);
+  it.each([
+    commitAndPush,
+    'git add -A && git commit -m "fix: gh pr create --base develop の検査" && git push --force origin x',
+    'git commit -m "fix: gh pr create --base develop の検査"; git push -f origin x ; git status',
+  ])(
+    'メッセージに PR 作成の形があるコミットと並べた %s は、pnpm verify が成功しても PR 作成の検査で拒否する',
+    (command) => {
+      const r = git(command, dirs.ok);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('gh pr create の形を判定できない');
+      expect(r.stdout).toBe('');
+    }
+  );
+
+  it.each([
+    'git add -A && git commit -m "fix: guard の検査" && git push origin feature/x',
+    'git push origin feature/x \\\n  --set-upstream',
+  ])('%s は、pnpm verify が成功すれば通す', (command) => {
+    const r = git(command, dirs.ok);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
   });
 
-  it('メッセージに PR 作成の形があるコミットと並べた push は、pnpm verify が失敗すれば拒否する', () => {
-    const r = git(commitAndPush, dirs.ng);
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain('pnpm verify が失敗');
+  it('行継続で分けた force push は確認に回す', () => {
+    const r = git('git push origin x \\\n--force', dirs.ok);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('force push');
   });
 
   it.each(['git --no-pager log --grep push', 'git -C "a b" log -5', 'rg -n "git push" docs'])(
