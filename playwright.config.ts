@@ -53,6 +53,7 @@ export default defineConfig({
         '**/e2e/settings/delete-account-assignment.spec.ts',
         '**/e2e/settings/discord-thread-settings.spec.ts',
         '**/e2e/settings/discord-config-load-error.spec.ts',
+        '**/e2e/settings/discord-notify-toggle.spec.ts',
         '**/e2e/settings/playbooks.spec.ts',
         '**/e2e/settings/categories.spec.ts',
         '**/e2e/navigation.spec.ts',
