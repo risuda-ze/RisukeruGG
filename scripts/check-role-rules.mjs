@@ -21,12 +21,14 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = (uid) =>
   `${b64({ alg: 'none' })}.${b64({ sub: uid, user_id: uid, iat: 0, exp: 9999999999 })}.`;
 const str = (v) => ({ stringValue: v });
+/** 認証ヘッダー。auth を渡さなければ未認証 */
+const bearer = (auth) => (auth ? { Authorization: `Bearer ${auth}` } : {});
 
 /** 作成・全置換 */
 async function put(path, fields, auth) {
   const res = await fetch(`${BASE}/${path}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+    headers: { 'Content-Type': 'application/json', ...bearer(auth) },
     body: JSON.stringify({ fields }),
   });
   return res.status;
@@ -38,16 +40,19 @@ async function patch(path, fields, auth) {
     .join('&');
   const res = await fetch(`${BASE}/${path}?${q}&currentDocument.exists=true`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+    headers: { 'Content-Type': 'application/json', ...bearer(auth) },
     body: JSON.stringify({ fields }),
   });
   return res.status;
 }
+/** 1 件（コレクションのパスなら一覧）の読み取り */
+const get = async (path, auth) =>
+  (await fetch(`${BASE}/${path}`, { headers: bearer(auth) })).status;
 const del = async (path, auth) =>
   (
     await fetch(`${BASE}/${path}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${auth}` },
+      headers: bearer(auth),
     })
   ).status;
 
@@ -169,5 +174,24 @@ ng(await del('teams/t1', t.out), '部外者はチームのドキュメントを�
 ng(await patch('teams/t1', { name: str('y') }, t.st), 'スタッフはチーム設定を変更不可');
 // patch は currentDocument.exists=true 付き。削除の拒否のあともドキュメントが残っていることも確かめる
 ok(await patch('teams/t1', { name: str('y') }, t.mem), 'メンバーはチーム設定を変更可');
+
+// ── Discord の処理済みの記録: 規則を持たないので、クライアントからは読み書きとも不可（Admin SDK のみ） ──
+for (const col of ['discordNotifiedEvents', 'discordDigestRuns']) {
+  const path = `teams/t1/${col}/x1`;
+  assert.equal(await put(path, { createdAt: str('x') }, OWNER), 200);
+  for (const [who, auth] of [
+    ['メンバー', t.mem],
+    ['スタッフ', t.st],
+    ['未認証', undefined],
+  ]) {
+    ng(await get(path, auth), `${col}: ${who}は読めない`);
+    ng(await get(`teams/t1/${col}`, auth), `${col}: ${who}は一覧を読めない`);
+    ng(await put(`teams/t1/${col}/new`, { createdAt: str('x') }, auth), `${col}: ${who}は作れない`);
+    ng(await patch(path, { createdAt: str('y') }, auth), `${col}: ${who}は書き換えられない`);
+    ng(await del(path, auth), `${col}: ${who}は消せない`);
+  }
+  // 拒否のあともドキュメントが残っている
+  assert.equal(await get(path, OWNER), 200);
+}
 
 console.log('role rules: OK');

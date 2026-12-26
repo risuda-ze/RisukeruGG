@@ -23,7 +23,13 @@ const fake = vi.hoisted(() => {
     update: async (patch: Data) => {
       const cur = store.get(path);
       if (!cur) throw new Error(`NOT_FOUND: ${path}`);
-      store.set(path, { ...cur, ...patch });
+      const next = { ...cur };
+      // 'discord.summaryMessageId' のようなフィールドパスは、Firestore と同じく入れ子の 1 項目だけを書く
+      for (const [key, value] of Object.entries(patch)) {
+        const [head, sub] = key.split('.');
+        next[head] = sub ? { ...(next[head] as Data | null), [sub]: value } : value;
+      }
+      store.set(path, next);
     },
     /** 無いときだけ作る。あれば Firestore と同じく code 6（ALREADY_EXISTS）で失敗する */
     create: async (data: Data) => {
@@ -37,8 +43,24 @@ const fake = vi.hoisted(() => {
       .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
       .filter((p) => pred(defined(store.get(p))))
       .map(snap);
+  type Ref = ReturnType<typeof doc>;
   const db = {
     doc,
+    /** 読み取りは今の内容を返し、書き込みはコールバックが終わった後にまとめて行う */
+    runTransaction: async <R>(
+      fn: (tx: {
+        get: (ref: Ref) => ReturnType<Ref['get']>;
+        update: (ref: Ref, patch: Data) => void;
+      }) => Promise<R>
+    ): Promise<R> => {
+      const writes: (() => Promise<void>)[] = [];
+      const result = await fn({
+        get: (ref) => ref.get(),
+        update: (ref, patch) => void writes.push(() => ref.update(patch)),
+      });
+      for (const write of writes) await write();
+      return result;
+    },
     collection: (path: string) => ({
       doc: (id: string) => doc(`${path}/${id}`),
       get: async () => ({ docs: docsOf(path, () => true) }),
@@ -606,6 +628,123 @@ describe('同じ変更の記録が 2 回届いたとき（IN-024-6）', () => {
     await sync(created('root'), 'e7');
     expect(rest.sendMessage).toHaveBeenCalledTimes(4);
     expect(synced()).toEqual([`${T}/discordSyncedEvents/e7`]);
+  });
+});
+
+describe('IN-024-5: 要約を投稿し直した後の記録（変更仕様 discord-notify-dedupe）', () => {
+  const NO_SUMMARY = { ...LINK, summaryMessageId: null };
+  /** summaryMessageId が null の最上位 root と、その直下に足した子 c4 */
+  function setup() {
+    generated();
+    item('root', { ...stored('root'), discord: NO_SUMMARY });
+    child('c4', 4000, { title: '告知' });
+  }
+  /** 要約の投稿（1 件目の sendMessage）の間に change を行う */
+  function duringSummaryPost(change: () => void) {
+    rest.sendMessage.mockImplementationOnce(async () => {
+      change();
+      return 'sumNew';
+    });
+  }
+  const summaryOnly = () => {
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0][1]).toContain('📋 **動画A**');
+  };
+
+  it('AC-14: 投稿の間に discord が null になったら、discord を戻さず、子タスクの通知も投稿しない', async () => {
+    setup();
+    duringSummaryPost(() => item('root', { ...stored('root'), discord: null }));
+    await expect(sync(created('c4', 'root'))).resolves.toBeUndefined();
+    expect(stored('root').discord).toBeNull();
+    summaryOnly();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('AC-15: 競合が無ければ summaryMessageId だけを書き、threadId・channelId・updatedAt・updatedBy は変えない', async () => {
+    setup();
+    const update = vi.fn();
+    const collectionOf = fake.db.collection;
+    const spy = vi.spyOn(fake.db, 'collection').mockImplementation((path: string) => {
+      const col = collectionOf(path);
+      return {
+        ...col,
+        doc: (id: string) => {
+          const ref = col.doc(id);
+          return {
+            ...ref,
+            update: async (patch: Record<string, unknown>) => {
+              update(`${path}/${id}`, patch);
+              await ref.update(patch);
+            },
+          };
+        },
+      };
+    });
+    try {
+      await sync({ type: 'item.title_changed', itemId: 'c1', rootId: 'root', seq: 0 });
+    } finally {
+      spy.mockRestore();
+    }
+    // 書いたのは discord.summaryMessageId の 1 項目だけ
+    expect(update.mock.calls).toEqual([
+      [`${T}/taskItems/root`, { 'discord.summaryMessageId': 'msg1' }],
+    ]);
+    expect(stored('root').discord).toEqual({ ...LINK, summaryMessageId: 'msg1' });
+    expect(stored('root').updatedAt).toBe(UPDATED_AT);
+    expect(stored('root').updatedBy).toBe('u_me');
+  });
+
+  it('AC-16: 投稿の間に別の summaryMessageId が記録されたら上書きせず、子タスクの通知は 1 件投稿する', async () => {
+    setup();
+    duringSummaryPost(() =>
+      item('root', { ...stored('root'), discord: { ...LINK, summaryMessageId: 'sumX' } })
+    );
+    await sync(created('c4', 'root'));
+    expect(stored('root').discord).toEqual({ ...LINK, summaryMessageId: 'sumX' });
+    expect(sent().slice(1)).toEqual([['thread1', '**【告知】** 担当未定']]);
+  });
+
+  it('AC-21: 投稿の間に threadId が変わったら、discord を変えず、子タスクの通知も投稿しない', async () => {
+    setup();
+    const moved = { ...NO_SUMMARY, threadId: 'thX' };
+    duringSummaryPost(() => item('root', { ...stored('root'), discord: moved }));
+    await expect(sync(created('c4', 'root'))).resolves.toBeUndefined();
+    expect(stored('root').discord).toEqual(moved);
+    summaryOnly();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('AC-22: 投稿の間にタスクが削除されたら、作り直さず、子タスクの通知も投稿しない', async () => {
+    setup();
+    duringSummaryPost(() => fake.store.delete(`${T}/taskItems/root`));
+    await expect(sync(created('c4', 'root'))).resolves.toBeUndefined();
+    expect(fake.store.has(`${T}/taskItems/root`)).toBe(false);
+    summaryOnly();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('トランザクションが失敗したら warn に残し、例外を投げない', async () => {
+    setup();
+    const spy = vi.spyOn(fake.db, 'runTransaction').mockRejectedValue(new Error('ABORTED'));
+    try {
+      await expect(sync(created('c4', 'root'))).resolves.toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(warn).toHaveBeenCalledWith(
+      'タスクの Discord 同期に失敗しました',
+      expect.objectContaining({ teamId: 't1', rootId: 'root' })
+    );
+    expect(stored('root').discord).toEqual(NO_SUMMARY);
+  });
+
+  it('AC-8: 通知の処理済みの記録（discordNotifiedEvents）があっても、同期はスレッドを作って要約を投稿する', async () => {
+    generated();
+    fake.store.set(`${T}/discordNotifiedEvents/e9`, { createdAt: 'x' });
+    await sync(created('root'), 'e9');
+    expect(rest.createPublicThread).toHaveBeenCalledTimes(1);
+    expect(sent()[0][1]).toContain('📋 **動画A**');
+    expect(synced()).toEqual([`${T}/discordSyncedEvents/e9`]);
   });
 });
 

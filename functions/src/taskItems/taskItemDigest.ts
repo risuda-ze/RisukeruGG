@@ -2,7 +2,8 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions/v2';
 import { db } from '../lib/admin';
 import { discordBotToken } from '../discord/botToken';
-import { digestHourOf, jstHour } from '../discord/dates';
+import { claimOnce } from '../discord/claimOnce';
+import { digestHourOf, digestRunId, jstHour } from '../discord/dates';
 import { sendMessage } from '../discord/rest';
 import {
   appBaseUrl,
@@ -112,9 +113,11 @@ async function sendTeamDigest(
 /**
  * `now` の時（JST）が `digestTime` と一致するチームへ、朝ダイジェストと締切前リマインドを送る。
  * 1 チームの失敗はログに残し、ほかのチームの処理を続ける（IN-029）。
+ * `now` は起動の予定時刻。対象チームごとに処理済みの記録を作り、同じ予定時刻の 2 回目では送らない（IN-027-3）。
  */
 export async function runTaskItemDigest(now: Date): Promise<void> {
   const hour = jstHour(now);
+  const runId = digestRunId(now);
   const configsSnap = await db.collectionGroup('discord').where('guildId', '!=', null).get();
   let sent = 0;
 
@@ -128,6 +131,8 @@ export async function runTaskItemDigest(now: Date): Promise<void> {
     if (!channelId) continue;
 
     try {
+      // 同じ予定時刻の 2 回目の起動では送らない（IN-027-3）
+      if (!(await claimOnce(`teams/${teamId}/discordDigestRuns/${runId}`))) continue;
       if (await sendTeamDigest(teamId, config, channelId, now)) sent += 1;
     } catch (err) {
       logger.warn('タスクのダイジェストの送信に失敗しました', { teamId, err });
