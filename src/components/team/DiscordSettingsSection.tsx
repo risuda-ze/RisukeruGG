@@ -18,6 +18,37 @@ interface DiscordSettingsSectionProps {
   isMember: boolean;
 }
 
+// 通知タイミングの 6 トグル（IN-003）
+const NOTIFY_TOGGLES = [
+  { key: 'notifyOnTaskCreate', label: 'タスク作成時に通知' },
+  { key: 'notifyOnTaskUpdate', label: 'タスク変更時に通知' },
+  { key: 'notifyOnCollabCreate', label: 'コラボ調整の作成時に通知' },
+  { key: 'notifyOnCollabResponse', label: 'コラボ調整への回答時に通知' },
+  { key: 'notifyBefore1h', label: 'スケジュール開始1時間前に通知' },
+  { key: 'notifyBefore15min', label: 'スケジュール開始15分前に通知' },
+] as const;
+
+type NotifySettings = Pick<DiscordTeamConfig, (typeof NOTIFY_TOGGLES)[number]['key']>;
+
+// 未設定はデフォルト有効（opt-out）
+const DEFAULT_NOTIFY: NotifySettings = {
+  notifyOnTaskCreate: true,
+  notifyOnTaskUpdate: true,
+  notifyOnCollabCreate: true,
+  notifyOnCollabResponse: true,
+  notifyBefore1h: true,
+  notifyBefore15min: true,
+};
+
+const pickNotify = (cfg: DiscordTeamConfig): NotifySettings => ({
+  notifyOnTaskCreate: cfg.notifyOnTaskCreate,
+  notifyOnTaskUpdate: cfg.notifyOnTaskUpdate,
+  notifyOnCollabCreate: cfg.notifyOnCollabCreate,
+  notifyOnCollabResponse: cfg.notifyOnCollabResponse,
+  notifyBefore1h: cfg.notifyBefore1h,
+  notifyBefore15min: cfg.notifyBefore15min,
+});
+
 // 設定の読み込みの失敗の文言。読み込みが成功したとき、この文言の表示だけを消す
 const LOAD_ERROR_MESSAGE = '設定の読み込みに失敗しました';
 
@@ -73,17 +104,13 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 
   // Sprint 1 Webhook 設定用の state（guildId 未設定時のみ表示）
   const [webhookUrl, setWebhookUrl] = useState('');
-  // 通知トグル（未設定はデフォルト有効）
-  const [notifyOnTaskCreate, setNotifyOnTaskCreate] = useState(true);
-  const [notifyOnTaskUpdate, setNotifyOnTaskUpdate] = useState(true);
-  const [notifyOnCollabCreate, setNotifyOnCollabCreate] = useState(true);
-  const [notifyOnCollabResponse, setNotifyOnCollabResponse] = useState(true);
-  const [notifyBefore1h, setNotifyBefore1h] = useState(true);
-  const [notifyBefore15min, setNotifyBefore15min] = useState(true);
+  const [webhookNotify, setWebhookNotify] = useState(DEFAULT_NOTIFY);
   const [savingWebhook, setSavingWebhook] = useState(false);
-  const [savingNotify, setSavingNotify] = useState(false);
-  // 登録解除でトグルを初期値に戻した回数。解除をまたいだ保存の失敗で、初期値を書き換えないために見る
-  const notifyResetCount = useRef(0);
+
+  // 接続済みトグルの保存中の値。保存中だけ config の値より優先して表示する
+  const [pendingNotify, setPendingNotify] = useState<NotifySettings | null>(null);
+  // 最後に保存に成功した値。保存と行き違った読み込みが、保存前の値を返したかを見分けるために持つ
+  const lastSavedNotify = useRef<NotifySettings | null>(null);
 
   const loading = isMember && loadedTeamId !== teamId;
   const pendingNonce =
@@ -92,14 +119,26 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   // Admin SDK 経由で設定を取得（クライアントSDKのセキュリティルール問題を回避）
   const fetchConfig = useCallback(async (): Promise<DiscordTeamConfig | null> => {
     if (!idToken) return null;
+    const savedBefore = lastSavedNotify.current;
     const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
       headers: { Authorization: `Bearer ${idToken}` },
     });
     // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
     if (!res.ok) throw new Error(`get-config: ${res.status}`);
     const data = (await res.json()) as { config: DiscordTeamConfig | null };
+    // 読み込みの間に保存が終わったら、読んだトグルは保存前の値のことがあるので、保存した値を使う
+    if (data.config && lastSavedNotify.current !== savedBefore) {
+      return { ...data.config, ...lastSavedNotify.current };
+    }
     return data.config;
   }, [idToken, teamId]);
+
+  /** 読み込んだ設定を画面に反映する。設定が無ければ、未接続のフォームを初期値に戻す */
+  const applyConfig = useCallback((cfg: DiscordTeamConfig | null) => {
+    setConfig(cfg);
+    setWebhookUrl(cfg?.webhookUrl ?? '');
+    setWebhookNotify(cfg ? pickNotify(cfg) : DEFAULT_NOTIFY);
+  }, []);
 
   // 設定を読み込む
   useEffect(() => {
@@ -110,24 +149,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       .then((cfg) => {
         if (cancelled) return;
         setError(clearLoadError);
-        setConfig(cfg);
-        if (cfg) {
-          setWebhookUrl(cfg.webhookUrl);
-          setNotifyOnTaskCreate(cfg.notifyOnTaskCreate);
-          setNotifyOnTaskUpdate(cfg.notifyOnTaskUpdate);
-          setNotifyOnCollabCreate(cfg.notifyOnCollabCreate);
-          setNotifyOnCollabResponse(cfg.notifyOnCollabResponse);
-          setNotifyBefore1h(cfg.notifyBefore1h);
-          setNotifyBefore15min(cfg.notifyBefore15min);
-        } else {
-          setWebhookUrl('');
-          setNotifyOnTaskCreate(true);
-          setNotifyOnTaskUpdate(true);
-          setNotifyOnCollabCreate(true);
-          setNotifyOnCollabResponse(true);
-          setNotifyBefore1h(true);
-          setNotifyBefore15min(true);
-        }
+        applyConfig(cfg);
       })
       .catch(() => {
         if (!cancelled) {
@@ -143,7 +165,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     return () => {
       cancelled = true;
     };
-  }, [teamId, isMember, idToken, fetchConfig]);
+  }, [teamId, isMember, idToken, fetchConfig, applyConfig]);
 
   // URL クエリパラメータから Bot 招待フローの状態を読み取る
   useEffect(() => {
@@ -165,7 +187,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     if (discordParam === 'connected') {
       showToast('success', 'Discord Botを接続しました！');
       fetchConfig()
-        .then(setConfig)
+        .then(applyConfig)
         .catch(() => setError(LOAD_ERROR_MESSAGE));
     } else if (discordParam === 'cancelled') {
       showToast('error', 'Bot招待がキャンセルされました');
@@ -181,7 +203,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       };
       showToast('error', messages[reason ?? ''] ?? 'エラーが発生しました');
     }
-  }, [discordParam, pendingNonce, searchParams, teamId, idToken, fetchConfig]);
+  }, [discordParam, pendingNonce, searchParams, teamId, idToken, fetchConfig, applyConfig]);
 
   function showToast(type: 'success' | 'error', message: string) {
     toast[type](message);
@@ -241,7 +263,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       showToast('success', 'Discord Botを接続しました！');
       // 保存は成功している。再読み込みの失敗を保存の失敗として表示しない
       await fetchConfig()
-        .then(setConfig)
+        .then(applyConfig)
         .catch(() => setError(LOAD_ERROR_MESSAGE));
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
@@ -303,7 +325,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       showToast('success', '通知チャンネルを変更しました');
       // 変更は成功している。再読み込みの失敗を変更の失敗として表示しない
       await fetchConfig()
-        .then(setConfig)
+        .then(applyConfig)
         .catch(() => setError(LOAD_ERROR_MESSAGE));
     } catch (err) {
       setError(err instanceof Error ? err.message : '通知チャンネルの変更に失敗しました');
@@ -337,16 +359,8 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       if (!res.ok) throw new Error('登録解除に失敗しました');
 
       // config ドキュメントごと削除されるため、UI 状態も未連携・初期値へ戻す
-      setConfig(null);
+      applyConfig(null);
       setChannelEditOpen(false);
-      setWebhookUrl('');
-      notifyResetCount.current += 1;
-      setNotifyOnTaskCreate(true);
-      setNotifyOnTaskUpdate(true);
-      setNotifyOnCollabCreate(true);
-      setNotifyOnCollabResponse(true);
-      setNotifyBefore1h(true);
-      setNotifyBefore15min(true);
       showToast('success', 'Discord の登録を解除しました');
     } catch {
       setError('解除に失敗しました');
@@ -361,12 +375,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       await updateDiscordSettings({
         teamId,
         webhookUrl,
-        notifyOnTaskCreate,
-        notifyOnTaskUpdate,
-        notifyOnCollabCreate,
-        notifyOnCollabResponse,
-        notifyBefore1h,
-        notifyBefore15min,
+        ...webhookNotify,
       });
       showToast('success', 'Discord 通知設定を保存しました');
     } catch {
@@ -376,35 +385,20 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     }
   }
 
-  /** 接続済みトグルの即時保存。表示を先に切り替え、保存に失敗したら戻す（UI-044） */
-  async function persistNotify(
-    setValue: (v: boolean) => void,
-    value: boolean,
-    next: {
-      notifyOnTaskCreate: boolean;
-      notifyOnTaskUpdate: boolean;
-      notifyOnCollabCreate: boolean;
-      notifyOnCollabResponse: boolean;
-      notifyBefore1h: boolean;
-      notifyBefore15min: boolean;
-    }
-  ) {
+  /** 接続済みトグルの即時保存。保存中だけ next を表示し、失敗したら config の値の表示に戻る（UI-044） */
+  async function persistNotify(next: NotifySettings) {
     // 1 回の保存が 6 値をまとめて書くので、保存を重ねると、片方だけ失敗したときに表示と保存済みの値が食い違う
-    if (savingNotify) return;
-    const resetCount = notifyResetCount.current;
-    setValue(value);
-    setSavingNotify(true);
+    if (pendingNotify) return;
+    setPendingNotify(next);
     try {
-      await updateDiscordSettings({
-        teamId,
-        webhookUrl: config?.webhookUrl ?? '',
-        ...next,
-      });
+      await updateDiscordSettings({ teamId, webhookUrl: config?.webhookUrl ?? '', ...next });
+      lastSavedNotify.current = next;
+      // 保存中に解除されていたら、設定が無いままにする
+      setConfig((prev) => prev && { ...prev, ...next });
     } catch {
-      if (notifyResetCount.current === resetCount) setValue(!value);
       showToast('error', '保存に失敗しました。もう一度お試しください。');
     } finally {
-      setSavingNotify(false);
+      setPendingNotify(null);
     }
   }
 
@@ -583,36 +577,14 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                 </div>
                 <div className="space-y-3">
                   <p className="text-[12px] font-semibold text-text">通知タイミング</p>
-                  <ToggleRow
-                    label="タスク作成時に通知"
-                    checked={notifyOnTaskCreate}
-                    onChange={setNotifyOnTaskCreate}
-                  />
-                  <ToggleRow
-                    label="タスク変更時に通知"
-                    checked={notifyOnTaskUpdate}
-                    onChange={setNotifyOnTaskUpdate}
-                  />
-                  <ToggleRow
-                    label="コラボ調整の作成時に通知"
-                    checked={notifyOnCollabCreate}
-                    onChange={setNotifyOnCollabCreate}
-                  />
-                  <ToggleRow
-                    label="コラボ調整への回答時に通知"
-                    checked={notifyOnCollabResponse}
-                    onChange={setNotifyOnCollabResponse}
-                  />
-                  <ToggleRow
-                    label="スケジュール開始1時間前に通知"
-                    checked={notifyBefore1h}
-                    onChange={setNotifyBefore1h}
-                  />
-                  <ToggleRow
-                    label="スケジュール開始15分前に通知"
-                    checked={notifyBefore15min}
-                    onChange={setNotifyBefore15min}
-                  />
+                  {NOTIFY_TOGGLES.map(({ key, label }) => (
+                    <ToggleRow
+                      key={key}
+                      label={label}
+                      checked={webhookNotify[key]}
+                      onChange={(v) => setWebhookNotify((prev) => ({ ...prev, [key]: v }))}
+                    />
+                  ))}
                 </div>
                 <Button type="submit" size="sm" loading={savingWebhook}>
                   保存する
@@ -644,96 +616,15 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
         {isConnected && (
           <div className="space-y-3 border-t border-border pt-4">
             <p className="text-[12px] font-semibold text-text">通知タイミング</p>
-            <ToggleRow
-              label="タスク作成時に通知"
-              checked={notifyOnTaskCreate}
-              disabled={savingNotify}
-              onChange={(v) => {
-                void persistNotify(setNotifyOnTaskCreate, v, {
-                  notifyOnTaskCreate: v,
-                  notifyOnTaskUpdate,
-                  notifyOnCollabCreate,
-                  notifyOnCollabResponse,
-                  notifyBefore1h,
-                  notifyBefore15min,
-                });
-              }}
-            />
-            <ToggleRow
-              label="タスク変更時に通知"
-              checked={notifyOnTaskUpdate}
-              disabled={savingNotify}
-              onChange={(v) => {
-                void persistNotify(setNotifyOnTaskUpdate, v, {
-                  notifyOnTaskCreate,
-                  notifyOnTaskUpdate: v,
-                  notifyOnCollabCreate,
-                  notifyOnCollabResponse,
-                  notifyBefore1h,
-                  notifyBefore15min,
-                });
-              }}
-            />
-            <ToggleRow
-              label="コラボ調整の作成時に通知"
-              checked={notifyOnCollabCreate}
-              disabled={savingNotify}
-              onChange={(v) => {
-                void persistNotify(setNotifyOnCollabCreate, v, {
-                  notifyOnTaskCreate,
-                  notifyOnTaskUpdate,
-                  notifyOnCollabCreate: v,
-                  notifyOnCollabResponse,
-                  notifyBefore1h,
-                  notifyBefore15min,
-                });
-              }}
-            />
-            <ToggleRow
-              label="コラボ調整への回答時に通知"
-              checked={notifyOnCollabResponse}
-              disabled={savingNotify}
-              onChange={(v) => {
-                void persistNotify(setNotifyOnCollabResponse, v, {
-                  notifyOnTaskCreate,
-                  notifyOnTaskUpdate,
-                  notifyOnCollabCreate,
-                  notifyOnCollabResponse: v,
-                  notifyBefore1h,
-                  notifyBefore15min,
-                });
-              }}
-            />
-            <ToggleRow
-              label="スケジュール開始1時間前に通知"
-              checked={notifyBefore1h}
-              disabled={savingNotify}
-              onChange={(v) => {
-                void persistNotify(setNotifyBefore1h, v, {
-                  notifyOnTaskCreate,
-                  notifyOnTaskUpdate,
-                  notifyOnCollabCreate,
-                  notifyOnCollabResponse,
-                  notifyBefore1h: v,
-                  notifyBefore15min,
-                });
-              }}
-            />
-            <ToggleRow
-              label="スケジュール開始15分前に通知"
-              checked={notifyBefore15min}
-              disabled={savingNotify}
-              onChange={(v) => {
-                void persistNotify(setNotifyBefore15min, v, {
-                  notifyOnTaskCreate,
-                  notifyOnTaskUpdate,
-                  notifyOnCollabCreate,
-                  notifyOnCollabResponse,
-                  notifyBefore1h,
-                  notifyBefore15min: v,
-                });
-              }}
-            />
+            {NOTIFY_TOGGLES.map(({ key, label }) => (
+              <ToggleRow
+                key={key}
+                label={label}
+                checked={(pendingNotify ?? config)[key]}
+                disabled={!!pendingNotify}
+                onChange={(v) => void persistNotify({ ...pickNotify(config), [key]: v })}
+              />
+            ))}
           </div>
         )}
       </div>

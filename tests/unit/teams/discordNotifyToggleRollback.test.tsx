@@ -24,10 +24,11 @@ const mocks = vi.hoisted(() => ({
   search: new URLSearchParams(),
   toast: { success: vi.fn(), error: vi.fn() },
   save: vi.fn(),
+  auth: { idToken: 'token' },
 }));
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: (selector: (state: unknown) => unknown) => selector({ idToken: 'token' }),
+  useAuthStore: (selector: (state: unknown) => unknown) => selector(mocks.auth),
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.search }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
@@ -77,6 +78,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   mocks.save.mockReset().mockResolvedValue(undefined);
   mocks.toast.error.mockClear();
+  mocks.auth.idToken = 'token';
   container = document.body.appendChild(document.createElement('div'));
   root = createRoot(container);
 });
@@ -206,3 +208,108 @@ it.each(['解除の前', '解除の応答待ちの間'])(
     expect(mocks.toast.error).toHaveBeenCalledWith(SAVE_ERROR);
   }
 );
+
+/** ID トークンの更新で始まる設定の読み直し。返した関数で応答を返す */
+async function refetch() {
+  let respond!: (res: Response) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => (respond = resolve)))
+  );
+  mocks.auth.idToken += '+';
+  await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+  return (config: object | null) => act(async () => respond(Response.json({ config })));
+}
+const click = (text: string) =>
+  act(async () =>
+    defined([...container.querySelectorAll('button')].find((b) => b.textContent === text)).click()
+  );
+
+it.each([
+  ['設定が無くなった', null],
+  ['オンが入った', CONNECTED],
+])('#785: 保存中の読み直しで%sら、保存に失敗しても読み直した値のままにする', async (_, config) => {
+  const save = holdSave();
+  await render({ ...CONNECTED, notifyOnTaskCreate: false });
+  await toggle(TASK_CREATE);
+  const respond = await refetch();
+  await respond(config);
+  await save.fail();
+  expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
+  expect(mocks.toast.error).toHaveBeenCalledWith(SAVE_ERROR);
+});
+
+it('#785: 保存中の読み直しが失敗したら、保存の失敗で切り替える前の値に戻す', async () => {
+  const save = holdSave();
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({}, { status: 500 }))
+  );
+  mocks.auth.idToken += '+';
+  await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+  await save.fail();
+  expect(checked(TASK_CREATE)).toBe('true');
+});
+
+it('#785: 保存中に通知チャンネルの変更後の読み直しで設定が無くなったら、保存に失敗しても初期値のままにする', async () => {
+  const save = holdSave();
+  await render({ ...CONNECTED, notifyOnTaskCreate: false });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.startsWith('/api/discord/guild-channels')
+          ? { channels: [{ id: 'c2', name: '雑談' }] }
+          : { config: null }
+      )
+    )
+  );
+  await click('通知チャンネルを変更する');
+  await toggle(TASK_CREATE);
+  await click('保存する');
+  expect(container.textContent).not.toContain('Discord Bot 接続済み');
+  await save.fail();
+  expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
+});
+
+it('#784: 保存中の読み直しが保存前の値を返しても、保存に成功したら切り替えた値のままにする', async () => {
+  const save = holdSave();
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  const respond = await refetch();
+  await respond(CONNECTED);
+  expect(checked(TASK_CREATE)).toBe('false');
+  await save.succeed();
+  expect(checked(TASK_CREATE)).toBe('false');
+});
+
+it('#784: 保存中に始まった読み直しが、保存の成功の後に保存前の値を返しても、切り替えた値のままにする', async () => {
+  const save = holdSave();
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  const respond = await refetch();
+  await save.succeed();
+  await respond(CONNECTED);
+  expect(checked(TASK_CREATE)).toBe('false');
+});
+
+it('#784: 保存の後に始まった読み直しは、取得した値を表示する', async () => {
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  const respond = await refetch();
+  await respond({ ...CONNECTED, notifyOnTaskUpdate: false });
+  expect(checked(TASK_CREATE)).toBe('true');
+  expect(checked(TASK_UPDATE)).toBe('false');
+});
+
+it('登録解除の後に保存が成功しても、未接続のフォームの初期値を変えない', async () => {
+  vi.stubGlobal('confirm', () => true);
+  const save = holdSave();
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  await click('登録を解除する');
+  await save.succeed();
+  expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
+});
