@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
   save: vi.fn(),
   auth: { idToken: 'token' },
+  briefSaved: () => {},
 }));
 
 vi.mock('@/stores/auth', () => ({
@@ -33,7 +34,12 @@ vi.mock('@/stores/auth', () => ({
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.search }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/repositories/teams', () => ({ updateDiscordSettings: mocks.save }));
-vi.mock('@/components/team/DiscordBriefSettings', () => ({ DiscordBriefSettings: () => null }));
+vi.mock('@/components/team/DiscordBriefSettings', () => ({
+  DiscordBriefSettings: ({ onSaved }: { onSaved: () => void }) => {
+    mocks.briefSaved = onSaved;
+    return null;
+  },
+}));
 
 import { DiscordSettingsSection } from '@/components/team/DiscordSettingsSection';
 
@@ -79,6 +85,7 @@ beforeEach(() => {
   mocks.save.mockReset().mockResolvedValue(undefined);
   mocks.toast.error.mockClear();
   mocks.auth.idToken = 'token';
+  mocks.search = new URLSearchParams();
   container = document.body.appendChild(document.createElement('div'));
   root = createRoot(container);
 });
@@ -356,4 +363,200 @@ it('登録解除の後に保存が成功しても、未接続のフォームの�
   await click('登録を解除する');
   await save.succeed();
   expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
+});
+
+/* 保存・設定の読み直し・登録解除の順序の組み合わせ（#784 #785）。 */
+
+type Config = object | null;
+
+/** 設定の取得を始まった順に溜める。reads[i] に設定を渡すと応答し、'error' を渡すと失敗する */
+function holdReads() {
+  const reads: ((config: Config | 'error') => Promise<void>)[] = [];
+  vi.stubGlobal('confirm', () => true);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url.startsWith('/api/discord/guild-channels')) {
+        return Promise.resolve(Response.json({ channels: [{ id: 'c2', name: '雑談' }] }));
+      }
+      if (!url.startsWith('/api/discord/get-config')) return Promise.resolve(Response.json({}));
+      return new Promise<Response>((resolve) => {
+        reads.push((config) =>
+          act(async () =>
+            resolve(
+              config === 'error' ? Response.json({}, { status: 500 }) : Response.json({ config })
+            )
+          )
+        );
+      });
+    })
+  );
+  return reads;
+}
+const START_READ = {
+  トークンの更新: async () => {
+    mocks.auth.idToken += '+';
+    await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+  },
+  通知チャンネルの変更: async () => {
+    await click('通知チャンネルを変更する');
+    await click('保存する');
+  },
+  スレッド設定の保存: () => act(async () => mocks.briefSaved()),
+};
+const READS = Object.keys(START_READ) as (keyof typeof START_READ)[];
+const connected = () => container.textContent.includes('Discord Bot 接続済み');
+const urlInput = () => defined(container.querySelector<HTMLInputElement>('input[type="url"]'));
+const typeUrl = () =>
+  act(async () => {
+    const input = urlInput();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+      input,
+      'https://x'
+    );
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+const SAVED = { ...CONNECTED, notifyOnTaskCreate: false };
+const OTHER = { ...CONNECTED, notifyOnTaskUpdate: false };
+
+/** 作成時のトグルの保存をまたいで読み直し、最初の応答を返したところまで進める */
+async function readAcrossSave(source: keyof typeof START_READ, first: Config) {
+  const save = holdSave();
+  await render(CONNECTED);
+  const reads = holdReads();
+  await START_READ[source]();
+  await toggle(TASK_CREATE);
+  await save.succeed();
+  await defined(reads[0])(first);
+  return reads;
+}
+
+/** 作成時のトグルの保存中に、読み直しが終わったところまで進める */
+async function readDuringSave(config: Config) {
+  const save = holdSave();
+  await render(CONNECTED);
+  const reads = holdReads();
+  await toggle(TASK_CREATE);
+  await START_READ['トークンの更新']();
+  await defined(reads[0])(config);
+  return { save, reads };
+}
+
+it('保存の後の読み直しを待つ間に登録を解除したら、解除前の設定が届いても未接続のままにする', async () => {
+  const { save, reads } = await readDuringSave(CONNECTED);
+  await save.succeed();
+  await click('登録を解除する');
+  await defined(reads[1])(SAVED);
+  expect(connected()).toBe(false);
+});
+
+it.each(READS)(
+  '%sの読み直しが保存をまたいだ後に登録を解除したら、解除前の設定が届いても未接続のままにする',
+  async (source) => {
+    const reads = await readAcrossSave(source, CONNECTED);
+    await click('登録を解除する');
+    await defined(reads[1])(SAVED);
+    expect(connected()).toBe(false);
+  }
+);
+
+it.each(['自分', '別のメンバー'])(
+  '保存中に%sが登録を解除したら、保存に成功しても Webhook フォームの入力を消さない',
+  async (who) => {
+    const { save, reads } = await readDuringSave(who === '自分' ? CONNECTED : null);
+    if (who === '自分') await click('登録を解除する');
+    await typeUrl();
+    await save.succeed();
+    await reads[1]?.(null);
+    expect(urlInput().value).toBe('https://x');
+  }
+);
+
+it('保存の後の読み直しを待つ間に登録を解除したら、読み直しが Webhook フォームの入力を消さない', async () => {
+  const reads = await readAcrossSave('トークンの更新', CONNECTED);
+  await click('登録を解除する');
+  await typeUrl();
+  await defined(reads[1])(null);
+  expect(urlInput().value).toBe('https://x');
+});
+
+it.each(READS)(
+  '%sの読み直しが保存をまたいで別のメンバーの変更を返したら、すぐに表示し、次の保存でも残す',
+  async (source) => {
+    const reads = await readAcrossSave(source, OTHER);
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+    await toggle('コラボ調整の作成時に通知');
+    expect(mocks.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        notifyOnTaskCreate: false,
+        notifyOnTaskUpdate: false,
+        notifyOnCollabCreate: false,
+      })
+    );
+    await defined(reads[1])('error');
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+  }
+);
+
+it('読み直しが保存をまたいで別のメンバーの解除を返したら、すぐに未接続にする', async () => {
+  const reads = await readAcrossSave('トークンの更新', null);
+  expect(connected()).toBe(false);
+  await defined(reads[1])('error');
+  expect(connected()).toBe(false);
+});
+
+it('通知チャンネルの変更後の読み直しが保存をまたいでも、新しいチャンネル名をすぐに表示する', async () => {
+  const reads = await readAcrossSave('通知チャンネルの変更', { ...CONNECTED, channelName: '雑談' });
+  expect(container.textContent).toContain('#雑談');
+  await defined(reads[1])('error');
+  expect(container.textContent).toContain('#雑談');
+});
+
+it('保存の後の読み直しが通知チャンネルの変更より後に届いても、古いチャンネル名に戻さない', async () => {
+  const { save, reads } = await readDuringSave({ ...CONNECTED, channelName: '総合' });
+  await save.succeed();
+  await START_READ['通知チャンネルの変更']();
+  await defined(reads[2])({ ...SAVED, channelName: '雑談' });
+  await defined(reads[1])({ ...SAVED, channelName: '総合' });
+  expect(container.textContent).toContain('#雑談');
+});
+
+it.each(READS)(
+  '%sの読み直しに続く読み直しが、後から始まった読み直しより遅く届いても、古い値に戻さない',
+  async (source) => {
+    const reads = await readAcrossSave(source, CONNECTED);
+    await START_READ['トークンの更新']();
+    await defined(reads[2])(BOTH_SAVED);
+    await defined(reads[1])(SAVED);
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+  }
+);
+
+it('通知チャンネルの変更後の読み直しを待つ間に登録を解除したら、読み直しが Webhook フォームの入力を消さない', async () => {
+  await render(CONNECTED);
+  const reads = holdReads();
+  await START_READ['通知チャンネルの変更']();
+  await click('登録を解除する');
+  await typeUrl();
+  await defined(reads[0])(null);
+  expect(urlInput().value).toBe('https://x');
+});
+
+it('Bot の接続から戻ったときは、設定を 1 回だけ読み込む', async () => {
+  mocks.search = new URLSearchParams('discord=connected');
+  const reads = holdReads();
+  await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+  expect(reads).toHaveLength(1);
+  await defined(reads[0])(CONNECTED);
+  expect(connected()).toBe(true);
+});
+
+it('スレッド設定の保存後の読み直しで未接続になったら、Webhook フォームに保存済みの値を表示する', async () => {
+  await render(CONNECTED);
+  const reads = holdReads();
+  await START_READ['スレッド設定の保存']();
+  await defined(reads[0])({ webhookUrl: 'https://saved', ...ALL_ON, notifyOnTaskCreate: false });
+  expect(connected()).toBe(false);
+  expect(urlInput().value).toBe('https://saved');
+  expect(checked(TASK_CREATE)).toBe('false');
 });
