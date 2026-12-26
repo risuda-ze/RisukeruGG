@@ -109,8 +109,11 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 
   // 接続済みトグルの保存中の値。保存中だけ config の値より優先して表示する
   const [pendingNotify, setPendingNotify] = useState<NotifySettings | null>(null);
-  // 最後に保存に成功した値。保存と行き違った読み込みが、保存前の値を返したかを見分けるために持つ
-  const lastSavedNotify = useRef<NotifySettings | null>(null);
+  // 保存と読み込みの重なりを見分けるための、成功した保存と終わった読み込みの回数。
+  // 重なると、読んだ値が保存の前後どちらのものか分からないので、読み直す
+  const savedCount = useRef(0);
+  const readCount = useRef(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const loading = isMember && loadedTeamId !== teamId;
   const pendingNonce =
@@ -119,17 +122,18 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   // Admin SDK 経由で設定を取得（クライアントSDKのセキュリティルール問題を回避）
   const fetchConfig = useCallback(async (): Promise<DiscordTeamConfig | null> => {
     if (!idToken) return null;
-    const savedBefore = lastSavedNotify.current;
-    const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
-    if (!res.ok) throw new Error(`get-config: ${res.status}`);
-    const data = (await res.json()) as { config: DiscordTeamConfig | null };
-    // 読み込みの間に保存が終わったら、読んだトグルは保存前の値のことがあるので、保存した値を使う
-    if (data.config && lastSavedNotify.current !== savedBefore) {
-      return { ...data.config, ...lastSavedNotify.current };
-    }
+    let savedBefore: number;
+    let data: { config: DiscordTeamConfig | null };
+    do {
+      savedBefore = savedCount.current;
+      const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
+      if (!res.ok) throw new Error(`get-config: ${res.status}`);
+      data = (await res.json()) as { config: DiscordTeamConfig | null };
+    } while (savedCount.current !== savedBefore);
+    readCount.current += 1;
     return data.config;
   }, [idToken, teamId]);
 
@@ -165,7 +169,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     return () => {
       cancelled = true;
     };
-  }, [teamId, isMember, idToken, fetchConfig, applyConfig]);
+  }, [teamId, isMember, idToken, fetchConfig, applyConfig, reloadKey]);
 
   // URL クエリパラメータから Bot 招待フローの状態を読み取る
   useEffect(() => {
@@ -385,16 +389,19 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     }
   }
 
-  /** 接続済みトグルの即時保存。保存中だけ next を表示し、失敗したら config の値の表示に戻る（UI-044） */
-  async function persistNotify(next: NotifySettings) {
+  /** 接続済みトグルの即時保存。保存中だけ切り替えた値を表示し、失敗したら config の値の表示に戻る（UI-044） */
+  async function persistNotify(current: NotifySettings, change: Partial<NotifySettings>) {
     // 1 回の保存が 6 値をまとめて書くので、保存を重ねると、片方だけ失敗したときに表示と保存済みの値が食い違う
     if (pendingNotify) return;
+    const next = { ...current, ...change };
+    const readBefore = readCount.current;
     setPendingNotify(next);
     try {
       await updateDiscordSettings({ teamId, webhookUrl: config?.webhookUrl ?? '', ...next });
-      lastSavedNotify.current = next;
+      savedCount.current += 1;
       // 保存中に解除されていたら、設定が無いままにする
-      setConfig((prev) => prev && { ...prev, ...next });
+      setConfig((prev) => prev && { ...prev, ...change });
+      if (readCount.current !== readBefore) setReloadKey((k) => k + 1);
     } catch {
       showToast('error', '保存に失敗しました。もう一度お試しください。');
     } finally {
@@ -622,7 +629,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                 label={label}
                 checked={(pendingNotify ?? config)[key]}
                 disabled={!!pendingNotify}
-                onChange={(v) => void persistNotify({ ...pickNotify(config), [key]: v })}
+                onChange={(v) => void persistNotify(pickNotify(config), { [key]: v })}
               />
             ))}
           </div>

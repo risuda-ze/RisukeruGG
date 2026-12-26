@@ -274,25 +274,69 @@ it('#785: 保存中に通知チャンネルの変更後の読み直しで設定�
   expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
 });
 
-it('#784: 保存中の読み直しが保存前の値を返しても、保存に成功したら切り替えた値のままにする', async () => {
+/** 自分が作成時を、別のメンバーが変更時をオフにした後の、保存済みの設定 */
+const BOTH_SAVED = { ...CONNECTED, notifyOnTaskCreate: false, notifyOnTaskUpdate: false };
+
+it.each([
+  ['保存前の値', CONNECTED],
+  ['別のメンバーの変更も入った値', BOTH_SAVED],
+])(
+  '#784: 保存中の読み直しが%sを返したら、保存に成功した後に読み直した値を表示する',
+  async (_, config) => {
+    const save = holdSave();
+    await render(CONNECTED);
+    await toggle(TASK_CREATE);
+    const respond = await refetch();
+    await respond(config);
+    expect(checked(TASK_CREATE)).toBe('false');
+    await save.succeed();
+    // 読み直しを待つ間も、保存した値を表示する
+    expect(checked(TASK_CREATE)).toBe('false');
+    await respond(BOTH_SAVED);
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+  }
+);
+
+it.each(['保存の前', '保存中'])(
+  '#784: %sに始まった読み直しが保存の成功の後に終わったら、もう一度読み直した値を表示する',
+  async (timing) => {
+    const save = holdSave();
+    await render(CONNECTED);
+    let respond!: Awaited<ReturnType<typeof refetch>>;
+    if (timing === '保存の前') respond = await refetch();
+    await toggle(TASK_CREATE);
+    if (timing === '保存中') respond = await refetch();
+    await save.succeed();
+    await respond(CONNECTED);
+    expect(checked(TASK_CREATE)).toBe('false');
+    await respond(BOTH_SAVED);
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['false', 'false']);
+  }
+);
+
+it('#784: 保存の後の読み直しが失敗しても、保存の失敗として扱わない', async () => {
   const save = holdSave();
   await render(CONNECTED);
   await toggle(TASK_CREATE);
   const respond = await refetch();
   await respond(CONNECTED);
-  expect(checked(TASK_CREATE)).toBe('false');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({}, { status: 500 }))
+  );
   await save.succeed();
   expect(checked(TASK_CREATE)).toBe('false');
+  expect(container.textContent).toContain('設定の読み込みに失敗しました');
+  expect(mocks.toast.error).not.toHaveBeenCalled();
 });
 
-it('#784: 保存中に始まった読み直しが、保存の成功の後に保存前の値を返しても、切り替えた値のままにする', async () => {
-  const save = holdSave();
+it('#784: 読み直しと重ならない保存では、読み直さない', async () => {
   await render(CONNECTED);
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
   await toggle(TASK_CREATE);
-  const respond = await refetch();
-  await save.succeed();
-  await respond(CONNECTED);
   expect(checked(TASK_CREATE)).toBe('false');
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('#784: 保存の後に始まった読み直しは、取得した値を表示する', async () => {
