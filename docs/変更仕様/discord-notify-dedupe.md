@@ -2,7 +2,7 @@
 
 **作成日**: 2026-12-25
 **状態**: 仕様 PR（Issue #510・#549・#560）
-**正本**: `docs/仕様・計画/integration/requirements.md`（IN-003-5・IN-024-5・IN-027-3）、`docs/仕様・計画/integration/flows.md`（通知配送フロー、タスクのスレッド・要約フロー）、`docs/仕様・計画/integration/model.md`
+**正本**: `docs/仕様・計画/integration/requirements.md`（IN-003-5・IN-024-5・IN-027・IN-027-3）、`docs/仕様・計画/integration/flows.md`（通知配送フロー、タスクのスレッド・要約フロー）、`docs/仕様・計画/integration/model.md`
 
 ## 変更名
 

@@ -24,6 +24,11 @@ const fake = vi.hoisted(() => {
     update: async (patch: Data) => {
       store.set(path, { ...store.get(path), ...patch });
     },
+    /** 無いときだけ作る。あれば Firestore と同じく code 6（ALREADY_EXISTS）で失敗する */
+    create: async (data: Data) => {
+      if (store.has(path)) throw Object.assign(new Error(`ALREADY_EXISTS: ${path}`), { code: 6 });
+      store.set(path, data);
+    },
   });
   /** コレクション直下のドキュメント（サブコレクションは含めない） */
   const docsOf = (path: string, pred: (d: Data) => boolean) =>
@@ -71,6 +76,7 @@ vi.mock('../../../functions/node_modules/firebase-functions/lib/esm/v2/index.mjs
   logger: { warn, info: vi.fn() },
 }));
 
+import { digestRunId } from '../../../functions/src/discord/dates';
 import { runTaskItemDigest } from '../../../functions/src/taskItems/taskItemDigest';
 import {
   buildTaskItemDigest,
@@ -131,6 +137,9 @@ const statuses = (team = T) => {
 };
 
 const run = () => runTaskItemDigest(NOW);
+/** ダイジェストの処理済みの記録のドキュメントのパス（全チーム） */
+const runs = () => [...fake.store.keys()].filter((k) => k.includes('/discordDigestRuns/'));
+const RUN_1210 = `${T}/discordDigestRuns/2026-12-10T09`;
 type Payload = {
   content: string;
   components?: { components: { label: string; custom_id?: string }[] }[];
@@ -243,6 +252,8 @@ describe('朝ダイジェスト', () => {
   it('AC-102: 完了の状態のタスクだけのとき、該当する節が 1 つも無いときは投稿しない', async () => {
     item('x', { columnId: 'done', ...dueAllDay('12-10') });
     await run();
+    // 同じ予定時刻の 2 回目として飛ばされないよう、処理済みの記録を消してから呼ぶ
+    fake.store.delete(RUN_1210);
     item('y', { title: 'Y', assigneeId: 'u_sato', ...dueAllDay('12-20') });
     await run();
     expect(rest.sendMessage).not.toHaveBeenCalled();
@@ -475,6 +486,121 @@ describe('対象のチーム', () => {
     const before = { ...fake.store.get(`${T}/taskItems/a`) };
     await expect(run()).resolves.toBeUndefined();
     expect(fake.store.get(`${T}/taskItems/a`)).toEqual(before);
+  });
+});
+
+describe('同じ予定時刻の起動が 2 回届いたとき（IN-027-3）', () => {
+  /** 今日が締切のタスク 1 件と、1 日前のリマインド対象 1 件 */
+  function targets(team = T) {
+    item('a', { title: 'A', assigneeId: 'u_sato', ...dueAllDay('12-10') }, team);
+    item('b', { title: 'B', assigneeId: 'u_sato', ...dueAllDay('12-11') }, team);
+  }
+
+  it('AC-10・AC-11: 同じ予定時刻の 2 回目は送らず、翌日の予定時刻ではもう一度送る', async () => {
+    targets();
+    await Promise.all([run(), run()]);
+    await run();
+    expect(digests()).toHaveLength(1);
+    expect(reminders()).toHaveLength(1);
+    expect(runs()).toEqual([RUN_1210]);
+
+    await runTaskItemDigest(new Date('2026-12-11T09:00:00+09:00'));
+    expect(digests()).toHaveLength(2);
+    expect(runs()).toEqual([RUN_1210, `${T}/discordDigestRuns/2026-12-11T09`]);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['(a) guildId が無い', { channelId: 'ch_notify', digestTime: '09:00' }],
+    [
+      '(b) digestEnabled が false',
+      { guildId: 'g1', channelId: 'ch_notify', digestTime: '09:00', digestEnabled: false },
+    ],
+    [
+      '(c) digestTime の時が now と違う',
+      { guildId: 'g1', channelId: 'ch_notify', digestTime: '10:00' },
+    ],
+    ['(d) digestChannelId も channelId も無い', { guildId: 'g1', digestTime: '09:00' }],
+  ])('AC-12: %s チームには、処理済みの記録を作らず、投稿もしない', async (_label, config) => {
+    setConfig(config);
+    targets();
+    await run();
+    expect(runs()).toEqual([]);
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('AC-13: 片方のチームの処理済みの記録の作成が別の理由で失敗しても、warn に残してもう片方には送る', async () => {
+    setConfig({ guildId: 'g2', channelId: 'ch_t2', digestTime: '09:00' }, 'teams/t2');
+    statuses('teams/t2');
+    targets();
+    item('t2a', { title: 'T2', ...dueAllDay('12-10') }, 'teams/t2');
+    const failure = Object.assign(new Error('UNAVAILABLE'), { code: 14 });
+    const original = fake.db.doc;
+    const spy = vi.spyOn(fake.db, 'doc').mockImplementation((path: string) =>
+      path.startsWith(`${T}/discordDigestRuns/`)
+        ? {
+            ...original(path),
+            create: async () => {
+              throw failure;
+            },
+          }
+        : original(path)
+    );
+    try {
+      await expect(run()).resolves.toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(warn.mock.calls).toEqual([
+      ['タスクのダイジェストの送信に失敗しました', { teamId: 't1', err: failure }],
+    ]);
+    expect(posts().map((p) => p.ch)).toEqual(['ch_t2']);
+    expect(runs()).toEqual(['teams/t2/discordDigestRuns/2026-12-10T09']);
+  });
+
+  it('AC-18: 未完了の状態が 0 個の対象チームにも、投稿せずに処理済みの記録を作る', async () => {
+    for (const id of ['todo', 'doing'])
+      fake.store.set(`${T}/taskStatuses/${id}`, { name: id, order: 0, role: 'done' });
+    targets();
+    await run();
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+    expect(runs()).toEqual([RUN_1210]);
+  });
+
+  it('AC-19: 投稿する内容が無い対象チームにも、投稿せずに処理済みの記録を作る', async () => {
+    item('y', { title: 'Y', assigneeId: 'u_sato', ...dueAllDay('12-20') });
+    await run();
+    expect(rest.sendMessage).not.toHaveBeenCalled();
+    expect(runs()).toEqual([RUN_1210]);
+  });
+
+  it.each<[string, () => Promise<string | null>]>([
+    [
+      '例外',
+      async () => {
+        throw new Error('network');
+      },
+    ],
+    ['失敗（実物の sendMessage と同じ null）', async () => null],
+  ])(
+    'AC-20: 1 回目の投稿が%sで失敗した後、同じ予定時刻の 2 回目では投稿し直さない',
+    async (_label, fail) => {
+      targets();
+      rest.sendMessage.mockImplementation(fail);
+      await expect(run()).resolves.toBeUndefined();
+      const calls = rest.sendMessage.mock.calls.length;
+      expect(calls).toBeGreaterThan(0);
+      expect(digests()).toHaveLength(1);
+
+      rest.sendMessage.mockImplementation(async () => 'ok');
+      await expect(run()).resolves.toBeUndefined();
+      expect(rest.sendMessage).toHaveBeenCalledTimes(calls);
+    }
+  );
+
+  it('処理済みの記録の ID は、予定時刻の JST の日付と時（日付をまたぐ UTC でも JST で決める）', () => {
+    expect(digestRunId(NOW)).toBe('2026-12-10T09');
+    expect(digestRunId(new Date('2026-12-09T15:00:00Z'))).toBe('2026-12-10T00');
+    expect(digestRunId(new Date('2026-12-10T14:59:59Z'))).toBe('2026-12-10T23');
   });
 });
 
