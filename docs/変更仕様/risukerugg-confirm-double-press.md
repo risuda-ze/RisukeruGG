@@ -70,7 +70,7 @@
 | AC-9  | 取り出した後に、セッションが (a) 削除された (b) 別の提案で置き換わった (c) 削除後に発行者の無いセッションが作られた状態 | `restorePendingProposals` は `false` を返す。(a) ドキュメントを作らない (b)(c) ドキュメントは変わらない。`false` のときの返信は AC-8 と同じ案内 |
 | AC-10 | 全件成功し、セッションの削除が失敗                                                                                      | ログに残る。返信は完了メッセージと、設計 4 の「セッションを消せなかったよ」の行。重複の警告は含まない                                           |
 
-検証方法: AC-1〜AC-3・AC-9 のセッションの状態は `tests/emulator/`（Firestore Emulator。`fetch` を差し替えて返信を集める）。それ以外は `tests/unit/discord/handleButtonClick.test.ts`（`sessionManager` の代役）。
+検証方法: AC-1〜AC-3・AC-9 のセッションの状態と、AC-5 の 1 回目のセッションの状態（`pendingProposals` が [B]、`updatedAt` が押す前より後）は `tests/emulator/`（Firestore Emulator。`fetch` を差し替えて返信を集める）。それ以外は `tests/unit/discord/handleButtonClick.test.ts`（`sessionManager` の代役）。
 
 ## 影響ファイル（想定）
 

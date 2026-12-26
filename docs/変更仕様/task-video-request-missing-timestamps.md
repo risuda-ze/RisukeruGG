@@ -9,7 +9,7 @@
 
 ## 目的
 
-タスク（`taskItems`）・変更の記録（`taskItemEvents`）・動画依頼（`videoRequests`）の読み取りは、`createdAt` / `updatedAt` が無いドキュメントを 1970-01-01 として読むため、データの欠損が並び順・重複除去の比較に紛れ、開発者・運営が気付けない。欠損を例外にして、進め方・スケジュール・カテゴリ・タスクの状態の読み方に揃える。
+タスク（`taskItems`）・変更の記録（`taskItemEvents`）・動画依頼（`videoRequests`）の変換関数は、`createdAt` / `updatedAt` の欠損を 1970-01-01 として読む。タスクでは欠損が並び順・重複除去の比較に紛れ、変更の記録では 1970 年の記録として表示され、動画依頼では何も起きないため、開発者・運営が気付けない。欠損を例外にして、`createdAt` は進め方・スケジュール・カテゴリ・タスクの状態の読み方に、`updatedAt` は進め方・スケジュールの読み方に揃える。変更の記録・動画依頼で `createdAt` の項目が無いドキュメントは、購読の結果に入らず一覧に出ない（変換関数を通らない）。これは変わらず、設計 6 の検査で見つける。
 
 ## 対象範囲
 
@@ -27,7 +27,7 @@
 ## 仕様書変更箇所
 
 - 参照: `team/model.md` 共通フィールド（`updatedAt?` の行「タスク・スケジュール・進め方は常に持つ」、書き込み経路は共通のヘルパーで 4 項目を付ける）、`task/model.md` TaskItem・TaskItemEvent（`createdAt` は必須の timestamp）
-- 仕様変更の有無: なし。正本に、日時の欠損を既定の日時で読む記述も、欠損時の扱いの記述も無い（`docs/仕様・計画/` と `docs/共通用語/` を `1970`・`欠損`・`既定日時`・`serverTimestamp` で検索して 0 件）。正本は「常に持つ」としており、実装をそれに合わせる
+- 仕様変更の有無: なし。正本に、日時の欠損を既定の日時で読む記述も、欠損時の扱いの記述も無い（`docs/仕様・計画/` と `docs/共通用語/` を `1970`・`欠損`・`既定日時`・`serverTimestamp` で検索して 0 件）。タスク・変更の記録は、正本の「常に持つ」「必須」に実装を合わせる。動画依頼の日時は正本に記述が無く、型（`Date`）と、書き込みが必ず日時を付けること（根拠・仮定）に合わせる
 
 ## 設計
 
@@ -43,9 +43,9 @@
 
      | 変換の呼び出し                                                                        | 使う側                                                                                                                                                          | 種類     | 欠損を読んだときの結果                                                                                                                                                                                                                                                                                                                                         |
      | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-     | `taskItems.ts` `subscribeItems`                                                       | タスクのストア（ボード・ガント）、`gantt/list/page.tsx`、`team/[uid]/page.tsx`、`TaskItemDrawer.tsx` の配下の購読                                               | 購読     | `onSnapshot` のコールバックの中で投げられる。`onError` には渡らず、`callback` は呼ばれない（そのスナップショットの全件が画面に反映されない）                                                                                                                                                                                                                   |
-     | `taskItems.ts` `subscribeTaskItemEvents`                                              | `TaskItemDrawer.tsx`（変更の記録）                                                                                                                              | 購読     | 同上                                                                                                                                                                                                                                                                                                                                                           |
-     | `videoRequests.ts` `subscribeVideoRequests`                                           | `video-requests/page.tsx`                                                                                                                                       | 購読     | 同上                                                                                                                                                                                                                                                                                                                                                           |
+     | `taskItems.ts` `subscribeItems`                                                       | タスクのストア（ガント）、`gantt/list/page.tsx`、`team/[uid]/page.tsx`、`TaskItemDrawer.tsx` の直下の子の購読                                                   | 購読     | `onSnapshot` のコールバックの中で投げられる。`onError` には渡らず、`callback` は呼ばれない（そのスナップショットの全件が画面に反映されない）                                                                                                                                                                                                                   |
+     | `taskItems.ts` `subscribeTaskItemEvents`                                              | `TaskItemDrawer.tsx`（変更の記録）                                                                                                                              | 購読     | 同上。ただし `createdAt` の項目が無いものは、購読の `orderBy('createdAt')` の結果に入らず、例外にならない（今と同じく一覧に出ない）。手順 6 の検査で見つける                                                                                                                                                                                                   |
+     | `videoRequests.ts` `subscribeVideoRequests`                                           | `video-requests/page.tsx`                                                                                                                                       | 購読     | 同上。ただし `createdAt` の項目が無いものは、購読の `orderBy('createdAt')` の結果に入らず、例外にならない（今と同じく一覧に出ない）。手順 6 の検査で見つける                                                                                                                                                                                                   |
      | `taskItems.ts` `getItem`・`getItems`・`listChildren`・`listDescendants`               | 操作層（`firestoreTaskItemsPort` を渡すタスクの操作すべて）                                                                                                     | 1 回読み | 操作が例外で終わり、呼び出し元に返る。書き込みは行われない                                                                                                                                                                                                                                                                                                     |
      | `taskItems.ts` `getItem`                                                              | `TaskItemDrawer.tsx`（読み込み済みに無いタスクを ID で開く。操作層を通さない）                                                                                  | 1 回読み | 例外が `null` に置き換えられ、ドロワーに「タスクが見つかりません」が出る。ログは出ない（対象範囲・含まない）                                                                                                                                                                                                                                                   |
      | `taskItems.ts` `getItems`                                                             | `useTaskItemRootTitles.ts`（子タスクに添える最上位タスクのタイトル。操作層を通さない。使うのは `gantt/list/page.tsx`・`team/[uid]/page.tsx`・`AIChatPage.tsx`） | 1 回読み | 読み込みの失敗として扱われ、その回に ID で読もうとした最上位タスクのタイトルが 1 件も添えられない。タスクの一覧・担当者別の画面は「最上位タスクのタイトルを読み込めませんでした」、AI 相談は「タスクを読み込めませんでした。AI にタスクの情報を渡せていません」が出る。タスクそのものの表示は変わらない。AI 相談は、そのタイトルなしのタスクの情報で相談できる |
@@ -67,11 +67,11 @@
      - スクリプトは読み取りだけのため、検査の後も残す。`scripts/migration-runbook.md` の「現行スクリプト一覧」に行を足す
 
 - 再利用: `convert.ts` の `isTimestampLike`（検査のスクリプトは `.mjs` で `src/` を import できないため、同じ判定〈`toDate` を持つ値か〉をスクリプトに書く）。日時でなければ投げる関数を `convert.ts` に 1 つ置き、`toTaskItem`・`toTaskItemEvent` で使う。`videoRequests.ts` は既存の `date` の結果が `null` のとき投げる（`convert.ts` の関数は import しない。メッセージの対象名が違うため）
-- 互換性: `createdAt`・`updatedAt` を持つドキュメントの読み取り結果は変わらない。欠損のあるドキュメントが 1 件でもあると、それを含む購読・読み取りが例外になり、設計 5 の表の結果になる（今は 1970-01-01 として表示・比較される）
+- 互換性: `createdAt`・`updatedAt` を持つドキュメントの読み取り結果は変わらない。欠損のあるドキュメントが 1 件でもあると、それを含む購読・読み取りが例外になり、設計 5 の表の結果になる（今は 1970-01-01 として読まれ、タスクは比較に、変更の記録は表示に使われる。動画依頼の `createdAt`・`updatedAt` は、読んだ後に表示にも比較にも使われない）。変更の記録・動画依頼で `createdAt` の項目が無いものは、今も実装後も購読の結果に入らず、一覧に出ない
 
 ## 受入条件
 
-ID は、同じ仕様 PR に入る `risukerugg-confirm-double-press.md`（AC-1〜AC-17）と重ならない番号にした。
+ID は、同じ仕様 PR に入る `risukerugg-confirm-double-press.md`（AC-1〜AC-10）と重ならない番号にした。
 
 | ID    | 入力・操作                                                                                                                                                                                                                                  | 期待結果                                                                                                                                                                                                    |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,7 +79,7 @@ ID は、同じ仕様 PR に入る `risukerugg-confirm-double-press.md`（AC-1�
 | AC-22 | `toTaskItem('i1', …)` に、`updatedAt` が `null`（`createdAt` は Timestamp）のデータを渡す                                                                                                                                                   | `i1` と `updatedAt` を含み、「。」で終わらないメッセージの例外を投げる                                                                                                                                      |
 | AC-23 | `toTaskItemEvent('e1', …)` に、`createdAt` が無いデータを渡す                                                                                                                                                                               | `e1` と `createdAt` を含み、「。」で終わらないメッセージの例外を投げる                                                                                                                                      |
 | AC-24 | `toTaskItem` に `createdAt`・`updatedAt` が Timestamp で、`startAt`・`dueAt` が無いデータを渡す                                                                                                                                             | `createdAt`・`updatedAt` は Timestamp の日時、`startAt`・`dueAt` は `null`。例外を投げない                                                                                                                  |
-| AC-25 | `subscribeVideoRequests` のスナップショットに、`createdAt` が無い動画依頼 `v1`、または `updatedAt` が無い動画依頼 `v1` が 1 件含まれる                                                                                                      | スナップショットのコールバックが、`v1` と欠けた項目名を含み、「。」で終わらないメッセージの例外を投げる。`callback` は呼ばれない                                                                            |
+| AC-25 | `subscribeVideoRequests` のスナップショットに、`createdAt` が `null` の動画依頼 `v1`、または `updatedAt` が無い動画依頼 `v1` が 1 件含まれる                                                                                                | スナップショットのコールバックが、`v1` と欠けた項目名を含み、「。」で終わらないメッセージの例外を投げる。`callback` は呼ばれない                                                                            |
 | AC-26 | `subscribeVideoRequests` のスナップショットの全件が `createdAt`・`updatedAt` を持つ                                                                                                                                                         | `callback` に、各ドキュメントの `createdAt`・`updatedAt` がその日時で渡る                                                                                                                                   |
 | AC-27 | `firestoreTaskItemsPort.getItem` / `getItems` / `listChildren` / `listDescendants`、`fetchTaskItemsInStatuses`（状態 1 個以上）、`fetchAllTaskItems` を呼ぶ                                                                                 | どの呼び出しでも、読んだ各ドキュメントの `data` が `{ serverTimestamps: 'estimate' }` 付きで呼ばれる                                                                                                        |
 | AC-28 | `AdminTaskItemsPort.getItem` で、`createdAt` の無いタスクを読む                                                                                                                                                                             | 返す Promise が AC-21 と同じ例外で reject される                                                                                                                                                            |
@@ -100,13 +100,14 @@ ID は、同じ仕様 PR に入る `risukerugg-confirm-double-press.md`（AC-1�
 - `tests/unit/videoRequests/`・`tests/unit/taskItems/`（AC-25〜AC-28 の新規テスト）
 - `scripts/check-missing-timestamps.mjs`（新規）、`tests/emulator/checkMissingTimestamps.test.ts`（新規）
 - `scripts/migration-runbook.md`（現行スクリプト一覧に行を足す）
-- `toTaskItem`・`toTaskItemEvent` に日時の無いデータを渡している他のテスト（`pnpm test` で落ちたものを直す）
+- `tests/emulator/videoRequestTaskItems.test.ts`（`addChild` が作る子タスクに日時が無い。日時を足す）
+- `toTaskItem`・`toTaskItemEvent` に日時の無いデータを渡している他のテスト（`pnpm test`・`pnpm test:emulator` で落ちたものを直す）
 
 ## 制約・注意
 
 - JST・権限・プラン制限: 該当なし
 - 外部サービス: 該当なし
-- 本番に欠損のあるドキュメントが 1 件でもあると、そのドキュメントを読むチームで、設計 5 の表の経路が止まる: タスクのボード・ガント・一覧・担当者別の画面・変更の記録・動画依頼の一覧が更新されない、タスクの操作が失敗する、ID で開いたタスク詳細ドロワーが「タスクが見つかりません」になる、タスクの一覧・担当者別の画面・AI 相談で最上位タスクのタイトルが添えられない、ダッシュボードと AI 相談がタスクを読めない、Discord の「登録する」・完了ボタン・納品・`/risukerugg` がエラーを返す。そのため、設計 6 の検査で 0 件を確かめるまで実装をマージしない
+- 本番に欠損のあるドキュメントが 1 件でもあると、そのドキュメントを読むチームで、設計 5 の表の経路が止まる: タスクのガント・一覧・担当者別の画面・変更の記録・動画依頼の一覧が更新されない（変更の記録・動画依頼で `createdAt` の項目が無いものは除く。設計 5 の表）、タスクの操作が失敗する、ID で開いたタスク詳細ドロワーが「タスクが見つかりません」になる、タスクの一覧・担当者別の画面・AI 相談で最上位タスクのタイトルが添えられない、ダッシュボードと AI 相談がタスクを読めない、Discord の「登録する」・完了ボタン・納品・`/risukerugg` がエラーを返す。そのため、設計 6 の検査で 0 件を確かめるまで実装をマージしない
 - 実装 PR は `risukerugg-confirm-double-press.md` の実装と分ける（仮の決定）。本番の検査を待つ間、そちらの修正のマージを止めないため
 - 例外のメッセージを「。」で終えない（設計 5 の納品の行）
 
@@ -115,9 +116,9 @@ ID は、同じ仕様 PR に入る `risukerugg-confirm-double-press.md`（AC-1�
 - 根拠: Issue #523 の「想定される対応」（既定日時で埋めず、エラーとして可視化する。`d.data()` で読む非購読経路で未確定値が来ないことを確認してから外す）
 - 現行の挙動の根拠
   - 既定日時で埋めている箇所: `src/lib/taskItems/convert.ts:52-53,69`、`src/lib/repositories/videoRequests.ts:79-80`
-  - 揃える先の読み方（欠損で例外）: `src/lib/repositories/playbooks.ts:43-44`、`schedules.ts`（`toSchedule` の `(data.createdAt as Timestamp).toDate()`）、`categories.ts:24`、`taskStatuses.ts:28`
+  - 揃える先の読み方（欠損で例外）: `createdAt`・`updatedAt` の両方は `src/lib/repositories/playbooks.ts:43-44`、`schedules.ts:19,22`。`createdAt` だけは `categories.ts:25`、`taskStatuses.ts:28`（`updatedAt` の欠損は `null` で読む。`categories.ts:27`、`taskStatuses.ts:30`）
   - 購読は推定値で読んでいる: `src/lib/repositories/taskItems.ts:43,165`
-  - 操作層を通さない 1 回読み: `src/components/gantt/TaskItemDrawer.tsx:73-74`（例外を `null` に変える。表示は `:110`）、`src/hooks/useTaskItemRootTitles.ts:35,45-47`（`getItems` は `Promise.all` で 1 件の失敗が全体の失敗になる。`taskItems.ts:187-190`）。表示は `gantt/list/page.tsx:187-191`、`team/[uid]/page.tsx:180-184`、`AIChatPage.tsx:716-720`
+  - 操作層を通さない 1 回読み: `src/components/gantt/TaskItemDrawer.tsx:73-74`（例外を `null` に変える。表示は `:110`）、`src/hooks/useTaskItemRootTitles.ts:35,45-47`（`getItems` は `Promise.all` で 1 件の失敗が全体の失敗になる。`taskItems.ts:187-190`）。表示は `gantt/list/page.tsx:188-192`、`team/[uid]/page.tsx:180-184`、`AIChatPage.tsx:716-720`
 - 非購読経路の確認結果
   - クライアント SDK（`src/lib/repositories/taskItems.ts:31,184`）: 未確定の serverTimestamp が**来うる**。`commit`（`:207-219`）は `writeBatch` で `createdFields` / `updatedFields`（serverTimestamp）を書く。クライアント SDK の `getDoc` / `getDocs` の結果は、この端末の確定前の書き込みを重ねたもので、`data()` の既定（`serverTimestamps: 'none'`）では未確定の項目が `null` になる。前の操作の `commit` が返る前に次の操作が同じタスクを読む場合、オフラインで書き込みが保留の場合に当たる。そのため設計 3 で `estimate` にする。エミュレーターでの実測はしていない（SDK の `SnapshotOptions.serverTimestamps` の仕様からの判断）
   - 購読でない読み取りの `createdAt`・`updatedAt` を使う処理は無い（操作層は読まない。`updatedAt` を比べるのは購読の結果を扱う `src/lib/taskItems/gantt.ts:61`、`createdAt` は `gantt.ts:154`）。`estimate` にしても判定は変わらない
@@ -125,7 +126,7 @@ ID は、同じ仕様 PR に入る `risukerugg-confirm-double-press.md`（AC-1�
   - 動画依頼（`videoRequests.ts:107`）: 来ない。クライアントは `videoRequests/{id}` に書かない（作成・更新は callable `createVideoRequest` など。`saveVideoRequestSettings` が書くのは `settings/videoRequests`）。Functions は `createdAt`・`updatedAt` を書く（`functions/src/videoRequests/videoRequests.ts:304-305`）
 - 置いた仮定
   - 本番に欠損のあるドキュメントがあるかは未確認で、**ありうる**前提で設計 6 を置いた
-    - 今の書き込みは日時を付ける: クライアントと Discord の操作層は共通のヘルパー（`src/lib/firebase/audit.ts:11-18`、`auditAdmin.ts:12-18`）、Functions が作る・更新するタスクも同じ形のヘルパー（`functions/src/lib/audit.ts:15,20`、`functions/src/taskItems/write.ts:126,153,205`）、変更の記録は `functions/src/taskItems/write.ts:88`・`src/lib/repositories/taskItemsAdmin.ts:93`、動画依頼は `functions/src/videoRequests/videoRequests.ts:304-305`
+    - 今の書き込みは日時を付ける: クライアントと Discord の操作層は共通のヘルパー（`src/lib/firebase/audit.ts:11-18`、`auditAdmin.ts:12-18`）、Functions が作る・更新するタスクも同じ形のヘルパー（`functions/src/lib/audit.ts:15,20`、`functions/src/taskItems/write.ts:126,153,205`）、変更の記録は `functions/src/taskItems/write.ts:88`・`functions/src/videoRequests/taskItemCleanup.ts:53`・`src/lib/repositories/taskItems.ts:217`・`taskItemsAdmin.ts:93`、動画依頼は `functions/src/videoRequests/videoRequests.ts:304-305`
     - 移行で作られたタスクは共通のヘルパーを通っていない。移行は `createdAt` を `null` で移した文書を作りうる。適用済みの移行スクリプト（削除済み。Git 履歴の `scripts/migrate-task-items/plan.mjs:186-190` の `readCreatedAt`、呼び出しは `:244,298,365`）は、旧タスク・ブリーフ・工程の `createdAt` が Timestamp でなければ、要確認に「createdAt が日時でない。null で移す」を出して `createdAt: null` を書く。`updatedAt` は移行の時刻を必ず書く（`:219`、`index.mjs:126`）
     - 移行の実行時の「要確認」の出力はリポジトリに無く、該当した件数は分からない
     - 移行は `taskItemEvents` を書かず（`docs/変更仕様/task-items-migration.md` 仮決定 12）、`videoRequests` を作らない。この 2 つは今の書き込み経路だけで、欠損の見込みは低いが、同じ検査に含める
