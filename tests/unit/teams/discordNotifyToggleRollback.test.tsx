@@ -464,6 +464,66 @@ it.each(['応答待ち', '完了後'])(
   }
 );
 
+it.each(RELOADS)(
+  '%sの応答待ちに登録を解除したら、その後の読み直しが Webhook フォームの入力を消さない',
+  async (source) => {
+    await render(CONNECTED);
+    const reads = holdReads();
+    let finishSave!: () => void;
+    if (source === '通知チャンネルの変更') {
+      await click('通知チャンネルを変更する');
+      const respond = fetch;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url === '/api/discord/update-channel'
+            ? new Promise<Response>((resolve) => (finishSave = () => resolve(Response.json({}))))
+            : respond(url)
+        )
+      );
+      await click('保存する');
+    } else {
+      finishSave = mocks.briefSaved;
+    }
+    await click(source === '通知チャンネルの変更' ? 'キャンセル' : '登録を解除する');
+    if (source === '通知チャンネルの変更') await click('登録を解除する');
+    await typeUrl();
+    await act(async () => finishSave());
+    await reads[0]?.(null);
+    expect(connected()).toBe(false);
+    expect(urlInput().value).toBe('https://x');
+  }
+);
+
+it('失敗の後の読み直しを待つ間に始めた読み直しも失敗したら、エラーを残し、次の idToken の更新で新しい値にする', async () => {
+  await render({ ...CONNECTED, channelName: '総合' });
+  const reads = holdReads();
+  await RELOAD['スレッド設定の保存']();
+  await defined(reads[0])('error');
+  await refreshToken();
+  await RELOAD['通知チャンネルの変更']();
+  await defined(reads[2])('error');
+  await defined(reads[1])({ ...CONNECTED, channelName: '総合' });
+  expect(container.textContent).toContain(LOAD_ERROR);
+  await refreshToken();
+  await defined(reads[3])({ ...CONNECTED, channelName: '雑談' });
+  expect(container.textContent).not.toContain(LOAD_ERROR);
+  expect(container.textContent).toContain('#雑談');
+});
+
+it('後に始まった読み直しだけが失敗したら、先に始まった読み直しの値を表示し、エラーを残して次の idToken の更新で読み直す', async () => {
+  await render({ ...CONNECTED, channelName: '総合' });
+  const reads = holdReads();
+  await RELOAD['通知チャンネルの変更']();
+  await RELOAD['スレッド設定の保存']();
+  await defined(reads[1])('error');
+  await defined(reads[0])({ ...CONNECTED, channelName: '雑談' });
+  expect(container.textContent).toContain('#雑談');
+  expect(container.textContent).toContain(LOAD_ERROR);
+  await refreshToken();
+  expect(reads).toHaveLength(3);
+});
+
 it('#785: 保存中に通知チャンネルの変更後の読み直しで設定が無くなったら、保存に失敗しても初期値のままにする', async () => {
   const save = holdSave();
   await render({ ...CONNECTED, notifyOnTaskCreate: false });

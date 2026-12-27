@@ -109,10 +109,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 
   // 接続済みトグルの保存中の値。保存中だけ config の値より優先して表示する
   const [pendingNotify, setPendingNotify] = useState<NotifySettings | null>(null);
-  // 設定を読み込めているチーム。読み込みに失敗したら null に戻し、次に idToken が変わったときに読み直す
-  const readTeamId = useRef<string | null>(null);
-  // 操作の後に読み直した回数。後の読み直しか登録解除があれば、前の読み直しの結果は使わない
-  const reloadCount = useRef(0);
+  // 設定の読み込みを始めた順の番号。started: 最後に始めた、applied: 画面に反映した、failed: 失敗した中で最後。
+  // applied が failed より後なら、設定を読み込めている（teamId が変わると key で作り直される）
+  const reads = useRef({ started: 0, applied: 0, failed: 0 });
   // 読み込みの応答が届いた時点の、接続済みかどうかを見るために持つ
   const connected = useRef(false);
   useEffect(() => {
@@ -123,74 +122,64 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const pendingNonce =
     discordParam === 'channel-select' && nonce && nonce !== dismissedNonce ? nonce : null;
 
-  // Admin SDK 経由で設定を取得（クライアントSDKのセキュリティルール問題を回避）
-  const fetchConfig = useCallback(async (): Promise<DiscordTeamConfig | null> => {
-    if (!idToken) return null;
-    const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
-    if (!res.ok) throw new Error(`get-config: ${res.status}`);
-    const data = (await res.json()) as { config: DiscordTeamConfig | null };
-    return data.config;
-  }, [idToken, teamId]);
-
   /**
-   * 読み込んだ設定を画面に反映する。設定が無ければ、未接続のフォームを初期値に戻す。
-   * 接続済みの間は 6 トグルを変えない（読み込みの間に保存した値を、古い値に戻さないため）
+   * 設定を画面に反映する。
+   * 接続済みの間は 6 トグルを変えない（読み込みの間に保存した値を、古い値に戻さないため）。
+   * 未接続のフォームは、最初の読み込みと接続済みから変わったときだけ変える（入力中の値を消さないため）
    */
-  const applyConfig = useCallback(
-    (cfg: DiscordTeamConfig | null) => {
-      readTeamId.current = teamId;
-      setError(clearLoadError);
-      if (connected.current && cfg?.guildId && cfg.channelId) {
-        setConfig((prev) => (prev ? { ...cfg, ...pickNotify(prev) } : cfg));
-        return;
-      }
-      setConfig(cfg);
+  const applyConfig = useCallback((cfg: DiscordTeamConfig | null, order: number) => {
+    const first = reads.current.applied === 0;
+    reads.current.applied = order;
+    if (order > reads.current.failed) setError(clearLoadError);
+    if (connected.current && cfg?.guildId && cfg.channelId) {
+      setConfig((prev) => (prev ? { ...cfg, ...pickNotify(prev) } : cfg));
+      return;
+    }
+    setConfig(cfg);
+    if (first || connected.current) {
       setWebhookUrl(cfg?.webhookUrl ?? '');
       setWebhookNotify(cfg ? pickNotify(cfg) : DEFAULT_NOTIFY);
-    },
-    [teamId]
-  );
-
-  /** 操作の後に設定を読み直す。操作は成功しているので、読み直しの失敗を操作の失敗として表示しない */
-  async function reloadConfig() {
-    const count = ++reloadCount.current;
-    try {
-      const cfg = await fetchConfig();
-      if (count === reloadCount.current) applyConfig(cfg);
-    } catch {
-      if (count !== reloadCount.current) return;
-      readTeamId.current = null;
-      setError(LOAD_ERROR_MESSAGE);
     }
-  }
+  }, []);
+
+  /**
+   * Admin SDK 経由で設定を読み込む（クライアントSDKのセキュリティルール問題を回避）。
+   * 後から始めた読み込みか登録解除を反映済みなら、結果を使わない。
+   * 操作の後に呼ぶときは操作が成功しているので、読み込みの失敗を操作の失敗として表示しない
+   */
+  const loadConfig = useCallback(
+    async (isCancelled: () => boolean = () => false) => {
+      if (!idToken) return;
+      const order = ++reads.current.started;
+      const isStale = () => isCancelled() || order < reads.current.applied;
+      try {
+        const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
+        if (!res.ok) throw new Error(`get-config: ${res.status}`);
+        const data = (await res.json()) as { config: DiscordTeamConfig | null };
+        if (!isStale()) applyConfig(data.config, order);
+      } catch {
+        if (isStale()) return;
+        reads.current.failed = Math.max(reads.current.failed, order);
+        setError(LOAD_ERROR_MESSAGE);
+      }
+    },
+    [idToken, teamId, applyConfig]
+  );
 
   // 設定を読み込む。idToken は約 1 時間ごとに変わるので、読み込めた後は読み直さない
   useEffect(() => {
-    if (!isMember || !idToken || readTeamId.current === teamId) return;
+    if (!isMember || !idToken || reads.current.applied > reads.current.failed) return;
     let cancelled = false;
-    // 待つ間に、操作の後の読み直しか登録解除で設定が決まったら、この結果は使わない
-    const isStale = () => cancelled || readTeamId.current === teamId;
-
-    fetchConfig()
-      .then((cfg) => {
-        if (!isStale()) applyConfig(cfg);
-      })
-      .catch(() => {
-        if (!isStale()) setError(LOAD_ERROR_MESSAGE);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadedTeamId(teamId);
-        }
-      });
-
+    void loadConfig(() => cancelled).then(() => {
+      if (!cancelled) setLoadedTeamId(teamId);
+    });
     return () => {
       cancelled = true;
     };
-  }, [teamId, isMember, idToken, fetchConfig, applyConfig]);
+  }, [teamId, isMember, idToken, loadConfig]);
 
   // URL クエリパラメータから Bot 招待フローの状態を読み取る
   useEffect(() => {
@@ -284,7 +273,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setPendingGuildId(null);
       setAvailableChannels([]);
       showToast('success', 'Discord Botを接続しました！');
-      await reloadConfig();
+      await loadConfig();
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
     } finally {
@@ -343,7 +332,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       }
       setChannelEditOpen(false);
       showToast('success', '通知チャンネルを変更しました');
-      await reloadConfig();
+      await loadConfig();
     } catch (err) {
       setError(err instanceof Error ? err.message : '通知チャンネルの変更に失敗しました');
     } finally {
@@ -376,8 +365,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       if (!res.ok) throw new Error('登録解除に失敗しました');
 
       // config ドキュメントごと削除されるため、UI 状態も未連携・初期値へ戻す
-      reloadCount.current += 1;
-      applyConfig(null);
+      applyConfig(null, ++reads.current.started);
       setChannelEditOpen(false);
       showToast('success', 'Discord の登録を解除しました');
     } catch {
@@ -619,7 +607,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             teamId={teamId}
             idToken={idToken}
             config={config}
-            onSaved={() => void reloadConfig()}
+            onSaved={() => void loadConfig()}
           />
         )}
 
