@@ -419,6 +419,51 @@ describe.each(RELOADS)('%sの後の読み直し（AC-11・AC-12）', (source) =>
   });
 });
 
+it.each(['先', '後'])(
+  '読み直しが 2 つ重なり、先に始まったほうが%sに失敗しても、後のほうが成功したらエラーを残さない',
+  async (order) => {
+    await render({ ...CONNECTED, channelName: '総合' });
+    const reads = holdReads();
+    await RELOAD['スレッド設定の保存']();
+    await RELOAD['通知チャンネルの変更']();
+    if (order === '先') await defined(reads[0])('error');
+    await defined(reads[1])({ ...CONNECTED, channelName: '雑談' });
+    if (order === '後') await defined(reads[0])('error');
+    expect(container.textContent).not.toContain(LOAD_ERROR);
+    expect(container.textContent).toContain('#雑談');
+  }
+);
+
+it('先に始まった読み直しが後から届いても、変更した通知チャンネル名を古い名前に戻さない', async () => {
+  await render({ ...CONNECTED, channelName: '総合' });
+  const reads = holdReads();
+  await RELOAD['スレッド設定の保存']();
+  await RELOAD['通知チャンネルの変更']();
+  await defined(reads[1])({ ...CONNECTED, channelName: '雑談' });
+  await defined(reads[0])({ ...CONNECTED, channelName: '総合' });
+  expect(container.textContent).toContain('#雑談');
+});
+
+it.each(['応答待ち', '完了後'])(
+  '登録解除の%sに読み直しが失敗しても、未接続の画面に読み込みのエラーを残さない',
+  async (timing) => {
+    await render(CONNECTED);
+    const reads = holdReads();
+    await RELOAD['スレッド設定の保存']();
+    let finishDisconnect!: (res: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (finishDisconnect = resolve)))
+    );
+    await click('登録を解除する');
+    if (timing === '応答待ち') await defined(reads[0])('error');
+    await act(async () => finishDisconnect(Response.json({})));
+    if (timing === '完了後') await defined(reads[0])('error');
+    expect(connected()).toBe(false);
+    expect(container.textContent).not.toContain(LOAD_ERROR);
+  }
+);
+
 it('#785: 保存中に通知チャンネルの変更後の読み直しで設定が無くなったら、保存に失敗しても初期値のままにする', async () => {
   const save = holdSave();
   await render({ ...CONNECTED, notifyOnTaskCreate: false });
