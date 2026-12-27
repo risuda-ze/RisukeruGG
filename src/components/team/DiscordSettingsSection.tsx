@@ -30,6 +30,12 @@ const NOTIFY_TOGGLES = [
 
 type NotifySettings = Pick<DiscordTeamConfig, (typeof NOTIFY_TOGGLES)[number]['key']>;
 
+// 読み込んだ設定と、読み込みを始めた順の番号
+interface LoadedConfig {
+  cfg: DiscordTeamConfig | null;
+  order: number;
+}
+
 // 未設定はデフォルト有効（opt-out）
 const DEFAULT_NOTIFY: NotifySettings = {
   notifyOnTaskCreate: true,
@@ -111,8 +117,8 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [pendingNotify, setPendingNotify] = useState<NotifySettings | null>(null);
   // 成功した保存で切り替えた値。読み込みの間に増えた分は、読んだ値に入っていないことがある
   const savedChanges = useRef<Partial<NotifySettings>[]>([]);
-  // 読み込みの順序。started: 始めた回数、finished: 終わった回数、latest: 終わった中で最後に始めた番号
-  const reads = useRef({ started: 0, finished: 0, latest: 0 });
+  // 読み込みの順序。started: 始めた回数、finished: 終わった回数、shown: 6 トグルに反映した読み込みの番号
+  const reads = useRef({ started: 0, finished: 0, shown: 0 });
   // 保存の応答の後に読み直すときに、最新の値を見るために持つ
   const latestToken = useRef(idToken);
   const connected = useRef(false);
@@ -136,16 +142,14 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
       if (!res.ok) throw new Error(`get-config: ${res.status}`);
       const data = (await res.json()) as { config: DiscordTeamConfig | null };
-      const isLatest = order > reads.current.latest;
       reads.current.finished += 1;
-      if (isLatest) reads.current.latest = order;
       const changes = savedChanges.current.slice(savedBefore);
       return {
         cfg:
           data.config &&
           changes.reduce<DiscordTeamConfig>((cfg, c) => ({ ...cfg, ...c }), data.config),
         crossedSave: changes.length > 0,
-        isLatest,
+        order,
       };
     },
     [teamId]
@@ -157,23 +161,28 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
    */
   const rereadNotify = useCallback(async () => {
     try {
-      let crossedSave: boolean;
+      let again: boolean;
       do {
         const read = await readConfig(latestToken.current ?? '');
-        crossedSave = read.crossedSave;
-        const { cfg } = read;
-        if (cfg && read.isLatest) setConfig((prev) => prev && { ...prev, ...pickNotify(cfg) });
-      } while (crossedSave);
+        const { cfg, order } = read;
+        // 後から始まった読み込みを反映済みなら、どちらが新しい値か分からないので、反映せずに読み直す
+        const overtaken = order < reads.current.shown;
+        again = read.crossedSave || overtaken;
+        if (cfg && !overtaken) {
+          reads.current.shown = order;
+          setConfig((prev) => prev && { ...prev, ...pickNotify(cfg) });
+        }
+      } while (again);
     } catch {
       if (connected.current) setError(LOAD_ERROR_MESSAGE);
     }
   }, [readConfig]);
 
-  const fetchConfig = useCallback(async (): Promise<DiscordTeamConfig | null> => {
-    if (!idToken) return null;
-    const { cfg, crossedSave } = await readConfig(idToken);
+  const fetchConfig = useCallback(async (): Promise<LoadedConfig> => {
+    if (!idToken) return { cfg: null, order: 0 };
+    const { cfg, order, crossedSave } = await readConfig(idToken);
     if (crossedSave) void rereadNotify();
-    return cfg;
+    return { cfg, order };
   }, [idToken, readConfig, rereadNotify]);
 
   /** 読み込んだ設定を画面に反映する。設定が無ければ、未接続のフォームを初期値に戻す */
@@ -188,9 +197,11 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
    * 6 トグルは「設定を読み込む」effect のほうが新しい値を持つことがあるので、接続済みの間は変えない。
    * 未接続のフォームが出ていたら、入力中の値を変えない
    */
-  function applyReloadedConfig(cfg: DiscordTeamConfig | null) {
-    if (!connected.current) setConfig(cfg);
-    else if (cfg?.guildId && cfg.channelId) {
+  function applyReloadedConfig({ cfg, order }: LoadedConfig) {
+    if (!connected.current) {
+      reads.current.shown = order;
+      setConfig(cfg);
+    } else if (cfg?.guildId && cfg.channelId) {
       setConfig((prev) => (prev ? { ...cfg, ...pickNotify(prev) } : cfg));
     } else applyConfig(cfg);
   }
@@ -201,9 +212,10 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     let cancelled = false;
 
     fetchConfig()
-      .then((cfg) => {
+      .then(({ cfg, order }) => {
         if (cancelled) return;
         setError(clearLoadError);
+        reads.current.shown = order;
         applyConfig(cfg);
       })
       .catch(() => {
@@ -659,9 +671,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             config={config}
             onSaved={() => {
               void fetchConfig()
-                .then((cfg) => {
+                .then((loaded) => {
                   setError(clearLoadError);
-                  if (cfg) applyReloadedConfig(cfg);
+                  if (loaded.cfg) applyReloadedConfig(loaded);
                 })
                 .catch(() => setError(LOAD_ERROR_MESSAGE));
             }}

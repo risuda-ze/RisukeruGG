@@ -562,6 +562,51 @@ it.each(READS)(
   }
 );
 
+describe.each(RELOADS)('保存の後の読み直しが、%sの読み直しより遅く届いたとき', (source) => {
+  it('別のメンバーが戻した値を表示し、次の保存でも残す', async () => {
+    const reads = await readAcrossSave('トークンの更新', CONNECTED);
+    await START_READ[source]();
+    await defined(reads[2])(CONNECTED);
+    await defined(reads[1])(CONNECTED);
+    expect(checked(TASK_CREATE)).toBe('true');
+    await toggle(TASK_UPDATE);
+    expect(mocks.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ notifyOnTaskCreate: true, notifyOnTaskUpdate: false })
+    );
+  });
+
+  it('待つ間に次の保存が成功していても、続く読み直しの値を表示する', async () => {
+    const reads = await readAcrossSave('トークンの更新', CONNECTED);
+    await toggle(TASK_UPDATE);
+    await defined(reads[1])(SAVED);
+    await START_READ[source]();
+    await defined(reads[3])(OTHER);
+    await defined(reads[2])(OTHER);
+    expect([checked(TASK_CREATE), checked(TASK_UPDATE)]).toEqual(['true', 'false']);
+  });
+});
+
+it('保存の後の読み直しが、後から始まった読み直しに追い越されたら、もう一度読み直した値を表示する', async () => {
+  const reads = await readAcrossSave('トークンの更新', CONNECTED);
+  await START_READ['トークンの更新']();
+  await defined(reads[2])(SAVED);
+  // 先に始まった読み直しのほうが、サーバーでは後に読まれていることがある
+  await defined(reads[1])(CONNECTED);
+  expect(checked(TASK_CREATE)).toBe('false');
+  await defined(reads[3])(CONNECTED);
+  expect(checked(TASK_CREATE)).toBe('true');
+});
+
+it('取り消された読み直しが先に届き、最後の読み直しが失敗しても、保存の後の読み直しの値を表示する', async () => {
+  const reads = await readAcrossSave('トークンの更新', CONNECTED);
+  await START_READ['トークンの更新']();
+  await START_READ['トークンの更新']();
+  await defined(reads[2])(CONNECTED);
+  await defined(reads[1])(CONNECTED);
+  await defined(reads[3])('error');
+  expect(checked(TASK_CREATE)).toBe('true');
+});
+
 it('通知チャンネルの変更後の読み直しを待つ間に登録を解除したら、読み直しが Webhook フォームの入力を消さない', async () => {
   await render(CONNECTED);
   const reads = holdReads();
