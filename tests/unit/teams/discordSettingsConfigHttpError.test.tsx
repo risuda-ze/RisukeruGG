@@ -197,7 +197,7 @@ it('回帰: チャンネル一覧の取得の失敗は、後から成功した�
   expect(container.textContent).toContain('チャンネル一覧の取得に失敗しました');
 });
 
-it('回帰: 登録解除の失敗は、idToken の更新後に成功した読み込みで消えない', async () => {
+it('回帰: 登録解除の失敗は、スレッドとダイジェストの保存後に成功した読み込みで消えない', async () => {
   vi.stubGlobal('confirm', () => true);
   getConfig = () => Response.json({ config: CONNECTED });
   await render();
@@ -205,8 +205,7 @@ it('回帰: 登録解除の失敗は、idToken の更新後に成功した読み
   await click('登録を解除する');
   expect(container.textContent).toContain('解除に失敗しました');
 
-  mocks.auth.idToken = 'token2';
-  await render();
+  await click('brief-saved');
   expect(
     fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/discord/get-config'))
   ).toHaveLength(2);

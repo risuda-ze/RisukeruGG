@@ -30,12 +30,6 @@ const NOTIFY_TOGGLES = [
 
 type NotifySettings = Pick<DiscordTeamConfig, (typeof NOTIFY_TOGGLES)[number]['key']>;
 
-// 読み込んだ設定と、読み込みを始めた順の番号
-interface LoadedConfig {
-  cfg: DiscordTeamConfig | null;
-  order: number;
-}
-
 // 未設定はデフォルト有効（opt-out）
 const DEFAULT_NOTIFY: NotifySettings = {
   notifyOnTaskCreate: true,
@@ -115,113 +109,73 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 
   // 接続済みトグルの保存中の値。保存中だけ config の値より優先して表示する
   const [pendingNotify, setPendingNotify] = useState<NotifySettings | null>(null);
-  // 成功した保存で切り替えた値。読み込みの間に増えた分は、読んだ値に入っていないことがある
-  const savedChanges = useRef<Partial<NotifySettings>[]>([]);
-  // 読み込みの順序。started: 始めた回数、finished: 終わった回数、shown: 6 トグルに反映した読み込みの番号
-  const reads = useRef({ started: 0, finished: 0, shown: 0 });
-  // 保存の応答の後に読み直すときに、最新の値を見るために持つ
-  const latestToken = useRef(idToken);
+  // 設定を読み込めているチーム。読み込みに失敗したら null に戻し、次に idToken が変わったときに読み直す
+  const readTeamId = useRef<string | null>(null);
+  // 読み込みの応答が届いた時点の、接続済みかどうかを見るために持つ
   const connected = useRef(false);
   useEffect(() => {
-    latestToken.current = idToken;
     connected.current = !!config?.guildId && !!config.channelId;
-  }, [idToken, config]);
+  }, [config]);
 
   const loading = isMember && loadedTeamId !== teamId;
   const pendingNonce =
     discordParam === 'channel-select' && nonce && nonce !== dismissedNonce ? nonce : null;
 
   // Admin SDK 経由で設定を取得（クライアントSDKのセキュリティルール問題を回避）
-  const readConfig = useCallback(
-    async (token: string) => {
-      const order = ++reads.current.started;
-      const savedBefore = savedChanges.current.length;
-      const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
-      if (!res.ok) throw new Error(`get-config: ${res.status}`);
-      const data = (await res.json()) as { config: DiscordTeamConfig | null };
-      reads.current.finished += 1;
-      const changes = savedChanges.current.slice(savedBefore);
-      return {
-        cfg:
-          data.config &&
-          changes.reduce<DiscordTeamConfig>((cfg, c) => ({ ...cfg, ...c }), data.config),
-        crossedSave: changes.length > 0,
-        order,
-      };
+  const fetchConfig = useCallback(async (): Promise<DiscordTeamConfig | null> => {
+    if (!idToken) return null;
+    const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
+    if (!res.ok) throw new Error(`get-config: ${res.status}`);
+    const data = (await res.json()) as { config: DiscordTeamConfig | null };
+    return data.config;
+  }, [idToken, teamId]);
+
+  /**
+   * 読み込んだ設定を画面に反映する。設定が無ければ、未接続のフォームを初期値に戻す。
+   * 接続済みの間は 6 トグルを変えない（読み込みの間に保存した値を、古い値に戻さないため）
+   */
+  const applyConfig = useCallback(
+    (cfg: DiscordTeamConfig | null) => {
+      readTeamId.current = teamId;
+      if (connected.current && cfg?.guildId && cfg.channelId) {
+        setConfig((prev) => (prev ? { ...cfg, ...pickNotify(prev) } : cfg));
+        return;
+      }
+      setConfig(cfg);
+      setWebhookUrl(cfg?.webhookUrl ?? '');
+      setWebhookNotify(cfg ? pickNotify(cfg) : DEFAULT_NOTIFY);
     },
     [teamId]
   );
 
-  /**
-   * 保存と重なった読み込みは、保存の前後どちらの値か分からないので、6 トグルだけを読み直す。
-   * 待つ間に登録が解除されていたら、何も変えない
-   */
-  const rereadNotify = useCallback(async () => {
-    try {
-      let again: boolean;
-      do {
-        const read = await readConfig(latestToken.current ?? '');
-        const { cfg, order } = read;
-        // 後から始まった読み込みを反映済みなら、どちらが新しい値か分からないので、反映せずに読み直す
-        const overtaken = order < reads.current.shown;
-        again = read.crossedSave || overtaken;
-        if (cfg && !overtaken) {
-          reads.current.shown = order;
-          setConfig((prev) => prev && { ...prev, ...pickNotify(cfg) });
-        }
-      } while (again);
-    } catch {
-      if (connected.current) setError(LOAD_ERROR_MESSAGE);
-    }
-  }, [readConfig]);
-
-  const fetchConfig = useCallback(async (): Promise<LoadedConfig> => {
-    if (!idToken) return { cfg: null, order: 0 };
-    const { cfg, order, crossedSave } = await readConfig(idToken);
-    if (crossedSave) void rereadNotify();
-    return { cfg, order };
-  }, [idToken, readConfig, rereadNotify]);
-
-  /** 読み込んだ設定を画面に反映する。設定が無ければ、未接続のフォームを初期値に戻す */
-  const applyConfig = useCallback((cfg: DiscordTeamConfig | null) => {
-    setConfig(cfg);
-    setWebhookUrl(cfg?.webhookUrl ?? '');
-    setWebhookNotify(cfg ? pickNotify(cfg) : DEFAULT_NOTIFY);
-  }, []);
-
-  /**
-   * 操作の後に読み直した設定を反映する。
-   * 6 トグルは「設定を読み込む」effect のほうが新しい値を持つことがあるので、接続済みの間は変えない。
-   * 未接続のフォームが出ていたら、入力中の値を変えない
-   */
-  function applyReloadedConfig({ cfg, order }: LoadedConfig) {
-    if (!connected.current) {
-      reads.current.shown = order;
-      setConfig(cfg);
-    } else if (cfg?.guildId && cfg.channelId) {
-      setConfig((prev) => (prev ? { ...cfg, ...pickNotify(prev) } : cfg));
-    } else applyConfig(cfg);
+  /** 接続済みの操作の後に読み直した設定を反映する。待つ間に登録を解除していたら、解除前の設定に戻さない */
+  function applyReloadedConfig(cfg: DiscordTeamConfig | null) {
+    if (connected.current) applyConfig(cfg);
   }
 
-  // 設定を読み込む
+  function handleReloadError() {
+    readTeamId.current = null;
+    setError(LOAD_ERROR_MESSAGE);
+  }
+
+  // 設定を読み込む。idToken は約 1 時間ごとに変わるので、読み込めた後は読み直さない
   useEffect(() => {
-    if (!isMember || !idToken) return;
+    if (!isMember || !idToken || readTeamId.current === teamId) return;
     let cancelled = false;
+    // 待つ間に、操作の後の読み直しか登録解除で設定が決まったら、この結果は使わない
+    const isStale = () => cancelled || readTeamId.current === teamId;
 
     fetchConfig()
-      .then(({ cfg, order }) => {
-        if (cancelled) return;
+      .then((cfg) => {
+        if (isStale()) return;
         setError(clearLoadError);
-        reads.current.shown = order;
         applyConfig(cfg);
       })
       .catch(() => {
-        if (!cancelled) {
-          setError(LOAD_ERROR_MESSAGE);
-        }
+        if (!isStale()) setError(LOAD_ERROR_MESSAGE);
       })
       .finally(() => {
         if (!cancelled) {
@@ -327,9 +281,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setAvailableChannels([]);
       showToast('success', 'Discord Botを接続しました！');
       // 保存は成功している。再読み込みの失敗を保存の失敗として表示しない
-      await fetchConfig()
-        .then(applyReloadedConfig)
-        .catch(() => setError(LOAD_ERROR_MESSAGE));
+      await fetchConfig().then(applyConfig).catch(handleReloadError);
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
     } finally {
@@ -389,9 +341,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       setChannelEditOpen(false);
       showToast('success', '通知チャンネルを変更しました');
       // 変更は成功している。再読み込みの失敗を変更の失敗として表示しない
-      await fetchConfig()
-        .then(applyReloadedConfig)
-        .catch(() => setError(LOAD_ERROR_MESSAGE));
+      await fetchConfig().then(applyReloadedConfig).catch(handleReloadError);
     } catch (err) {
       setError(err instanceof Error ? err.message : '通知チャンネルの変更に失敗しました');
     } finally {
@@ -455,14 +405,11 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     // 1 回の保存が 6 値をまとめて書くので、保存を重ねると、片方だけ失敗したときに表示と保存済みの値が食い違う
     if (pendingNotify) return;
     const next = { ...current, ...change };
-    const finishedBefore = reads.current.finished;
     setPendingNotify(next);
     try {
       await updateDiscordSettings({ teamId, webhookUrl: config?.webhookUrl ?? '', ...next });
-      savedChanges.current.push(change);
       // 保存中に解除されていたら、設定が無いままにする
       setConfig((prev) => prev && { ...prev, ...change });
-      if (reads.current.finished !== finishedBefore) void rereadNotify();
     } catch {
       showToast('error', '保存に失敗しました。もう一度お試しください。');
     } finally {
@@ -671,11 +618,11 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             config={config}
             onSaved={() => {
               void fetchConfig()
-                .then((loaded) => {
+                .then((cfg) => {
                   setError(clearLoadError);
-                  if (loaded.cfg) applyReloadedConfig(loaded);
+                  if (cfg) applyReloadedConfig(cfg);
                 })
-                .catch(() => setError(LOAD_ERROR_MESSAGE));
+                .catch(handleReloadError);
             }}
           />
         )}
