@@ -31,6 +31,7 @@
   - `bug` ラベル付き Issue への対応 PR
 - 人間がマージするPR:
   - orchestratorがマージできるPR以外の実装 PR
+  - 「軽い変更」の PR（`bug` ラベル付き Issue への対応でも）
   - リリースの PR
 
 ### ブランチ
