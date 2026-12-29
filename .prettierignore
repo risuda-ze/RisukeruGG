@@ -11,3 +11,5 @@ functions/node_modules
 functions/lib
 # ほかの worktree（git 管理外。メインの checkout で検査対象に入れない）
 .claude/worktrees
+# VS Code の拡張機能が作るファイル（git 管理外）
+.github/modernize

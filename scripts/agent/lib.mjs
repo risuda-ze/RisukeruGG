@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-export function sh(cmd, args, { allowFail = false } = {}) {
+export function sh(cmd, args, { allowFail = false, env } = {}) {
   // シェルを介さない。shell: true は引数を引用符なしで連結するため、Windows で空白を含む引数が分割される。
   // 呼び出すのは gh / git（Windows でも .exe）だけ。.cmd のコマンドは起動できず、r.error で失敗する
-  const r = spawnSync(cmd, args, { encoding: 'utf8' });
+  const r = spawnSync(cmd, args, { encoding: 'utf8', env });
   if (r.error) throw new Error(`${cmd} を起動できない: ${r.error.message}`);
   if (r.status !== 0 && !allowFail) {
     throw new Error(`${cmd} ${args.join(' ')} が失敗: ${r.stderr || r.stdout}`);

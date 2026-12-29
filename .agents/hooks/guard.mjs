@@ -1,5 +1,4 @@
-// PreToolUse(Bash|PowerShell) ガード。違反を exit 2 で拒否し、理由と正しい手順を返す。ルールの正本はこのファイル（AGENTS.md には「hooks が拒否する」とだけ書く）
-// ponytail: 正規表現判定なので、エイリアス・スクリプト経由の迂回は防げない。最終防衛線と main / develop への push の拒否は GitHub ruleset
+// PreToolUse(Bash|PowerShell) ガード。違反を exit 2 で拒否し、理由と正しい手順を返す
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +19,7 @@ function deny(reason) {
 }
 
 // シェルを介さない。shell: true は引数を引用符なしで連結するため、Windows で空白を含む引数が分割される（DEP0190）。
-// 起動できなければ拒否する（失敗側に倒す）
+// 起動できなければ拒否する
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', ...opts });
   if (r.error) deny(`${cmd} を起動できない: ${r.error.message}`);
@@ -746,9 +745,12 @@ for (const [i, { seg, body }] of segments.entries()) {
   if (isGit('push')) {
     // force push は拒否せずユーザー確認に回す（他の判定を通過した後に ask を返す）
     if (/--force|\s-f(\s|$)|\s\+\S/.test(seg)) askReason = 'force push を実行しようとしている。';
-    // push 前に CI と同じ検証を通す（CI の Lint & TypeScript / Unit Tests と同じスクリプト）
-    // 同じコマンドの中では 1 回だけ実行する（行継続のある push は 2 つの読み方の両方にある）
-    verified ??= runPnpm(['verify'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    // push 前に CI と同じ検証を通す。同じコマンドの中では 1 回だけ実行する（行継続のある push は 2 つの読み方の両方にある）
+    // AGENT_VERIFY_REUSE: 同じ内容で合格済みなら verify.mjs が省く。環境変数で渡すのは、verify.mjs の無い古いブランチでも動かすため
+    verified ??= runPnpm(['verify'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, AGENT_VERIFY_REUSE: '1' },
+    });
     const r = verified;
     if (r.status !== 0) {
       const out = `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(-40).join('\n');
