@@ -4,10 +4,7 @@ import { sendBotChannelMessage } from './sendBotMessage';
 
 /** teams/{teamId}/discord/config の通知トグルキー */
 export type DiscordNotifyFlag =
-  | 'notifyOnTaskCreate'
-  | 'notifyOnTaskUpdate'
-  | 'notifyOnCollabCreate'
-  | 'notifyOnCollabResponse';
+  'notifyOnTaskCreate' | 'notifyOnTaskUpdate' | 'notifyOnCollabCreate' | 'notifyOnCollabResponse';
 
 /**
  * チームの Discord 設定を読み、指定トグルが有効なら Embed を送信する。
