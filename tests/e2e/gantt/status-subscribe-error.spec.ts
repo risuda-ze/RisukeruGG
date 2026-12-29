@@ -78,8 +78,7 @@ test.beforeAll(async ({ request }) => {
         (teamId =
           (
             (await readFields(request, `users/${uid}`))?.currentTeamId as
-              | { stringValue?: string }
-              | undefined
+              { stringValue?: string } | undefined
           )?.stringValue ?? ''),
       { timeout: 60000 }
     )

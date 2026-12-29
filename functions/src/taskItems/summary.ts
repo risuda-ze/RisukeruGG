@@ -44,8 +44,7 @@ export function dueDayOf(item: Pick<SummaryItem, 'dueAt' | 'allDay'>): Date | nu
 /** 完了ボタンで移す状態。完了の状態のうち order が最小のもの。無ければ null */
 export function doneStatusIdOf(statuses: readonly SummaryStatus[]): string | null {
   const done = statuses.filter((s) => s.done).sort((a, b) => a.order - b.order)[0] as
-    | SummaryStatus
-    | undefined;
+    SummaryStatus | undefined;
   return done?.id ?? null;
 }
 
