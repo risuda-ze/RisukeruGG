@@ -60,7 +60,8 @@ beforeAll(async () => {
   await db.doc(`teams/${ID}/members/u_member`).set({
     displayName: 'メンバー',
     role: 'member',
-    discordUsername: 'Taro_01',
+    // 保存形式は小文字（TE-012-1）。押した人の名前（大文字あり）と違っても照合できる
+    discordUsername: 'taro_01',
   });
 });
 beforeEach(() => {
