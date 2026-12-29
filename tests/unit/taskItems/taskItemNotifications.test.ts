@@ -1,6 +1,6 @@
 import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as SendBotMessage from '../../../functions/src/discord/sendBotMessage';
+import type * as DiscordRest from '../../../functions/src/discord/rest';
 
 /**
  * タスクの作成・変更の通知（functions/src/notifications/taskItemNotifications.ts）。
@@ -38,11 +38,13 @@ const fake = vi.hoisted(() => {
   return { store, db };
 });
 
-const send = vi.hoisted(() => vi.fn(async (_channelId: string, _embed: unknown) => {}));
+const send = vi.hoisted(() =>
+  vi.fn(async (_channelId: string, _payload: { embeds?: unknown[] }) => {})
+);
 const warn = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../functions/src/lib/admin', () => ({ db: fake.db }));
-vi.mock('../../../functions/src/discord/sendBotMessage', () => ({ sendBotChannelMessage: send }));
+vi.mock('../../../functions/src/discord/rest', () => ({ sendMessage: send }));
 vi.mock('../../../functions/node_modules/firebase-functions/lib/esm/v2/index.mjs', () => ({
   logger: { warn, info: vi.fn() },
 }));
@@ -84,8 +86,8 @@ const item = (id: string, data: Record<string, unknown>) =>
 
 /** 送った Embed を「見出し」と「項目名: 値」にして返す */
 const sent = () =>
-  send.mock.calls.map(([, embed]) => {
-    const e = embed as { title: string; fields: { name: string; value: string }[] };
+  send.mock.calls.map(([, payload]) => {
+    const e = payload.embeds?.[0] as { title: string; fields: { name: string; value: string }[] };
     return [e.title, ...e.fields.map((f) => `${f.name}: ${f.value}`)];
   });
 
@@ -108,7 +110,10 @@ describe('作成の通知', () => {
       't1',
       record({ itemId: 'a', type: 'item.created', after: { title: '備品購入' }, opId: 'op1' })
     );
-    expect(send).toHaveBeenCalledWith('ch1', expect.anything());
+    expect(send).toHaveBeenCalledWith(
+      'ch1',
+      expect.objectContaining({ embeds: expect.any(Array) })
+    );
     expect(sent()).toEqual([
       ['📝 タスクが追加されました', 'タイトル: 備品購入', 'ステータス: 未着手', '担当: 田中'],
     ]);
@@ -604,13 +609,11 @@ describe('同じ変更の記録が 2 回届いたとき（IN-003-5）', () => {
 
   it('AC-6: 実物の送信が HTTP 500 で失敗した（例外を投げずに終わる）後も、同じ記録の 2 回目では送り直さない', async () => {
     const created = createdRecord();
-    const actual = await vi.importActual<typeof SendBotMessage>(
-      '../../../functions/src/discord/sendBotMessage'
-    );
+    const actual = await vi.importActual<typeof DiscordRest>('../../../functions/src/discord/rest');
     const fetchMock = vi.fn(async () => new Response('error', { status: 500 }));
     vi.stubEnv('DISCORD_BOT_TOKEN', 'token');
     vi.stubGlobal('fetch', fetchMock);
-    send.mockImplementationOnce(actual.sendBotChannelMessage as typeof send);
+    send.mockImplementationOnce(actual.sendMessage as unknown as typeof send);
     await expect(notifyTaskItemOperation('t1', created, 'e6b')).resolves.toBeUndefined();
     await notifyTaskItemOperation('t1', created, 'e6b');
     expect(fetchMock).toHaveBeenCalledTimes(1);

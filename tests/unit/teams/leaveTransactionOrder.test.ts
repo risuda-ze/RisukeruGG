@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FieldValue } from 'firebase-admin/firestore';
 
 /**
- * leaveTeam / leaveSpecificTeam のトランザクションが、読み取りを書き込みより前に行うことの回帰テスト。
+ * leaveSpecificTeam のトランザクションが、読み取りを書き込みより前に行うことの回帰テスト。
  * Admin SDK は書き込みの後の tx.get を
  * 「Firestore transactions require all reads to be executed before all writes.」で拒否する。
  * その制約を再現した tx を渡し、関数が最後まで通ることを確かめる。
@@ -78,7 +78,6 @@ vi.mock('../../../functions/src/lib/validateAuth', () => {
   };
 });
 
-import { leaveTeam } from '../../../functions/src/teams/leaveTeam';
 import { leaveSpecificTeam } from '../../../functions/src/teams/leaveSpecificTeam';
 
 // 担当外しは退出した本人による最終更新として記録する（TE-018）
@@ -105,12 +104,6 @@ beforeEach(() => {
 });
 
 describe('退出トランザクションの読み取り順', () => {
-  it('leaveTeam: スタッフが退出でき、担当タスクの担当者が外れる', async () => {
-    state.role = 'staff';
-    await expect(leaveTeam.run(request({}))).resolves.toMatchObject({ success: true });
-    expect(state.updates).toContainEqual(TASK_UNASSIGNED);
-  });
-
   it('leaveSpecificTeam: 他にメンバーがいるチームからメンバーが退出できる', async () => {
     state.role = 'member';
     await expect(leaveSpecificTeam.run(request({ teamId: TEAM }))).resolves.toEqual({
@@ -179,22 +172,6 @@ describe('退出後の teamIds', () => {
     });
   });
 
-  it('leaveTeam: 退出したチームを除き、新ソロチームを加える', async () => {
-    state.role = 'staff';
-    await leaveTeam.run(request({}));
-    expect(userUpdate()).toEqual({
-      teamIds: ['teamBeta', 'newSoloTeam'],
-      currentTeamId: 'newSoloTeam',
-    });
-  });
-
-  it('leaveTeam: teamIds が無いユーザーは新ソロチームだけになる', async () => {
-    state.role = 'staff';
-    delete state.user.teamIds;
-    await leaveTeam.run(request({}));
-    expect(userUpdate()).toEqual({ teamIds: ['newSoloTeam'], currentTeamId: 'newSoloTeam' });
-  });
-
   // 退出側が users/{uid} を読んだあとに joinTeam が teamGamma を追加した場合
   it('leaveSpecificTeam: トランザクションの前に読んだ後で参加したチームを消さない', async () => {
     state.role = 'staff';
@@ -216,17 +193,6 @@ describe('退出後の teamIds', () => {
     expect(userUpdate()).toEqual({
       teamIds: FieldValue.arrayRemove(TEAM),
       currentTeamId: 'teamGamma',
-    });
-  });
-
-  it('leaveTeam: トランザクションの前に読んだ後で参加したチームを消さない', async () => {
-    state.role = 'staff';
-    state.user.teamIds = [TEAM];
-    state.userInTx = { ...state.user, teamIds: [TEAM, 'teamGamma'] };
-    await leaveTeam.run(request({}));
-    expect(userUpdate()).toEqual({
-      teamIds: ['teamGamma', 'newSoloTeam'],
-      currentTeamId: 'newSoloTeam',
     });
   });
 
