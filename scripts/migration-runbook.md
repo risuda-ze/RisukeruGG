@@ -7,31 +7,26 @@
 
 ### 削除済みの適用済み移行スクリプト（Git 履歴参照）
 
-| スクリプト                                          | 目的                                                                                                                   | 適用状況               |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `migrate-task-schema.mjs`                           | kanbanColumns → taskStatuses 移行 / columnId 修復                                                                      | 適用済み               |
-| `migrate-team-schema.mjs`                           | ownerId → operatorUids 正規化 / icon バックフィル                                                                      | 適用済み               |
-| `migrate-category-schema.mjs`                       | taskCategories / scheduleCategories → categories 統合移行                                                              | 適用済み               |
-| `migrate-discord-schema.mjs`                        | Discord セッション guildId 移行 / config 既定値正規化                                                                  | 適用済み               |
-| `migrate-allday-schedule-encoding.mjs`              | 終日予定の endAt 排他的境界への移行                                                                                    | 適用済み               |
-| `delete-member-calendars.mjs`                       | メンバー予定ミラーの廃止に伴う既存データ（`teams/{teamId}/memberCalendars/**`・`users/{uid}.googleCalendar`）の削除    | 適用済み（2026-11-22） |
-| `migrate-roles-to-staff.mjs`                        | ロール移行の本番作業①。旧 `member` / `rom` / `editor` / `viewer` → `staff` の書き換え                                  | 適用済み               |
-| `migrate-operator-to-member.mjs`                    | ロール移行の本番作業②。旧 `operator` / `owner` → `member` の書き換えと、`teams/*` の `operatorUids` / `ownerId` の削除 | 適用済み               |
-| `migrate-task-items/index.mjs`（計画は `plan.mjs`） | 旧データ（`tasks`・`briefs`・`steps`）を新タスク（`taskItems`）へ移す                                                  | 適用済み               |
-| `migrate-member-resource-urls.mjs`                  | 動画依頼の `ownerResourceUrls` を `memberResourceUrls` へ移し、旧項目を消す                                            | 適用済み               |
+| スクリプト                                          | 目的                                                                                                                   | 適用状況 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- |
+| `migrate-task-schema.mjs`                           | kanbanColumns → taskStatuses 移行 / columnId 修復                                                                      | 適用済み |
+| `migrate-team-schema.mjs`                           | ownerId → operatorUids 正規化 / icon バックフィル                                                                      | 適用済み |
+| `migrate-category-schema.mjs`                       | taskCategories / scheduleCategories → categories 統合移行                                                              | 適用済み |
+| `migrate-discord-schema.mjs`                        | Discord セッション guildId 移行 / config 既定値正規化                                                                  | 適用済み |
+| `migrate-allday-schedule-encoding.mjs`              | 終日予定の endAt 排他的境界への移行                                                                                    | 適用済み |
+| `delete-member-calendars.mjs`                       | メンバー予定ミラーの廃止に伴う既存データ（`teams/{teamId}/memberCalendars/**`・`users/{uid}.googleCalendar`）の削除    | 適用済み |
+| `migrate-roles-to-staff.mjs`                        | ロール移行の本番作業①。旧 `member` / `rom` / `editor` / `viewer` → `staff` の書き換え                                  | 適用済み |
+| `migrate-operator-to-member.mjs`                    | ロール移行の本番作業②。旧 `operator` / `owner` → `member` の書き換えと、`teams/*` の `operatorUids` / `ownerId` の削除 | 適用済み |
+| `migrate-task-items/index.mjs`（計画は `plan.mjs`） | 旧データ（`tasks`・`briefs`・`steps`）を新タスク（`taskItems`）へ移す                                                  | 適用済み |
+| `migrate-member-resource-urls.mjs`                  | 動画依頼の `ownerResourceUrls` を `memberResourceUrls` へ移し、旧項目を消す                                            | 適用済み |
 
 ---
 
 ## 現行スクリプト一覧
 
-| コマンド                           | スクリプト                        | 目的                                                                                                                                                   |
-| ---------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm cleanup:discord-invite-temp` | `cleanup-discord-invite-temp.mjs` | Bot 招待フローの途中失敗で残った一時データ（`discord_bot_invite_requests` / `discord_bot_invite_pending`）の削除。スキーマ移行ではなく任意メンテナンス |
-
-共通仕様:
-
-- **Firebase Admin SDK 使用**（本番接続）
-- **既定は dry-run**。`--apply` を付けない限り Firestore には一切書き込まない
+| コマンド                                          | スクリプト           | 目的                                                       |
+| ------------------------------------------------- | -------------------- | ---------------------------------------------------------- |
+| `node scripts/beta-allowlist.mjs add/remove/list` | `beta-allowlist.mjs` | クローズドベータの許可リストの追加・削除・一覧（本番接続） |
 
 ---
 
@@ -45,21 +40,3 @@ $env:FIREBASE_SERVICE_ACCOUNT_KEY = Get-Content .\service-account.json -Raw
 # 確認（project_id が正しいか必ずチェックする）
 $env:FIREBASE_SERVICE_ACCOUNT_KEY | ConvertFrom-Json | Select-Object project_id, client_email
 ```
-
----
-
-## cleanup:discord-invite-temp — Bot 招待一時データの掃除
-
-### dry-run
-
-```powershell
-pnpm cleanup:discord-invite-temp
-```
-
-### 本適用
-
-```powershell
-pnpm cleanup:discord-invite-temp -- --apply
-```
-
-実行タイミング: 必要時のみ（Bot 招待フローの失敗が続いた後など）。定期実行は不要。

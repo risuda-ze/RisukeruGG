@@ -17,7 +17,7 @@ skills: file-issue, final-report
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
 2. 次を読む
-   - 一次レビューの基準: `.agents/skills/review-rules/SKILL.md`
+   - 一次レビューの基準: `.agents/skills/review-rules/SKILL.md` と `.agents/skills/review-rules/reference/fix-criteria.md`
    - この SHA に対する一次レビュー: `gh pr view <番号> --comments`
 3. 一次の指摘を 1 件ずつ判定し、「妥当 / 不適切」と理由を付ける
    - 根拠: ファイル:行・再現条件・参照した基準があり、実際のコード・仕様と一致するか
