@@ -11,12 +11,24 @@ description: 作業中・レビュー中に見つけた範囲外の課題、ま�
 - `--kind task`: 今の作業範囲外の、バグ以外の課題（技術的負債・仕様の矛盾・テスト不足）を見つけたとき。範囲外は直さずに起票する
 - `--kind finding`: レビューで出た指摘のうち、他の PR でも起こりうる種類のもの（review-auditor の記録モード）
 
+## ラベルと重要度
+
+意味と基準は `docs/開発手順書.md`「Issue のラベルと重要度」にある。起票の前に読んで選ぶ。
+
+- 重要度の理由には、誰に何が起きるかと、起こりやすさを 1 文で書く。エッジケースなら、何が重なると起きるかを書く
+- 重要度に迷ったら低いほうにし、迷った点を理由に書く
+- `pending` を付けるときは、決めてほしいこと・選択肢・推奨を本文に書く
+
 ## 手順
 
 1. 本文を一時ファイルに書く（下記テンプレート。bug は Bug 用）
-2. `node scripts/agent/file-issue.mjs --kind task|finding|bug --title "<タイトル>" --body-file <本文>`
+2. `node scripts/agent/file-issue.mjs --kind task|bug --title "<タイトル>" --body-file <本文> --priority 高|中|低 --reason "<理由>" [--label <ラベル>]`（finding は `--priority`・`--reason` なし）
+   - `bug`・`agent-found`・`review-finding`・重要度のラベルは自動で付く。重要度が無ければ起票しない
+   - `pending`・`enhancement`・`documentation`・`security`・`agent` は、当てはまるものを `--label` で付ける（複数可）。無ければ付けない
+
    同じタイトルの open Issue があればコメント追記になる。finding はタイトルを「指摘の種類」で付け、同じ種類は同じタイトルにする
    bug は必須見出し（根拠・期待する挙動の出典・確認していないこと）が無いか空だと、起票せず非 0 で終了し欠けた見出しを出す。書き足して再実行する
+
 3. 出力された URL を返却・PR コメントの「起票した Issue」に書く
 
 ## 本文テンプレート

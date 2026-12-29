@@ -190,6 +190,26 @@ export const isSpecOnly = (files, changedFiles) =>
   files.length === changedFiles &&
   files.every((f) => f.path.startsWith('docs/'));
 
+/** --label で足せるラベル。bug は本文の必須見出しを検査するため --kind bug だけで付ける */
+export const EXTRA_LABELS = ['pending', 'enhancement', 'documentation', 'security', 'agent'];
+
+/** 重要度のラベルの色と説明（基準の全文は docs/開発手順書.md） */
+export const PRIORITIES = {
+  高: {
+    color: 'B60205',
+    desc: '他人のデータの読み書き、課金・上限の回避、データの消失・破損が起こりうる',
+  },
+  中: { color: 'D4A72C', desc: '機能が仕様どおり動かない、失敗が利用者・運営に見えない' },
+  低: { color: 'BFBFBF', desc: 'ごく限られたエッジケースだけ、影響が小さい、動作に影響しない負債' },
+};
+/** Issue の先頭に置く重要度の行。重要度か理由が無ければ例外にする */
+export function priorityLine(priority, reason) {
+  if (!Object.hasOwn(PRIORITIES, priority ?? '') || !reason?.trim()) {
+    throw new Error('--priority 高|中|低 と --reason <その重要度にした理由> が必須');
+  }
+  return `**重要度: ${priority}** — ${reason.trim()}`;
+}
+
 // Bug Issue の本文に必須の見出し。人間用の .github/ISSUE_TEMPLATE/bug.yml の項目名と揃える
 export const BUG_SECTIONS = ['根拠', '期待する挙動の出典', '確認していないこと'];
 // 本文に無い、または中身が空の必須見出しを返す。見出しのレベル（## / ###）は問わない。
