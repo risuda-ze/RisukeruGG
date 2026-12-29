@@ -24,14 +24,9 @@
 
 ## 現行スクリプト一覧
 
-| コマンド                           | スクリプト                        | 目的                                                                                                                                                   |
-| ---------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm cleanup:discord-invite-temp` | `cleanup-discord-invite-temp.mjs` | Bot 招待フローの途中失敗で残った一時データ（`discord_bot_invite_requests` / `discord_bot_invite_pending`）の削除。スキーマ移行ではなく任意メンテナンス |
-
-共通仕様:
-
-- **Firebase Admin SDK 使用**（本番接続）
-- **既定は dry-run**。`--apply` を付けない限り Firestore には一切書き込まない
+| コマンド                                          | スクリプト           | 目的                                                       |
+| ------------------------------------------------- | -------------------- | ---------------------------------------------------------- |
+| `node scripts/beta-allowlist.mjs add/remove/list` | `beta-allowlist.mjs` | クローズドベータの許可リストの追加・削除・一覧（本番接続） |
 
 ---
 
@@ -45,21 +40,3 @@ $env:FIREBASE_SERVICE_ACCOUNT_KEY = Get-Content .\service-account.json -Raw
 # 確認（project_id が正しいか必ずチェックする）
 $env:FIREBASE_SERVICE_ACCOUNT_KEY | ConvertFrom-Json | Select-Object project_id, client_email
 ```
-
----
-
-## cleanup:discord-invite-temp — Bot 招待一時データの掃除
-
-### dry-run
-
-```powershell
-pnpm cleanup:discord-invite-temp
-```
-
-### 本適用
-
-```powershell
-pnpm cleanup:discord-invite-temp -- --apply
-```
-
-実行タイミング: 必要時のみ（Bot 招待フローの失敗が続いた後など）。定期実行は不要。
