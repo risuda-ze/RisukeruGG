@@ -32,8 +32,6 @@ overrides:
   'brace-expansion@>=3': '>=5.0.12'
   # next の optionalDependency が sharp 0.34.x を解決するため強制的にパッチ済みへ
   sharp: '>=0.35.5 <1'
-  # react-big-calendar 経由。ReDoS（<2.31.0）
-  moment: '>=2.31.0 <3'
   # firebase-admin 経由。multipart 解析の DoS（<3.2.1）
   '@fastify/busboy': '>=3.2.1 <4'
   # firebase-functions(express) 経由。IPv4-mapped IPv6 による IP 偽装（<2.0.8）
