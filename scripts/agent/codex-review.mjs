@@ -11,7 +11,7 @@ if (positionals.length !== 1 || !v.sha) {
   console.error('<PR番号> と --sha <SHA> が必須');
   process.exit(1);
 }
-const TIMEOUT_MIN = 9; // Bash ツールの上限（10 分）より先に終える
+const TIMEOUT_MIN = 30;
 
 const text = { type: 'string' };
 const list = (items) => ({ type: 'array', items });

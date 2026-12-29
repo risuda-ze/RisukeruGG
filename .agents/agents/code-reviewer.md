@@ -33,13 +33,16 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
 
 ### Codex で実行する
 
-1. 次を、Bash ツールの timeout を 600000 にして実行する。delta のときは `--since <前回レビューした SHA>` を足す
-   `node scripts/agent/codex-review.mjs <番号> --sha <SHA>`
-2. exit 0 以外なら、指摘 0 件とは扱わず「Claude で実行する」に切り替える。Codex は再実行しない
-3. 返ってきた指摘を 1 件ずつコードで確かめる。採否はここで決め、Codex の判定をそのまま使わない
+1. 次を、Bash ツールの `run_in_background` で実行する。`<out>` はスクラッチのファイル名。delta のときは `--since <前回レビューした SHA>` を足す
+   `node scripts/agent/codex-review.mjs <番号> --sha <SHA> > <out>.json 2> <out>.err; echo $? > <out>.exit`
+2. 次を、timeout を 600000 にして前面で実行し、終わるまで待つ。`待機中` なら同じものを繰り返す（最長 30 分でスクリプトが自分で終わる）
+   `for i in $(seq 110); do [ -s <out>.exit ] && break; sleep 5; done; cat <out>.exit 2>/dev/null || echo 待機中`
+   - 完了の通知を待って報告を終えない（途中の報告として返ってしまう）
+3. `<out>.exit` が 0 以外なら、指摘 0 件とは扱わず「Claude で実行する」に切り替える。Codex は再実行しない
+4. `<out>.json` の指摘を 1 件ずつコードで確かめる。採否はここで決め、Codex の判定をそのまま使わない
    - 正しい: 「指摘の書き方」に合わせて報告に書く
    - 誤り・基準外: 採らない。理由を 1 行で報告に書く
-4. 手順 3・4（テスト設計・動作確認）で自分が見つけた指摘も足す
+5. 上の「手順」の 3・4（テスト設計・動作確認）で自分が見つけた指摘も足す
 
 ### Claude で実行する
 
