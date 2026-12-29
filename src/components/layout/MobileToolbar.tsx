@@ -33,7 +33,7 @@ interface DrawerItem {
 
 const DRAWER_ITEMS: DrawerItem[] = [
   { label: '対応不可時間', icon: 'person_off', href: '/unavailability' },
-  { label: 'ガントチャート（β）', icon: 'event', href: '/gantt' },
+  { label: 'ガントチャート', icon: 'event', href: '/gantt' },
   { label: '動画依頼', icon: 'event_available', href: '/video-requests' },
   { label: 'チーム管理', icon: 'groups', href: '/team' },
   { label: 'カテゴリ設定', icon: 'task_alt', href: '/settings/categories' },
