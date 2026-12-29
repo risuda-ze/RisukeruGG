@@ -71,6 +71,7 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 2. 一次レビューを起動し、PR 番号・HEAD SHA・範囲を渡す
    - 1 セット目と最終セット: full
    - それ以外: delta と、前回レビューした SHA
+   - 「レビューは Claude で」と指示されていれば、それも伝える
 3. 一次の判定にかかわらず、review-auditor を「監査モード」で起動する
 4. 判定で分ける
    - 二次が fail: 二次の報告を付けて一次レビューからやり直す。作成者には何も渡さない

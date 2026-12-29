@@ -205,3 +205,14 @@ export function missingBugSections(body) {
     return !content.replace(/<!--[\s\S]*?-->/g, '').trim();
   });
 }
+
+/**
+ * Codex の返答（codex-review.mjs の SCHEMA の形）を読む。レビューが成立していなければ例外にする。
+ * Codex は、差分を読めなかったときも正常終了し、指摘 0 件を返すことがある
+ */
+export function parseCodexReview(json) {
+  const review = JSON.parse(json);
+  if (review.status !== 'reviewed') throw new Error(`読めなかった: ${review.summary}`);
+  if (!review.files_read.length) throw new Error('ファイルを 1 つも読んでいない');
+  return review;
+}

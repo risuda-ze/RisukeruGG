@@ -22,6 +22,7 @@ skills: file-issue, milestone-batch
 ## レーンの進行
 
 1. lane-owner を Agent ツールで worktree 分離（`isolation: "worktree"`）で起動する。Issue 番号（順番どおり）または指示文を渡す
+   - ユーザーが「レビューは Claude で」と指示したら、それも渡す
 2. 返却を受けたら、判定で分ける。合格なら、先に「合格の確認」を行う
    - 合格した仕様 PR と、`bug` ラベル付き Issue を閉じる PR（軽い変更を除く）: 「マージ」を行う
    - それ以外の合格した PR（軽い変更・リリース準備 PR を含む）: 人間にマージを依頼する。残りの Issue は待たずに進める

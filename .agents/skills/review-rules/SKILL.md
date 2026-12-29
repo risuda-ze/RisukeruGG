@@ -27,7 +27,7 @@ description: PR のレビューの決まり（レビューセット、軽い変�
 ## 一次レビュー
 
 - 仕様 PR の場合は spec-reviewer が行う
-- 実装 PR の場合は code-reviewer が行う
+- 実装 PR の場合は code-reviewer が行う。差分のレビューは Codex（ChatGPT）で実行し、指摘の採否と判定は code-reviewer が決める。Codex を使えないときは Claude で実行する
 - 変更箇所をレビューし、指摘と判定を出す
 - 指摘点をgithubのコメントに投稿する
 - 以下が1つでもあれば「要修正」（この条件を「負債ゼロ基準」と呼ぶ）。要修正0件のとき合格とする

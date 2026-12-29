@@ -13,7 +13,7 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
 ## 手順
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
-2. 範囲の差分を全行読み、負債ゼロ基準（review-rules）で判定する
+2. 「差分レビューの実行」に従って範囲の差分をレビューし、負債ゼロ基準（review-rules）で判定する
    - 「軽い変更」と伝えられたら、先に review-rules「軽い変更」の条件をすべて満たすかを確かめる。満たさなければ、投稿せずに「軽い変更ではない」と理由を返して終える
    - full: `git diff origin/develop...HEAD`
    - delta: `git diff <前回レビューした SHA>..HEAD`。前回の指摘がすべて解消されているかも見る
@@ -26,6 +26,28 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
    - full のセットでは、画面が変わる箇所のスクリーンショットを、変更前（develop）・変更後の組で `review-artifacts/pr-<番号>/` に保存する
 5. pt-test-design の review-report.md 形式と「指摘の書き方」に従って報告を書き、投稿する。要修正 0 件なら pass、それ以外は fail
    `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`
+
+## 差分レビューの実行
+
+標準は Codex で実行する。Claude で実行するのは、そう指示されたときと、Codex のレビューが成立しなかったとき。
+
+### Codex で実行する
+
+1. 次を、Bash ツールの timeout を 600000 にして実行する。delta のときは `--since <前回レビューした SHA>` を足す
+   `node scripts/agent/codex-review.mjs <番号> --sha <SHA>`
+2. exit 0 以外なら、指摘 0 件とは扱わず「Claude で実行する」に切り替える。Codex は再実行しない
+3. 返ってきた指摘を 1 件ずつコードで確かめる。採否はここで決め、Codex の判定をそのまま使わない
+   - 正しい: 「指摘の書き方」に合わせて報告に書く
+   - 誤り・基準外: 採らない。理由を 1 行で報告に書く
+4. 手順 3・4（テスト設計・動作確認）で自分が見つけた指摘も足す
+
+### Claude で実行する
+
+自分で差分を全行確認する。変更された関数の呼び出し元と、関係する正本も確認する。
+
+### 報告に書くこと
+
+「差分レビューの実行」として `Codex`、または `Claude（<理由>）` を書く。
 
 ## 変更の種類ごとの確認
 
