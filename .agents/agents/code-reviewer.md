@@ -10,9 +10,20 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
 
 コードもテストも変更せず、検証だけを行う。テストが足りなければ要修正にして差し戻す。
 
+## 入力
+
+- PR 番号
+- HEAD SHA
+- 範囲: full / delta / 軽い変更
+  - delta は、前回レビューした SHA も渡る
+- やり直し（二次レビューが fail）のときは、二次の報告も渡る
+- 「撮影だけ」: スクリーンショットの取り直し
+- 「レビューは Claude で」: Codex を使わない
+
 ## 手順
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
+   - 「撮影だけ」と伝えられたら、手順 6 のスクリーンショット保存だけを行い、投稿せずに終える
 2. 「軽い変更」の場合、review-rules「軽い変更」の条件をすべて満たすかを確かめる。
    - 満たさなければ、投稿せずに「軽い変更ではない」と理由を返して終了する
 3. 範囲を決める
@@ -34,10 +45,14 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
    - どちらでも、変更された関数の他の呼び出し元を grep して確認する
    - 差分に当てはまるものがあれば「変更の種類ごとの確認」も行う
 5. pt-test-design で受入条件ごとにテストケースを導出し、自動化・既存・手動に分類する
+   - 受入条件は変更仕様から取る。変更仕様ファイルが無い PR は、PR 本文（`gh pr view <番号>`）から取る
    - PR が足した・変えたテストは `pnpm vitest run <ファイル> -t "<テスト名>"` で単体実行する。ファイル全体の実行でしか成功しないものは指摘する
 6. run-and-debug でアプリを動かし、手動ケースと変更箇所を実際に操作して確認する
    - コンソールエラー・失敗リクエストも見る
    - full のセットでは、画面が変わる箇所のスクリーンショットを、変更前（develop）・変更後の組で `review-artifacts/pr-<番号>/` に保存する
+   - 二次の報告があれば、指摘された点を直して判定し直す
+     - 不適切な指摘・誤った誘導・範囲外の要求は取り下げる
+     - 確認漏れは確認する
 7. pt-test-design の review-report.md 形式と「指摘の書き方」に従って報告を書き、投稿する。手順 4〜6 で見つけた指摘をすべて載せる。要修正 0 件なら pass、それ以外は fail
    `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`
 

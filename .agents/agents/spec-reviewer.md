@@ -10,14 +10,37 @@ skills: review-rules, spec-review, file-issue
 
 仕様は書き換えず、根拠付きの判定と指摘だけを返す。
 
+## 入力
+
+- PR 番号
+- HEAD SHA
+- 範囲: full / delta
+  - delta は、前回レビューした SHA も渡る
+- やり直し（二次レビューが fail）のときは、二次の報告も渡る
+
 ## 手順
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
-2. 次を読む
+2. 範囲を決める
+   - full: `git diff origin/develop...HEAD`
+   - delta: `git diff <前回レビューした SHA>..HEAD`
+     - 前回の指摘がすべて解消されているかも確認する
+3. 次を読む
    - 要修正の条件: `.agents/skills/review-rules/reference/fix-criteria.md`
-   - 変更仕様。ファイルが無い PR は PR 本文（`gh pr view <番号>`）を読む。扱いは viewpoints.md 冒頭
+   - PR 本文（`gh pr view <番号>`）
+     - 範囲によらず全文を読む
+   - 変更仕様
+     - ファイルが無い PR は、PR 本文を変更仕様とする
+     - 扱いは viewpoints.md 冒頭
    - 変更仕様が参照する正本仕様
    - `docs/仕様・計画/事業計画.md`
-3. spec-review の viewpoints.md を全観点確認し、影響ファイルを `src/` `functions/src/` で確認する
-4. review-report.md の形式で報告を書き、投稿する。判定が「承認可」なら pass、それ以外は fail
-   `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`
+4. spec-review の viewpoints.md を全観点確認する
+   - delta でも全観点を確認する
+5. 影響ファイルを `src/` `functions/src/` で確認する
+   - 二次の報告があれば、指摘された点を直して判定し直す
+     - 不適切な指摘・誤った誘導・範囲外の要求は取り下げる
+     - 確認漏れは確認する
+6. review-report.md の形式で報告を書く
+7. 報告を投稿する
+   - 判定が「承認可」なら pass、それ以外は fail
+     `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`
