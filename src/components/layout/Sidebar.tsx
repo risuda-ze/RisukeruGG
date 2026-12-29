@@ -8,7 +8,6 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { Pressable } from '@/components/ui/Pressable';
 import { TeamSwitcher } from '@/components/layout/TeamSwitcher';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
-import { badgeVariants } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
 
 /* ── ナビゲーション定義 ─────────────────────────────────────── */
@@ -17,8 +16,6 @@ interface NavItem {
   label: string;
   icon: IconName;
   disabled?: boolean;
-  /** ラベル横の小バッジ（β など） */
-  badge?: string;
 }
 
 interface NavSection {
@@ -35,7 +32,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: '/chat', label: 'AIに相談', icon: 'auto_awesome' },
       { href: '/schedule', label: 'スケジュール', icon: 'calendar_month' },
       { href: '/unavailability', label: '対応不可時間', icon: 'person_off' },
-      { href: '/gantt', label: 'ガントチャート', icon: 'event', badge: 'β' },
+      { href: '/gantt', label: 'ガントチャート', icon: 'event' },
       { href: '/video-requests', label: '動画依頼', icon: 'event_available' },
       { href: '/collabs', label: 'コラボ調整', icon: 'handshake' },
     ],
@@ -193,17 +190,6 @@ export function Sidebar() {
                           >
                             <Icon name={item.icon} size={18} />
                             <span className="flex-1 whitespace-nowrap">{item.label}</span>
-                            {item.badge && (
-                              <span
-                                className={cn(
-                                  badgeVariants({ variant: 'info' }),
-                                  'text-[10px] px-1.5 py-0'
-                                )}
-                                aria-label={item.badge}
-                              >
-                                {item.badge}
-                              </span>
-                            )}
                           </Link>
                         )}
                       </li>

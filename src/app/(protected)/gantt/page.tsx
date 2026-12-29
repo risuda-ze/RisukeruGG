@@ -45,7 +45,7 @@ const SORT_OPTIONS = [
   { value: 'title:desc', label: 'タイトルの降順' },
 ];
 
-/** ガントチャート(β)（/gantt）。タスク詳細は /gantt?item={id} のドロワーで開く */
+/** ガントチャート（/gantt）。タスク詳細は /gantt?item={id} のドロワーで開く */
 export default function GanttPage() {
   // useSearchParams を使うので Suspense で包む
   return (
@@ -126,7 +126,7 @@ function GanttContent() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <TopBar title="ガントチャート" subtitle="タスクを日付の軸で見る（β）">
+      <TopBar title="ガントチャート" subtitle="タスクを日付の軸で見る">
         {canWrite && (
           // 1 つにまとめる（スタッフには TopBar の区切り線も出さない）
           <>
@@ -153,7 +153,6 @@ function GanttContent() {
             検索条件
             {isSearching(search) && <Badge variant="info">指定中</Badge>}
           </Button>
-          <Badge variant="info">β</Badge>
           {bulkDelete.toolbar}
         </div>
         {filtersOpen && (

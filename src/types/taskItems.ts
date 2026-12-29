@@ -29,7 +29,7 @@ export interface TaskItem {
   /** 進め方から生成した親だけが持つ */
   playbookId: string | null;
   playbookVersion: number | null;
-  /** 関連するスケジュール。β の画面では扱わない */
+  /** 関連するスケジュール。画面では扱わない */
   linkedScheduleId: string | null;
   /** Discord スレッド。進め方から生成した最上位タスクと、移行で旧ブリーフのスレッドを引き継いだ最上位タスクが持つ。書くのは Functions と移行だけ */
   discord: { threadId: string; summaryMessageId: string | null; channelId: string } | null;
