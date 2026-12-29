@@ -26,9 +26,9 @@ import type { Playbook } from '@/types/playbooks';
 // 終日の日時は実行環境の時刻帯の 00:00 で保存される。通知は JST で表示するため、JST で実行する
 const send = vi.hoisted(() => {
   process.env.TZ = 'Asia/Tokyo';
-  return vi.fn(async (_channelId: string, _embed: unknown) => {});
+  return vi.fn(async (_channelId: string, _payload: { embeds?: unknown[] }) => {});
 });
-vi.mock('../../functions/src/discord/sendBotMessage', () => ({ sendBotChannelMessage: send }));
+vi.mock('../../functions/src/discord/rest', () => ({ sendMessage: send }));
 
 import { notifyTaskItemOperation } from '../../functions/src/notifications/taskItemNotifications';
 
@@ -70,8 +70,8 @@ async function notices(): Promise<string[][]> {
     delivered.add(doc.id);
     await notifyTaskItemOperation(TEAM, doc.id, doc.data());
   }
-  return send.mock.calls.map(([, embed]) => {
-    const e = embed as { title: string; fields: { name: string; value: string }[] };
+  return send.mock.calls.map(([, payload]) => {
+    const e = payload.embeds?.[0] as { title: string; fields: { name: string; value: string }[] };
     return [e.title, ...e.fields.map((f) => `${f.name}: ${f.value}`)];
   });
 }

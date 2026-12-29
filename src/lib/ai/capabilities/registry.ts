@@ -97,7 +97,3 @@ export const STAGE_LABELS: Record<CapabilityStage, string> = {
   planned: '予定',
   deferred: '見送り',
 };
-
-export function getCapability(id: string): AiCapability | undefined {
-  return AI_CAPABILITIES.find((c) => c.id === id);
-}
