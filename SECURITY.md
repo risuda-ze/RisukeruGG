@@ -1,21 +1,31 @@
-# Security Policy
+# セキュリティポリシー
 
-## Supported Versions
+## 対象の版
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+公開中の最新版（[最新の Release](https://github.com/risuda-ze/RisukeruGG/releases/latest)）だけを対象とします。過去の版は対象外です。
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## 報告方法
 
-## Reporting a Vulnerability
+脆弱性を見つけたら、GitHub の非公開の脆弱性報告で知らせてください。GitHub アカウントが必要です。
 
-Use this section to tell people how to report a vulnerability.
+1. このリポジトリの「Security and quality」タブを開く（見当たらないときは「…」メニューの中にあります）
+2. 「Report a vulnerability」を押す
+3. 内容を書いて「Submit report」を押す
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+公開の Issue や Pull Request には、脆弱性の内容を書かないでください。
+
+## 報告に書いてほしいこと
+
+- 起きること
+- 再現手順
+- 影響（誰に、どのような被害が出るか）
+- 対象の画面や URL
+
+## 報告後の流れ
+
+7 日以内を目安に、報告のページで返信します。内容を確認し、対応の要否や状況も同じページでお知らせします。
+
+## 調査のときのお願い
+
+- 他の利用者のデータを見たり、変更・削除したりしないでください。確認には自分のアカウントとチームを使ってください。
+- 大量のアクセスなど、サービスを止めるおそれのある試験はしないでください。
