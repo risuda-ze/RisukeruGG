@@ -1,7 +1,4 @@
-# 手順書の書き方
-
 エージェント定義・スキル・`AGENTS.md` を書く・変える・レビューするときに守る。
-手順書はエージェントがそのまま実行する。書き漏れや食い違いがあると、作業が止まるか、間違ったまま進む。
 
 ## 手順を書く
 
@@ -20,3 +17,16 @@
 - 共有のスキル・スクリプトの引数や区分を変えるときは、呼び出し元を grep で全部探して合わせる。合わせないものは理由を PR に書く
 - 操作を書く前に、同じ操作の決まりが `AGENTS.md` などに無いかを探す
 - 決まりと違う操作は、例外であること・条件・理由を書く。別の担当に頼むときは、例外であることも伝える
+
+## orchestrator の起動方法
+
+- デスクトップアプリ: orchestrator 専用の worktree を開いて、新しいセッションを始める
+  - 用意: worktree を 1 つ作り、その `.claude/settings.local.json` だけに `"agent": "risukeru-agents:orchestrator"` を足す
+- ターミナル: `claude --agent risukeru-agents:orchestrator`
+
+注意:
+
+- `@` で `orchestrator.md` を選んでも orchestrator にはならない（文章が添付されるだけで、マージは guard に拒否される）
+- 共有の `.claude/settings.json` には書かない（全セッションが orchestrator になる）
+- 動く guard とエージェント定義は、本体フォルダの版。変更は、本体フォルダの `develop` を更新するまで効かない
+- guard が呼ぶ `check-review.mjs` と、`release-prep.mjs`・`AGENTS.md` は、起動したフォルダの版が動く。専用の worktree を最新の `origin/develop` に保つ

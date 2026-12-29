@@ -14,6 +14,7 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
 2. 範囲の差分を全行読み、負債ゼロ基準（review-rules）で判定する
+   - 「軽い変更」と伝えられたら、先に review-rules「軽い変更」の条件をすべて満たすかを確かめる。満たさなければ、投稿せずに「軽い変更ではない」と理由を返して終える
    - full: `git diff origin/develop...HEAD`
    - delta: `git diff <前回レビューした SHA>..HEAD`。前回の指摘がすべて解消されているかも見る
    - 変更された関数の他の呼び出し元も grep して確認する

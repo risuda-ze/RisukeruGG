@@ -70,3 +70,6 @@ screenshots/
 *.log
 # エージェントのレビュー素材（publish-report.mjs で review-reports ブランチへ）
 review-artifacts/
+
+# Claude Code の個人用設定
+.claude/settings.local.json

@@ -10,7 +10,7 @@
 
 ## 開発フロー
 
-1. 作業開始: orchestrator が指示を受け、lane-owner に割り振る（起動方法は `.agents/agents/orchestrator.md`）
+1. 作業開始: orchestrator が指示を受け、lane-owner に割り振る（起動方法は `.agents/README.md`）
 2. 仕様変更: 仕様が変わるときだけ、spec-author が仕様だけの PR を作る → レビューセット → マージ
 3. 実装: implementer が実装 PR を作る → レビューセット → 最終レポート → 共通指摘の記録 → マージ
 4. リリース: 「リリースの準備」の指示で release-prep スキルを使う
@@ -18,6 +18,7 @@
 ## レビューセット
 
 - 一次レビュー（spec-reviewer / code-reviewer）と二次レビュー（review-auditor）で 1 セット
+- 利用者に見える動き・権限・データを変えない「軽い変更」は、一次レビュー 1 回だけ
 - PR を作る・レビューする・マージする前に `.agents/skills/review-rules/SKILL.md` を読む
 
 ## Git運用
