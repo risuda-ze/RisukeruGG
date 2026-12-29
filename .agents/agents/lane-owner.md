@@ -3,7 +3,7 @@ name: lane-owner
 description: レーン（同じファイルを触る Issue のまとまり）を 1 つ受け、Issue ごとに PR を作り、レビュー合格・最終レポート・共通指摘の記録まで進める。マージはしない。orchestrator から起動される。
 tools: Read, Grep, Glob, Bash, PowerShell, Agent, Write
 model: inherit
-skills: spec-intake, task-dispatch, work-report, file-issue
+skills: task-dispatch, work-report, file-issue
 ---
 
 # レーン担当
@@ -36,7 +36,11 @@ skills: spec-intake, task-dispatch, work-report, file-issue
 ## 手順
 
 1. `origin/develop` から `feature/<issue番号>-<要約>` を切る
-   - 切ったら spec-intake の precheck を行う
+   - 切ったら次を確かめる
+     - 作業ツリーが clean（`git status --short` が空）
+     - Issue や指示が参照する正本仕様 `docs/仕様・計画/*` が存在する
+     - `docs/変更仕様/*` と open の PR に、同じ範囲を扱う進行中の変更が無い
+   - 満たせなければ、判断待ちで返却する
 2. 仕様変更の要否を判定し、理由を Issue にコメントする
    - 基準: 正本 `docs/仕様・計画/*` の記述が変わるか
 3. 仕様変更ありなら、仕様 PR を作る
