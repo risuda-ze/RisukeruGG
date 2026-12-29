@@ -14,6 +14,7 @@ skills: review-rules, spec-review, file-issue
 
 1. `gh pr checkout <番号>` し、`git rev-parse HEAD` が渡された SHA と一致することを確認する
 2. 次を読む
+   - 要修正の条件: `.agents/skills/review-rules/reference/fix-criteria.md`
    - 変更仕様。ファイルが無い PR は PR 本文（`gh pr view <番号>`）を読む。扱いは viewpoints.md 冒頭
    - 変更仕様が参照する正本仕様
    - `docs/仕様・計画/事業計画.md`

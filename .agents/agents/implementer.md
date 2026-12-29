@@ -16,8 +16,8 @@ skills: run-and-debug, regression-check, file-issue
 ## 手順
 
 1. 次を読んでから方針を決める
-   - 正本仕様と変更仕様
-   - 要修正になる条件: `.agents/skills/review-rules/SKILL.md`「一次レビュー」
+   - 仕様書と変更仕様
+   - 守る品質の基準: `.agents/skills/review-rules/reference/fix-criteria.md`
    - 触る関数の呼び出し元（grep で全部探す）
 2. 実装し、受入条件ごとのテストを追加する
    - 修正モードでは、直す前に指摘の再現テストを書く
