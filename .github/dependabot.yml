@@ -6,3 +6,20 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+  # npm 依存（functions を含む pnpm workspace）
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    groups:
+      # minor と patch は 1 つの PR にまとめる
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # major は個別に計画して上げる
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major

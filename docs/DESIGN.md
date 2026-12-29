@@ -366,9 +366,9 @@ shadcn の `--radius` は `--radius-lg`（14px）に合わせる。
 
 - 円、2px `--border`。チームカラーがあるときはファミリー border。
 
-### Calendar / Kanban（外部ライブラリ上書き）
+### Calendar
 
-`react-big-calendar` と `@hello-pangea/dnd` は独自 DOM のため部品は置き換えない。色・角丸・枡線をトークンで上書きするだけに留め、見た目の崩れは後続 issue で扱う。
+月表示・週表示は `src/components/calendar/` の自作コンポーネント。外枠は Card、操作できる要素は Pressable で組み、枡線は `--border`、今日の日付は `--primary` を使う。予定はカテゴリの色を左 3px のレールと半透明の面に使う。
 
 ---
 
