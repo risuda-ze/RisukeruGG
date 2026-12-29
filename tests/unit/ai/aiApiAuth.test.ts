@@ -32,7 +32,6 @@ vi.mock('@/lib/firebase/admin', () => ({
 }));
 
 import { POST as chat } from '@/app/api/ai/chat/route';
-import { POST as extract } from '@/app/api/ai/extract/route';
 
 const request = (body: unknown, authorization?: string) =>
   new NextRequest('http://localhost/api/ai', {
@@ -63,7 +62,6 @@ afterEach(() => {
 
 describe.each([
   { name: 'chat', post: chat, body: { messages: [{ role: 'user', content: 'こんにちは' }] } },
-  { name: 'extract', post: extract, body: { text: '動画編集' } },
 ])('$name', ({ post, body }) => {
   it.each([
     ['トークンなし', undefined],
@@ -132,12 +130,4 @@ it('chat: 有効なトークンなら AI の応答を返す', async () => {
   expect(res.status).toBe(200);
   expect(await res.text()).toBe('応答');
   expect(mocks.streamText).toHaveBeenCalledWith(expect.objectContaining({ messages }));
-});
-
-it('extract: 有効なトークンなら AI の抽出結果を返す', async () => {
-  const res = await extract(request({ text: '動画編集' }, 'Bearer valid'));
-
-  expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ type: 'task' });
-  expect(mocks.generateText).toHaveBeenCalledTimes(1);
 });

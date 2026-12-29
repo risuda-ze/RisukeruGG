@@ -33,11 +33,3 @@ export async function buildPresetChoices(
     .slice(0, 25)
     .map((p) => ({ name: p.name.slice(0, 100), value: p.id }));
 }
-
-/** preset の ID から本文を解決する（handleRisukerugg 用） */
-export async function resolvePresetBody(teamId: string, presetId: string): Promise<string | null> {
-  const db = getAdminFirestore();
-  const snap = await db.doc(`teams/${teamId}/ai/settings`).get();
-  const presets = (snap.data()?.presets as Array<{ id: string; body: string }> | undefined) ?? [];
-  return presets.find((p) => p.id === presetId)?.body ?? null;
-}

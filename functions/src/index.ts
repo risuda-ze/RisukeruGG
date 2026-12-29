@@ -3,7 +3,6 @@
 // Phase 3: US1 — 認証・チーム管理
 export * from './teams/createTeam';
 export * from './teams/joinTeam';
-export * from './teams/leaveTeam';
 export * from './teams/leaveSpecificTeam';
 export * from './teams/switchActiveTeam';
 export * from './teams/resetTeamCode';

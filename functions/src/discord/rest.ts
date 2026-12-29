@@ -1,4 +1,5 @@
 import { logger } from 'firebase-functions/v2';
+import type { DiscordEmbed } from './sendWebhook';
 
 /**
  * Discord REST API の薄いラッパー（Bot トークン使用、すべて best-effort）。
@@ -7,9 +8,10 @@ import { logger } from 'firebase-functions/v2';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 
-/** メッセージ本文（content と components のみ使う） */
+/** メッセージ本文。content か embeds のどちらかが要る */
 export interface DiscordMessagePayload {
-  content: string;
+  content?: string;
+  embeds?: DiscordEmbed[];
   components?: DiscordActionRow[];
   /** メンションの暗黙展開を抑え、明示した ID だけ通知する */
   allowed_mentions?: { parse: string[]; users?: string[] };

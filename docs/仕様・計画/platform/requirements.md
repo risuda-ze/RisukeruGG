@@ -43,7 +43,6 @@
 | Stripe                   | `STRIPE_SECRET_KEY`                                | Cloud Functions の Secret                                                                                      | Stripe ダッシュボードの API キー（ロール）                                        | ロール時に指定した期限で失効              |
 | Stripe                   | `STRIPE_WEBHOOK_SECRET`                            | Cloud Functions の Secret                                                                                      | Stripe ダッシュボードの Webhook エンドポイント（署名シークレットのロール）        | ロール時に指定した期限で失効              |
 | Sentry                   | `SENTRY_AUTH_TOKEN`                                | Vercel の環境変数（ビルド時のみ使用）                                                                          | Sentry の認証トークン                                                             | 確認後に削除                              |
-| アプリ内部               | `INTERNAL_API_SECRET`                              | Vercel の環境変数                                                                                              | 32 バイト以上の乱数を生成する                                                     | 上書きで失効                              |
 
 Stripe の 2 つは、正式な値を設定して課金を開始した後のリリースから対象とする。
 

@@ -1,17 +1,6 @@
 import { z } from 'zod';
 import { MEMBER_DUTIES, MEMBER_NOTE_MAX } from '@/types/entities';
 
-export const joinTeamSchema = z.object({
-  teamCode: z.string().min(1).max(20),
-});
-
-export const createTeamSchema = z.object({
-  name: z.string().min(1).max(50),
-});
-
-export type JoinTeamInput = z.infer<typeof joinTeamSchema>;
-export type CreateTeamInput = z.infer<typeof createTeamSchema>;
-
 /**
  * Discord ユーザー名（2023 年以降の新形式）の正規化。
  * 先頭の `@` と前後空白を取り除き、小文字に揃える。空文字は null（未設定）として扱う。
