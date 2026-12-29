@@ -90,7 +90,7 @@ export function Sidebar() {
             width={32}
             height={26}
             className="h-7 w-auto rounded-[6px]"
-            priority
+            preload
           />
         </Link>
 
