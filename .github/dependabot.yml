@@ -6,11 +6,9 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
-  # npm 依存（/ は functions を含む pnpm workspace、/workers/video-requests は npm）
+  # npm 依存（functions を含む pnpm workspace）
   - package-ecosystem: npm
-    directories:
-      - /
-      - /workers/video-requests
+    directory: /
     target-branch: develop
     schedule:
       interval: monthly
