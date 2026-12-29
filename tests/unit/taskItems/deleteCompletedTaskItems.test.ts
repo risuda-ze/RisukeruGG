@@ -57,6 +57,7 @@ function put(
   store.set(`${items(team)}/${id}`, {
     title: id,
     columnId: 'done_a',
+    createdAt: OLD,
     updatedAt: OLD,
     parentId: parentId ?? null,
     ancestorIds: parentId

@@ -20,6 +20,12 @@ function date(value: unknown): Date | null {
   return value instanceof Timestamp ? value.toDate() : null;
 }
 
+function requiredDate(id: string, data: Record<string, unknown>, field: string): Date {
+  const value = date(data[field]);
+  if (!value) throw new Error(`動画依頼 ${id} の ${field} が日時ではありません`);
+  return value;
+}
+
 function deliveries(data: Record<string, unknown>): VideoDelivery[] {
   const records = data.deliveries;
   if (Array.isArray(records)) {
@@ -76,8 +82,8 @@ function toVideoRequest(id: string, data: Record<string, unknown>): VideoRequest
       error: (discord.error as string | null | undefined) ?? null,
     },
     createdBy: String(data.createdBy),
-    createdAt: date(data.createdAt) ?? new Date(0),
-    updatedAt: date(data.updatedAt) ?? new Date(0),
+    createdAt: requiredDate(id, data, 'createdAt'),
+    updatedAt: requiredDate(id, data, 'updatedAt'),
   };
 }
 

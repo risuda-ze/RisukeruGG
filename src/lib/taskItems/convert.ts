@@ -15,6 +15,12 @@ function toDateOrNull(v: unknown): Date | null {
   return isTimestampLike(v) ? v.toDate() : null;
 }
 
+/** 欠損を既定の日時で埋めない。呼び出し元が文面をそのまま返さないよう、「。」で終えない */
+function requireDate(v: unknown, label: string): Date {
+  if (!isTimestampLike(v)) throw new Error(`${label} が日時ではありません`);
+  return v.toDate();
+}
+
 /** 変更の記録の before / after に入った Timestamp を Date に戻す（1 段のオブジェクトまで） */
 function unwrapDates(v: unknown): unknown {
   if (isTimestampLike(v)) return v.toDate();
@@ -49,8 +55,8 @@ export function toTaskItem(id: string, data: Record<string, unknown>): TaskItem 
     thumbnailRequestId: (data.thumbnailRequestId as string | null | undefined) ?? null,
     createdBy: data.createdBy as string,
     updatedBy: data.updatedBy as string,
-    createdAt: toDateOrNull(data.createdAt) ?? new Date(0),
-    updatedAt: toDateOrNull(data.updatedAt) ?? new Date(0),
+    createdAt: requireDate(data.createdAt, `タスク ${id} の createdAt`),
+    updatedAt: requireDate(data.updatedAt, `タスク ${id} の updatedAt`),
   };
 }
 
@@ -66,7 +72,7 @@ export function toTaskItemEvent(id: string, data: Record<string, unknown>): Task
     source: (data.source as EventSource | undefined) ?? 'web',
     // opId の無い記録は、その 1 件だけの操作（seq 0）として扱う
     seq: (data.seq as number | undefined) ?? 0,
-    createdAt: toDateOrNull(data.createdAt) ?? new Date(0),
+    createdAt: requireDate(data.createdAt, `タスクの変更の記録 ${id} の createdAt`),
   };
   if (typeof data.opId === 'string') event.opId = data.opId;
   return event;

@@ -58,7 +58,15 @@ async function create() {
 
 async function addChild(parentId: string) {
   const ref = team().collection('taskItems').doc();
-  await ref.set({ title: '子', columnId: 'todo', parentId, ancestorIds: [parentId] });
+  const now = new Date();
+  await ref.set({
+    title: '子',
+    columnId: 'todo',
+    parentId,
+    ancestorIds: [parentId],
+    createdAt: now,
+    updatedAt: now,
+  });
   return ref.id;
 }
 

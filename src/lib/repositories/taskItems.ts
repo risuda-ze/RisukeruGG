@@ -28,7 +28,7 @@ const eventsCol = (teamId: string) => collection(db, 'teams', teamId, 'taskItemE
 
 async function fetchItems(q: Query): Promise<TaskItem[]> {
   const snap = await getDocs(q);
-  return snap.docs.map((d) => toTaskItem(d.id, d.data()));
+  return snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' })));
 }
 
 function subscribeItems(
@@ -38,7 +38,7 @@ function subscribeItems(
 ): Unsubscribe {
   return onSnapshot(
     q,
-    // 書き込み直後の未確定の updatedAt を推定値で読む（null だと 1970 年扱いになり、ガントの重複除去で古い方に負ける）
+    // 書き込み直後の未確定の日時は推定値で読む（null のままだと変換が例外になる。1 回読みも同じ）
     (snap) =>
       callback(snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' })))),
     onError
@@ -181,7 +181,7 @@ export class FirestoreTaskItemsPort implements TaskItemsPort {
 
   async getItem(teamId: string, id: string): Promise<TaskItem | null> {
     const snap = await getDoc(itemDoc(teamId, id));
-    return snap.exists() ? toTaskItem(snap.id, snap.data()) : null;
+    return snap.exists() ? toTaskItem(snap.id, snap.data({ serverTimestamps: 'estimate' })) : null;
   }
 
   async getItems(teamId: string, ids: readonly string[]): Promise<TaskItem[]> {
