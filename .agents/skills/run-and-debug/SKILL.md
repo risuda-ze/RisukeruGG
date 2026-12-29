@@ -9,7 +9,7 @@ description: 実装・レビュー中に自分でアプリを起動し、ブラ�
 
 1. `node scripts/agent/dev-up.mjs` を実行する。
 
-- Emulator が落ちていれば`
+- Emulator が落ちていれば起動方法が表示されて失敗するので、その手順で起動してから再実行する
 
 2. ログインが必要な画面は Auth Emulator のユーザーで入る。
 

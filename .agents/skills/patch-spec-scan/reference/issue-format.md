@@ -1,6 +1,6 @@
 # 起票形式
 
-`node scripts/agent/file-issue.mjs --kind task` で起票する（ラベル `agent-found`）。1 現象 1 Issue。
+`node scripts/agent/file-issue.mjs --kind task` で起票する（ラベル `agent-found`）。1 現象 1 Issue。重要度の基準は `docs/開発手順書.md`「重要度」。
 
 ## タイトル
 

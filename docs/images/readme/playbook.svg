@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 48 1200 400" role="img" aria-labelledby="t d" style="font-family:system-ui,-apple-system,'Segoe UI','Hiragino Sans','Yu Gothic UI','Noto Sans JP',sans-serif">
+<title id="t">進め方からタスクを作る流れ</title><desc id="d">タイトルと締切と進め方を選ぶと、親タスクと子タスクがまとめてでき、子タスクの日程が締切から逆算されて並ぶ</desc>
+<style>
+.a{animation:10s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.m{opacity:0;animation:10s ease-in-out infinite}
+@keyframes k0{0%,3%{opacity:0;transform:scale(.8)}7%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}@keyframes k1{0%,8%{opacity:0;transform:scale(.8)}12%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}@keyframes k2{0%,13%{opacity:0;transform:scale(.8)}17%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}@keyframes k3{0%,30%{opacity:0}34%,95%{opacity:1}99%,100%{opacity:0}}@keyframes k4{0%,52%{opacity:0;transform:scaleX(0)}56%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scaleX(0)}}@keyframes k5{0%,56%{opacity:0;transform:scaleX(0)}60%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scaleX(0)}}@keyframes k6{0%,60%{opacity:0;transform:scaleX(0)}64%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scaleX(0)}}@keyframes k7{0%,64%{opacity:0;transform:scaleX(0)}68%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scaleX(0)}}@keyframes k8{0%,46%{opacity:0;transform:scaleX(0)}50%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scaleX(0)}}@keyframes k9{0%,48%{opacity:0}52%,95%{opacity:1}99%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.a,.m{animation:none}}
+</style>
+<rect y="48" width="1200" height="400" rx="28" fill="#e6dbff"/>
+<circle cx="56" cy="106" r="17" fill="#2f2178"/>
+<text x="56" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">1</text>
+<text x="84" y="114" font-size="23" font-weight="700" fill="#2f2178">進め方を選ぶ</text>
+<circle cx="416" cy="106" r="17" fill="#2f2178"/>
+<text x="416" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">2</text>
+<text x="444" y="114" font-size="23" font-weight="700" fill="#2f2178">親子のタスクができる</text>
+<circle cx="816" cy="106" r="17" fill="#2f2178"/>
+<text x="816" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">3</text>
+<text x="844" y="114" font-size="23" font-weight="700" fill="#2f2178">締切から日程が並ぶ</text>
+<rect x="40" y="172" width="280" height="240" rx="16" fill="#2f2178"/>
+<text x="64" y="210" font-size="18" font-weight="400" fill="#e6dbff">タイトル</text>
+<g class="a" style="animation-name:k0"><text x="64" y="241" font-size="23" font-weight="700" fill="#fff">新作ゲーム実況</text></g>
+<text x="64" y="280" font-size="18" font-weight="400" fill="#e6dbff">締切</text>
+<g class="a" style="animation-name:k1"><text x="64" y="311" font-size="23" font-weight="700" fill="#fff">20日（土）</text></g>
+<text x="64" y="350" font-size="18" font-weight="400" fill="#e6dbff">進め方</text>
+<g class="a" style="animation-name:k2"><text x="64" y="381" font-size="23" font-weight="700" fill="#fff">動画制作</text></g>
+<text x="676" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">14</text>
+<text x="748" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">15</text>
+<text x="820" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">16</text>
+<text x="892" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">17</text>
+<text x="964" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">18</text>
+<text x="1036" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">19</text>
+<text x="1108" y="160" text-anchor="middle" font-size="18" font-weight="400" fill="#2f2178">20</text>
+<rect x="400" y="172" width="760" height="240" rx="12" fill="#fff"/>
+<path d="M712 172V412" stroke="#e6dbff" stroke-width="2"/>
+<path d="M784 172V412" stroke="#e6dbff" stroke-width="2"/>
+<path d="M856 172V412" stroke="#e6dbff" stroke-width="2"/>
+<path d="M928 172V412" stroke="#e6dbff" stroke-width="2"/>
+<path d="M1000 172V412" stroke="#e6dbff" stroke-width="2"/>
+<path d="M1072 172V412" stroke="#e6dbff" stroke-width="2"/>
+<g class="a" style="animation-name:k3"><text x="424" y="204" font-size="22" font-weight="800" fill="#2f2178">新作ゲーム実況</text><text x="456" y="250" font-size="21" font-weight="500" fill="#2f2178">台本</text><text x="456" y="296" font-size="21" font-weight="500" fill="#2f2178">収録</text><text x="456" y="342" font-size="21" font-weight="500" fill="#2f2178">編集</text><text x="456" y="388" font-size="21" font-weight="500" fill="#2f2178">サムネ</text></g>
+<g class="a" style="transform-origin:right;animation-name:k4"><rect x="1004" y="368" width="136" height="28" rx="8" fill="#951ce6"/></g>
+<g class="a" style="transform-origin:right;animation-name:k5"><rect x="860" y="322" width="208" height="28" rx="8" fill="#951ce6"/></g>
+<g class="a" style="transform-origin:right;animation-name:k6"><rect x="788" y="276" width="64" height="28" rx="8" fill="#951ce6"/></g>
+<g class="a" style="transform-origin:right;animation-name:k7"><rect x="644" y="230" width="136" height="28" rx="8" fill="#951ce6"/></g>
+<g class="a" style="transform-origin:right;animation-name:k8"><rect x="644" y="184" width="496" height="28" rx="8" fill="#2f2178"/></g>
+<g class="a" style="animation-name:k9"><path d="M1144 172V412" stroke="#f5a623" stroke-width="7"/><rect x="1082" y="404" width="84" height="34" rx="17" fill="#f5a623"/><text x="1124" y="428" text-anchor="middle" font-size="19" font-weight="800" fill="#2f2178">締切</text></g>
+</svg>

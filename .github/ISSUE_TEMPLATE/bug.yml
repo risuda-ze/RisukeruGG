@@ -37,6 +37,24 @@ body:
       description: 試していない条件・推測で書いた部分。無ければ「なし」
     validations:
       required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: 重要度
+      description: 基準は docs/開発手順書.md「Issue のラベルと重要度」。出した後に、同じ重要度のラベルを付ける（フォームでは付かない）
+      options:
+        - 低（ごく限られたエッジケースだけ、影響が小さい、動作に影響しない負債）
+        - 中（機能が仕様どおり動かない、失敗が利用者・運営に見えない）
+        - 高（他人のデータの読み書き、課金・上限の回避、データの消失・破損が起こりうる）
+    validations:
+      required: true
+  - type: input
+    id: priority-reason
+    attributes:
+      label: 重要度の理由
+      description: 誰に何が起きるかと、起こりやすさ。エッジケースなら、何が重なると起きるか
+    validations:
+      required: true
   - type: input
     id: version
     attributes:

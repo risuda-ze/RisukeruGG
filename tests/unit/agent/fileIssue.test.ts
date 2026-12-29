@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { missingBugSections, findOpenIssueByTitle } from '../../../scripts/agent/lib.mjs';
+import {
+  missingBugSections,
+  findOpenIssueByTitle,
+  priorityLine,
+} from '../../../scripts/agent/lib.mjs';
 
 vi.mock('node:child_process', () => {
   const spawnSync = vi.fn();
@@ -39,6 +43,21 @@ describe('scripts/agent/lib.mjs の missingBugSections', () => {
     ['空の本文', '', ['根拠', '期待する挙動の出典', '確認していないこと']],
   ])('%s', (_, body, expected) => {
     expect(missingBugSections(body)).toEqual(expected);
+  });
+});
+
+describe('scripts/agent/lib.mjs の priorityLine', () => {
+  it('重要度と理由を 1 行にする', () => {
+    expect(priorityLine('中', ' 条件が限られる ')).toBe('**重要度: 中** — 条件が限られる');
+  });
+
+  it.each([
+    ['重要度が無い', undefined, '理由'],
+    ['決めた 3 段階に無い', '最高', '理由'],
+    ['Object の既定のプロパティ名', 'toString', '理由'],
+    ['理由が空白だけ', '高', ' '],
+  ])('%s なら例外にする', (_, priority, reason) => {
+    expect(() => priorityLine(priority, reason)).toThrow();
   });
 });
 

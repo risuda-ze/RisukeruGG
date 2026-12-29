@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "check:static": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm functions:build",
-    "verify": "pnpm check:static && pnpm test",
+    "verify": "node scripts/agent/verify.mjs",
     "tokens": "node scripts/generate-design-tokens.mjs",
     "tokens:check": "node scripts/generate-design-tokens.mjs --check",
     "test": "vitest run",

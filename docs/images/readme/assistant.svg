@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 48 1200 372" role="img" aria-labelledby="t d" style="font-family:system-ui,-apple-system,'Segoe UI','Hiragino Sans','Yu Gothic UI','Noto Sans JP',sans-serif">
+<title id="t">AIに相談と、Discordへの通知</title><desc id="d">AIに話しかけると登録内容の提案が出る。確かめて登録すると、予定の1時間前にDiscordへ通知が届く</desc>
+<style>
+.a{animation:10s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.m{opacity:0;animation:10s ease-in-out infinite}
+@keyframes k0{0%,4%{opacity:0;transform:scale(.8)}8%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}@keyframes k1{0%,22%{opacity:0;transform:scale(.8)}26%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}@keyframes k2{0%,48%{opacity:0}52%,95%{opacity:1}99%,100%{opacity:0}}@keyframes k3{0%,66%{opacity:0;transform:scale(.8)}70%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.a,.m{animation:none}}
+</style>
+<rect y="48" width="1200" height="372" rx="28" fill="#e6dbff"/>
+<circle cx="56" cy="106" r="17" fill="#2f2178"/>
+<text x="56" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">1</text>
+<text x="84" y="114" font-size="23" font-weight="700" fill="#2f2178">AIに話しかける</text>
+<circle cx="440" cy="106" r="17" fill="#2f2178"/>
+<text x="440" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">2</text>
+<text x="468" y="114" font-size="23" font-weight="700" fill="#2f2178">確かめて登録する</text>
+<circle cx="824" cy="106" r="17" fill="#2f2178"/>
+<text x="824" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">3</text>
+<text x="852" y="114" font-size="23" font-weight="700" fill="#2f2178">始まる前に通知が届く</text>
+<g class="a" style="animation-name:k0"><rect x="40" y="172" width="320" height="104" rx="20" fill="#2f2178"/><path d="M72 270l-8 26 34-24z" fill="#2f2178"/><text x="64" y="216" font-size="23" font-weight="700" fill="#fff">金曜の20時に</text><text x="64" y="250" font-size="23" font-weight="700" fill="#fff">雑談配信を入れて</text></g>
+<g class="a" style="animation-name:k1"><rect x="424" y="172" width="320" height="204" rx="16" fill="#fff"/><text x="448" y="210" font-size="18" font-weight="700" fill="#951ce6">スケジュール</text><text x="448" y="248" font-size="25" font-weight="800" fill="#2f2178">雑談配信</text><text x="448" y="282" font-size="22" font-weight="700" fill="#2f2178">金 20:00</text><rect x="448" y="306" width="150" height="48" rx="12" fill="#2f2178"/><text x="523" y="338" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">登録する</text><text x="668" y="338" text-anchor="middle" font-size="20" font-weight="500" fill="#2f2178">修正する</text></g>
+<g class="a" style="animation-name:k2"><rect x="440" y="300" width="288" height="60" rx="12" fill="#f5a623"/><text x="584" y="338" text-anchor="middle" font-size="22" font-weight="800" fill="#2f2178">登録しました！</text></g>
+<g class="a" style="animation-name:k3"><rect x="808" y="172" width="352" height="204" rx="16" fill="#fff"/><text x="832" y="208" font-size="18" font-weight="500" fill="#2f2178">Discord</text><rect x="832" y="226" width="8" height="126" rx="4" fill="#f5a623"/><text x="856" y="250" font-size="22" font-weight="700" fill="#2f2178">1時間後にスケジュールが</text><text x="856" y="280" font-size="22" font-weight="700" fill="#2f2178">始まります</text><text x="856" y="320" font-size="21" font-weight="500" fill="#2f2178">雑談配信</text><text x="856" y="350" font-size="21" font-weight="500" fill="#2f2178">20:00</text></g>
+</svg>

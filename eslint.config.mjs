@@ -189,6 +189,8 @@ const eslintConfig = defineConfig([
     'review-artifacts/**',
     '.claude/**',
     '.clone/**',
+    // VS Code の拡張機能が作るファイル（git 管理外）
+    '.github/modernize/**',
   ]),
 ]);
 

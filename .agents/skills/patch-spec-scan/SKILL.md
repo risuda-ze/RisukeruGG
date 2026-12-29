@@ -28,5 +28,5 @@ description: パッチバージョンアップ時に、正本仕様（docs/仕�
 
 1. 候補をまとめ、同じ現象（同じ事柄の食い違いが複数ファイルにあるもの）は 1 件にする
 2. `gh issue list --state open --search "<要約の語> in:title"` で既存 Issue を探し、同じ内容があれば起票しない
-3. 1 件ずつ本文を一時ファイルに書き、`node scripts/agent/file-issue.mjs --kind task --title "<タイトル>" --body-file <本文>` で起票する（file-issue スキル）
+3. 1 件ずつ本文を一時ファイルに書き、`node scripts/agent/file-issue.mjs --kind task --title "<タイトル>" --body-file <本文> --priority 高|中|低 --reason "<理由>"` で起票する（file-issue スキル）
 4. 起票した URL を分類ごとに並べて報告する。0 件なら「指摘なし」と走査した SHA を報告する
