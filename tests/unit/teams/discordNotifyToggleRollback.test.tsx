@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-/* Discord 連携の「通知タイミング」6 トグルの即時保存（docs/変更仕様/instant-save-rollback.md） */
+/* Discord 連携の「通知タイミング」6 トグルの即時保存 */
 
 const TOGGLES = [
   ['タスク作成時に通知', 'notifyOnTaskCreate'],
