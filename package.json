@@ -9,7 +9,6 @@
     "emulators": "pnpm functions:build && node scripts/emulators.mjs",
     "build": "next build",
     "start": "next start",
-    "cleanup:discord-invite-temp": "node scripts/cleanup-discord-invite-temp.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

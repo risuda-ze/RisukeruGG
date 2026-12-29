@@ -8,7 +8,6 @@
  *
  * 前提:
  * - FIREBASE_SERVICE_ACCOUNT_KEY にサービスアカウント JSON を文字列で設定する
- *   （scripts/cleanup-discord-invite-temp.mjs と同じ初期化パターン）
  *
  * 使い方:
  *   node scripts/beta-allowlist.mjs add    user@example.com [別のメール...]
