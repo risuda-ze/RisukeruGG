@@ -16,6 +16,7 @@ const { mocks, select, noop } = vi.hoisted(() => ({
     statuses: [] as TaskStatus[],
     statusesError: false,
     categoriesError: false,
+    signedIn: true,
   },
   select: (state: unknown) => (selector: (s: unknown) => unknown) => selector(state),
   noop: () => () => {},
@@ -25,6 +26,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.
 vi.mock('@/stores/auth', () => ({
   useAuthStore: select({
     currentUser: { uid: 'me' },
+    get idToken() {
+      return mocks.signedIn ? 'token' : null;
+    },
     currentTeamId: 't1',
     members: [{ userId: 'me', displayName: '自分', role: 'member' }],
   }),
@@ -115,8 +119,7 @@ describe('AI 相談のコンテキストのタスク', () => {
   let root: Root;
   const fetchMock = vi.fn();
 
-  /** メッセージを送り、API へ渡した context を返す */
-  async function send(text: string) {
+  async function submit(text: string) {
     const textarea = defined(container.querySelector('textarea'));
     const setValue = defined(
       defined(Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')).set
@@ -126,6 +129,11 @@ describe('AI 相談のコンテキストのタスク', () => {
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => defined(container.querySelector('form')).requestSubmit());
+  }
+
+  /** メッセージを送り、API へ渡した context を返す */
+  async function send(text: string) {
+    await submit(text);
     const body = JSON.parse(defined(fetchMock.mock.calls.at(-1))[1].body as string);
     return body.context;
   }
@@ -139,6 +147,8 @@ describe('AI 相談のコンテキストのタスク', () => {
     mocks.getItems.mockResolvedValue([]);
     mocks.statusesError = false;
     mocks.categoriesError = false;
+    mocks.signedIn = true;
+    mocks.fetchTaskItemsInStatuses.mockResolvedValue([]);
     useAIChatStore.getState().clearMessages();
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
@@ -152,6 +162,35 @@ describe('AI 相談のコンテキストのタスク', () => {
     mocks.getItem.mockReset();
     mocks.getItems.mockReset();
     fetchMock.mockReset();
+  });
+
+  const API_ERROR = 'エラーが発生しました。もう一度お試しください。';
+
+  it('AI API の呼び出しに ID トークンを付ける', async () => {
+    await act(async () => root.render(<AIChatPage />));
+    await send('こんにちは');
+
+    expect(defined(fetchMock.mock.calls.at(-1))[1].headers.Authorization).toBe('Bearer token');
+    expect(container.textContent).not.toContain(API_ERROR);
+  });
+
+  it('API が 401 を返したら、エラーを出して入力できる状態に戻す', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 401 }));
+    await act(async () => root.render(<AIChatPage />));
+    await send('こんにちは');
+
+    expect(container.textContent).toContain(API_ERROR);
+    expect(defined(container.querySelector('textarea')).disabled).toBe(false);
+  });
+
+  it('ID トークンが無いときは API を呼ばず、エラーを出して入力できる状態に戻す', async () => {
+    mocks.signedIn = false;
+    await act(async () => root.render(<AIChatPage />));
+    await submit('こんにちは');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(API_ERROR);
+    expect(defined(container.querySelector('textarea')).disabled).toBe(false);
   });
 
   it('AC-36: 完了でない状態のタスクを読み、締切の早い順に 30 件を渡す。子には最上位タスクのタイトル', async () => {

@@ -26,6 +26,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), push: vi.
 vi.mock('@/stores/auth', () => ({
   useAuthStore: select({
     currentUser: { uid: 'me' },
+    idToken: 'token',
     currentTeamId: 't1',
     members: [{ userId: 'me', displayName: '自分', role: 'member' }],
   }),

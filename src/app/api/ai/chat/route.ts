@@ -1,10 +1,14 @@
 import { streamText, type ModelMessage } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import type { NextRequest } from 'next/server';
+import { verifyBearerToken } from '@/lib/firebase/verifyBearerToken';
 import { generateSystemPrompt, type AiChatContext } from '@/lib/ai/systemPrompt';
 import { aiToday } from '@/lib/ai/today';
 
 export async function POST(req: NextRequest) {
+  const authResult = await verifyBearerToken(req);
+  if (authResult instanceof Response) return authResult;
+
   if (!process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: 'ANTHROPIC_API_KEY が設定されていません' }, { status: 503 });
   }

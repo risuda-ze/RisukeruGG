@@ -329,6 +329,7 @@ export function AIChatPage() {
   // アプリデータ
   const members = useAuthStore((s) => s.members);
   const currentUser = useAuthStore((s) => s.currentUser);
+  const idToken = useAuthStore((s) => s.idToken);
   const myRole = members.find((m) => m.userId === currentUser?.uid)?.role ?? null;
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const statuses = useTaskStatusesStore((s) => s.statuses);
@@ -530,6 +531,7 @@ export function AIChatPage() {
     setError(null);
 
     try {
+      if (!idToken) throw new Error('ID トークンがありません');
       // messagesRef で常に最新の会話履歴を参照（stale closure 対策）
       const apiMessages = [...messagesRef.current, userMsg].map((m) => ({
         role: m.role,
@@ -538,7 +540,7 @@ export function AIChatPage() {
 
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ messages: apiMessages, context: buildContext() }),
       });
 
