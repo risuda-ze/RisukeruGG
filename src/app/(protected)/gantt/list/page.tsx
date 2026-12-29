@@ -129,7 +129,7 @@ function ListContent() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <TopBar title="タスク一覧" subtitle="タスクを締切の早い順に見る（β）">
+      <TopBar title="タスク一覧" subtitle="タスクを締切の早い順に見る">
         {canWrite && (
           <Button size="sm" onClick={() => setAdding(true)}>
             <Icon name="add" size={14} />

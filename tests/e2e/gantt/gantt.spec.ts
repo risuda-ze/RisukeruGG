@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
 /**
- * ガントチャート(β) の主要経路（emulator プロジェクト専用）。
+ * ガントチャートの主要経路（emulator プロジェクト専用）。
  * Emulator + シード（scripts/seed.mjs）が必要。メンバーのテストは自分で作ったタスクを最後に削除する。
  */
 
@@ -77,8 +77,7 @@ test('メンバー: 単発タスクを作り、詳細で日時を入れ、子を
   const childTitle = `E2E子 ${Date.now()}`;
   await openGanttAs(page, 'taro@example.com');
 
-  // β の表示と今日線（AC-34）
-  await expect(page.getByText('β', { exact: true }).first()).toBeVisible();
+  // 今日線（AC-34）
   await expect(page.getByTestId('gantt-today-line')).toBeAttached();
 
   // 単発タスクの作成。日時がないので行だけ出てバーは出ない（AC-1）
@@ -635,20 +634,6 @@ test.describe('モバイル幅', () => {
 
   const columnOf = (page: Page, title: string) =>
     page.getByTestId('gantt-mobile-column').filter({ hasText: title });
-
-  test('β は「ガント」「一覧」の切り替えと同じ行のバッジだけで、説明文は出さない', async ({
-    page,
-  }) => {
-    await openGanttAs(page, 'taro@example.com', '/gantt', 'gantt-mobile');
-    const tabs = page.getByRole('navigation', { name: '表示の切り替え' });
-    const badge = tabs.locator('..').getByText('β', { exact: true });
-    await expect(badge).toBeVisible();
-    const tabsBox = await tabs.boundingBox();
-    const badgeBox = await badge.boundingBox();
-    // 切り替えの下の行に落ちず、同じ行に並ぶ
-    expect(defined(badgeBox).y).toBeLessThan(defined(tabsBox).y + defined(tabsBox).height);
-    await expect(page.getByText('ここで作ったタスクだけが表示されます')).toHaveCount(0);
-  });
 
   test('メンバー: 縦が日付・横がタスクで出て、見出しで詳細と子の列の開閉ができる（AC-45）', async ({
     page,
