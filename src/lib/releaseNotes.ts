@@ -1,5 +1,5 @@
 // リリースノートの原稿（公開ページ /release-notes に表示する）。リリース準備 PR で先頭に 1 件足す。公開前なら先頭の 1 件を書き換える。
-// 手順とテンプレートは docs/仕様・計画/platform/ と docs/変更仕様/release-notes.md を参照。
+// 手順と書き方は docs/仕様・計画/platform/ を参照。
 
 export type ReleaseNote = {
   /** バージョン番号（例: 0.2.0）。先頭の 1 件は package.json の version と一致させる */

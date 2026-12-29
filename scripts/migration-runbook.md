@@ -7,18 +7,18 @@
 
 ### 削除済みの適用済み移行スクリプト（Git 履歴参照）
 
-| スクリプト                                          | 目的                                                                                                                                                   | 適用状況 |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| `migrate-task-schema.mjs`                           | kanbanColumns → taskStatuses 移行 / columnId 修復                                                                                                      | 適用済み |
-| `migrate-team-schema.mjs`                           | ownerId → operatorUids 正規化 / icon バックフィル                                                                                                      | 適用済み |
-| `migrate-category-schema.mjs`                       | taskCategories / scheduleCategories → categories 統合移行                                                                                              | 適用済み |
-| `migrate-discord-schema.mjs`                        | Discord セッション guildId 移行 / config 既定値正規化                                                                                                  | 適用済み |
-| `migrate-allday-schedule-encoding.mjs`              | 終日予定の endAt 排他的境界への移行                                                                                                                    | 適用済み |
-| `delete-member-calendars.mjs`                       | メンバー予定ミラーの廃止に伴う既存データ（`teams/{teamId}/memberCalendars/**`・`users/{uid}.googleCalendar`）の削除                                    | 適用済み |
-| `migrate-roles-to-staff.mjs`                        | ロール移行の本番作業①（`docs/変更仕様/two-roles.md`）。旧 `member` / `rom` / `editor` / `viewer` → `staff` の書き換え                                  | 適用済み |
-| `migrate-operator-to-member.mjs`                    | ロール移行の本番作業②（`docs/変更仕様/two-roles.md`）。旧 `operator` / `owner` → `member` の書き換えと、`teams/*` の `operatorUids` / `ownerId` の削除 | 適用済み |
-| `migrate-task-items/index.mjs`（計画は `plan.mjs`） | 旧データ（`tasks`・`briefs`・`steps`）を新タスク（`taskItems`）へ移す（`docs/変更仕様/task-items-migration.md`）                                       | 適用済み |
-| `migrate-member-resource-urls.mjs`                  | 動画依頼の `ownerResourceUrls` を `memberResourceUrls` へ移し、旧項目を消す（`docs/変更仕様/member-resource-urls.md`）                                 | 適用済み |
+| スクリプト                                          | 目的                                                                                                                   | 適用状況 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------- |
+| `migrate-task-schema.mjs`                           | kanbanColumns → taskStatuses 移行 / columnId 修復                                                                      | 適用済み |
+| `migrate-team-schema.mjs`                           | ownerId → operatorUids 正規化 / icon バックフィル                                                                      | 適用済み |
+| `migrate-category-schema.mjs`                       | taskCategories / scheduleCategories → categories 統合移行                                                              | 適用済み |
+| `migrate-discord-schema.mjs`                        | Discord セッション guildId 移行 / config 既定値正規化                                                                  | 適用済み |
+| `migrate-allday-schedule-encoding.mjs`              | 終日予定の endAt 排他的境界への移行                                                                                    | 適用済み |
+| `delete-member-calendars.mjs`                       | メンバー予定ミラーの廃止に伴う既存データ（`teams/{teamId}/memberCalendars/**`・`users/{uid}.googleCalendar`）の削除    | 適用済み |
+| `migrate-roles-to-staff.mjs`                        | ロール移行の本番作業①。旧 `member` / `rom` / `editor` / `viewer` → `staff` の書き換え                                  | 適用済み |
+| `migrate-operator-to-member.mjs`                    | ロール移行の本番作業②。旧 `operator` / `owner` → `member` の書き換えと、`teams/*` の `operatorUids` / `ownerId` の削除 | 適用済み |
+| `migrate-task-items/index.mjs`（計画は `plan.mjs`） | 旧データ（`tasks`・`briefs`・`steps`）を新タスク（`taskItems`）へ移す                                                  | 適用済み |
+| `migrate-member-resource-urls.mjs`                  | 動画依頼の `ownerResourceUrls` を `memberResourceUrls` へ移し、旧項目を消す                                            | 適用済み |
 
 ---
 
