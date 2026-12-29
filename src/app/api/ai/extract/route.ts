@@ -2,7 +2,7 @@ import { generateText, Output } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 import type { NextRequest } from 'next/server';
-import { verifyBearerToken } from '@/lib/firebase/verifyBearerToken';
+import { verifyBetaAccess } from '@/lib/firebase/verifyBetaAccess';
 
 const ExtractedSchema = z.object({
   type: z.enum(['schedule', 'task', 'collab']),
@@ -33,8 +33,8 @@ const ExtractedSchema = z.object({
 export type ExtractedData = z.infer<typeof ExtractedSchema>;
 
 export async function POST(req: NextRequest) {
-  const authResult = await verifyBearerToken(req);
-  if (authResult instanceof Response) return authResult;
+  const denied = await verifyBetaAccess(req);
+  if (denied) return denied;
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: 'ANTHROPIC_API_KEY が設定されていません' }, { status: 503 });
