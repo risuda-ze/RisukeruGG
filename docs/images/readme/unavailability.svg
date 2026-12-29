@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 48 1200 400" role="img" aria-labelledby="t d" style="font-family:system-ui,-apple-system,'Segoe UI','Hiragino Sans','Yu Gothic UI','Noto Sans JP',sans-serif">
+<title id="t">空いている日の探し方</title><desc id="d">各自が都合の悪い日を入れ、時間帯を指定すると、全員が対応できる日に「空き」が付く</desc>
+<style>
+.a{animation:10s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.m{opacity:0;animation:10s ease-in-out infinite}
+@keyframes k0{0%,6%{opacity:0}10%,95%{opacity:1}99%,100%{opacity:0}}@keyframes k1{0%,13%{opacity:0}17%,95%{opacity:1}99%,100%{opacity:0}}@keyframes k2{0%,20%{opacity:0}24%,95%{opacity:1}99%,100%{opacity:0}}@keyframes k3{0%,40%{opacity:0;transform:scale(.8)}44%,95%{opacity:1;transform:none}99%,100%{opacity:0;transform:scale(.8)}}@keyframes k4{0%,60%{opacity:0}64%,95%{opacity:1}99%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.a,.m{animation:none}}
+</style>
+<rect y="48" width="1200" height="400" rx="28" fill="#e6dbff"/>
+<circle cx="56" cy="106" r="17" fill="#2f2178"/>
+<text x="56" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">1</text>
+<text x="84" y="114" font-size="23" font-weight="700" fill="#2f2178">都合の悪い時間を入れる</text>
+<circle cx="456" cy="106" r="17" fill="#2f2178"/>
+<text x="456" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">2</text>
+<text x="484" y="114" font-size="23" font-weight="700" fill="#2f2178">時間帯を指定する</text>
+<circle cx="816" cy="106" r="17" fill="#2f2178"/>
+<text x="816" y="113" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">3</text>
+<text x="844" y="114" font-size="23" font-weight="700" fill="#2f2178">「空き」の日がわかる</text>
+<text x="264" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">月</text>
+<text x="402" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">火</text>
+<text x="540" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">水</text>
+<text x="678" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">木</text>
+<text x="816" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">金</text>
+<text x="954" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">土</text>
+<text x="1092" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#2f2178">日</text>
+<text x="56" y="273" font-size="22" font-weight="700" fill="#2f2178">みさき</text>
+<rect x="200" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="338" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="476" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="614" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="752" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="890" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="1028" y="238" width="128" height="54" rx="8" fill="#fff"/>
+<g class="a" style="animation-name:k0"><text x="264" y="275" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text><text x="678" y="275" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text><text x="1092" y="275" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text></g>
+<text x="56" y="335" font-size="22" font-weight="700" fill="#2f2178">ゆうと</text>
+<rect x="200" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="338" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="476" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="614" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="752" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="890" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="1028" y="300" width="128" height="54" rx="8" fill="#fff"/>
+<g class="a" style="animation-name:k1"><text x="402" y="337" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text><text x="678" y="337" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text><text x="816" y="337" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text></g>
+<text x="56" y="397" font-size="22" font-weight="700" fill="#2f2178">あおい</text>
+<rect x="200" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="338" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="476" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="614" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="752" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="890" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<rect x="1028" y="362" width="128" height="54" rx="8" fill="#fff"/>
+<g class="a" style="animation-name:k2"><text x="264" y="399" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text><text x="540" y="399" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text><text x="1092" y="399" text-anchor="middle" font-size="28" font-weight="800" fill="#a33c6b">×</text></g>
+<g class="a" style="animation-name:k3"><rect x="484" y="140" width="230" height="44" rx="22" fill="#2f2178"/><text x="599" y="170" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">20:00〜23:00</text></g>
+<g class="a" style="animation-name:k4"><rect x="885" y="160" width="138" height="269" rx="14" fill="none" stroke="#f5a623" stroke-width="6"/><rect x="908" y="142" width="92" height="38" rx="19" fill="#f5a623"/><text x="954" y="168" text-anchor="middle" font-size="20" font-weight="800" fill="#2f2178">空き</text></g>
+</svg>
