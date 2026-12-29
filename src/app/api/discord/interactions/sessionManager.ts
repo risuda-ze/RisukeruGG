@@ -21,17 +21,11 @@ export async function getSession(guildId: string): Promise<DiscordSession | null
   const data = snap.data();
   if (!snap.exists || !data) return null;
 
-  // 旧形式（pendingProposal: 単一オブジェクト）のセッションが残っている場合は配列に包んで互換を保つ
-  const legacyProposal = data.pendingProposal as Record<string, unknown> | undefined;
-  const pendingProposals =
-    (data.pendingProposals as Array<Record<string, unknown>> | undefined) ??
-    (legacyProposal ? [legacyProposal] : undefined);
-
   return {
     guildId: data.guildId as string,
     teamId: data.teamId as string,
     messages: (data.messages as DiscordSession['messages'] | undefined) ?? [],
-    pendingProposals,
+    pendingProposals: data.pendingProposals as DiscordSession['pendingProposals'],
     initiatorDiscordUserId: (data.initiatorDiscordUserId as string | undefined) ?? undefined,
     updatedAt: (data.updatedAt as { toDate: () => Date }).toDate(),
   };
@@ -58,14 +52,12 @@ export async function upsertSession(
 
 /**
  * 確認待ちプロポーザルのみ削除して会話履歴は保持する（「修正する」ボタン用）。
- * 旧形式の pendingProposal フィールドも合わせて削除する。
  */
 export async function clearPendingProposals(guildId: string): Promise<void> {
   const db = getAdminFirestore();
   await db.doc(`discord_sessions/${guildId}`).set(
     {
       pendingProposals: FieldValue.delete(),
-      pendingProposal: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true }

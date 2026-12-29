@@ -2,8 +2,8 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/admin';
-import { sendDiscordWebhook, type DiscordEmbed } from '../discord/sendWebhook';
-import { sendBotChannelMessage } from '../discord/sendBotMessage';
+import type { DiscordEmbed } from '../discord/sendWebhook';
+import { sendEmbed } from '../discord/notifyDiscord';
 import { discordBotToken } from '../discord/botToken';
 
 /**
@@ -73,12 +73,7 @@ export const scheduleReminders = onSchedule(
             ],
           };
 
-          // channelId（Bot 通知）を優先し、なければ Webhook にフォールバック
-          if (config.channelId) {
-            await sendBotChannelMessage(config.channelId as string, embed);
-          } else if (config.webhookUrl) {
-            await sendDiscordWebhook(config.webhookUrl as string, embed);
-          }
+          await sendEmbed(config, embed);
           sentCount++;
         }
       }
