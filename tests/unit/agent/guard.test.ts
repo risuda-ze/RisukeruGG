@@ -1,20 +1,36 @@
-import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { describe, it, expect, vi } from 'vitest';
+import { spawn, spawnSync, type SpawnOptions } from 'node:child_process';
 import { copyFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// 複数の担当が同時に検証を走らせると、pnpm の起動だけで既定の 5 秒を超える。読み方の速さは、個別の timeout で確かめる
+vi.setConfig({ testTimeout: 60_000 });
+
 // guard を hook と同じく stdin の JSON で起動する。cwd は git 管理外なので現在のブランチは空になる
 const GUARD = resolve('.agents/hooks/guard.mjs');
 const cwd = mkdtempSync(join(tmpdir(), 'guard-'));
+// 起動を待つ間にほかのテストも進める（1 件ずつ待つと、起動だけで 100 秒かかる）
+const start = (args: string[], { input, ...opts }: SpawnOptions & { input: string }) =>
+  new Promise<{ status: number | null; stdout: string; stderr: string }>((done, fail) => {
+    const p = spawn(process.execPath, args, { ...opts, stdio: 'pipe' });
+    let stdout = '';
+    let stderr = '';
+    p.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
+    p.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
+    p.on('error', fail);
+    p.on('close', (status) => done({ status, stdout, stderr }));
+    // 時間切れで止めたときの書き込み失敗は、status で判定する
+    p.stdin.on('error', () => {});
+    p.stdin.end(input);
+  });
 const guard = (command: string, agent_type?: string) =>
-  spawnSync(process.execPath, [GUARD], {
+  start([GUARD], {
     input: JSON.stringify({ tool_input: { command }, cwd, agent_type }),
-    encoding: 'utf8',
   });
 
-describe('guard.mjs のヒアドキュメント', () => {
+describe.concurrent('guard.mjs のヒアドキュメント', () => {
   it.each([
     ['<<EOF', 'cat > a.md <<EOF\n手順: gh pr merge 1 --merge\nEOF'],
     ["<<'EOF'", "gh issue create --body-file - <<'EOF'\ngh pr merge 1\ngit push origin main\nEOF"],
@@ -22,8 +38,8 @@ describe('guard.mjs のヒアドキュメント', () => {
     ['<<-EOF', 'cat <<-EOF > a.md\n\tnode scripts/agent/post-review.mjs\n\tEOF'],
     ['$(cat <<EOF)', 'echo "$(cat <<\'EOF\'\ngh pr merge 1\nEOF\n)"'],
     ['2つのヒアドキュメント', 'cat <<A <<B\ngh pr merge 1\nA\ngh pr merge 2\nB'],
-  ])('%s の本文はコマンドとして判定しない', (_, command) => {
-    const r = guard(command);
+  ])('%s の本文はコマンドとして判定しない', async (_, command) => {
+    const r = await guard(command);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
@@ -35,8 +51,8 @@ describe('guard.mjs のヒアドキュメント', () => {
     ['コメントの中の <<', 'echo hi # <<EOF\ngh pr merge 1 --merge'],
     ['here-string <<<', 'cat <<<EOF\ngh pr merge 1 --merge'],
     ['ヒアドキュメントなし', 'gh pr merge 1 --merge'],
-  ])('%s の gh pr merge は従来どおり拒否する', (_, command) => {
-    const r = guard(command);
+  ])('%s の gh pr merge は従来どおり拒否する', async (_, command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
   });
@@ -45,13 +61,12 @@ describe('guard.mjs のヒアドキュメント', () => {
   // 長さに比例する読み方では 0.1〜0.5 秒（timeout の 1/20 以下）。2 乗の読み方では、1/4 の大きさで 3 秒、1/2 の大きさで 10 秒以上。gh の行は本文の検査の語分割も同じ長さを読む
   it.each(['echo', 'gh issue comment 1 --body'])(
     '閉じない引用符の多い長い 1 行（%s）を短い時間で通す',
-    (head) => {
-      const r = spawnSync(process.execPath, [GUARD], {
+    async (head) => {
+      const r = await start([GUARD], {
         input: JSON.stringify({
           tool_input: { command: `${head} {${'\\"a\\":1,'.repeat(20_000)}}` },
           cwd,
         }),
-        encoding: 'utf8',
         timeout: 10_000,
       });
       expect(r.stderr).toBe('');
@@ -61,7 +76,7 @@ describe('guard.mjs のヒアドキュメント', () => {
   );
 });
 
-describe('guard.mjs の標準入力の本文の review マーカー', () => {
+describe.concurrent('guard.mjs の標準入力の本文の review マーカー', () => {
   const MARK = '<!-- review: pass -->';
   writeFileSync(join(cwd, 'm.md'), `${MARK}\n`);
   writeFileSync(join(cwd, 'my m.md'), `${MARK}\n`);
@@ -167,8 +182,8 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     ['(gh ... -F m.md)', '(gh pr comment 1 -F m.md)'],
     ['gh api の -F body=@m.md', 'gh api x -F body=@m.md'],
     ['gh api の --input m.md', 'gh api x --input m.md'],
-  ])('gh の %s の本文にマーカーがあれば拒否する', (_, command) => {
-    const r = guard(command);
+  ])('gh の %s の本文にマーカーがあれば拒否する', async (_, command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('review マーカー');
   });
@@ -194,14 +209,14 @@ describe('guard.mjs の標準入力の本文の review マーカー', () => {
     ['マーカーの無い -F-', 'echo 本文 | gh pr comment 1 -F-'],
     ['マーカーの無い行継続', "gh pr comment 1 \\\n--body-file - <<'EOF'\n本文\nEOF"],
     ['フォルダを指す --body-file', 'gh pr comment 1 --body-file .'],
-  ])('%s は通す', (_, command) => {
-    const r = guard(command);
+  ])('%s は通す', async (_, command) => {
+    const r = await guard(command);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
 });
 
-describe('guard.mjs の gh pr merge の引数', () => {
+describe.concurrent('guard.mjs の gh pr merge の引数', () => {
   // check-review.mjs のスタブ。受け取った引数を出力して拒否させる（gh を呼ばない）
   const dir = mkdtempSync(join(tmpdir(), 'guard-merge-'));
   mkdirSync(join(dir, 'scripts/agent'), { recursive: true });
@@ -210,16 +225,15 @@ describe('guard.mjs の gh pr merge の引数', () => {
     "process.stdout.write('ARGS=' + JSON.stringify(process.argv.slice(2))); process.exit(1);\n"
   );
   const merge = (command: string, agent_type: string | null = 'orchestrator') =>
-    spawnSync(process.execPath, [GUARD], {
+    start([GUARD], {
       input: JSON.stringify({ tool_input: { command }, cwd: dir, agent_type }),
-      encoding: 'utf8',
     });
 
   // null は agent_type 無し（通常のセッション）と同じ扱い
   it.each(['risukeru-agents:lane-owner', 'lane-owner', null])(
     '実行者 %s のマージは check-review を呼ばずに拒否する',
-    (agent) => {
-      const r = merge('gh pr merge 372 --squash --delete-branch', agent);
+    async (agent) => {
+      const r = await merge('gh pr merge 372 --squash --delete-branch', agent);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
       expect(r.stderr).not.toContain('ARGS=');
@@ -231,18 +245,20 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['gh \\\npr merge 372 --squash --delete-branch', 'gh pr merge 372 --squash --delete-branch'],
     ['gh pr mer\\\nge 372 --squash', 'gh pr merge 372 --squash'],
     ['gh pr \\\nmerge 372 \\\n--squash --auto', 'gh pr merge 372 --squash --auto'],
-  ])('行継続で分けた %s は、1 行に書いた %s と同じ判定になる', (command, oneLine) => {
+  ])('行継続で分けた %s は、1 行に書いた %s と同じ判定になる', async (command, oneLine) => {
     for (const agent of ['lane-owner', 'orchestrator']) {
-      const r = merge(command, agent);
-      const one = merge(oneLine, agent);
+      const r = await merge(command, agent);
+      const one = await merge(oneLine, agent);
       expect(r.status).toBe(2);
       expect(r.stderr).toBe(one.stderr);
     }
-    expect(merge(command, 'lane-owner').stderr).toContain('gh pr merge は orchestrator だけ');
+    expect((await merge(command, 'lane-owner')).stderr).toContain(
+      'gh pr merge は orchestrator だけ'
+    );
   });
 
-  it('行継続で分けた orchestrator のマージは check-review に進む', () => {
-    const r = merge('gh pr \\\nmerge 372 --squash --delete-branch');
+  it('行継続で分けた orchestrator のマージは check-review に進む', async () => {
+    const r = await merge('gh pr \\\nmerge 372 --squash --delete-branch');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('ARGS=["372"]');
   });
@@ -250,8 +266,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
   it.each([
     ['本文の中の行継続', "cat > a.md <<'EOF'\ngh pr \\\nmerge 1 --merge\nEOF"],
     ['開始行の行継続', 'cat <<EOF \\\n > a.md\ngh pr merge 1 --merge\nEOF'],
-  ])('ヒアドキュメントの %s はマージとして判定しない', (_, command) => {
-    const r = merge(command, 'lane-owner');
+  ])('ヒアドキュメントの %s はマージとして判定しない', async (_, command) => {
+    const r = await merge(command, 'lane-owner');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
@@ -260,14 +276,17 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['偶数個の \\ の次の行', 'echo a\\\\\ngh pr merge 1 --merge'],
     ['行継続の次の行（PowerShell は 2 行目を実行する）', 'echo x \\\ngh pr merge 1 --merge'],
     ['本文の行末の \\ の後ろ', 'cat <<EOF > a.md\nx \\\nEOF\ngh pr merge 1 --merge'],
-  ])('%s の gh pr merge は従来どおり拒否する', (_, command) => {
-    const r = merge(command, 'lane-owner');
+  ])('%s の gh pr merge は従来どおり拒否する', async (_, command) => {
+    const r = await merge(command, 'lane-owner');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
   });
 
-  it('プラグイン形式の orchestrator のマージは check-review に進む', () => {
-    const r = merge('gh pr merge 372 --squash --delete-branch', 'risukeru-agents:orchestrator');
+  it('プラグイン形式の orchestrator のマージは check-review に進む', async () => {
+    const r = await merge(
+      'gh pr merge 372 --squash --delete-branch',
+      'risukeru-agents:orchestrator'
+    );
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('ARGS=["372"]');
   });
@@ -312,8 +331,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['gh pr merge --squash -t > out.txt 件名 372', ['372']],
     // 引用符の中の cd は移動ではない
     ['echo "cd ../other" && gh pr merge 372 --squash', ['372']],
-  ])('%s は check-review に %j を渡す', (command, expected) => {
-    const r = merge(command);
+  ])('%s は check-review に %j を渡す', async (command, expected) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(`ARGS=${JSON.stringify(expected)}`);
   });
@@ -413,12 +432,12 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['閉じる引用符の直後のオプション', 'gh pr merge 372 --squash -t "x"--admin'],
     ['閉じる引用符の直後の PR 指定', "gh pr merge --squash -t 'x'1"],
     ['- 1 つで始まる語の中の .', 'gh pr merge --squash -t=a.1'],
-  ])('%s は判定できないので拒否する', (_, command) => {
-    const r = merge(command);
+  ])('%s は判定できないので拒否する', async (_, command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('判定できない');
     expect(r.stderr).not.toContain('ARGS=');
-    expect(merge(command, 'lane-owner').status).toBe(2);
+    expect((await merge(command, 'lane-owner')).status).toBe(2);
   });
 
   it.each([
@@ -431,8 +450,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'export GH_REPO=o/r && gh pr merge 372 --squash',
     "$env:GH_REPO = 'o/r'; gh pr merge 372 --squash",
     'GH_HOST=example.com gh pr merge 372 --squash',
-  ])('%s は別のリポジトリの指定なので拒否する', (command) => {
-    const r = merge(command);
+  ])('%s は別のリポジトリの指定なので拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('現在のリポジトリの PR を検査する');
     expect(r.stderr).toContain('gh pr merge <番号> --squash --delete-branch');
@@ -445,8 +464,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'Set-Location ../other; gh pr merge 372 --squash',
     'pushd ../other && gh pr merge 372 --squash',
     'gh pr merge 372 --squash && cd ..',
-  ])('%s は同じコマンドでフォルダを移動するので拒否する', (command) => {
-    const r = merge(command);
+  ])('%s は同じコマンドでフォルダを移動するので拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('フォルダを移動');
     expect(r.stderr).not.toContain('ARGS=');
@@ -456,8 +475,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'gh pr merge https://github.com/other/repo/pull/372 --squash --delete-branch',
     'gh pr merge feature/x --squash --delete-branch',
     'gh pr merge "#372" --squash',
-  ])('%s は PR 指定が番号ではないので拒否する', (command) => {
-    const r = merge(command);
+  ])('%s は PR 指定が番号ではないので拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR は番号で指定する');
     expect(r.stderr).not.toContain('ARGS=');
@@ -489,8 +508,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'rg -v "gh pr merge" docs',
     'rg -n "gh pr merge" docs | sort -V | head -20',
     'rg -c "gh pr merge" docs | sort -t: -k2 -n | tail -5',
-  ])('%s は引用符の中の文字列を検索・表示するだけなので通す', (command) => {
-    const r = merge(command, 'lane-owner');
+  ])('%s は引用符の中の文字列を検索・表示するだけなので通す', async (command) => {
+    const r = await merge(command, 'lane-owner');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
@@ -507,9 +526,9 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['Unicode の引用符', "echo \u2018 ' ; gh pr merge 1 --admin ; echo ' \u2019"],
     ['複数行にまたがる引用符', 'printf "a\necho " ; gh pr merge 1 --admin ; echo "\n"'],
     ['here-string の終端行', "echo @'\nx\n'@ ' ; echo ' ; gh pr merge 1 --admin ; echo @'\ny\n'@"],
-  ])('%s の後ろのマージは、表示するコマンドの引用符の中に見えても拒否する', (_, command) => {
+  ])('%s の後ろのマージは、表示するコマンドの引用符の中に見えても拒否する', async (_, command) => {
     for (const agent of ['lane-owner', 'orchestrator']) {
-      const r = merge(command, agent);
+      const r = await merge(command, agent);
       expect(r.status).toBe(2);
       expect(r.stderr).not.toContain('ARGS=');
     }
@@ -597,11 +616,11 @@ describe('guard.mjs の gh pr merge の引数', () => {
     ['printf $_', "echo -v ; printf $_ 'a[$(gh pr merge 1 --admin)]' b"],
   ])(
     '%s で実行されるマージは、検索・表示のコマンドの引用符の中に見えても拒否する',
-    (_, command) => {
-      const r = merge(command, 'lane-owner');
+    async (_, command) => {
+      const r = await merge(command, 'lane-owner');
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
-      const o = merge(command);
+      const o = await merge(command);
       expect(o.status).toBe(2);
       expect(o.stderr).not.toContain('ARGS=');
     }
@@ -625,8 +644,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'gh pr merge 0>out --squash',
     'gh pr merge 10>out --squash',
     'gh pr merge --squash 12>&1',
-  ])('%s は片方のシェルでだけリダイレクトになるので拒否する', (command) => {
-    const r = merge(command);
+  ])('%s は片方のシェルでだけリダイレクトになるので拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('判定できない');
     expect(r.stderr).not.toContain('ARGS=');
@@ -658,8 +677,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     // 語の途中から始まるリダイレクト、先の無いリダイレクト
     'gh pr merge 372 --squash a>b',
     'gh pr merge 372 --squash >',
-  ])('%s はリダイレクトではない語を検査から外さずに拒否する', (command) => {
-    const r = merge(command);
+  ])('%s はリダイレクトではない語を検査から外さずに拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).not.toContain('ARGS=');
   });
@@ -670,17 +689,16 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'gh pr list --search merge',
     'gh -R o/r pr list --search "pr merge"',
     'GH_REPO=o/r gh pr view 1',
-  ])('%s はマージではないので通す', (command) => {
-    const r = merge(command, 'lane-owner');
+  ])('%s はマージではないので通す', async (command) => {
+    const r = await merge(command, 'lane-owner');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
 
   // 後戻りが指数的に増える正規表現だと、この長さでは時間切れになる（status は null）
-  it('-R= を 60 個並べたマージでないコマンドを短い時間で通す', () => {
-    const r = spawnSync(process.execPath, [GUARD], {
+  it('-R= を 60 個並べたマージでないコマンドを短い時間で通す', async () => {
+    const r = await start([GUARD], {
       input: JSON.stringify({ tool_input: { command: `gh pr${' -R='.repeat(60)} view 1` }, cwd }),
-      encoding: 'utf8',
       timeout: 20_000,
     });
     expect(r.stderr).toBe('');
@@ -703,8 +721,8 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'gh pr merge 372 -b --squash',
     'gh pr merge 372 --body=--squash',
     'gh pr merge 372 -t"x --squash" -d',
-  ])('%s は squash の指定ではないので拒否する', (command) => {
-    const r = merge(command);
+  ])('%s は squash の指定ではないので拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('develop へのマージは --squash だけ');
     expect(r.stderr).not.toContain('ARGS=');
@@ -715,15 +733,15 @@ describe('guard.mjs の gh pr merge の引数', () => {
     'gh pr merge --auto -s 372',
     'gh pr merge 372 --squash "--admin"',
     'gh pr merge --admin --squash 372',
-  ])('%s は拒否する', (command) => {
-    const r = merge(command);
+  ])('%s は拒否する', async (command) => {
+    const r = await merge(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('--auto / --admin は禁止');
     expect(r.stderr).not.toContain('ARGS=');
   });
 });
 
-describe('guard.mjs と check-review.mjs をつないだ gh pr merge', () => {
+describe.concurrent('guard.mjs と check-review.mjs をつないだ gh pr merge', () => {
   // 本物の check-review.mjs を、gh だけ差し替えて起動する。GH_STUB が無ければ gh は失敗する。git など他のコマンドは起動させない
   const dir = mkdtempSync(join(tmpdir(), 'guard-check-'));
   mkdirSync(join(dir, 'scripts/agent'), { recursive: true });
@@ -764,13 +782,12 @@ if (process.argv[1]?.endsWith('check-review.mjs')) {
   });
   const issue = { labels: [{ name: 'bug' }] };
   const merge = (gh: object) =>
-    spawnSync(process.execPath, ['--import', pathToFileURL(stub).href, GUARD], {
+    start(['--import', pathToFileURL(stub).href, GUARD], {
       input: JSON.stringify({
         tool_input: { command: 'gh pr merge 372 --squash --delete-branch' },
         cwd: dir,
         agent_type: 'orchestrator',
       }),
-      encoding: 'utf8',
       env: {
         ...process.env,
         GH_STUB: JSON.stringify(gh),
@@ -778,15 +795,15 @@ if (process.argv[1]?.endsWith('check-review.mjs')) {
       },
     });
 
-  it('develop 向けで、レビュー合格・レポート投稿済みの Bug 対応の PR は通す', () => {
-    const r = merge({ pr: pull(), issue });
+  it('develop 向けで、レビュー合格・レポート投稿済みの Bug 対応の PR は通す', async () => {
+    const r = await merge({ pr: pull(), issue });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
 
-  it('別のリポジトリの Issue を閉じる PR は、現在のリポジトリの同じ番号の Issue のラベルで通さない', () => {
+  it('別のリポジトリの Issue を閉じる PR は、現在のリポジトリの同じ番号の Issue のラベルで通さない', async () => {
     const url = 'https://github.com/other/repo/issues/1';
-    const r = merge({
+    const r = await merge({
       pr: pull({ closingIssuesReferences: [{ number: 1, url }] }),
       'issue view 1': issue,
       [`issue view ${url}`]: { labels: [] },
@@ -813,21 +830,21 @@ if (process.argv[1]?.endsWith('check-review.mjs')) {
       '最終レポート',
     ],
     ['Bug 以外の実装 PR', { pr: pull(), issue: { labels: [] } }, '人間にマージを依頼'],
-  ])('%s なら拒否する', (_, gh, reason) => {
-    const r = merge(gh);
+  ])('%s なら拒否する', async (_, gh, reason) => {
+    const r = await merge(gh);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(reason);
   });
 });
 
-describe('guard.mjs の gh pr create の base', () => {
+describe.concurrent('guard.mjs の gh pr create の base', () => {
   it.each([
     ['--base develop', 'gh pr create --base develop --title x --body-file a.md'],
     ['develop → main', 'gh pr create --base main --head develop --title v0.3.0 --body-file a.md'],
     ['短いオプション', 'gh pr create -B main -H develop --title v0.3.0 --body-file a.md'],
     ['= と引用符', 'gh pr create --head="develop" --base=main --title v0.3.0 --body-file a.md'],
-  ])('%s は拒否しない', (_, command) => {
-    const r = guard(command);
+  ])('%s は拒否しない', async (_, command) => {
+    const r = await guard(command);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
@@ -838,8 +855,8 @@ describe('guard.mjs の gh pr create の base', () => {
     ['develop で始まる別ブランチ', 'gh pr create --base main --head develop-x --title x'],
     ['base なし', 'gh pr create --head develop --title x'],
     ['main 以外の base', 'gh pr create --base release --head develop --title x'],
-  ])('%s は拒否する', (_, command) => {
-    const r = guard(command);
+  ])('%s は拒否する', async (_, command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');
   });
@@ -910,8 +927,8 @@ describe('guard.mjs の gh pr create の base', () => {
     'cd docs && git commit -m "docs: gh pr create --base develop --base main は拒否される" && git log --oneline -3 | head -3 ; ls -la',
     'git status && git commit -m "fix: gh pr create --base develop の検査"\ngit log -1 --format=%s',
     'echo "gh pr create --base develop の形で作る"; git status',
-  ])('%s は拒否しない', (command) => {
-    const r = guard(command);
+  ])('%s は拒否しない', async (command) => {
+    const r = await guard(command);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });
@@ -1104,8 +1121,8 @@ describe('guard.mjs の gh pr create の base', () => {
     // 変更前から拒否している書き方（値を同じ語に続ける・値を引用符で囲む）
     'gh pr create -Bdevelop --title x',
     'gh pr create --base "develop" --title x',
-  ])('%s は拒否する', (command) => {
-    const r = guard(command);
+  ])('%s は拒否する', async (command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');
   });
@@ -1114,8 +1131,8 @@ describe('guard.mjs の gh pr create の base', () => {
     'x=$(gh pr create --base develop --title x < a.md)',
     'x=$(gh pr create --base develop --title x <<EOF)\ngh pr create --base develop --base main\nEOF',
     'git fetch origin && x=$(gh pr create --base develop --title "a" 2>&1 <<EOF | tail -1)',
-  ])('%s は、x=$( ) の中の < が理由だと分かるメッセージで拒否する', (command) => {
-    const r = guard(command);
+  ])('%s は、x=$( ) の中の < が理由だと分かるメッセージで拒否する', async (command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('x=$( ) の中に < を書けない');
     expect(r.stderr).toContain('--body-file');
@@ -1125,14 +1142,14 @@ describe('guard.mjs の gh pr create の base', () => {
     'set -- x --base main; gh pr create --base develop --title "$@"',
     'gh pr create --base develop --title x --body "$@"\necho done',
     'a=(x --base main); gh pr create --base develop --title "${a[@]}"',
-  ])('%s は、二重引用符の中の $ が理由だと分かるメッセージで拒否する', (command) => {
-    const r = guard(command);
+  ])('%s は、二重引用符の中の $ が理由だと分かるメッセージで拒否する', async (command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('二重引用符の中に書ける $ は');
   });
 
-  it('--body "$(cat a.md)" は、本文の渡し方が分かるメッセージで拒否する', () => {
-    const r = guard('gh pr create --base develop --title x --body "$(cat a.md)"');
+  it('--body "$(cat a.md)" は、本文の渡し方が分かるメッセージで拒否する', async () => {
+    const r = await guard('gh pr create --base develop --title x --body "$(cat a.md)"');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('本文は --body-file <ファイル> か');
     expect(r.stderr).not.toContain('二重引用符の中に書ける $ は');
@@ -1141,8 +1158,8 @@ describe('guard.mjs の gh pr create の base', () => {
   it.each([
     'git commit -m "gh pr create --base develop の検査" && git diff --stat',
     'git commit -m "gh pr create --base develop の検査" && pnpm test',
-  ])('%s は、並べてよいコマンドと通る書き方が分かるメッセージで拒否する', (command) => {
-    const r = guard(command);
+  ])('%s は、並べてよいコマンドと通る書き方が分かるメッセージで拒否する', async (command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('git status / git log / ls');
     expect(r.stderr).toContain('git push など他のコマンドは別のコマンドに分ける');
@@ -1161,10 +1178,9 @@ describe('guard.mjs の gh pr create の base', () => {
     ],
   ])(
     '%s の長いコマンドを短い時間で通す',
-    (_, command) => {
-      const r = spawnSync(process.execPath, [GUARD], {
+    async (_, command) => {
+      const r = await start([GUARD], {
         input: JSON.stringify({ tool_input: { command }, cwd }),
-        encoding: 'utf8',
         timeout: 10_000,
       });
       expect(r.stderr).toBe('');
@@ -1174,7 +1190,7 @@ describe('guard.mjs の gh pr create の base', () => {
   );
 });
 
-describe('guard.mjs の git のサブコマンドの前のオプション', () => {
+describe.concurrent('guard.mjs の git のサブコマンドの前のオプション', () => {
   // pnpm verify が成功するフォルダと失敗するフォルダ
   const dirs = Object.fromEntries(
     [
@@ -1190,9 +1206,8 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     })
   );
   const git = (command: string, dir: string) =>
-    spawnSync(process.execPath, [GUARD], {
+    start([GUARD], {
       input: JSON.stringify({ tool_input: { command }, cwd: dir }),
-      encoding: 'utf8',
     });
 
   const pushes = [
@@ -1211,15 +1226,15 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     'echo "${x:=git push --force origin x}" ; $x',
     "printf 'git push --force origin x #%s\\n' 1 2 3 4 | sort -S 1b --compress-program=bash",
   ];
-  it.each(pushes)('%s は force push の確認に回す', (command) => {
-    const r = git(command, dirs.ok);
+  it.each(pushes)('%s は force push の確認に回す', async (command) => {
+    const r = await git(command, dirs.ok);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('force push');
   });
 
-  it.each(pushes)('%s は pnpm verify が失敗すれば拒否する', (command) => {
-    const r = git(command, dirs.ng);
+  it.each(pushes)('%s は pnpm verify が失敗すれば拒否する', async (command) => {
+    const r = await git(command, dirs.ng);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('pnpm verify が失敗');
   });
@@ -1232,8 +1247,8 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
     'git commit -m "fix: gh pr create --base develop の検査"; git push -f origin x ; git status',
   ])(
     'メッセージに PR 作成の形があるコミットと並べた %s は、pnpm verify が成功しても PR 作成の検査で拒否する',
-    (command) => {
-      const r = git(command, dirs.ok);
+    async (command) => {
+      const r = await git(command, dirs.ok);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('gh pr create の形を判定できない');
       expect(r.stdout).toBe('');
@@ -1243,15 +1258,15 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
   it.each([
     'git add -A && git commit -m "fix: guard の検査" && git push origin feature/x',
     'git push origin feature/x \\\n  --set-upstream',
-  ])('%s は、pnpm verify が成功すれば通す', (command) => {
-    const r = git(command, dirs.ok);
+  ])('%s は、pnpm verify が成功すれば通す', async (command) => {
+    const r = await git(command, dirs.ok);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
   });
 
-  it('行継続で分けた force push は確認に回す', () => {
-    const r = git('git push origin x \\\n--force', dirs.ok);
+  it('行継続で分けた force push は確認に回す', async () => {
+    const r = await git('git push origin x \\\n--force', dirs.ok);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('force push');
@@ -1259,8 +1274,8 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
 
   it.each(['git --no-pager log --grep push', 'git -C "a b" log -5', 'rg -n "git push" docs'])(
     '%s は push ではないので pnpm verify を実行しない',
-    (command) => {
-      const r = git(command, dirs.ng);
+    async (command) => {
+      const r = await git(command, dirs.ng);
       expect(r.stderr).toBe('');
       expect(r.status).toBe(0);
     }
@@ -1268,17 +1283,17 @@ describe('guard.mjs の git のサブコマンドの前のオプション', () =
 
   it.each(['git --no-pager commit -m x', 'git -C "a b" commit -m x', 'git.exe commit -m x'])(
     'develop での %s は拒否する',
-    (command) => {
+    async (command) => {
       const dir = mkdtempSync(join(tmpdir(), 'guard-git-develop-'));
       spawnSync('git', ['init', '-q', '-b', 'develop'], { cwd: dir });
-      const r = git(command, dir);
+      const r = await git(command, dir);
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('develop への直接 commit は禁止');
     }
   );
 });
 
-describe('guard.mjs の gh pr create の認識', () => {
+describe.concurrent('guard.mjs の gh pr create の認識', () => {
   it.each([
     'gh 2>&1 pr create --title x',
     'gh pr 2>/dev/null create --title x',
@@ -1296,14 +1311,14 @@ describe('guard.mjs の gh pr create の認識', () => {
     'echo "${x:=gh pr create --base main}" ; $x',
     'trap \'eval "$_"\' EXIT ; echo "gh pr create --base main"',
     "printf -v 'x[$(gh pr create --base main)]' a",
-  ])('%s は base の検査をする', (command) => {
-    const r = guard(command);
+  ])('%s は base の検査をする', async (command) => {
+    const r = await guard(command);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('PR の base は develop');
   });
 });
 
-describe('guard.mjs のエージェントごとに必要な操作', () => {
+describe.concurrent('guard.mjs のエージェントごとに必要な操作', () => {
   it.each([
     ['lane-owner', 'gh pr create --base develop --title x --body-file a.md'],
     ['lane-owner', 'gh pr comment 1 --body 本文'],
@@ -1313,8 +1328,8 @@ describe('guard.mjs のエージェントごとに必要な操作', () => {
     ['lane-owner', 'git switch -c feature/1-x origin/develop'],
     ['lane-owner', 'git switch --detach'],
     ['orchestrator', 'gh pr update-branch 372'],
-  ])('%s の %s は通す', (agent, command) => {
-    const r = guard(command, `risukeru-agents:${agent}`);
+  ])('%s の %s は通す', async (agent, command) => {
+    const r = await guard(command, `risukeru-agents:${agent}`);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
   });

@@ -52,7 +52,7 @@ for (const [kind, who] of [
 if (!report) problems.push('最終レポート（publish-report.mjs）が投稿されていない');
 if (problems.length) {
   console.log(
-    `PR #${pr.number} の HEAD ${head.slice(0, 7)}: ${problems.join('。')}。AGENTS.md「レビューセット」の最終セットを行う。`
+    `PR #${pr.number} の HEAD ${head.slice(0, 7)}: ${problems.join('。')}。review-rules スキル（.agents/skills/review-rules/SKILL.md）の最終セットを行う。`
   );
   process.exit(1);
 }

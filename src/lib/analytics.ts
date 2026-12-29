@@ -5,11 +5,7 @@ import { getAnalytics, isSupported, logEvent, type Analytics } from 'firebase/an
 
 /** 主要イベント名（snake_case で統一）。 */
 export type AnalyticsEventName =
-  | 'team_create'
-  | 'schedule_create'
-  | 'collab_confirm'
-  | 'upgrade_cta_click'
-  | 'brief_create';
+  'team_create' | 'schedule_create' | 'collab_confirm' | 'upgrade_cta_click' | 'brief_create';
 
 let analyticsInstance: Analytics | null = null;
 let initPromise: Promise<Analytics | null> | null = null;
