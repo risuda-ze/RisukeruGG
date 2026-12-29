@@ -1,3 +1,5 @@
+# Prettierで整形しないファイルやフォルダを指定するファイル
+
 node_modules
 .next
 out
