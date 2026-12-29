@@ -12,7 +12,7 @@ function Fail([string]$message) {
 }
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Fail "Node.js is not installed. Please install Node.js 22+ first."
+    Fail "Node.js is not installed. Please install Node.js 26+ first."
 }
 
 Write-Host "Checking Firebase Emulator (http://localhost:4000) ..."

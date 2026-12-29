@@ -12,7 +12,7 @@ function Fail([string]$message) {
 }
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Fail "Node.js が見つかりません。Node.js 20+ をインストールしてください。"
+    Fail "Node.js が見つかりません。Node.js 26+ をインストールしてください。"
 }
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
