@@ -1,6 +1,6 @@
 import type { CollabComment, CollabParticipant } from '@/types/entities';
 
-/** 「回答」の欄に出す回答の値。集計と同じ 3 種類だけを扱い、それ以外（未回答・maybe など）は null（表示は「—」） */
+/** 「回答」の欄に出す回答の値。集計と同じ 3 種類だけを扱い、それ以外（未回答・想定外の値など）は null（表示は「—」） */
 export type ResponseMark = 'ok' | 'ng' | 'pending' | null;
 
 export interface CollabResponseRow {
