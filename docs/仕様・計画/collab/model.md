@@ -60,6 +60,11 @@ teams/{teamId}/collabSessions/{sessionId}   ← CollabSession ドキュメント
 - `expiresAt` は作成日時から 1〜30 日の範囲で設定する
 - `status === 'confirmed'` のときは `confirmedDate` を持ち、通常は `linkedScheduleId` も保持する
 - `status === 'open'` では共有 URL から回答可能、`confirmed` / `expired` / `cancelled` では新規回答を受け付けない
+- `participantResponses` のキー（回答者のキー）は、回答者名の `.` `#` `$` `[` `]` `/` をそれぞれ `_` に置き換えて作る。置き換えた結果が次のどちらかに当たるときは、保存先の名前として使えないため、末尾に `.` を付ける。`.` は置き換えで必ず消える文字なので、他の回答者名のキーとは重ならない
+  - `__` で始まり `__` で終わる 4 文字以上の名前（例: `[[名前]]` は `__名前__.`）
+  - JavaScript の `Object.prototype` が持つ名前（例: `constructor` は `constructor.`）
+- 同じ回答者のキーの回答は、最後に受け付けたもので上書きする
+- 公開回答の入力の条件は [requirements.md](./requirements.md) の CO-033 で定める
 - 候補日程の削除時は `participantResponses` の添字を再マッピングする
 - 公開回答でコメントが入力されたときは、`respondToCollab` が `comments` に回答コメントを追記する。チーム内からは `comments` に書き込まない
 
