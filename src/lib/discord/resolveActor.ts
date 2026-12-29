@@ -3,8 +3,7 @@ import type { TeamRole } from '@/types/entities';
 
 /** 照合の結果。所属者の UID とロール、または拒否の理由 */
 export type DiscordActor =
-  | { ok: true; uid: string; role: TeamRole }
-  | { ok: false; reason: 'unregistered' | 'ambiguous' };
+  { ok: true; uid: string; role: TeamRole } | { ok: false; reason: 'unregistered' | 'ambiguous' };
 
 /**
  * Discord で操作した人を所属者と照合する（TE-025）。

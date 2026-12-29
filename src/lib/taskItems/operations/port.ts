@@ -90,11 +90,7 @@ export interface TaskItemContext {
 export class TaskItemOperationError extends Error {
   constructor(
     public readonly code:
-      | 'permission-denied'
-      | 'not-found'
-      | 'invalid-argument'
-      | 'invalid-dates'
-      | 'limit-exceeded',
+      'permission-denied' | 'not-found' | 'invalid-argument' | 'invalid-dates' | 'limit-exceeded',
     message: string
   ) {
     super(message);

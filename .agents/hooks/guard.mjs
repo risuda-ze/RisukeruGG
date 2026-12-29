@@ -91,7 +91,7 @@ function replaceQuoted(text, closed, unclosed) {
   const open = /["']/g;
   let out = '';
   let last = 0;
-  for (let m; (m = open.exec(text)); ) {
+  for (let m; (m = open.exec(text));) {
     const c = m[0];
     let end = m.index;
     if (end >= dead[c]) {
@@ -583,7 +583,7 @@ function createView(cmd) {
   // 読み替えた後の断片。引用符・エスケープの外の文字は 1 文字ずつ入れる。
   // 処理時間を入力の長さに比例させるため、つないだ文字列を途中で読み直さない（1 つにつなぐのは最後の 1 回だけ）
   const out = [];
-  for (let i = 0; i < cmd.length; ) {
+  for (let i = 0; i < cmd.length;) {
     let m;
     if (cmd[i] === "'") {
       if (!(m = at(/'[^']*'/y, i))) return cmd;

@@ -1,8 +1,5 @@
 export type VideoRequestStatus =
-  | 'pending_discord'
-  | 'in_progress'
-  | 'review_requested'
-  | 'completed';
+  'pending_discord' | 'in_progress' | 'review_requested' | 'completed';
 export type DiscordRequestStatus = 'pending' | 'bot_queued' | 'creating' | 'created' | 'failed';
 
 export interface VideoRequestDiscord {
