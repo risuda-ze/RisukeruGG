@@ -344,6 +344,136 @@ describe('AI 相談の提案の登録', () => {
     expect(store().pendingProposals).toEqual([K]);
   });
 
+  /** 応答（fetch）を、テストが終わらせるまで返さないようにする */
+  function holdReply() {
+    const reply = Promise.withResolvers<Response>();
+    fetchMock.mockImplementationOnce(() => reply.promise);
+    return {
+      succeed: (body: string) => act(async () => reply.resolve(new Response(body))),
+      fail: () => act(async () => reply.reject(new Error('network'))),
+    };
+  }
+
+  /** 入力して送信する。応答は待たない */
+  async function submit(text: string) {
+    const textarea = defined(container.querySelector('textarea'));
+    const setValue = defined(
+      defined(Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')).set
+    );
+    await act(async () => {
+      setValue.call(textarea, text);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => defined(container.querySelector('form')).requestSubmit());
+  }
+
+  const button = (label: string) => defined(buttons().find((b) => b.textContent === label));
+  const resetButton = () =>
+    defined(container.querySelector<HTMLButtonElement>('[aria-label="会話をリセット"]'));
+  const replyWith = (p: Proposal) => `直したよ\n%%PROPOSAL%%${JSON.stringify(p)}%%/PROPOSAL%%`;
+
+  describe('応答待ちの間', () => {
+    it('AC-1・AC-2: 登録のボタンは押せず、肯定の返答も受け付けない', async () => {
+      await propose([A, C]);
+      holdReply();
+      await submit('Cは直して');
+
+      const register = button('まとめて登録する（2件）');
+      expect(register.disabled).toBe(true);
+      await act(async () => register.click());
+      await submit('OK');
+      await submit('もう一つ');
+
+      expect(mocks.createSchedule).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(store().proposalStatus).toBe('pending');
+    });
+
+    it('AC-1: 「もう一度登録する」も押せず、応答が失敗で終われば押せる', async () => {
+      await propose([B]);
+      await click('更新する');
+      const reply = holdReply();
+      await submit('直して');
+      expect(button('もう一度登録する（1件）').disabled).toBe(true);
+
+      await reply.fail();
+      expect(button('もう一度登録する（1件）').disabled).toBe(false);
+    });
+
+    it('AC-3: 応答の新しい提案は「未登録」のカードで出て、登録できる', async () => {
+      await propose([A, C]);
+      const reply = holdReply();
+      await submit('直して');
+      await reply.succeed(replyWith(T));
+
+      expect(container.textContent).not.toContain('登録しました！');
+      expect(store().proposalStatus).toBe('pending');
+      expect(button('登録する').disabled).toBe(false);
+    });
+
+    it.each([
+      ['提案つきで成功', (r: ReturnType<typeof holdReply>) => r.succeed(replyWith(T))],
+      ['失敗', (r: ReturnType<typeof holdReply>) => r.fail()],
+    ])('AC-4: リセット前の応答が%sしても、次の会話を変えない', async (_name, finish) => {
+      await propose([A]);
+      const first = holdReply();
+      await submit('1 通目');
+      await act(async () => resetButton().click());
+      holdReply();
+      await submit('2 通目');
+
+      await finish(first);
+
+      expect(store().isLoading).toBe(true);
+      expect(store().messages.map((m) => m.content)).toEqual(['2 通目', '']);
+      expect(store().pendingProposals).toEqual([]);
+      expect(container.textContent).not.toContain('エラーが発生しました');
+      await submit('3 通目');
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      ['成功', () => Promise.resolve('s-id')],
+      ['失敗', () => Promise.reject(new Error('network'))],
+    ])('AC-5: 登録の実行中はリセットできず、%sで終わればできる', async (_name, result) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const gate = Promise.withResolvers<void>();
+      mocks.createSchedule.mockImplementation(() => gate.promise.then(result));
+      await propose([A]);
+      await act(async () => button('登録する').click());
+      expect(resetButton().disabled).toBe(true);
+
+      await act(async () => gate.resolve());
+      expect(resetButton().disabled).toBe(false);
+    });
+
+    it('AC-6: 「修正する」を押しても、届いた提案のカードが出て登録できる', async () => {
+      await propose([A, C]);
+      const reply = holdReply();
+      await submit('直して');
+      await click('修正する');
+      await reply.succeed(replyWith(T));
+
+      await click('登録する');
+      expect(mocks.commit).toHaveBeenCalledTimes(1);
+      expect(mocks.createSchedule).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['提案なしで成功', (r: ReturnType<typeof holdReply>) => r.succeed('どこを直す？')],
+      ['失敗', (r: ReturnType<typeof holdReply>) => r.fail()],
+    ])('AC-7: 「修正する」で破棄したカードは、応答が%sしても戻らない', async (_name, finish) => {
+      await propose([A, C]);
+      const reply = holdReply();
+      await submit('直して');
+      await click('修正する');
+      await finish(reply);
+
+      expect(buttonLabels()).not.toContain('修正する');
+      expect(store().pendingProposals).toEqual([]);
+    });
+  });
+
   describe('実行環境の時刻帯が UTC', () => {
     const originalTz = process.env.TZ;
     beforeEach(() => {
