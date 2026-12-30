@@ -9,7 +9,7 @@
 - [動画依頼](../video-request/README.md)のスレッド作成（Functions）・納品受付（既存Botの署名付きInteractions Endpoint）
 - Discord 連携設定画面（`/integrations/discord`）
 - チームごとの Discord 通知設定（`teams/{teamId}/discord/config`）
-- タスク・コラボ・スケジュール開始前リマインダーの Discord 通知（Bot API / Webhook フォールバック）。アプリの通知はこの Discord 通知だけで、アプリ内通知・プッシュ通知・個人単位の通知設定は持たない
+- タスク・コラボ・スケジュール開始前リマインダーの Discord 通知（Bot API）。アプリの通知はこの Discord 通知だけで、アプリ内通知・プッシュ通知・個人単位の通知設定は持たない
 - Bot 招待フロー（OAuth2・CSRF 保護・チャンネル選択）
 - ギルドコマンド登録と接続解除
 - `/risukerugg` スラッシュコマンドによる AI 会話・登録（Discord 側の受け口とセッション管理）
