@@ -60,6 +60,7 @@ export default defineConfig({
         '**/e2e/settings/categories.spec.ts',
         '**/e2e/navigation.spec.ts',
         '**/e2e/gantt/gantt.spec.ts',
+        '**/e2e/gantt/bulk-delete-team-switch.spec.ts',
         '**/e2e/gantt/list.spec.ts',
         '**/e2e/gantt/status-subscribe-error.spec.ts',
         '**/e2e/team/leave-team-subscription.spec.ts',
