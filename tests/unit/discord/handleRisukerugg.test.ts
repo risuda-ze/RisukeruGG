@@ -96,7 +96,15 @@ let port: MemoryTaskItemsPort;
 
 /** タスクの代役。Firestore には Timestamp で入る */
 function item(id: string, data: Data) {
-  const row: Data = { title: id, columnId: 'col_todo', ancestorIds: [], parentId: null, ...data };
+  const dated = { createdAt: ts(new Date(0)), updatedAt: ts(new Date(0)) };
+  const row: Data = {
+    title: id,
+    columnId: 'col_todo',
+    ancestorIds: [],
+    parentId: null,
+    ...dated,
+    ...data,
+  };
   const toTs = (v: unknown) => (v instanceof Date ? ts(v) : v);
   return { id, data: { ...row, startAt: toTs(row.startAt), dueAt: toTs(row.dueAt) } };
 }

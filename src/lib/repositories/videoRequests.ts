@@ -8,16 +8,24 @@ import {
   setDoc,
   Timestamp,
   type DocumentData,
+  type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '@/lib/firebase/client';
+import { convertSnapshot } from '@/lib/firebase/snapshot';
 import type { VideoDelivery, VideoRequest } from '@/types/videoRequests';
 
 const functions = getFunctions(undefined, 'asia-northeast1');
 
 function date(value: unknown): Date | null {
   return value instanceof Timestamp ? value.toDate() : null;
+}
+
+function requiredDate(id: string, data: Record<string, unknown>, field: string): Date {
+  const value = date(data[field]);
+  if (!value) throw new Error(`動画依頼 ${id} の ${field} が日時ではありません`);
+  return value;
 }
 
 function deliveries(data: Record<string, unknown>): VideoDelivery[] {
@@ -76,8 +84,8 @@ function toVideoRequest(id: string, data: Record<string, unknown>): VideoRequest
       error: (discord.error as string | null | undefined) ?? null,
     },
     createdBy: String(data.createdBy),
-    createdAt: date(data.createdAt) ?? new Date(0),
-    updatedAt: date(data.updatedAt) ?? new Date(0),
+    createdAt: requiredDate(id, data, 'createdAt'),
+    updatedAt: requiredDate(id, data, 'updatedAt'),
   };
 }
 
@@ -103,9 +111,12 @@ export function subscribeVideoRequests(
   const ref = collection(db, 'teams', teamId, 'videoRequests');
   return onSnapshot(
     query(ref, orderBy('createdAt', 'desc')),
-    (snap) => {
-      callback(snap.docs.map((d) => toVideoRequest(d.id, d.data() as Record<string, unknown>)));
-    },
+    convertSnapshot(
+      (snap: QuerySnapshot) =>
+        snap.docs.map((d) => toVideoRequest(d.id, d.data() as Record<string, unknown>)),
+      callback,
+      onError
+    ),
     onError
   );
 }

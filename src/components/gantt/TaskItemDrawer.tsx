@@ -178,6 +178,9 @@ function TaskItemDetail({
   const children = loadedChildren ?? [];
   const [events, setEvents] = useState<TaskItemEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** 購読の失敗。操作のエラーと分け、操作を始めても消さない */
+  const [childrenFailed, setChildrenFailed] = useState(false);
+  const [eventsFailed, setEventsFailed] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [datesError, setDatesError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -186,14 +189,24 @@ function TaskItemDetail({
   const [deleting, setDeleting] = useState<{ count: number | null } | null>(null);
 
   useEffect(() => {
-    const onError = () => setError('子タスクと変更の記録を読み込めませんでした');
     const unsubChildren = subscribeTaskItemChildren(
       ctx.teamId,
       item.id,
-      setLoadedChildren,
-      onError
+      (next) => {
+        setLoadedChildren(next);
+        setChildrenFailed(false);
+      },
+      () => setChildrenFailed(true)
     );
-    const unsubEvents = subscribeTaskItemEvents(ctx.teamId, item.id, setEvents, onError);
+    const unsubEvents = subscribeTaskItemEvents(
+      ctx.teamId,
+      item.id,
+      (next) => {
+        setEvents(next);
+        setEventsFailed(false);
+      },
+      () => setEventsFailed(true)
+    );
     return () => {
       unsubChildren();
       unsubEvents();
@@ -283,9 +296,11 @@ function TaskItemDetail({
     </Field>
   );
 
-  const errorLine = error && (
+  const shownError =
+    error ?? (childrenFailed || eventsFailed ? '子タスクと変更の記録を読み込めませんでした' : null);
+  const errorLine = shownError && (
     <p role="alert" className="text-caption text-danger">
-      {error}
+      {shownError}
     </p>
   );
 
