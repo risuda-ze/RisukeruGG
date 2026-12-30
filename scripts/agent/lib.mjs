@@ -79,7 +79,7 @@ export function assertNoSensitive(text, what) {
  * branch がリモートに無ければ、履歴を共有しない orphan ブランチとして作る。repo は作業するリポジトリ。
  * include（ファイル名 → 真偽）を渡すと、srcDir 直下の該当するファイルだけを置く。
  * 同じリポジトリで同時に実行できるよう、ローカルの branch は使わず、detached の一時ワークツリーから push する。
- * ほかの実行に先を越されて push が拒否されたら、最新のリモートの上に作り直す（retries 回まで）
+ * push が拒否されたら（ほかの実行に先を越されたときなど）、最新のリモートの上に作り直す（retries 回まで）
  * @param {{ repo?: string, branch: string, srcDir: string, destName: string, message: string, include?: (name: string) => boolean, retries?: number }} opts
  */
 export function pushDirToBranch(opts) {
@@ -110,8 +110,8 @@ export function pushDirToBranch(opts) {
     const push = ['-C', wt, 'push', 'origin', `HEAD:refs/heads/${branch}`];
     const r = sh('git', push, { allowFail: true });
     if (r.status === 0) return;
-    // `[rejected]` はリモートが先に進んでいたときの拒否。ほかの失敗は作り直しても通らない
-    if (!retries || !r.stderr.includes('[rejected]')) {
+    // 先を越された拒否は、取得前なら `[rejected]`、同時の push なら `[remote rejected]`。拒否でない失敗は作り直しても通らない
+    if (!retries || !r.stderr.includes('rejected]')) {
       throw new Error(`git ${push.join(' ')} が失敗: ${r.stderr || r.stdout}`);
     }
     pushDirToBranch({ ...opts, retries: retries - 1 });

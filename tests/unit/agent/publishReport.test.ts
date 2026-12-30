@@ -176,6 +176,9 @@ describe('pushDirToBranch', () => {
     ['コミット直後', 'post-commit', true],
     ['ファイルを置いた直後', 'pre-commit', false],
     ['コミット直後', 'post-commit', false],
+    // リモートの ref を受け取った後に先を越される。拒否は [remote rejected] になる
+    ['push の直前', 'pre-push', true],
+    ['push の直前', 'pre-push', false],
   ])(
     '%s（%s）に後の実行が始まっても、両方のレポートがリモートに残る（リモートにブランチあり: %s）',
     (_, hook, onRemote) => {
@@ -188,7 +191,7 @@ describe('pushDirToBranch', () => {
         second,
         `import { writeFileSync } from 'node:fs';
          import { pushDirToBranch } from ${JSON.stringify(LIB_URL)};
-         // 後の実行の commit でも hook が動くので、2 回目は始めない
+         // 後の実行の commit・push でも hook が動くので、2 回目は始めない
          try { writeFileSync(${JSON.stringify(done)}, '', { flag: 'wx' }); } catch { process.exit(0); }
          pushDirToBranch(${JSON.stringify(opts)});
          writeFileSync(${JSON.stringify(done)}, 'ok');`
@@ -206,6 +209,28 @@ describe('pushDirToBranch', () => {
       expect(remoteGit('show', 'review-reports:pr-1/report.md')).toBe('v1');
       expect(remoteGit('show', 'review-reports:pr-2/report.md')).toBe('v1');
       if (onRemote) expect(remoteGit('show', 'review-reports:pr-0/report.md')).toBe('v1');
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+      expect(git('branch', '--list', 'review-reports*')).toBe('');
+    },
+    GIT_TIMEOUT
+  );
+
+  it(
+    'push の拒否が続いたら、3 回作り直した後に git の出力を含むエラーにして後始末する',
+    () => {
+      const { root, git, push } = setup();
+      const tries = join(root, 'tries');
+      const sq = `'${tries.replaceAll('\\', '/')}'`;
+      // 5 回目からは受け付ける。上限が効かないときに、無限に繰り返さず失敗させる
+      writeFileSync(
+        join(root, 'remote.git', 'hooks', 'pre-receive'),
+        `#!/bin/sh\necho >> ${sq}\n[ $(wc -l < ${sq}) -gt 4 ]\n`,
+        { mode: 0o755 }
+      );
+      expect(() => push('pr-1', 'm1')).toThrow(
+        / push origin HEAD:[\s\S]*pre-receive hook declined/
+      );
+      expect(readFileSync(tries, 'utf8').split('\n')).toHaveLength(5);
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
       expect(git('branch', '--list', 'review-reports*')).toBe('');
     },
