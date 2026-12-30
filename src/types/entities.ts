@@ -183,7 +183,7 @@ export interface CollabSession {
   teamId: string;
   proposedDates: Date[];
   responses: {
-    dates: Record<string, 'ok' | 'ng' | 'maybe'>;
+    dates: Record<string, 'ok' | 'ng'>;
     alternativeDates: Date[];
     respondedAt: Date;
     note: string | null;
@@ -199,7 +199,7 @@ export interface CollabSession {
   icon?: string | null;
   content?: string | null;
   participants?: CollabParticipant[];
-  participantResponses?: Record<string, Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>>;
+  participantResponses?: Record<string, Record<string, 'ok' | 'ng' | 'pending'>>;
   comments?: CollabComment[];
 }
 

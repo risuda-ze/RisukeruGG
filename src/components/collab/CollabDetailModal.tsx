@@ -393,7 +393,8 @@ export function CollabDetailModal({
     const ng: string[] = [];
     const pending: string[] = [];
     for (const [key, responses] of Object.entries(participantResponses)) {
-      const resp = responses[dateIndex.toString()];
+      // 保存済みの値は検証していないので string として扱い、3 種類以外と未回答はどの集計にも入れない
+      const resp: string | undefined = responses[dateIndex.toString()];
       if (resp === 'ok') ok.push(resolve(key));
       else if (resp === 'ng') ng.push(resolve(key));
       else if (resp === 'pending') pending.push(resolve(key));
@@ -483,12 +484,12 @@ export function CollabDetailModal({
 
   /* 削除時に participantResponses のインデックスを再マッピング */
   function remapParticipantResponses(
-    responses: Record<string, Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>>,
+    responses: Record<string, Record<string, 'ok' | 'ng' | 'pending'>>,
     deletedIndex: number
-  ): Record<string, Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>> {
-    const result: Record<string, Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>> = {};
+  ): Record<string, Record<string, 'ok' | 'ng' | 'pending'>> {
+    const result: Record<string, Record<string, 'ok' | 'ng' | 'pending'>> = {};
     for (const [respondent, dateResponses] of Object.entries(responses)) {
-      const newDateResponses: Record<string, 'ok' | 'ng' | 'maybe' | 'pending'> = {};
+      const newDateResponses: Record<string, 'ok' | 'ng' | 'pending'> = {};
       for (const [idx, val] of Object.entries(dateResponses)) {
         const n = parseInt(idx, 10);
         if (n === deletedIndex) continue;
