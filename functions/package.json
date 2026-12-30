@@ -1,6 +1,6 @@
 {
   "name": "risukeru-gg-functions",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Firebase Cloud Functions for リスケるGG",
   "scripts": {
