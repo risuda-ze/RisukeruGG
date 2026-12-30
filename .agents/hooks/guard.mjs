@@ -353,13 +353,17 @@ const FILTER_CMD = startsWith(
   `${DATA}|head|tail|wc|sort|uniq|cut|cat|tee|select-object|measure-object|out-string|out-host`
 );
 const MOVE_CMD = startsWith(MOVE);
-// 表のコマンドのうち、オプションで引数・標準入力を実行するもの。printf -v は変数名の添字の $( ) を実行し、
-// sort --compress-program（GNU の長いオプションは先頭部分で指定できるので --c で始まるもの全部）は標準入力を別のプログラムに渡す
+/**
+ * 表のコマンドのうち、オプションで引数・標準入力を実行するもの。printf -v は変数名の添字の $( ) を実行し、
+ * sort --compress-program（GNU の長いオプションは先頭部分で指定できるので --c で始まるもの全部）は標準入力を別のプログラムに渡す。
+ * rg の --pre / --hostname-bin は指定したプログラムを起動する
+ */
 const SELF_EXEC = [
   [startsWith('printf'), /\s-v/],
   [startsWith('sort'), /\s--c/i],
-  // --receive-pack / --exec / --upload-pack と ext:: の URL（長いオプションは先頭部分でも指定できる）
-  [/^git(?:\s+-C\s+\S+)?\s+(?:push|fetch)\b/i, /\s--(?:rece|exe|upl)|::/i],
+  // --receive-pack / --exec / --upload-pack と ext:: の URL。長いオプションは一意な先頭部分で指定できる（push の --e は --exec）
+  [/^git(?:\s+-C\s+\S+)?\s+(?:push|fetch)\b/i, /\s--(?:rece|e|upl)|::/i],
+  [startsWith('rg'), /\s--(?:pre(?![\w-])|hostname-bin)/],
 ];
 // コマンド名の表 cmd のコマンドで始まり、引数の中でも別のコマンドを起動しないセグメントか。
 // 括弧・波括弧（$( )・<( )・>( )・スクリプトブロック）と &（リダイレクトの 2>&1・&> 以外）が無いこと
@@ -399,10 +403,24 @@ const CAT_VALUE = /"\$\(cat <<-?[ \t]*(['"]?)\w+\1[ \t]*\n[ \t]*\)"/g;
 // 引用符なしの終端語の本文で、bash が実行するコマンド置換（$( )・` `・${ cmd; }）
 const SUBSTITUTION = /\$\(|`|\$\{[\s|]/;
 
-// 引用符の塊か、語の先頭の # 以降のコメント。左から順に読むので、コメント内の引用符は次の行と対にならない
-const ATOM_OR_COMMENT = new RegExp(`${ATOM}|(?<![^\\s;&|()])#[^\\n]*`, 'g');
+// エスケープした文字と直後の #、引用符の塊、語の先頭の # 以降のコメント。左から順に読むので、コメント内の引用符は次の行と対にならない。
+// 語の区切りに \s は使わない（NBSP などは bash の語の区切りではないので、後ろの # はコメントにならない）
+const ATOM_OR_COMMENT = new RegExp(`\\\\[^]#*|${ATOM}|(?<![^ \\t\\n;&|()])#[^\\n]*`, 'g');
 
-// 本文を除いたコマンド code の全部が、本文を実行しないと分かる形か。1 つでも分からなければ false
+// seg が SELF_EXEC のコマンドで、そのオプションがある（fromValue なら、値が何かを読めないのであるとみなす）。
+// コマンド名は空白を含む値（git -C 'a b'）を 1 語に読み、オプションはシェルが外す \（\--exec・\-v）を除いて読む
+function selfExec(seg, fromValue = false) {
+  const [open, blank] = views(seg);
+  const plainOpen = open.replace(/\\/g, '');
+  return SELF_EXEC.some(
+    ([cmd, option]) => cmd.test(blank) && (fromValue || option.test(plainOpen))
+  );
+}
+
+/**
+ * 本文を除いたコマンド code の全部が、本文を実行しないと分かる形か。1 つでも分からなければ false。
+ * --% とコメントを消した後も残る # は分からない形（PowerShell は <# #>・{}# の後ろの << を演算子と読まず、次の行を実行する）
+ */
 function keepsData(code) {
   const text = code
     .replace(ATOM_OR_COMMENT, (q) => (q[0] === '#' ? '' : q))
@@ -411,17 +429,15 @@ function keepsData(code) {
   const exposed = text.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? "''" : q));
   const bare = text.replace(new RegExp(ATOM, 'g'), '');
   // 二重引用符の中も含む置換と bash の $'...'、引用符の外の括弧（サブシェル・関数定義・プロセス置換）、閉じない引用符、
-  // 語に続く <<（PowerShell はコマンド名や引数の一部と読む）
-  if (/\$\(|`|\$''/.test(exposed) || /["'()]|[^\s<]<</.test(bare)) return false;
+  // 語に続く <<（PowerShell はコマンド名や引数の一部と読む）、--% と残った #
+  if (/\$\(|`|\$''/.test(exposed) || /["'()#]|--%|[^\s<]<</.test(bare)) return false;
   return splitOutside(text, '&&|\\|\\||[;|&\\n]').every((part, k) => {
     const seg = part.trim();
     if (k % 2 || !seg) return true;
     return (
       KEEPS_DATA.test(views(seg)[1]) &&
       // 引数を実行するオプションがあるコマンドは、本文が引数になる形（'<cat>'）も含めない
-      !SELF_EXEC.some(
-        ([cmd, option]) => cmd.test(seg) && (seg.includes("'<cat>'") || option.test(views(seg)[0]))
-      )
+      !selfExec(seg, seg.includes("'<cat>'"))
     );
   });
 }
@@ -443,9 +459,22 @@ function runnableBodies(cmd) {
   });
 }
 
+/**
+ * 引用符なしの終端語の本文は、中の引用符や << が字面のままで置換が実行されるので、本文だけを読み直すと置換を見落とす。
+ * そのときは << を外した全体も読み、引用符の中身を隠さない。
+ * 終端語は本文を除いた行で探す（引用符付きの本文で <<EOF に触れただけの文書を対象にしない）
+ */
+const expands =
+  stripHeredocs(command).some(({ line }) => /(?<!<)<<-?[ \t]*[A-Za-z_]/.test(line)) &&
+  SUBSTITUTION.test(command.replace(/\\\n/g, ''));
+
 // 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
 // Set は反復中に足した要素も回る
 const readingSet = new Set([command, joinContinued(command)]);
+if (expands) {
+  const open = command.replace(/<</g, '  ');
+  readingSet.add(open).add(joinContinued(open));
+}
 for (const r of readingSet) {
   for (const body of runnableBodies(r)) readingSet.add(body).add(joinContinued(body));
 }
@@ -595,12 +624,10 @@ function quietOf(lines, segments, plain, also = []) {
           line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q))
         )
     ) &&
-    !segments.some((s) =>
-      SELF_EXEC.some(([cmd, option]) => cmd.test(s.seg) && option.test(views(s.seg)[0]))
-    )
+    !segments.some((s) => selfExec(s.seg))
   );
 }
-const quiet = quietOf(lines, segments, plain);
+const quiet = !expands && quietOf(lines, segments, plain);
 
 // PR 作成の検査で通す \。次が文字・数字・_ . のもの（C:\a\b.md）。bash は \ を外し、PowerShell は \ をそのまま読むが、
 // どちらも語の数と引用符の範囲は変わらない（値の文字だけが変わる）
@@ -703,6 +730,7 @@ function checkCreate(command) {
   const readable = ls.every(({ line }) => isPlain(line.replace(SAFE_ESC, '')));
   // HEREDOC_VALUE を '' に読み替えたコマンドでは、引用符の中身を隠さない（値が sort の --compress-program= のようなオプションでも '' に見える）
   const calm =
+    !expands &&
     !(flat !== command && command.includes('"$(cat <<')) &&
     quietOf(
       ls,

@@ -118,6 +118,31 @@ describe.concurrent('guard.mjs の実行されうるヒアドキュメント本�
     ['表のコマンドの名前の関数定義', wrap("echo () ( bash ); echo <<'EOF'")],
     ['本文がオプションになる git fetch', wrap("git fetch \"$(cat <<'EOF'", MERGE, '\n)" o')],
     ['echo a<<EOF', wrap('echo a<<EOF')],
+    // PowerShell が <<EOF を演算子と読まず、次の行を実行する形
+    ['--% の後ろの <<', wrap('echo --% <<EOF')],
+    ['<# #> の中の <<', wrap('echo x <# <<EOF #>')],
+    ['@{}# の後ろの <<', wrap('echo @{}# <<EOF')],
+    ['{}# の後ろの <<', wrap('echo {}# <<EOF')],
+    ['{a}# の後ろの <<', wrap('echo {a}# <<EOF')],
+    ['2>&1# の後ろの <<', wrap('echo 2>&1# <<EOF')],
+    // コメントでない # の後ろの bash
+    ['\\ # の後ろの bash', wrap("cat <<'EOF' > a.sh; echo \\ #; bash a.sh")],
+    ['\\;# の後ろの bash', wrap("cat <<'EOF' > a.sh; echo \\;#; bash a.sh")],
+    ['NBSP# の後ろの bash', wrap("cat <<'EOF' > a.sh; echo a\u00a0#; bash a.sh")],
+    // 別のプログラムを起動するオプション
+    [
+      "git -C 'a b' fetch",
+      wrap("cat <<'EOF' > a.sh; git -C 'a b' fetch --upload-pack='sh a.sh' o"),
+    ],
+    [
+      'git -C "a b" fetch',
+      wrap("cat <<'EOF' > a.sh; git -C \"a b\" fetch --upload-pack='sh a.sh' o"),
+    ],
+    ['printf \\-v', wrap("cat <<'EOF' > a.sh; printf \\-v 'x[$(bash a.sh)]' y")],
+    ['sort \\--compress-program', wrap("cat <<'EOF' | sort \\--compress-program=bash -S 1")],
+    ['rg --pre', wrap("cat <<'EOF' > a.sh; rg --pre bash x a.sh")],
+    ['rg --pre=', wrap("cat <<'EOF' > a.sh; rg --pre=bash x a.sh")],
+    ['rg --hostname-bin', wrap("cat <<'EOF' > a.sh; rg --hostname-bin ./a.sh x")],
   ])('%s の本文の gh pr merge を拒否する', async (_, command) => {
     const r = await guard(command);
     expect(r.status).toBe(2);
@@ -167,6 +192,45 @@ describe.concurrent('guard.mjs の実行されうるヒアドキュメント本�
     ['無害な置換のある <<EOF', wrap('cat <<EOF > a.md', '日付: $(date)')],
     ['分からない受け手の無害な本文', wrap("python - <<'EOF'", 'print(1)')],
   ])('%s は通す', async (_, command) => {
+    const r = await guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  // 引用符なしの本文は、中の引用符や << が字面のままで、置換が実行される
+  const substituted = [
+    ["echo '…' の中", (c: string) => wrap('cat <<EOF', `echo '${c}'`)],
+    ["内側の <<'X'", (c: string) => wrap('cat <<EOF', `cat <<'X'\n${c}\nX`)],
+    ['字下げした終端語の後ろ', (c: string) => wrap('cat <<EOF', ` EOF\ncat <<'EOF'\n${c}`)],
+  ] as const;
+  it.each(substituted)('<<EOF の本文の %s の置換を拒否する', async (_, form) => {
+    const [merge, tick, create, push] = await Promise.all(
+      [
+        `$(${MERGE})`,
+        `\`${MERGE}\``,
+        '$(gh pr create --base main --title x)',
+        '$(git push origin main)',
+      ].map((c) => guard(form(c)))
+    );
+    for (const r of [merge, tick]) {
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(denied);
+    }
+    expect(create.status).toBe(2);
+    expect(create.stderr).toContain('PR の base は develop');
+    expect(push.status).toBe(2);
+    expect(push.stderr).toContain('pnpm verify が失敗');
+  });
+
+  // 引用符付きの本文の中で <<EOF に触れただけの文書は、置換の検査の対象にしない
+  const DOC = `説明: \`cat <<EOF\` の形を検査する\n${MERGE} は人が実行する\ngh pr create --base main は拒否する`;
+  it.each([
+    ['cat > a.md', wrap("cat > a.md <<'EOF'", DOC)],
+    ['gh pr comment', wrap("gh pr comment 1 --body-file - <<'EOF'", DOC)],
+    ['git commit -F -', wrap("git commit -F - <<'EOF'", DOC)],
+    ['--body-file -', wrap("gh pr create --base develop -t x --body-file - <<'EOF'", DOC)],
+    ['"$(cat)"', wrap("gh pr create --base develop -t x --body \"$(cat <<'EOF'", DOC, '\n)"')],
+  ])('<<EOF に触れた文書を %s に渡す形は通す', async (_, command) => {
     const r = await guard(command);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
@@ -1361,6 +1425,18 @@ describe.concurrent('guard.mjs の git のサブコマンドの前のオプシ�
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
   });
+
+  it.each(['--ex=', '--e=', '\\--exec=', '--e\\xec='])(
+    'git push %s と書いた本文の実行は、pnpm verify が成功しても拒否する',
+    async (option) => {
+      const r = await git(
+        `cat <<'EOF' > a.sh; git push ${option}'sh a.sh' o\ngh pr merge 1 --admin\nEOF`,
+        dirs.ok
+      );
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+    }
+  );
 
   it('行継続で分けた force push は確認に回す', async () => {
     const r = await git('git push origin x \\\n--force', dirs.ok);
