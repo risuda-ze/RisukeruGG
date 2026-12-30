@@ -14,6 +14,7 @@ import {
   TaskItemOperationError,
   type TaskItemContext,
 } from '@/lib/taskItems/operations';
+import { useAuthStore } from '@/stores/auth';
 import type { TaskItem } from '@/types/taskItems';
 
 const SAVE_ERROR = '保存に失敗しました。時間をおいてもう一度お試しください';
@@ -38,6 +39,7 @@ export interface GanttSelection {
  * ガントの編集モード（行にチェックを入れて、まとめて削除する）。メンバーの PC 表示（md 以上）だけ。
  * 返した editButton・toolbar・dialog を画面に置き、selection と onRowsChange を GanttChart に渡す。
  * md 未満の間は表示を出さず、編集モード・チェック・エラーは持ち続ける。
+ * アクティブチームが変わったら、編集モード・チェック・エラー・確認を何も削除せずに破棄する。
  */
 export function useGanttBulkDelete(): {
   editButton: ReactNode;
@@ -58,9 +60,20 @@ export function useGanttBulkDelete(): {
     error: string | null;
   }>({ confirm: null, error: null });
   const [busy, setBusy] = useState(false);
+  // 別タブの切り替えでは currentTeamId が先に変わり、ctx の元になる currentTeam は後から変わるので両方を見る
+  const teamKey = useAuthStore((s) => `${s.currentTeamId}/${s.currentTeam?.id}`);
+  const [shownTeamKey, setShownTeamKey] = useState(teamKey);
 
   // md 未満になったら、開いている確認を何も削除せずに閉じる。削除の実行中は終わるまで閉じない
   if (isMobile && confirm && !busy) setDialog({ confirm: null, error });
+
+  // 削除の実行中の確認だけは残す。runDelete は開始時の ctx（元のチーム）で最後まで実行して閉じる
+  if (shownTeamKey !== teamKey) {
+    setShownTeamKey(teamKey);
+    setEditing(false);
+    setCheckedIds(new Set());
+    setDialog((s) => ({ confirm: busy ? s.confirm : null, error: null }));
+  }
 
   // 選択に数えるのは、チェックが入っていて、行として表示されているタスクだけ
   const selected = rowItems.filter((i) => checkedIds.has(i.id));
