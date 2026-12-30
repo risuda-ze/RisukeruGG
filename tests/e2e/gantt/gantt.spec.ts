@@ -2,10 +2,8 @@ import { defined } from '../../helpers/defined';
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * ガントチャートの主要経路（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。メンバーのテストは自分で作ったタスクを最後に削除する。
- */
+// ガントチャートの主要経路（emulator 専用）
+// Emulator + シード（scripts/seed.mjs）が必要。メンバーのテストは自分で作ったタスクを最後に削除する
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

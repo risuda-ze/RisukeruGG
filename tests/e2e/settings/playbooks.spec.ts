@@ -2,11 +2,8 @@ import { defined } from '../../helpers/defined';
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * 進め方設定（/settings/playbooks）の主要経路（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。シードのチームに進め方は無い前提で、
- * 作った進め方はテストの最後に削除する。
- */
+// 進め方設定（/settings/playbooks）の主要経路（emulator 専用）。Emulator + シード（scripts/seed.mjs）が必要
+// シードのチームに進め方は無い前提で、作った進め方はテストの最後に削除する
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * 確定済みコラボの「コピーして新規作成」は、タイトルを引き継いだ新規作成フォームを開く（CO-019・CO-020）。
- * Emulator + シード（scripts/seed.mjs）が必要。作成までは行わず、データは変更しない
- * （パートナー名・有効期限を引き継いで作成することは tests/unit/collab/collabDuplicate.test.tsx で確かめる）。
- */
+// 確定済みコラボの「コピーして新規作成」は、タイトルを引き継いだ新規作成フォームを開く（CO-019・CO-020）。Emulator + シード（scripts/seed.mjs）が必要。
+// 作成せずデータは変えない（パートナー名・有効期限を引き継ぐ作成は tests/unit/collab/collabDuplicate.test.tsx で確かめる）
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

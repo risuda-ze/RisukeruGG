@@ -147,10 +147,8 @@ test.describe('SC-001〜SC-008: taro でサインイン', () => {
   });
 });
 
-/**
- * コラボ詳細の「回答」の欄（CO-029 / CO-030）。
- * シード（scripts/seed.mjs）の collab006「回答つきコラボ調整」を使う。データは変更しない。
- */
+// コラボ詳細の「回答」の欄（CO-029 / CO-030）
+// シード（scripts/seed.mjs）の collab006「回答つきコラボ調整」を使う。データは変更しない
 test.describe('SC-013: コラボ詳細の「回答」の欄', () => {
   const SEEDED_TITLE = '回答つきコラボ調整';
 

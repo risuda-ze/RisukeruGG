@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-/**
- * Firebase Analytics 計測ユーティリティのユニットテスト。
- * 未初期化時（measurementId なし・エミュレータ・非対応ブラウザ）に
- * すべての計測呼び出しが安全に no-op になることを検証する。
- */
+// Firebase Analytics 計測ユーティリティのテスト
+// 未初期化時（measurementId なし・エミュレータ・非対応ブラウザ）に、すべての計測呼び出しが安全に no-op になることを確かめる
 
 // firebase/analytics と firebase/app をモックし、実際の初期化を回避する。
 const logEvent =

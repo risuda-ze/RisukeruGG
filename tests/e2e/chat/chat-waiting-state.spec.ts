@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * AI 相談の応答待ちの間の操作（emulator プロジェクト専用。AI-005・AI-011・AI-012）
- *
- * Emulator + シード（scripts/seed.mjs）が必要。AI は呼ばず、固定の応答を返す。何も登録しない。
- */
+// AI 相談の応答待ちの間の操作（emulator 専用。AI-005・AI-011・AI-012）
+// Emulator + シード（scripts/seed.mjs）が必要。AI は呼ばず固定の応答を返す。何も登録しない
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ timeout: 90_000 });

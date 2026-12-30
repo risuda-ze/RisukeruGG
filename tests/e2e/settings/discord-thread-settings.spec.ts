@@ -1,12 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * Discord 連携の設定画面の「タスクのスレッドとダイジェスト」の節（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。
- * Bot 連携済みの状態は Discord の実機が要るため、設定の取得・チャンネル一覧・保存の API を横取りして返す。
- * シードのデータは書き換えない。
- */
+// Discord 連携の設定画面の「タスクのスレッドとダイジェスト」の節（emulator 専用）。Emulator + シード（scripts/seed.mjs）が必要。シードは書き換えない
+// Bot 連携済みの状態は Discord の実機が要るため、設定の取得・チャンネル一覧・保存の API を横取りして返す
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

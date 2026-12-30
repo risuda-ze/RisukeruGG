@@ -35,12 +35,8 @@ import {
   type TaskItemsTransaction,
 } from './port';
 
-/**
- * タスクの操作層。画面からの書き込みはすべてここを通す。
- * 各操作は「権限判定 → 読み込み → 計画 → 変更の記録 → commit」の順で、1 回の commit にまとめる。
- * 1 回の commit で書く記録には、同じ opId と 0 からの連番 seq を付ける。
- * 値が変わらない操作は commit しない。
- */
+// タスクの操作層。画面からの書き込みはすべてここを通す。各操作は「権限判定 → 読み込み → 計画 → 変更の記録 → commit」の順で 1 回の commit にまとめる
+// 1 回の commit の記録には同じ opId と 0 からの連番 seq を付ける。値が変わらない操作は commit しない
 
 /** 1 つの最上位タスクの配下の上限。1 回の writeBatch（500 書き込み）に収めるため */
 export const MAX_DESCENDANTS = 200;
