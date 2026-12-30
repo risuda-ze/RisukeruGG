@@ -474,6 +474,103 @@ describe('AI 相談の提案の登録', () => {
     });
   });
 
+  describe('登録の実行中に画面を離れて戻る', () => {
+    async function remount() {
+      act(() => root.unmount());
+      root = createRoot(container);
+      await act(async () => root.render(<AIChatPage />));
+    }
+
+    /** タイトルごとに、テストが終わらせるまで schedule の登録を返さないようにする */
+    function holdSchedules() {
+      const gates = new Map<string, PromiseWithResolvers<string>>();
+      mocks.createSchedule.mockImplementation((_teamId: string, data: { title: string }) => {
+        const gate = Promise.withResolvers<string>();
+        gates.set(data.title, gate);
+        return gate.promise;
+      });
+      return {
+        succeed: (title: string) => act(async () => defined(gates.get(title)).resolve('s-id')),
+        fail: (title: string) =>
+          act(async () => defined(gates.get(title)).reject(new Error('network'))),
+      };
+    }
+
+    const reads = () => mocks.fetchTaskItemsInStatuses.mock.calls.length;
+
+    it('戻った後に登録が成功して終わると 1 回読み直し、コンテキストと差分表示に使う', async () => {
+      const schedules = holdSchedules();
+      await propose([A, T]);
+      await act(async () => button('まとめて登録する（2件）').click());
+      await remount();
+      expect(reads()).toBe(2);
+
+      mocks.fetchTaskItemsInStatuses.mockResolvedValue([
+        {
+          id: 'new-task',
+          title: 'Tタスク',
+          columnId: 'todo',
+          categoryId: null,
+          description: null,
+          assigneeId: null,
+          dueAt: null,
+          parentId: null,
+          ancestorIds: [],
+          order: 0,
+        },
+      ]);
+      await schedules.succeed('A予定');
+
+      expect(store().proposalStatus).toBe('done');
+      expect(reads()).toBe(3);
+
+      const update: Proposal = {
+        type: 'task_update',
+        taskId: 'new-task',
+        changes: { title: '新しい名前' },
+      };
+      fetchMock.mockImplementation(async () => new Response(replyWith(update)));
+      await send('名前を変えて');
+
+      const body = JSON.parse(defined(fetchMock.mock.calls.at(-1))[1].body as string);
+      expect(body.context.tasks).toEqual([
+        expect.objectContaining({ id: 'new-task', title: 'Tタスク' }),
+      ]);
+      expect(container.textContent).toContain('タイトル: Tタスク → 新しい名前');
+      expect(container.textContent).not.toContain('（タスクが見つかりません）');
+    });
+
+    it.each([
+      ['途中で失敗しても 1 件登録できていれば 1 回読み直す', 'succeed', 3],
+      ['1 件も登録できなければ読み直さない', 'fail', 2],
+    ] as const)('%s', async (_name, first, expected) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const schedules = holdSchedules();
+      await propose([A, C]);
+      await act(async () => button('まとめて登録する（2件）').click());
+      await remount();
+
+      await schedules[first]('A予定');
+      if (first === 'succeed') await schedules.fail('C予定');
+
+      expect(store().proposalStatus).toBe('error');
+      expect(reads()).toBe(expected);
+    });
+
+    it('登録が終わった後に開いたときは、開いたときの 1 回だけ読む', async () => {
+      const schedules = holdSchedules();
+      await propose([A]);
+      await act(async () => button('登録する').click());
+      act(() => root.unmount());
+      await schedules.succeed('A予定');
+      expect(reads()).toBe(1);
+
+      root = createRoot(container);
+      await act(async () => root.render(<AIChatPage />));
+      expect(reads()).toBe(2);
+    });
+  });
+
   describe('実行環境の時刻帯が UTC', () => {
     const originalTz = process.env.TZ;
     beforeEach(() => {
