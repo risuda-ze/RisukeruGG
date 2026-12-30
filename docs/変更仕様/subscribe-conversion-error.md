@@ -2,7 +2,7 @@
 
 ## 目的
 
-日時の欠けたタスク・変更の記録・動画依頼が 1 件でもあると、ガント・一覧・動画依頼の画面が読み込み中のまま止まり、チームメンバーは待てばよいのか壊れているのか分からない。変換の失敗を購読の `onError` に渡し、今ある読み込み失敗の表示を出す。
+日時の欠けたタスク・変更の記録・動画依頼が 1 件でもあると、ガント・一覧・動画依頼の画面が読み込み中のまま止まり、所属者は待てばよいのか壊れているのか分からない。変換の失敗を購読の `onError` に渡し、今ある読み込み失敗の表示を出す。
 
 この変更は、日時の欠損を例外にする変更仕様（以下「元の仕様」）の続き。元の仕様は `git show 'bfce6b6^:docs/変更仕様/task-video-request-missing-timestamps.md'` で読む。実装は PR #819 に足し、このファイルも #819 で消す。
 
@@ -126,7 +126,7 @@ ID は元の仕様（AC-1〜AC-32）の続き。「失敗のスナップショ�
 
 - ユーザー指示: 変換の失敗も購読の `onError` に渡し、既存のエラー表示を出す。欠けた 1 件だけを除く案は、欠損を隠すので採らない
 - 現行の挙動（PR #819 のブランチ `origin/feature/523-missing-timestamps`。画面・ストアのコードは `develop` と同じ）
-  - コールバックの例外が `onError` に届かない理由: `firebase/firestore`（`@firebase/firestore` 4.14.1）は、コールバックを `setTimeout` の中でそのまま呼び、例外を捕まえない（`AsyncObserver`）。例外は「捕まえられなかった例外」になる
+  - コールバックの例外が `onError` に届かない理由: `firebase/firestore`（`@firebase/firestore` 4.17.2）は、コールバックを `setTimeout` の中でそのまま呼び、例外を捕まえない（`AsyncObserver`）。例外は「捕まえられなかった例外」になる
   - ガント: `src/stores/taskItems.ts:43`（`error` を出し `loading` を `false` にする）。成功時（`:48-56`・`:61-68`）に `error` を消す処理が無い。表示は `src/app/(protected)/gantt/page.tsx:194-201` で、`error` を `loading` より先に見る。このストアを使う画面はガントだけ
   - 一覧: `src/app/(protected)/gantt/list/page.tsx:88-92,198-205`
   - 担当者別: `src/app/(protected)/team/[uid]/page.tsx:52-56,176-192`
