@@ -241,3 +241,14 @@ it.each(['解除の前', '解除の応答待ちの間'])(
     expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
   }
 );
+
+it('廃止 AC-11: 登録を解除すると、Bot の追加だけの未接続の表示になる', async () => {
+  vi.stubGlobal('confirm', () => true);
+  await render(CONNECTED);
+  await act(async () => button('登録を解除する').click());
+  expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    '🎮Botをサーバーに追加',
+  ]);
+  expect(switches()).toEqual([]);
+  expect(container.querySelector('input')).toBeNull();
+});
