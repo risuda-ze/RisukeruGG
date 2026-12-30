@@ -8,10 +8,12 @@ import {
   setDoc,
   Timestamp,
   type DocumentData,
+  type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '@/lib/firebase/client';
+import { convertSnapshot } from '@/lib/firebase/snapshot';
 import type { VideoDelivery, VideoRequest } from '@/types/videoRequests';
 
 const functions = getFunctions(undefined, 'asia-northeast1');
@@ -109,9 +111,12 @@ export function subscribeVideoRequests(
   const ref = collection(db, 'teams', teamId, 'videoRequests');
   return onSnapshot(
     query(ref, orderBy('createdAt', 'desc')),
-    (snap) => {
-      callback(snap.docs.map((d) => toVideoRequest(d.id, d.data() as Record<string, unknown>)));
-    },
+    convertSnapshot(
+      (snap: QuerySnapshot) =>
+        snap.docs.map((d) => toVideoRequest(d.id, d.data() as Record<string, unknown>)),
+      callback,
+      onError
+    ),
     onError
   );
 }

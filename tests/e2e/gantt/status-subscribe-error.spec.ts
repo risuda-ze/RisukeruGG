@@ -19,6 +19,8 @@ import { signInWithEmulator } from '../../helpers/auth';
  * （1 で members の購読も評価し直されて拒否されるが、タスクの表示には使わない）
  *
  * カテゴリ（categories）の購読の失敗も、同じ利用者・チームと同じやり方（2 でカテゴリを書き換える）で確かめる。
+ *
+ * 日時の欠けたドキュメントによる変換の失敗は、ルールではなくデータで起こし、直したら開き直さずに戻ることも確かめる。
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -219,5 +221,111 @@ test.describe('カテゴリの購読の失敗', () => {
     await expect(categoryError(page)).toBeVisible();
     await expect(page.getByText(CATEGORY_NAME)).toHaveCount(0);
     await expect(page.getByText('カテゴリがありません')).toHaveCount(0);
+  });
+});
+
+test.describe('日時の欠損による変換の失敗', () => {
+  const BROKEN_TITLE = '日時の欠損の確認用のタスク';
+  const now = () => ({ timestampValue: new Date().toISOString() });
+
+  const brokenTask = () => ({
+    title: str(BROKEN_TITLE),
+    columnId: str('todo'),
+    categoryId: NULL,
+    description: NULL,
+    assigneeId: str(user.uid),
+    startAt: now(),
+    dueAt: { timestampValue: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+    allDay: { booleanValue: false },
+    parentId: NULL,
+    ancestorIds: { arrayValue: {} },
+    order: { integerValue: '1' },
+    createdBy: str(user.uid),
+    updatedBy: str(user.uid),
+    createdAt: now(),
+  });
+
+  /** 欠損のドキュメントを置いて run を動かし、終わりに消す */
+  async function withDoc(
+    page: Page,
+    path: string,
+    fields: Fields,
+    run: (path: string) => Promise<void>
+  ) {
+    const full = `teams/${user.teamId}/${path}`;
+    await writeDoc(page.request, full, fields);
+    try {
+      await run(full);
+    } finally {
+      const res = await page.request.delete(`${FIRESTORE}/${full}`, { headers: OWNER });
+      expect(res.ok()).toBe(true);
+    }
+  }
+
+  const spinner = (page: Page) => page.locator('[data-slot="spinner"]');
+
+  for (const { path, rows } of [
+    { path: () => '/gantt', rows: 'gantt-row' },
+    { path: () => '/gantt/list', rows: 'task-item-row' },
+    { path: () => `/team/${user.uid}`, rows: 'assigned-task-items' },
+  ]) {
+    test(`${rows}: updatedAt の無いタスクはエラーを出し、直すと戻る`, async ({ page }) => {
+      await withDoc(page, 'taskItems/broken', brokenTask(), async (doc) => {
+        await openAsMember(page, path());
+        await expect(loadError(page)).toBeVisible({ timeout: 30000 });
+        await expect(spinner(page)).toHaveCount(0);
+        await expect(page.getByTestId(rows)).toHaveCount(0);
+
+        await writeDoc(page.request, doc, { ...brokenTask(), updatedAt: now() });
+        await expect(loadError(page)).toHaveCount(0);
+        await expect(page.getByText(BROKEN_TITLE).first()).toBeVisible();
+      });
+    });
+  }
+
+  test('タスク詳細: createdAt が null の記録はエラーを出し、直すと消える', async ({ page }) => {
+    const event = (createdAt: Fields[string]) => ({
+      itemId: str('assigned'),
+      rootId: str('assigned'),
+      type: str('item.created'),
+      before: NULL,
+      after: NULL,
+      actorId: str(user.uid),
+      source: str('web'),
+      seq: { integerValue: '0' },
+      createdAt,
+    });
+    await withDoc(page, 'taskItemEvents/broken', event(NULL), async (doc) => {
+      await openAsMember(page, '/gantt/list?item=assigned');
+      const error = page
+        .getByRole('alert')
+        .filter({ hasText: '子タスクと変更の記録を読み込めませんでした' });
+      await expect(error).toBeVisible({ timeout: 30000 });
+      await expect(spinner(page)).toHaveCount(0);
+
+      await writeDoc(page.request, doc, event(now()));
+      await expect(error).toHaveCount(0);
+      await expect(page.getByTestId('task-item-events').getByRole('listitem')).toHaveCount(1);
+    });
+  });
+
+  test('動画依頼: updatedAt の無い依頼はエラーを出し、直すと戻る', async ({ page }) => {
+    const request = () => ({
+      teamId: str(user.teamId),
+      title: str('日時の欠損の確認用の動画依頼'),
+      createdBy: str(user.uid),
+      createdAt: now(),
+    });
+    await withDoc(page, 'videoRequests/broken', request(), async (doc) => {
+      await openAsMember(page, '/video-requests');
+      const failed = page.getByText('動画依頼の読み込みに失敗しました。');
+      await expect(failed).toBeVisible({ timeout: 30000 });
+      await expect(failed.locator('..')).toContainText('動画依頼 broken の updatedAt');
+      await expect(spinner(page)).toHaveCount(0);
+
+      await writeDoc(page.request, doc, { ...request(), updatedAt: now() });
+      await expect(failed).toHaveCount(0);
+      await expect(page.getByText('日時の欠損の確認用の動画依頼')).toBeVisible();
+    });
   });
 });

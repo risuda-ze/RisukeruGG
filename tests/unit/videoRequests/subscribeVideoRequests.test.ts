@@ -28,6 +28,7 @@ vi.mock('firebase/firestore', () => ({
   Timestamp: fs.Timestamp,
 }));
 
+import { defined } from '../../helpers/defined';
 import { subscribeVideoRequests } from '@/lib/repositories/videoRequests';
 
 const created = new Date('2026-12-01T00:00:00+09:00');
@@ -39,17 +40,57 @@ const snapshot = (...docs: Record<string, unknown>[]): Snap => ({
 
 describe('subscribeVideoRequests', () => {
   const callback = vi.fn();
+  const onError = vi.fn<(error: Error) => void>();
+  const report = vi.fn();
   beforeEach(() => {
     callback.mockReset();
-    subscribeVideoRequests('t1', callback);
+    onError.mockReset();
+    report.mockReset();
+    vi.stubGlobal('reportError', report);
+    subscribeVideoRequests('t1', callback, onError);
   });
 
   it.each([
     ['createdAt', { ...dated, createdAt: null }],
     ['updatedAt', { createdAt: dated.createdAt }],
-  ])('AC-25: %s が欠けた依頼を含むと例外を投げ、callback を呼ばない', (field, data) => {
-    expect(() => fs.onNext?.(snapshot(data))).toThrow(new RegExp(`v1 の ${field} .*[^。]$`));
+  ])('AC-33: %s が欠けた依頼を含むと onError に渡し、callback を呼ばない', (field, data) => {
+    expect(() => fs.onNext?.(snapshot(data))).not.toThrow();
+
+    expect(onError).toHaveBeenCalledOnce();
+    const error = defined(onError.mock.calls[0])[0];
+    expect(error.message).toMatch(new RegExp(`v1 の ${field} .*[^。]$`));
+    expect(report).toHaveBeenCalledExactlyOnceWith(error);
     expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('AC-36: 失敗の後に全件を変換できれば、全件を渡す', () => {
+    fs.onNext?.(snapshot({ createdAt: dated.createdAt }));
+    fs.onNext?.(snapshot(dated, dated));
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ id: 'v1' }),
+      expect.objectContaining({ id: 'v2' }),
+    ]);
+    expect(onError).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledOnce();
+  });
+
+  it('AC-37: callback の例外は捕まえず、onError に渡さない', () => {
+    const thrown = new Error('callback');
+    callback.mockImplementation(() => {
+      throw thrown;
+    });
+
+    expect(() => fs.onNext?.(snapshot(dated))).toThrow(thrown);
+    expect(onError).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('AC-38: onError が無くても、報告して例外を投げない', () => {
+    subscribeVideoRequests('t1', callback);
+
+    expect(() => fs.onNext?.(snapshot({ ...dated, createdAt: null }))).not.toThrow();
+    expect(report).toHaveBeenCalledOnce();
   });
 
   it('AC-26: 日時がそろっていれば、その日時で渡す', () => {
