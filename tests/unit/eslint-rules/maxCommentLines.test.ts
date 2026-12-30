@@ -48,6 +48,7 @@ describe('local/max-comment-lines', () => {
     ['コードの行末で始まる 3 行の /* */', ['export const a = 1; /* 1', '   2', '   3 */'], ['1-3']],
     ['1 行の /* */ が 3 行続く', ['/* 1 */', '/* 2 */', '/* 3 */', CODE], ['1-3']],
     ['2 行の // に /* */ が続く', ['// 1', '// 2', '/* 3 */', CODE], ['1-3']],
+    ['宣言の前の 3 行の //*', ['//* 1', '//* 2', '//* 3', CODE], ['1-3']],
     ['/*** で始まる 3 行の見出し', ['/*****', ' * 見出し', ' *****/', CODE], ['1-3']],
     ['/* の次の行から * が並ぶ 3 行', ['/*', ' * 説明', ' */', CODE], ['1-3']],
     ['JSDoc に続く 3 行の //', ['/** 説明 */', '// 1', '// 2', '// 3', CODE], ['2-4']],
@@ -124,7 +125,13 @@ describe('local/max-comment-lines', () => {
       'パラメータプロパティ',
       ['class A {', '  constructor(', ...JSDOC, '  private a: string', '  ) {}', '}'],
     ],
-    ['abstract のメンバー', ['abstract class A {', ...JSDOC, '  abstract f(): void;', '}']],
+    ['abstract のメソッド', ['abstract class A {', ...JSDOC, '  abstract f(): void;', '}']],
+    ['abstract のプロパティ', ['abstract class A {', ...JSDOC, '  abstract a: string;', '}']],
+    ['accessor プロパティ', ['class A {', ...JSDOC, '  accessor a = 1;', '}']],
+    [
+      'abstract の accessor プロパティ',
+      ['abstract class A {', ...JSDOC, '  abstract accessor a: string;', '}'],
+    ],
   ])('TypeScript の %s の直前の /** は検出しない', (_name, lines) => {
     expect(reportedLines(lines, tsParser)).toEqual([]);
   });

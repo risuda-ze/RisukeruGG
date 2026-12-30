@@ -16,17 +16,9 @@ const DOCUMENTABLE = [
   // Declar は TSDeclareFunction（export default のオーバーロード）も含む。値の export default は含まない
   'ExportDefaultDeclaration[declaration.type=/Declar/]',
   'ObjectExpression > Property',
-  'PropertyDefinition',
   'TSParameterProperty',
-  'MethodDefinition',
-  'AccessorProperty',
-  'TSAbstractPropertyDefinition',
-  'TSAbstractMethodDefinition',
-  'TSPropertySignature',
-  'TSMethodSignature',
-  'TSCallSignatureDeclaration',
-  'TSConstructSignatureDeclaration',
-  'TSIndexSignature',
+  // クラスのメンバーと型のシグネチャは、ノード名の末尾で拾う
+  '[type=/(Definition|AccessorProperty|Signature|SignatureDeclaration)$/]',
   'TSEnumMember',
 ].join(', ');
 
