@@ -91,7 +91,9 @@ describe('pushDirToBranch', () => {
       const { root, git, push } = setup();
       // 取得はできるが push 先が存在しないリモート
       git('remote', 'set-url', '--push', 'origin', join(root, 'no-such.git'));
-      expect(() => push('pr-1', 'm')).toThrow(/ push origin review-reports が失敗/);
+      expect(() => push('pr-1', 'm')).toThrow(
+        / push origin HEAD:refs\/heads\/review-reports が失敗/
+      );
     },
     GIT_TIMEOUT
   );
@@ -102,8 +104,8 @@ describe('pushDirToBranch', () => {
       const { root, git, remoteGit, push } = setup();
       const remote = join(root, 'remote.git');
       git('remote', 'set-url', '--push', 'origin', join(root, 'no-such.git'));
-      expect(() => push('pr-1', 'report: PR #1 @ abc1234')).toThrow(/ push origin review-reports/);
-      expect(git('branch', '--list', 'review-reports')).not.toBe('');
+      expect(() => push('pr-1', 'report: PR #1 @ abc1234')).toThrow(/ push origin HEAD:/);
+      expect(git('branch', '--list', 'review-reports*')).toBe('');
 
       git('remote', 'set-url', '--push', 'origin', remote);
       push('pr-1', 'report: PR #1 @ abc1234');
@@ -120,16 +122,18 @@ describe('pushDirToBranch', () => {
       const { root, git, remoteGit, push } = setup();
       const remote = join(root, 'remote.git');
       git('remote', 'set-url', '--push', 'origin', join(root, 'no-such.git'));
-      expect(() => push('pr-1', 'm1')).toThrow(/ push origin review-reports/);
+      expect(() => push('pr-1', 'm1')).toThrow(/ push origin HEAD:/);
       // 後始末に失敗した状態を作る: 同名ブランチを持つ一時ワークツリーを残す
       const left = mkdtempSync(join(tmpdir(), 'review-reports-'));
       rmSync(left, { recursive: true });
-      git('worktree', 'add', left, 'review-reports');
+      git('worktree', 'add', '-b', 'review-reports', left);
+      const before = git('worktree', 'list');
 
       git('remote', 'set-url', '--push', 'origin', remote);
       push('pr-1', 'm2');
       expect(remoteGit('log', '--format=%s', 'review-reports')).toBe('m2');
-      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+      // 残っていたものには触れず、この実行の分は残さない
+      expect(git('worktree', 'list')).toBe(before);
     },
     GIT_TIMEOUT
   );
@@ -146,21 +150,64 @@ describe('pushDirToBranch', () => {
         push('pr-1', 'm1');
       } else {
         git('remote', 'set-url', '--push', 'origin', join(root, 'no-such.git'));
-        expect(() => push('pr-1', 'm1')).toThrow(/ push origin review-reports/);
+        expect(() => push('pr-1', 'm1')).toThrow(/ push origin HEAD:/);
         git('remote', 'set-url', '--push', 'origin', remote);
       }
       // 後始末に失敗し、一時ディレクトリだけ消えた状態（prunable）を作る
       const left = mkdtempSync(join(tmpdir(), 'review-reports-'));
       rmSync(left, { recursive: true });
-      git('worktree', 'add', left, 'review-reports');
+      git('worktree', 'add', '-B', 'review-reports', left);
       rmSync(left, { recursive: true });
       expect(git('worktree', 'list', '--porcelain')).toContain('prunable');
+      const before = git('worktree', 'list');
 
       writeFileSync(join(root, 'src', 'report.md'), 'v2');
       push('pr-1', 'm2');
       expect(remoteGit('log', '-1', '--format=%s', 'review-reports')).toBe('m2');
       expect(remoteGit('show', 'review-reports:pr-1/report.md')).toBe('v2');
+      expect(git('worktree', 'list')).toBe(before);
+    },
+    GIT_TIMEOUT
+  );
+
+  // 先の実行の途中で、同じリポジトリから後の実行を最後まで走らせる。git の hook から別プロセスで始める
+  it.each([
+    ['ファイルを置いた直後', 'pre-commit', true],
+    ['コミット直後', 'post-commit', true],
+    ['ファイルを置いた直後', 'pre-commit', false],
+    ['コミット直後', 'post-commit', false],
+  ])(
+    '%s（%s）に後の実行が始まっても、両方のレポートがリモートに残る（リモートにブランチあり: %s）',
+    (_, hook, onRemote) => {
+      const { root, repo, src, git, remoteGit, push } = setup();
+      if (onRemote) push('pr-0', 'm0');
+      const second = join(root, 'second.mjs');
+      const done = join(root, 'second.done');
+      const opts = { repo, branch: 'review-reports', srcDir: src, destName: 'pr-2', message: 'm2' };
+      writeFileSync(
+        second,
+        `import { writeFileSync } from 'node:fs';
+         import { pushDirToBranch } from ${JSON.stringify(LIB_URL)};
+         // 後の実行の commit でも hook が動くので、2 回目は始めない
+         try { writeFileSync(${JSON.stringify(done)}, '', { flag: 'wx' }); } catch { process.exit(0); }
+         pushDirToBranch(${JSON.stringify(opts)});
+         writeFileSync(${JSON.stringify(done)}, 'ok');`
+      );
+      const sq = (p: string) => `'${p.replaceAll('\\', '/')}'`;
+      writeFileSync(
+        join(repo, '.git', 'hooks', hook),
+        // hook には GIT_DIR などが渡る。残すと後の実行の git が先の実行のワークツリーを操作する
+        `#!/bin/sh\nunset $(git rev-parse --local-env-vars)\n${sq(process.execPath)} ${sq(second)}\n`,
+        { mode: 0o755 }
+      );
+
+      push('pr-1', 'm1');
+      expect(readFileSync(done, 'utf8')).toBe('ok');
+      expect(remoteGit('show', 'review-reports:pr-1/report.md')).toBe('v1');
+      expect(remoteGit('show', 'review-reports:pr-2/report.md')).toBe('v1');
+      if (onRemote) expect(remoteGit('show', 'review-reports:pr-0/report.md')).toBe('v1');
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+      expect(git('branch', '--list', 'review-reports*')).toBe('');
     },
     GIT_TIMEOUT
   );
