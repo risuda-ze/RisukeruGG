@@ -1,13 +1,14 @@
 ---
 name: milestone-batch
-description: マイルストーン名を受け、配下の open Issue を仕分け・レーン分けし、レーンごとに lane-owner を並行起動して Issue 単位の PR を作るときに使う。結果一覧の形式は reference/result-list.md にある。
+description: マイルストーン名を受け、作業計画 Issue（milestone-phases）があればそのフェーズ順に、無ければ配下の open Issue を仕分け・レーン分けし、レーンごとに lane-owner を並行起動して Issue 単位の PR を作るときに使う。結果一覧の形式は reference/result-list.md にある。
 ---
 
 # milestone-batch
 
 ## 手順
 
-1. `gh issue list --milestone "<名前>" --state open` で配下の open Issue を取得する
+1. `gh issue list --milestone "<名前>" --state open --limit 500` で配下の open Issue を取得する
+   - `【作業計画】:<名前>` の Issue があれば、手順 2〜4 の代わりに「作業計画があるとき」を行い、手順 5 に進む
 2. 各 Issue を読み、次に仕分ける。要判断・重複・解決済みは処理対象から外し、結果一覧に載せる。クローズは人間が行う
    - 着手可: 方針・仕様が決まっている
    - 要判断: 方針・仕様が決まっていない。何を決めればよいかを結果一覧に書く（ユーザーの回答を待たずに次へ進む）
@@ -16,3 +17,20 @@ description: マイルストーン名を受け、配下の open Issue を仕分�
 3. 着手可の Issue を、同じファイルを触らない「レーン」に分ける。同じファイルを触る Issue は同じレーンに入れ、親 Issue の推奨順などに従って並べる
 4. レーンごとに lane-owner を並行起動し、`.agents/agents/orchestrator.md`「レーンの進行」「マージ」に従って全レーンを終える
 5. 全レーンの終了後、各レーンの返却（work-report を含む）・マージの結果と手順 2 の仕分け結果を `reference/result-list.md` の形式で 1 つの一覧にまとめて報告する
+
+## 作業計画があるとき
+
+作業計画は milestone-phases が登録した Issue。フェーズとレーンは分け直さない。
+
+1. 作業計画の本文を読み、フェーズ 0 の Issue の回答をコメントで確かめる
+   - 回答とみなす条件は milestone-phases の「未決かどうか」に従う
+   - 回答済み: `pending` を外し、「回答後」に書かれたフェーズ・レーンに入れる。回答で触るファイルや前提が変わるなら、milestone-phases の「見直し」で本文を更新する
+   - 未回答: 飛ばして、結果一覧に「要判断」で載せる
+2. 前提の Issue がすべて閉じているレーンから、lane-owner を並行起動する。渡すのは、前提の済んだ Issue の番号（順番どおり）と、行に書かれた「同じ PR」「AI の判断」
+   - 前提が PR なら、マージされたことを確かめる
+   - 「前提」が無い Issue は、フェーズ 0 の未回答や、ほかのレーンの終わりを待たずに始める
+   - 同じファイルを触るレーンは同時に動かさない（回答後に加わった Issue も含む。共有文書の扱いは milestone-phases の「前提とレーン」に従う）
+   - 進め方は `.agents/agents/orchestrator.md`「レーンの進行」「マージ」に従う
+3. Issue が閉じるたびに手順 2 を見直し、前提がそろった次の Issue を始める
+4. 着手できる Issue が無くなったら終える。人間のマージや回答を待つものは、待っている相手を付けて結果一覧に載せる。次に同じ指示を受けたら、手順 1 から続ける
+5. 子 Issue がすべて閉じた親 Issue と、対象の Issue がすべて閉じた作業計画のクローズを人間に依頼する

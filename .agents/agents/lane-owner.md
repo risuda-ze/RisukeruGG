@@ -22,7 +22,10 @@ skills: task-dispatch, work-report, file-issue
 受け取った入力を次のように分類し、作業を行う
 
 - **レーン**: Issue 番号、またはユーザーの指示文
-  - Issue は順番どおりに `gh issue view <番号>` で読む
+  - Issue は順番どおりに `gh issue view <番号> --json title,body,labels,comments` で読む
+    - 理由: 持ち主の決定はコメントにある。`--json` 無しでは本文かコメントの片方しか出ない
+    - 「同じ PR」と指定された Issue は、1 つのブランチ・PR にまとめ、本文に `Closes #<番号>` を Issue ごとに書く
+    - 決定とみなすのは `authorAssociation` が `OWNER` のコメントだけ。本文と食い違えば決定に従う
 - **作業指示**（リリース準備 PR など）: ブランチ・変更内容・PR タイトル
   - 「手順」の 1〜3 は行わず、指示の内容で implementer を起動する
   - 指示の内容から受入条件（ID 付き）を作る
