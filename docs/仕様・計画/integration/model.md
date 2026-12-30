@@ -12,13 +12,12 @@ Firestore コレクション配置: `teams/{teamId}/discord/config`（サブコ�
 
 | フィールド                                | 型 / 例  | 意味                                                                                                             |
 | ----------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `webhookUrl?`                             | string   | Discord Webhook URL。`channelId` 未設定時のフォールバック送信先。未設定と空文字は送信先なしとして扱う            |
 | `guildId?`                                | string   | リンク済み Discord サーバー ID。Bot 招待完了後に書き込む。未設定は未連携として扱う                               |
 | `channelId?`                              | string   | Bot 通知先チャンネル ID。Bot 招待完了後に書き込む。連携後も変更可能（IN-009-1）                                  |
 | `channelName?`                            | string   | 通知先チャンネル名（表示用）。チャンネル保存・変更時に書き込む                                                   |
 | `notifyOnTaskCreate?`                     | boolean  | タスク作成時に通知するか（Discord Bot 経由の作成は除く）。未設定は true として扱う                               |
 | `notifyOnTaskUpdate?`                     | boolean  | タスク変更時に通知するか（主要フィールドの変更のみ）。未設定は true として扱う                                   |
-| `notifyOnCollabCreate?`                   | boolean  | コラボ調整の作成時に通知するか。未設定は true として扱う                                                         |
+| `notifyOnCollabCreate?`                   | boolean  | コラボ調整の作成時に通知するか（Discord Bot 経由の作成は除く）。未設定は true として扱う                         |
 | `notifyOnCollabResponse?`                 | boolean  | コラボ調整への回答時に通知するか。未設定は true として扱う                                                       |
 | `notifyBefore1h?`                         | boolean  | スケジュール開始 1 時間前にリマインダーを送るか。未設定は true として扱う                                        |
 | `notifyBefore15min?`                      | boolean  | スケジュール開始 15 分前にリマインダーを送るか。未設定は true として扱う                                         |
@@ -63,9 +62,9 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 | ----------- | --------- | ------------------------------------------ |
 | `createdAt` | timestamp | 処理済みとして記録した日時（サーバー時刻） |
 
-## タスク通知の処理済みの記録
+## 通知の処理済みの記録
 
-コレクション: `teams/{teamId}/discordNotifiedEvents/{eventId}`。タスク作成通知・タスク変更通知（IN-003-5）が、通知チャンネルへ送る前に作る。ドキュメント ID は変更の記録（`taskItemEvents`）のドキュメント ID。削除しない
+コレクション: `teams/{teamId}/discordNotifiedEvents/{eventId}`。タスク作成通知・タスク変更通知・コラボ調整の作成通知（IN-003-5）が、通知チャンネルへ送る前に作る。ドキュメント ID は、タスクの通知では変更の記録（`taskItemEvents`）のドキュメント ID、コラボ調整の作成通知ではコラボ（`collabSessions`）のドキュメント ID。削除しない
 
 | フィールド  | 型        | 意味                                       |
 | ----------- | --------- | ------------------------------------------ |
@@ -81,7 +80,7 @@ Firestore コレクション配置: `discord_sessions/{guildId}`（ルートコ�
 
 ## 制約（アクセス制御）
 
-- `teams/{teamId}/discord/{doc}` は Firestore ルールでメンバーのみ読み書き可（Webhook URL をスタッフから隠す）。Cloud Functions / API Route（Admin SDK）はルールをバイパスして読み取る
+- `teams/{teamId}/discord/{doc}` は Firestore ルールでメンバーのみ読み書き可。Cloud Functions / API Route（Admin SDK）はルールをバイパスして読み取る
 - `discord_sessions` / `discord_bot_invite_requests` / `discord_bot_invite_pending` はルールで `allow read, write: if false`（Admin SDK 専用。クライアント不可）
 - `teams/{teamId}/discordSyncedEvents` / `discordNotifiedEvents` / `discordDigestRuns` はルールに規則を持たない（クライアントは読み書きできない。Functions だけが書く）
 - 同一 `guildId` を複数チームの config が持つことは禁止（1 サーバー 1 チーム。招待時に重複チェック）

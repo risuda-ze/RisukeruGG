@@ -8,6 +8,7 @@
 4. 候補日程を ISO 8601 UTC 文字列へ正規化して `createCollabSession` に渡す
 5. `teams/{teamId}/collabSessions/{sessionId}` を `open` 状態で作成する
 6. 公開回答ページ用の共有 URL を生成し、Discord 等で手動共有する
+7. 手順 5 の作成をきっかけに、作成の Discord 通知を送る（integration の IN-003-7）
 
 ## 公開回答フロー
 

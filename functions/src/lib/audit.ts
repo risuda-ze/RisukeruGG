@@ -10,6 +10,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 /** 操作者がいない更新（トリガー・定期実行・未認証の外部参加者）の主体 */
 export const SYSTEM_ACTOR = 'system';
 
+/** Discord 上の利用者の操作による書き込みの主体。src/lib/firebase/auditAdmin.ts と同じ値 */
+export const DISCORD_ACTOR = 'discord-bot';
+
 /** 更新時に付ける最終更新者・最終更新日時 */
 export function updatedFields(actor: string) {
   return { updatedBy: actor, updatedAt: FieldValue.serverTimestamp() };

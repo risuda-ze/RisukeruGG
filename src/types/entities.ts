@@ -212,7 +212,7 @@ export interface DiscordTeamConfig {
   channelName?: string; // 通知先チャンネル名（表示用。旧データには存在しない場合がある）
   notifyOnTaskCreate: boolean; // タスク作成時に通知（Discord 経由の作成は除く）
   notifyOnTaskUpdate: boolean; // タスク変更時に通知（主要フィールドの変更のみ）
-  notifyOnCollabCreate: boolean; // コラボ調整作成時に通知
+  notifyOnCollabCreate: boolean; // コラボ調整作成時に通知（Discord 経由の作成は除く）
   notifyOnCollabResponse: boolean; // コラボ調整への回答時に通知
   notifyBefore1h: boolean; // スケジュール開始1時間前にリマインダー通知
   notifyBefore15min: boolean; // スケジュール開始15分前にリマインダー通知
