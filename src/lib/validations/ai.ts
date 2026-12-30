@@ -15,18 +15,27 @@ export const aiPresetSchema = z.object({
   body: z
     .string()
     .transform(stripProposalMarkers)
-    .pipe(z.string().trim().min(1, '本文は必須です').max(500, '本文は500文字以内で入力してください')),
+    .pipe(
+      z.string().trim().min(1, '本文は必須です').max(500, '本文は500文字以内で入力してください')
+    ),
 });
 
 export const teamAiSettingsSchema = z.object({
   teamInstructions: z
     .string()
     .transform(stripProposalMarkers)
-    .pipe(z.string().trim().max(TEAM_INSTRUCTIONS_MAX, `追加指示は${TEAM_INSTRUCTIONS_MAX}文字以内で入力してください`)),
+    .pipe(
+      z
+        .string()
+        .trim()
+        .max(TEAM_INSTRUCTIONS_MAX, `追加指示は${TEAM_INSTRUCTIONS_MAX}文字以内で入力してください`)
+    ),
   presets: z
     .array(aiPresetSchema)
     .max(AI_PRESETS_MAX, `定型指示は${AI_PRESETS_MAX}件までです`)
-    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, { message: '定型指示の ID が重複しています' }),
+    .refine((list) => new Set(list.map((p) => p.id)).size === list.length, {
+      message: '定型指示の ID が重複しています',
+    }),
 });
 
 export type TeamAiSettingsInput = z.infer<typeof teamAiSettingsSchema>;

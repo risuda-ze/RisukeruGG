@@ -1,9 +1,10 @@
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * ロール移行で変えた Functions の入口を実コードで検証する。
  * - updateMemberRole: schemaVersion: 2 の必須化、自分自身の変更不可、対象の存在確認
- * - leaveTeam / leaveSpecificTeam / deleteAccount: 「最後のメンバー」を members の role から求める
+ * - leaveSpecificTeam / deleteAccount: 「最後のメンバー」を members の role から求める
  *
  * Firestore は functions/src/lib/admin の db をインメモリの代替に差し替える。
  * validateAuth（getAuthContext・requireMemberRole）と toTeamRole は実物を通す。
@@ -25,7 +26,7 @@ const fake = vi.hoisted(() => {
   };
 
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     ref: docRef(path),
     exists: store.has(path),
     data: () => store.get(path),
@@ -34,7 +35,7 @@ const fake = vi.hoisted(() => {
   function docRef(path: string) {
     return {
       path,
-      id: path.split('/').pop()!,
+      id: defined(path.split('/').pop()),
       get: async () => snap(path),
       update: async (data: Data) => write('update', path, data),
     };
@@ -46,7 +47,7 @@ const fake = vi.hoisted(() => {
       get: async () => {
         const docs = [...store.keys()]
           .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-          .filter((p) => filter(store.get(p)!))
+          .filter((p) => filter(defined(store.get(p))))
           .map(snap);
         return { docs, size: docs.length };
       },
@@ -94,7 +95,6 @@ vi.mock('../../../functions/src/unavailability/cleanup', () => ({
 vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ deleteUser }) }));
 
 import { updateMemberRole } from '../../../functions/src/teams/updateMemberRole';
-import { leaveTeam } from '../../../functions/src/teams/leaveTeam';
 import { leaveSpecificTeam } from '../../../functions/src/teams/leaveSpecificTeam';
 import { deleteAccount } from '../../../functions/src/auth/deleteAccount';
 
@@ -222,10 +222,7 @@ describe('updateMemberRole', () => {
 });
 
 describe('退出の「最後のメンバー」判定（members の role から求める）', () => {
-  it.each([
-    ['leaveTeam', () => leaveTeam.run(request({}))],
-    ['leaveSpecificTeam', () => leaveSpecificTeam.run(request({ teamId: TEAM }))],
-  ])(
+  it.each([['leaveSpecificTeam', () => leaveSpecificTeam.run(request({ teamId: TEAM }))]])(
     '%s: ほかの所属者がスタッフ・旧ロールだけなら退出を拒否する（operatorUids は見ない）',
     async (_name, run) => {
       // other は operatorUids に入っているが、members の role は旧値 operator なのでスタッフ扱い
@@ -239,32 +236,21 @@ describe('退出の「最後のメンバー」判定（members の role から�
     }
   );
 
-  it.each([
-    ['leaveTeam', () => leaveTeam.run(request({}))],
-    ['leaveSpecificTeam', () => leaveSpecificTeam.run(request({ teamId: TEAM }))],
-  ])('%s: ほかにメンバーがいれば退出できる（operatorUids が空でも）', async (_name, run) => {
-    putTeam(TEAM, { [ME]: 'member', m2: 'member', s1: 'staff' });
-    putMe([TEAM, 'teamB']);
-    await expect(run()).resolves.toMatchObject({ success: true });
-    expect(fake.store.has(`teams/${TEAM}/members/${ME}`)).toBe(false);
-    expect(fake.store.has(`teams/${TEAM}`)).toBe(true);
-  });
+  it.each([['leaveSpecificTeam', () => leaveSpecificTeam.run(request({ teamId: TEAM }))]])(
+    '%s: ほかにメンバーがいれば退出できる（operatorUids が空でも）',
+    async (_name, run) => {
+      putTeam(TEAM, { [ME]: 'member', m2: 'member', s1: 'staff' });
+      putMe([TEAM, 'teamB']);
+      await expect(run()).resolves.toMatchObject({ success: true });
+      expect(fake.store.has(`teams/${TEAM}/members/${ME}`)).toBe(false);
+      expect(fake.store.has(`teams/${TEAM}`)).toBe(true);
+    }
+  );
 
-  it('leaveTeam: 作ったソロチームが users.teamIds に入り、退出したチームは外れる', async () => {
-    putTeam(TEAM, { [ME]: 'member', m2: 'member' });
-    putMe([TEAM, 'teamB']);
-    await leaveTeam.run(request({}));
-    expect(fake.store.get(`users/${ME}`)).toMatchObject({
-      currentTeamId: 'newSoloTeam',
-      teamIds: ['teamB', 'newSoloTeam'],
-    });
-    expect(roleOf('newSoloTeam', ME)).toBe('member');
-  });
-
-  it('leaveTeam: ソロチームのメンバーはチームとチームコードを消して退出する', async () => {
+  it('leaveSpecificTeam: ソロチームのメンバーはチームとチームコードを消して退出する', async () => {
     putTeam(TEAM, { [ME]: 'member' });
     putMe([TEAM]);
-    await leaveTeam.run(request({}));
+    await leaveSpecificTeam.run(request({ teamId: TEAM }));
     expect(fake.store.has(`teams/${TEAM}`)).toBe(false);
     expect(fake.store.has(`teamCodes/CODE_${TEAM}`)).toBe(false);
     expect(fake.store.get(`users/${ME}`)).toMatchObject({ teamIds: ['newSoloTeam'] });

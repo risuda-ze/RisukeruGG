@@ -59,7 +59,7 @@ const TaskUpdateProposalSchema = z.object({
       columnName: z.string().max(100).optional(),
       categoryName: z.string().max(100).nullable().optional(),
     })
-    .refine((c) => Object.values(c).some((v) => v !== undefined), {
+    .refine((c) => Object.values<unknown>(c).some((v) => v !== undefined), {
       message: 'changes には少なくとも1つのフィールドが必要です',
     }),
 });

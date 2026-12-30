@@ -26,18 +26,21 @@ export const FAMILY_CLASS: Record<ColorFamily, string> = {
 };
 
 // 影は使わない。hover は枡線の色だけ変える（浮かせない）
-const cardVariants = cva('overflow-hidden rounded-lg transition-colors duration-(--duration-fast) ease-out', {
-  variants: {
-    variant: {
-      default: 'border border-border bg-card',
-      specimen: 'border-2',
-      flat: 'bg-surface',
+const cardVariants = cva(
+  'overflow-hidden rounded-lg transition-colors duration-(--duration-fast) ease-out',
+  {
+    variants: {
+      variant: {
+        default: 'border border-border bg-card',
+        specimen: 'border-2',
+        flat: 'bg-surface',
+      },
+      interactive: { true: 'cursor-pointer hover:border-border-strong' },
+      padded: { true: 'p-4 md:p-6' },
     },
-    interactive: { true: 'cursor-pointer hover:border-border-strong' },
-    padded: { true: 'p-4 md:p-6' },
-  },
-  defaultVariants: { variant: 'default' },
-});
+    defaultVariants: { variant: 'default' },
+  }
+);
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;

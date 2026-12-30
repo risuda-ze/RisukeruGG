@@ -107,10 +107,7 @@ export function AccountMenu() {
                 textClass="text-brand-2"
                 size="md"
               />
-              <p
-                className="text-[13px] font-bold truncate"
-                style={{ color: 'var(--text)' }}
-              >
+              <p className="text-[13px] font-bold truncate" style={{ color: 'var(--text)' }}>
                 {currentUser?.displayName ?? 'ユーザー'}
               </p>
             </div>

@@ -40,33 +40,44 @@ export const useTaskItemsStore = create<TaskItemsState>((set, get) => ({
     // 重複を除く前の各購読の最新の結果。片方だけ届いたときも、もう片方の直前の結果と突き合わせる
     const raw = { dated: get().dated, undated: get().undated };
     const arrived = { dated: false, undated: false };
-    const onError = () => set({ error: LOAD_ERROR, loading: false });
+    // 失敗は購読ごとに覚える。片方の成功で、もう片方の失敗を消さない
+    const failed = { dated: false, undated: false };
+    const error = () => (failed.dated || failed.undated ? LOAD_ERROR : null);
+    // 失敗では loading を下げない。下げると、片方が直ったとき、もう片方が届く前に欠けた一覧が出る
+    const fail = (key: keyof typeof failed) => () => {
+      failed[key] = true;
+      set({ error: error() });
+    };
     const unsubDated = subscribeTaskItemsInRange(
       teamId,
       from,
       to,
       (dated) => {
         arrived.dated = true;
+        failed.dated = false;
         raw.dated = dated;
         // 一度読み込んだ後の張り替えでは loading に戻さない
         set((s) => ({
           ...dedupeDatedUndated(raw.dated, raw.undated),
           loading: s.loading && !arrived.undated,
+          error: error(),
         }));
       },
-      onError
+      fail('dated')
     );
     const unsubUndated = subscribeUndatedTaskItems(
       teamId,
       (undated) => {
         arrived.undated = true;
+        failed.undated = false;
         raw.undated = undated;
         set((s) => ({
           ...dedupeDatedUndated(raw.dated, raw.undated),
           loading: s.loading && !arrived.dated,
+          error: error(),
         }));
       },
-      onError
+      fail('undated')
     );
     return () => {
       unsubDated();

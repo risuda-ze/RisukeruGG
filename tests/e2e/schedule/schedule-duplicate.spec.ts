@@ -47,7 +47,8 @@ async function openCreate(page: Page) {
   return dialog;
 }
 
-const titleInput = (scope: ReturnType<Page['getByRole']>) => scope.getByPlaceholder('予定のタイトルを入力');
+const titleInput = (scope: ReturnType<Page['getByRole']>) =>
+  scope.getByPlaceholder('予定のタイトルを入力');
 
 test('詳細モーダルから複製して保存すると別の予定が増え、通常の新規下書きは残る（SC-015〜SC-018）', async ({
   page,
@@ -94,7 +95,10 @@ test('詳細モーダルから複製して保存すると別の予定が増え�
     // 作った予定を消す
     for (let n = await events.count(); n > 0; n--) {
       await events.first().click();
-      await page.getByRole('dialog', { name: '予定を編集' }).getByRole('button', { name: '削除' }).click();
+      await page
+        .getByRole('dialog', { name: '予定を編集' })
+        .getByRole('button', { name: '削除' })
+        .click();
       await expect(events).toHaveCount(n - 1);
     }
   }

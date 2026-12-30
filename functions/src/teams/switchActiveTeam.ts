@@ -18,7 +18,9 @@ export const switchActiveTeam = onCall(
     }
 
     const userData = await getUserDoc(uid);
-    const currentTeamIds = (userData.teamIds as string[] | undefined) ?? (userData.currentTeamId ? [userData.currentTeamId as string] : []);
+    const currentTeamIds =
+      (userData.teamIds as string[] | undefined) ??
+      (userData.currentTeamId ? [userData.currentTeamId as string] : []);
 
     if (!currentTeamIds.includes(teamId)) {
       throw new HttpsError('permission-denied', 'このチームに所属していません');

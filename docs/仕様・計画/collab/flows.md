@@ -17,8 +17,9 @@
 4. Step2 で候補日程ごとに OK / NG / 未定を回答し、必要なら代替日程を入力する
 5. 代替日程を ISO 8601 UTC 文字列へ正規化して送信する
 6. Step3 で必要に応じてコメントを入力して送信する
-7. `respondToCollab` が回答内容を `participantResponses` に保存し、コメントがあれば回答コメントとして `comments` に追記する
-8. 回答受信の Discord 通知を送る（integration の IN-003 / IN-004）
+7. `respondToCollab` が入力を検証する（CO-033）。条件に合わなければ何も保存せずに拒否し、フォームに理由を表示する（CO-034 / CO-035）
+8. `respondToCollab` が回答内容を `participantResponses` に保存し、コメントがあれば回答コメントとして `comments` に追記する
+9. 回答受信の Discord 通知を送る（integration の IN-003 / IN-004）
 
 ## 日程確定フロー
 

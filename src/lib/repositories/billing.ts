@@ -12,7 +12,7 @@ export const createStripeCheckoutSession = httpsCallable<
   { url: string | null }
 >(functions, 'createStripeCheckoutSession');
 
-export const createStripePortalSession = httpsCallable<
-  Record<string, never>,
-  { url: string }
->(functions, 'createStripePortalSession');
+export const createStripePortalSession = httpsCallable<Record<string, never>, { url: string }>(
+  functions,
+  'createStripePortalSession'
+);

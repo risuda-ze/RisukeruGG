@@ -80,7 +80,10 @@ describe('evaluateBetaAccess', () => {
     const result = await evaluateBetaAccess('User@Example.com');
     expect(result).toBe('allowed');
     // 正規化されたメールで allowlist ドキュメントを参照する
-    expect(getDocMock).toHaveBeenCalledWith({ collection: 'beta_allowlist', id: 'user@example.com' });
+    expect(getDocMock).toHaveBeenCalledWith({
+      collection: 'beta_allowlist',
+      id: 'user@example.com',
+    });
   });
 
   it('フラグ ON で allowlist に非在籍なら waiting', async () => {

@@ -75,7 +75,9 @@ export default function ProfileSettingsPage() {
     setNameError(null);
     setNameSaved(false);
     try {
-      await updateProfile(auth.currentUser!, { displayName: displayName.trim() });
+      const authUser = auth.currentUser;
+      if (!authUser) throw new Error('Firebase Auth にサインインしていません');
+      await updateProfile(authUser, { displayName: displayName.trim() });
       await updateUserProfile(currentUser.uid, currentTeam?.id ?? null, {
         displayName: displayName.trim(),
       });
@@ -103,7 +105,9 @@ export default function ProfileSettingsPage() {
       const storageRef = ref(storage, `avatars/${currentUser.uid}`);
       await uploadBytes(storageRef, file);
       const downloadUrl = await getDownloadURL(storageRef);
-      await updateProfile(auth.currentUser!, { photoURL: downloadUrl });
+      const authUser = auth.currentUser;
+      if (!authUser) throw new Error('Firebase Auth にサインインしていません');
+      await updateProfile(authUser, { photoURL: downloadUrl });
       await updateUserProfile(currentUser.uid, currentTeam?.id ?? null, { avatarUrl: downloadUrl });
       setAvatarPreviewDraft(downloadUrl);
     } catch {
@@ -161,7 +165,7 @@ export default function ProfileSettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // チームごとに選び直した新しいメンバー（teamId → userId）。選んでいないチームは先頭の候補
-  const [newMemberIds, setNewMemberIds] = useState<Record<string, string>>({});
+  const [newMemberIds, setNewMemberIds] = useState<Record<string, string | undefined>>({});
 
   /* 自分が最後のメンバーで、ほかに所属者がいるチーム（TE-010-3）を、所属する全チーム（サーバーの deleteAccount と同じ範囲）から求める。
      読み込み結果は対象チームの組み合わせ（key）ごとに持ち、key が変われば読み込み中に戻る */
@@ -197,7 +201,8 @@ export default function ProfileSettingsPage() {
 
   const memberAssignments = lastMemberTeams.map((t) => ({
     teamId: t.team.id,
-    newMemberId: newMemberIds[t.team.id] ?? t.candidates[0]?.userId ?? '',
+    newMemberId:
+      newMemberIds[t.team.id] ?? (t.candidates[0] as TeamMember | undefined)?.userId ?? '',
   }));
   // 指名が無いチームが残っているか
   const missingNewMember = memberAssignments.some((a) => !a.newMemberId);
@@ -216,10 +221,7 @@ export default function ProfileSettingsPage() {
       await signOut();
       router.replace('/login');
     } catch (err: unknown) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err).code)
-          : 'unknown';
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : 'unknown';
       setDeleteError(`削除に失敗しました（${code}）`);
     } finally {
       setDeleting(false);
@@ -291,7 +293,9 @@ export default function ProfileSettingsPage() {
                   >
                     画像を選択
                   </Button>
-                  <p className="text-[11px] text-text-muted mt-1.5">PNG・JPEG・GIF・WebP（最大5MB）</p>
+                  <p className="text-[11px] text-text-muted mt-1.5">
+                    PNG・JPEG・GIF・WebP（最大5MB）
+                  </p>
                   {avatarError && <p className="text-[11px] text-live mt-1">{avatarError}</p>}
                 </div>
               </div>
@@ -338,7 +342,9 @@ export default function ProfileSettingsPage() {
               <Card>
                 <h3 className="text-sm font-semibold text-text mb-1">Discord ユーザー名</h3>
                 <p className="text-[12px] text-text-muted mb-4 leading-relaxed">
-                  登録すると、Discord 連携の通知であなた宛てにメンションされます。ログイン連携ではなく、ユーザー名だけを保持します。チームごとの設定です（現在: {currentTeam.name}）。
+                  登録すると、Discord
+                  連携の通知であなた宛てにメンションされます。ログイン連携ではなく、ユーザー名だけを保持します。チームごとの設定です（現在:{' '}
+                  {currentTeam.name}）。
                 </p>
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-text flex items-center gap-1.5">
@@ -380,11 +386,7 @@ export default function ProfileSettingsPage() {
                           {plan === 'light' ? '個人利用向け基本プラン' : 'チーム向けフルプラン'}
                         </p>
                       </div>
-                      {isCurrent && (
-                        <Badge variant="primary">
-                          現在のプラン
-                        </Badge>
-                      )}
+                      {isCurrent && <Badge variant="primary">現在のプラン</Badge>}
                     </div>
 
                     <ul className="space-y-1 text-[12px] text-text-muted mb-4">

@@ -147,7 +147,9 @@ service cloud.firestore {
     match /teams/{teamId} {
       allow read: if isTeamMember(teamId);
       allow create: if request.auth != null && passesBetaGate();
-      allow update, delete: if isMemberRole(teamId);
+      allow update: if isMemberRole(teamId);
+      // チームのドキュメントの削除は Callable Function（Admin SDK）経由のみ（ソロチームの退出・アカウント削除）
+      allow delete: if false;
 
       match /members/{memberId} {
         allow read: if isTeamMember(teamId);
@@ -259,7 +261,7 @@ service cloud.firestore {
         allow delete: if isMemberRole(teamId);
       }
 
-      // ── タスク（親子タスク・ガントチャート β） ────────────
+      // ── タスク（親子タスク・ガントチャート） ──────────────
       // 作成・編集・削除はメンバーのみ。スタッフは、自分が担当者のタスクの状態だけ変えられる
       // （変わるのは columnId と最終更新だけ）。子を持つかどうかは rules では見ない
       // （親から子を引けないため。画面と操作層が確認する）。

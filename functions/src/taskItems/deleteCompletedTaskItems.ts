@@ -42,13 +42,15 @@ async function deleteTree(
   const items = db.collection(`teams/${teamId}/taskItems`);
   return db.runTransaction(async (tx) => {
     const root = await tx.get(items.doc(rootId));
-    if (!root.exists) return 0;
+    const rootData = root.data();
+    if (!root.exists || !rootData) return 0;
     const descendants = (await tx.get(items.where('ancestorIds', 'array-contains', rootId))).docs;
     const tree = [root, ...descendants];
-    if (!tree.every((d) => isExpiredDone(d.data()!, doneIds, cutoffMs))) return 0;
+    const treeData = [rootData, ...descendants.map((d) => d.data())];
+    if (!treeData.every((data) => isExpiredDone(data, doneIds, cutoffMs))) return 0;
     const requestIds = new Set(
       tree
-        .map((d) => (d.get('videoRequestId') || d.get('thumbnailRequestId')) as string | undefined)
+        .map((d) => (d.get('videoRequestId') ?? d.get('thumbnailRequestId')) as string | undefined)
         .filter((id): id is string => Boolean(id))
     );
     for (const id of requestIds) {

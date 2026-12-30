@@ -1,9 +1,11 @@
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyTaskItemUpdate,
   changeTaskItemStatus,
   createTaskItem,
   deleteTaskItem,
+  deleteTaskItems,
   generateTaskItemsFromPlaybook,
   MAX_DESCENDANTS,
   moveTaskItem,
@@ -74,7 +76,7 @@ describe('権限', () => {
 describe('作成', () => {
   it('AC-1: タイトルだけで最上位のタスクができる。状態は先頭、作成者・最終更新者は操作者', async () => {
     const { id } = await create({ title: 'タスク' });
-    expect(port.items.get(id!)).toMatchObject({
+    expect(port.items.get(defined(id))).toMatchObject({
       parentId: null,
       ancestorIds: [],
       order: 0,
@@ -94,14 +96,14 @@ describe('作成', () => {
     port.put({ id: 'root' });
     port.put({ id: 'p', parentId: 'root', ancestorIds: ['root'], order: 1000 });
     const first = await create({ title: '子1', parentId: 'p' });
-    expect(port.items.get(first.id!)).toMatchObject({
+    expect(port.items.get(defined(first.id))).toMatchObject({
       parentId: 'p',
       ancestorIds: ['root', 'p'],
       order: 1000,
     });
     port.put({ id: 'x', parentId: 'p', ancestorIds: ['root', 'p'], order: 5000 });
     const next = await create({ title: '子2', parentId: 'p' });
-    expect(port.items.get(next.id!)!.order).toBe(6000);
+    expect(defined(port.items.get(defined(next.id))).order).toBe(6000);
     expect(port.events.at(-1)).toMatchObject({ rootId: 'root' });
   });
 
@@ -134,7 +136,7 @@ describe('作成', () => {
       { title: '子', parentId: 'p', dates: { startAt: d(18), dueAt: d(22), allDay: true } },
       async () => true
     );
-    expect(port.items.get('p')!.dueAt).toEqual(d(23));
+    expect(defined(port.items.get('p')).dueAt).toEqual(d(23));
   });
 
   it('状態が 1 つもなければ作れない', async () => {
@@ -169,19 +171,19 @@ describe('日時の変更', () => {
     expect((await updateTaskItemDates(port, ctx, 'c', due(22), async () => false)).committed).toBe(
       false
     );
-    expect(port.items.get('p')!.dueAt).toEqual(d(21));
-    expect(port.items.get('c')!.dueAt).toEqual(d(19));
+    expect(defined(port.items.get('p')).dueAt).toEqual(d(21));
+    expect(defined(port.items.get('c')).dueAt).toEqual(d(19));
 
     await updateTaskItemDates(port, ctx, 'c', due(22), async () => true);
-    expect(port.items.get('c')!.dueAt).toEqual(d(23));
-    expect(port.items.get('p')!.dueAt).toEqual(d(23));
+    expect(defined(port.items.get('c')).dueAt).toEqual(d(23));
+    expect(defined(port.items.get('p')).dueAt).toEqual(d(23));
   });
 
   it('AC-8: 親の範囲内なら確認せず、親は変わらない', async () => {
     const confirm = vi.fn(async () => true);
     await updateTaskItemDates(port, ctx, 'c', due(18), confirm);
     expect(confirm).not.toHaveBeenCalled();
-    expect(port.items.get('p')!.dueAt).toEqual(d(21));
+    expect(defined(port.items.get('p')).dueAt).toEqual(d(21));
   });
 
   it('AC-9: 子より狭くできない', async () => {
@@ -192,9 +194,9 @@ describe('日時の変更', () => {
 
   it('AC-10 / AC-19: 親を広げても子は動かず、その後に子を範囲内で編集しても親はそのまま', async () => {
     await updateTaskItemDates(port, ctx, 'p', due(25, 10));
-    expect(port.items.get('c')!.dueAt).toEqual(d(19));
+    expect(defined(port.items.get('c')).dueAt).toEqual(d(19));
     await updateTaskItemDates(port, ctx, 'c', due(17));
-    expect(port.items.get('p')!.dueAt).toEqual(d(26));
+    expect(defined(port.items.get('p')).dueAt).toEqual(d(26));
   });
 
   it('AC-11: 日時がない親の子に日時を入れると、親にも同じ範囲が入る（変更元は未設定）', async () => {
@@ -278,7 +280,7 @@ describe('状態の変更', () => {
     }
     await changeTaskItemStatus(port, ctx, 'p', 'col_done');
     expect([...port.items.values()].map((i) => i.columnId)).toEqual(Array(4).fill('col_done'));
-    expect(port.items.get('c1')!.dueAt).toEqual(d(13));
+    expect(defined(port.items.get('c1')).dueAt).toEqual(d(13));
     expect(port.events).toEqual([
       expect.objectContaining({
         itemId: 'p',
@@ -324,14 +326,14 @@ describe('状態の変更', () => {
     port.put({ id: 'c', parentId: 'p', ancestorIds: ['p'], order: 1000 });
     await expect(changeTaskItemStatus(port, staff, 'p', 'col_doing')).rejects.toMatchObject(denied);
     expect(port.commits).toHaveLength(0);
-    expect(port.items.get('p')!.columnId).toBe('col_todo');
+    expect(defined(port.items.get('p')).columnId).toBe('col_todo');
   });
 
   it('スタッフ AC-8: メンバーが担当者を変えた後、元の担当スタッフは状態を変えられない', async () => {
     port.put({ id: 'a', assigneeId: 'u_me' });
     await updateTaskItem(port, { ...ctx, actorId: 'u_member' }, 'a', { assigneeId: 'u_other' });
     await expect(changeTaskItemStatus(port, staff, 'a', 'col_doing')).rejects.toMatchObject(denied);
-    expect(port.items.get('a')!.columnId).toBe('col_todo');
+    expect(defined(port.items.get('a')).columnId).toBe('col_todo');
   });
 
   it('ロールが無い操作者は、担当者でも状態を変えられない', async () => {
@@ -398,15 +400,15 @@ describe('親の付け替え', () => {
     const confirm = vi.fn(async () => true);
     await moveTaskItem(port, ctx, 'm', 'b', confirm);
     expect(confirm).toHaveBeenCalledOnce();
-    expect(port.items.get('b')!.dueAt).toEqual(d(25));
-    expect(port.items.get('m')!.order).toBe(4000);
-    expect(port.items.get('a')!.dueAt).toBeNull();
+    expect(defined(port.items.get('b')).dueAt).toEqual(d(25));
+    expect(defined(port.items.get('m')).order).toBe(4000);
+    expect(defined(port.items.get('a')).dueAt).toBeNull();
   });
 
   it('AC-16: 親なしで最上位に戻る（order 0）', async () => {
     await moveTaskItem(port, ctx, 'a1', null);
     expect(port.items.get('a1')).toMatchObject({ parentId: null, ancestorIds: [], order: 0 });
-    expect(port.items.get('a11')!.ancestorIds).toEqual(['a1']);
+    expect(defined(port.items.get('a11')).ancestorIds).toEqual(['a1']);
   });
 
   it('付け替え後の最上位の配下が 200 件を超えるなら保存しない', async () => {
@@ -436,6 +438,44 @@ describe('削除', () => {
 
   it('存在しないタスクは not-found', async () => {
     await expect(deleteTaskItem(port, ctx, 'none')).rejects.toBeInstanceOf(TaskItemOperationError);
+  });
+});
+
+describe('まとめて削除（gantt-bulk-delete）', () => {
+  const removed = () => port.commits.map((c) => c.events.map((e) => [e.itemId, e.type]));
+
+  it('AC-14: 途中の commit が失敗したら止める。前の分は取り消さず、残りは削除しない', async () => {
+    port.put({ id: 'a' });
+    port.put({ id: 'a1', parentId: 'a', ancestorIds: ['a'] });
+    port.put({ id: 'b' });
+    port.put({ id: 'b1', parentId: 'b', ancestorIds: ['b'] });
+    port.put({ id: 'c' });
+    const failure = new Error('unavailable');
+    const commit = port.commit.bind(port);
+    port.commit = (teamId, tx) =>
+      tx.deletes.includes('b') ? Promise.reject(failure) : commit(teamId, tx);
+
+    await expect(deleteTaskItems(port, ctx, ['a', 'b', 'c'])).rejects.toBe(failure);
+    expect([...port.items.keys()]).toEqual(['b', 'b1', 'c']);
+    expect(removed()).toEqual([[['a', 'item.removed']]]);
+  });
+
+  it('AC-15: すでに無い対象は削除済みとして次へ進み、何も書かない', async () => {
+    port.put({ id: 'a' });
+    await expect(deleteTaskItems(port, ctx, ['x', 'a'])).resolves.toBeUndefined();
+    expect(port.items.size).toBe(0);
+    expect(removed()).toEqual([[['a', 'item.removed']]]);
+  });
+
+  it('AC-20: スタッフは permission-denied で、どのタスクも消えず記録も追記されない', async () => {
+    port.put({ id: 'a', assigneeId: 'u_me' });
+    port.put({ id: 'b' });
+    await expect(deleteTaskItems(port, staff, ['a', 'b'])).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    expect([...port.items.keys()]).toEqual(['a', 'b']);
+    expect(port.commits).toHaveLength(0);
+    expect(port.events).toHaveLength(0);
   });
 });
 
@@ -476,7 +516,7 @@ describe('進め方から生成', () => {
       step('s3', 1),
     ]);
     const { parentId, childIds } = await generate(pb);
-    const children = childIds.map((id) => port.items.get(id)!);
+    const children = childIds.map((id) => defined(port.items.get(id)));
     expect(children.map((c) => [c.startAt, c.dueAt])).toEqual([
       [d(13), d(15)],
       [d(18), d(19)],
@@ -595,7 +635,7 @@ describe('操作層の土台（opId・seq、作成時の状態、まとめて変
 
   it('AC-13: 作成時の状態は、チームにある columnId ならその状態、無い ID・省略なら先頭の状態', async () => {
     const columnOf = async (columnId?: string) =>
-      port.items.get((await create({ title: 'x', columnId })).id!)!.columnId;
+      defined(port.items.get(defined((await create({ title: 'x', columnId })).id))).columnId;
     expect(await columnOf('col_doing')).toBe('col_doing');
     expect(await columnOf('col_none')).toBe('col_todo');
     expect(await columnOf()).toBe('col_todo');
@@ -628,7 +668,7 @@ describe('操作層の土台（opId・seq、作成時の状態、まとめて変
     await expect(
       applyTaskItemUpdate(port, ctx, 'p', { title: 'B', dates: allDay(1, 5) })
     ).rejects.toMatchObject({ code: 'invalid-dates' });
-    expect(port.items.get('p')!.title).toBe('A');
+    expect(defined(port.items.get('p')).title).toBe('A');
     expect(port.commits).toHaveLength(0);
     expect(port.events).toHaveLength(0);
   });
@@ -664,7 +704,7 @@ describe('操作層の土台（opId・seq、作成時の状態、まとめて変
       ['c', 'item.dates_changed', 2],
       ['p', 'item.dates_changed', 3],
     ]);
-    expect(port.items.get('p')!.dueAt).toEqual(d(16));
+    expect(defined(port.items.get('p')).dueAt).toEqual(d(16));
   });
 
   it('applyTaskItemUpdate: スタッフは permission-denied、タイトルが空なら invalid-argument', async () => {
@@ -699,6 +739,6 @@ describe('操作層の土台（opId・seq、作成時の状態、まとめて変
       'a',
       'col_done'
     );
-    expect(port.items.get('a')!.updatedBy).toBe('system');
+    expect(defined(port.items.get('a')).updatedBy).toBe('system');
   });
 });

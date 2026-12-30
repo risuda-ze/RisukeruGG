@@ -7,8 +7,24 @@ import type { TaskStatus } from '@/types/entities';
 /* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える） */
 
 const STATUSES: TaskStatus[] = [
-  { id: 'todo', name: '未着手', order: 0, color: '#000', role: null, icon: null, createdAt: new Date(0) },
-  { id: 'done', name: '完了', order: 1, color: '#000', role: 'done', icon: null, createdAt: new Date(0) },
+  {
+    id: 'todo',
+    name: '未着手',
+    order: 0,
+    color: '#000',
+    role: null,
+    icon: null,
+    createdAt: new Date(0),
+  },
+  {
+    id: 'done',
+    name: '完了',
+    order: 1,
+    color: '#000',
+    role: 'done',
+    icon: null,
+    createdAt: new Date(0),
+  },
 ];
 
 // ストアの値は参照を固定する（毎回作り直すと購読の effect が描画のたびに走り直す）
@@ -19,6 +35,7 @@ const state = vi.hoisted(() => ({
   count: vi.fn(),
   members: [{ userId: 'u_me', role: 'member' }],
   categories: [],
+  categoriesError: false,
 }));
 
 vi.mock('@/stores/auth', () => ({
@@ -30,8 +47,13 @@ vi.mock('@/stores/taskStatuses', () => ({
     selector({ statuses: state.statuses, error: state.statusesError, subscribe: state.subscribe }),
 }));
 vi.mock('@/stores/categories', () => ({
+  CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
   useCategoryStore: (selector: (s: unknown) => unknown) =>
-    selector({ categories: state.categories, subscribe: state.subscribe }),
+    selector({
+      categories: state.categories,
+      error: state.categoriesError,
+      subscribe: state.subscribe,
+    }),
 }));
 vi.mock('@/lib/repositories/taskItems', () => ({ countTaskItemsByStatus: state.count }));
 vi.mock('@/lib/repositories/taskStatuses', () => ({
@@ -58,15 +80,22 @@ describe('状態の設定画面のタスク件数', () => {
 
   const render = () => act(async () => root.render(<CategorySettingsPage />));
   const openDelete = (index: number) =>
-    act(() => container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index].click());
+    act(() =>
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label="削除"]')[index].click()
+    );
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
     state.statuses = STATUSES;
     state.statusesError = false;
+    state.categoriesError = false;
   });
 
   afterEach(() => {
@@ -91,7 +120,9 @@ describe('状態の設定画面のタスク件数', () => {
     state.count.mockRejectedValue(new Error('permission-denied'));
     await render();
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('タスクの件数を読み込めませんでした');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      'タスクの件数を読み込めませんでした'
+    );
     expect(container.textContent).not.toMatch(/\d+件/);
     openDelete(0);
     expect(document.body.textContent).not.toMatch(/\d+件のタスク/);
@@ -102,7 +133,21 @@ describe('状態の設定画面のタスク件数', () => {
     state.statusesError = true;
     await render();
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe('ステータスを読み込めませんでした');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'ステータスを読み込めませんでした'
+    );
     expect(container.textContent).not.toContain('ステータスがありません');
+  });
+
+  it('カテゴリの購読に失敗したら、「カテゴリがありません」で代えずエラーを表示する', async () => {
+    state.count.mockResolvedValue({ todo: 0, done: 0 });
+    await render();
+    expect(container.textContent).toContain('カテゴリがありません');
+
+    state.categoriesError = true;
+    await render();
+    const alerts = [...container.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
+    expect(alerts).toEqual(['カテゴリを読み込めませんでした']);
+    expect(container.textContent).not.toContain('カテゴリがありません');
   });
 });

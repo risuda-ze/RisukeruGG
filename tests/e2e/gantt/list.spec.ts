@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 import { selectDropdownOption } from '../../helpers/dropdown';
@@ -199,7 +200,7 @@ test('所属者詳細の「担当中のタスク」と、担当者を指定し�
   await page.goto('/team');
   await page.getByRole('link', { name: /運営花子/ }).click();
   await expect(page).toHaveURL(/\/team\/[^/?]+$/);
-  const uid = new URL(page.url()).pathname.split('/').pop()!;
+  const uid = defined(new URL(page.url()).pathname.split('/').pop());
 
   // 完了のタスクと「担当中の工程」は出ない
   await expect(page.getByRole('heading', { name: /^担当中のタスク\s*1$/ })).toBeVisible();

@@ -2,6 +2,8 @@
  * 動画依頼の Functions のテスト用の、インメモリの Firestore（Admin SDK の使っている範囲だけ）。
  * トランザクションは書き込みをためて最後にまとめて反映し、書き込みの後の読み込みは実物と同じく失敗させる。
  */
+import { defined } from '../../helpers/defined';
+
 type Data = Record<string, unknown>;
 type Write = { op: 'set' | 'update' | 'delete'; path: string; data?: Data };
 type Filter = (d: Data) => boolean;
@@ -24,7 +26,10 @@ function getPath(data: Data | undefined, field: string): unknown {
 function setPath(data: Data, field: string, value: unknown): Data {
   const [head, ...rest] = field.split('.');
   if (rest.length === 0) return { ...data, [head]: value };
-  return { ...data, [head]: setPath((data[head] as Data) ?? {}, rest.join('.'), value) };
+  return {
+    ...data,
+    [head]: setPath((data[head] as Data | undefined) ?? {}, rest.join('.'), value),
+  };
 }
 
 function apply({ op, path, data }: Write): void {
@@ -35,14 +40,14 @@ function apply({ op, path, data }: Write): void {
     if (!current) throw new Error(`No document to update: ${path}`);
     store.set(
       path,
-      Object.entries(data!).reduce((d, [k, v]) => setPath(d, k, v), current)
+      Object.entries(defined(data)).reduce((d, [k, v]) => setPath(d, k, v), current)
     );
   }
 }
 
 function snap(path: string) {
   return {
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     ref: docRef(path),
     exists: store.has(path),
     data: () => store.get(path),
@@ -54,7 +59,7 @@ function docRef(path: string) {
   const parentPath = path.split('/').slice(0, -1).join('/');
   return {
     path,
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     // 再帰する型を避けるため、使っている範囲（チームの ID をたどる）だけを返す
     get parent(): { parent: { id: string; path: string } | null } {
       return collectionRef(parentPath);
@@ -85,7 +90,7 @@ function query(path: string, filters: Filter[] = [], max = Infinity) {
     get: async () => {
       const docs = [...store.keys()]
         .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-        .filter((p) => filters.every((f) => f(store.get(p)!)))
+        .filter((p) => filters.every((f) => f(defined(store.get(p)))))
         .slice(0, max)
         .map(snap);
       return { docs, size: docs.length, empty: docs.length === 0 };
@@ -152,5 +157,5 @@ export const db = {
 export function docsIn(path: string): Array<Data & { id: string }> {
   return [...store.keys()]
     .filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/'))
-    .map((p) => ({ id: p.split('/').pop()!, ...store.get(p)! }));
+    .map((p) => ({ id: defined(p.split('/').pop()), ...defined(store.get(p)) }));
 }

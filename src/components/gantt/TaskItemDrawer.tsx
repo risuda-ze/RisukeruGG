@@ -33,7 +33,7 @@ import {
 import type { TaskItemDatesInput } from '@/lib/validations/taskItems';
 import { useAIChatStore } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import type { Category, TaskStatus, TeamMember } from '@/types/entities';
 import type { TaskItem, TaskItemEvent } from '@/types/taskItems';
@@ -170,6 +170,7 @@ function TaskItemDetail({
   const members = useAuthStore((s) => s.members);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const { confirmWiden, dialog } = useConfirmWiden();
 
   /** 直下の子。読み込みが済むまで null（子の有無が分かるまで、スタッフに状態の入力欄を出さない） */
@@ -177,6 +178,9 @@ function TaskItemDetail({
   const children = loadedChildren ?? [];
   const [events, setEvents] = useState<TaskItemEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** 購読の失敗。操作のエラーと分け、操作を始めても消さない */
+  const [childrenFailed, setChildrenFailed] = useState(false);
+  const [eventsFailed, setEventsFailed] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [datesError, setDatesError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -185,14 +189,24 @@ function TaskItemDetail({
   const [deleting, setDeleting] = useState<{ count: number | null } | null>(null);
 
   useEffect(() => {
-    const onError = () => setError('子タスクと変更の記録を読み込めませんでした');
     const unsubChildren = subscribeTaskItemChildren(
       ctx.teamId,
       item.id,
-      setLoadedChildren,
-      onError
+      (next) => {
+        setLoadedChildren(next);
+        setChildrenFailed(false);
+      },
+      () => setChildrenFailed(true)
     );
-    const unsubEvents = subscribeTaskItemEvents(ctx.teamId, item.id, setEvents, onError);
+    const unsubEvents = subscribeTaskItemEvents(
+      ctx.teamId,
+      item.id,
+      (next) => {
+        setEvents(next);
+        setEventsFailed(false);
+      },
+      () => setEventsFailed(true)
+    );
     return () => {
       unsubChildren();
       unsubEvents();
@@ -274,7 +288,7 @@ function TaskItemDetail({
                 {format(toJstWallClock(e.createdAt), 'yyyy/M/d HH:mm')}
               </span>{' '}
               {members.find((m) => m.userId === e.actorId)?.displayName ?? '—'}:{' '}
-              {describeEvent(e, statuses, categories, members)}
+              {describeEvent(e, statuses, categories, categoriesError, members)}
             </li>
           ))}
         </ul>
@@ -282,11 +296,20 @@ function TaskItemDetail({
     </Field>
   );
 
-  const errorLine = error && (
+  const shownError =
+    error ?? (childrenFailed || eventsFailed ? '子タスクと変更の記録を読み込めませんでした' : null);
+  const errorLine = shownError && (
     <p role="alert" className="text-caption text-danger">
-      {error}
+      {shownError}
     </p>
   );
+
+  // カテゴリを読めないときは、「なし」の表示・選択肢で代えない
+  const categoryErrorLine = categoriesError ? (
+    <p role="alert" className="text-caption text-danger">
+      {CATEGORY_LOAD_ERROR}
+    </p>
+  ) : null;
 
   const statusField = (
     <Field label="状態">
@@ -324,10 +347,12 @@ function TaskItemDetail({
           </Field>
         )}
         <Field label="カテゴリ">
-          <p className="flex items-center gap-1.5 text-sm">
-            {category?.icon && <MaterialIcon name={category.icon} />}
-            {category?.name ?? 'なし'}
-          </p>
+          {categoryErrorLine ?? (
+            <p className="flex items-center gap-1.5 text-sm">
+              {category?.icon && <MaterialIcon name={category.icon} />}
+              {category?.name ?? 'なし'}
+            </p>
+          )}
         </Field>
         <Field label="担当者">
           <p className="text-sm">{assignee?.displayName ?? 'なし'}</p>
@@ -366,23 +391,25 @@ function TaskItemDetail({
       />
       {statusField}
       <Field label="カテゴリ">
-        <Dropdown
-          aria-label="カテゴリ"
-          size="sm"
-          disabled={busy}
-          value={item.categoryId ?? NONE}
-          options={[
-            { value: NONE, label: 'なし' },
-            ...categories.map((c) => ({
-              value: c.id,
-              label: c.name,
-              leading: c.icon ? <MaterialIcon name={c.icon} /> : undefined,
-            })),
-          ]}
-          onChange={(v) =>
-            void run(() => updateTaskItem(port, ctx, item.id, { categoryId: v || null }))
-          }
-        />
+        {categoryErrorLine ?? (
+          <Dropdown
+            aria-label="カテゴリ"
+            size="sm"
+            disabled={busy}
+            value={item.categoryId ?? NONE}
+            options={[
+              { value: NONE, label: 'なし' },
+              ...categories.map((c) => ({
+                value: c.id,
+                label: c.name,
+                leading: c.icon ? <MaterialIcon name={c.icon} /> : undefined,
+              })),
+            ]}
+            onChange={(v) =>
+              void run(() => updateTaskItem(port, ctx, item.id, { categoryId: v || null }))
+            }
+          />
+        )}
       </Field>
       <Field label="担当者">
         <Dropdown
@@ -557,6 +584,7 @@ function describeEvent(
   e: TaskItemEvent,
   statuses: TaskStatus[],
   categories: Category[],
+  categoriesError: boolean,
   members: TeamMember[]
 ): string {
   const after = e.after;
@@ -574,6 +602,8 @@ function describeEvent(
     case 'item.dates_changed':
       return `日時を ${formatDateRange(asRange(e.before))} から ${formatDateRange(asRange(after))} に変更`;
     case 'item.category_changed':
+      // カテゴリを読めないときは、変更先の名前を「なし」で代えない
+      if (categoriesError && after != null) return `カテゴリを変更（${CATEGORY_LOAD_ERROR}）`;
       return `カテゴリを「${categories.find((c) => c.id === after)?.name ?? 'なし'}」に変更`;
     case 'item.parent_changed':
       return '親タスクを変更';

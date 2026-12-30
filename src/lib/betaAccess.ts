@@ -40,7 +40,9 @@ export type BetaAccessStatus =
  *
  * @param email ログインユーザーのメールアドレス（null 許容）
  */
-export async function evaluateBetaAccess(email: string | null | undefined): Promise<BetaAccessStatus> {
+export async function evaluateBetaAccess(
+  email: string | null | undefined
+): Promise<BetaAccessStatus> {
   // フラグ OFF なら制限しない（全ユーザー素通り）
   if (!isClosedBetaEnabled()) return 'allowed';
 

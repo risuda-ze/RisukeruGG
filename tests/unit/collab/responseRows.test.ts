@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { describe, it, expect } from 'vitest';
 import { buildResponseRows, respondentNameResolver } from '@/lib/collab/responseRows';
 import type { CollabComment, CollabParticipant } from '@/types/entities';
@@ -8,7 +9,10 @@ const participants: CollabParticipant[] = [
 ];
 
 /* 添字 0 のほうが遅い日時（表示は日時の昇順になる） */
-const proposedDates = [new Date('2026-12-05T20:00:00+09:00'), new Date('2026-12-03T20:00:00+09:00')];
+const proposedDates = [
+  new Date('2026-12-05T20:00:00+09:00'),
+  new Date('2026-12-03T20:00:00+09:00'),
+];
 
 function comment(id: string, authorId: string, text: string, iso: string): CollabComment {
   return { id, authorId, authorName: authorId, text, createdAt: new Date(iso) };
@@ -30,7 +34,9 @@ describe('respondentNameResolver', () => {
 
 describe('buildResponseRows', () => {
   it('回答者が 1 人もいなければ空（AC-10）', () => {
-    expect(buildResponseRows({ participants, proposedDates, participantResponses: {}, comments: [] })).toEqual([]);
+    expect(
+      buildResponseRows({ participants, proposedDates, participantResponses: {}, comments: [] })
+    ).toEqual([]);
   });
 
   it('回答者ごとに 1 行、回答者名の昇順。候補日程は日時の昇順（AC-9）', () => {
@@ -38,15 +44,17 @@ describe('buildResponseRows', () => {
       participants,
       proposedDates,
       participantResponses: {
-        'ゲスト_A': { '0': 'ok', '1': 'ng' },
+        ゲスト_A: { '0': 'ok', '1': 'ng' },
         'uid-taro': { '0': 'pending', '1': 'ok' },
-        'あいう': { '0': 'ok', '1': 'ok' },
+        あいう: { '0': 'ok', '1': 'ok' },
       },
       comments: [],
     });
-    const expectedOrder = ['あいう', 'ゲスト.A', '配信太郎'].sort((a, b) => a.localeCompare(b, 'ja'));
+    const expectedOrder = ['あいう', 'ゲスト.A', '配信太郎'].sort((a, b) =>
+      a.localeCompare(b, 'ja')
+    );
     expect(rows.map((r) => r.name)).toEqual(expectedOrder);
-    const guest = rows.find((r) => r.key === 'ゲスト_A')!;
+    const guest = defined(rows.find((r) => r.key === 'ゲスト_A'));
     expect(guest.answers.map((a) => [a.dateIndex, a.mark])).toEqual([
       [1, 'ng'],
       [0, 'ok'],
@@ -58,7 +66,7 @@ describe('buildResponseRows', () => {
     const [row] = buildResponseRows({
       participants,
       proposedDates,
-      participantResponses: { 'ゲスト_A': { '0': 'maybe' } },
+      participantResponses: { ゲスト_A: { '0': 'maybe' } },
       comments: [],
     });
     expect(row.answers.map((a) => a.mark)).toEqual([null, null]);
@@ -73,11 +81,14 @@ describe('buildResponseRows', () => {
     const rows = buildResponseRows({
       participants,
       proposedDates,
-      participantResponses: { 'ゲスト_A': { '0': 'ok' }, 'uid-taro': { '0': 'ok' } },
+      participantResponses: { ゲスト_A: { '0': 'ok' }, 'uid-taro': { '0': 'ok' } },
       comments,
     });
-    expect(rows.find((r) => r.key === 'ゲスト_A')!.comments.map((c) => c.text)).toEqual(['一回目', '二回目']);
-    expect(rows.find((r) => r.key === 'uid-taro')!.comments).toEqual([]);
+    expect(defined(rows.find((r) => r.key === 'ゲスト_A')).comments.map((c) => c.text)).toEqual([
+      '一回目',
+      '二回目',
+    ]);
+    expect(defined(rows.find((r) => r.key === 'uid-taro')).comments).toEqual([]);
     expect(rows.flatMap((r) => r.comments).some((c) => c.id === 'team_1')).toBe(false);
     /* 入力の配列は並べ替えない */
     expect(comments.map((c) => c.id)).toEqual(['resp_2', 'team_1', 'resp_1']);
@@ -87,7 +98,7 @@ describe('buildResponseRows', () => {
     const [row] = buildResponseRows({
       participants,
       proposedDates,
-      participantResponses: { 'ゲスト_A': { '0': 'ok' } },
+      participantResponses: { ゲスト_A: { '0': 'ok' } },
       comments: [
         comment('resp_1', 'ゲスト_A', '同じ本文', '2026-11-26T10:00:00+09:00'),
         comment('resp_2', 'ゲスト_A', '同じ本文', '2026-11-26T10:00:01+09:00'),

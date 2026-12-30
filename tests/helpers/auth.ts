@@ -13,10 +13,10 @@ const AUTH_EMULATOR = 'http://localhost:9098';
 export interface EmulatorUser {
   localId: string;
   email: string;
-  displayName: string;
+  displayName?: string;
   idToken: string;
   refreshToken: string;
-  expiresIn: string;
+  expiresIn?: string;
 }
 
 /** Auth Emulator の REST API 経由でサインインしトークンを取得する */

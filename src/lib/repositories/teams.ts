@@ -186,34 +186,3 @@ export const updateDiscordSettings = httpsCallable<
   },
   { success: boolean }
 >(functions, 'updateDiscordSettings');
-
-/**
- * guildId からチームIDを検索する。
- * discord_sessions/{guildId} と連動して使うためクライアントからは呼ばない（Bot APIルート専用）。
- * クライアントサイドからは呼び出し不可のため、この関数は将来的にAPIルートのみで使用する。
- */
-export async function getTeamIdByGuildId(guildId: string): Promise<string | null> {
-  // collectionGroup クエリは Firestore インデックスが必要な場合がある
-  // teams/{teamId}/discord/config の guildId フィールドを横断検索
-  const { collectionGroup, query, where, limit, getDocs } = await import('firebase/firestore');
-  const q = query(
-    collectionGroup(db, 'discord'),
-    where('guildId', '==', guildId),
-    limit(1)
-  );
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  // discord サブコレクションの親（teams/{teamId}）の ID を返す
-  const teamRef = snap.docs[0].ref.parent.parent;
-  return teamRef?.id ?? null;
-}
-
-/**
- * 指定した guildId が既に他チームにリンクされているか確認する。
- * 1サーバー1チーム制約の強制に使用する。
- */
-export async function isGuildAlreadyLinked(guildId: string): Promise<boolean> {
-  const teamId = await getTeamIdByGuildId(guildId);
-  return teamId !== null;
-}
-

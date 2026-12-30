@@ -12,7 +12,7 @@ let adminApp: App;
  */
 function getAdminApp(): App {
   if (getApps().length > 0) {
-    adminApp = getApps()[0]!;
+    adminApp = getApps()[0];
     return adminApp;
   }
 

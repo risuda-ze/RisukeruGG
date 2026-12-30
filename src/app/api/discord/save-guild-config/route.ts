@@ -25,7 +25,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       nonce?: string;
     };
     if (!body.teamId || !body.guildId || !body.channelId || !body.nonce) {
-      return Response.json({ error: 'teamId, guildId, channelId, nonce が必要です' }, { status: 400 });
+      return Response.json(
+        { error: 'teamId, guildId, channelId, nonce が必要です' },
+        { status: 400 }
+      );
     }
     teamId = body.teamId;
     guildId = body.guildId;
@@ -45,26 +48,29 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // pending データの検証（改ざん防止）
   const pendingSnap = await db.doc(`discord_bot_invite_pending/${nonce}`).get();
-  if (!pendingSnap.exists) {
-    return Response.json({ error: '招待セッションが見つかりません。やり直してください。' }, { status: 400 });
+  const pendingData = pendingSnap.data();
+  if (!pendingSnap.exists || !pendingData) {
+    return Response.json(
+      { error: '招待セッションが見つかりません。やり直してください。' },
+      { status: 400 }
+    );
   }
-  const pendingData = pendingSnap.data()!;
   if (pendingData.teamId !== teamId || pendingData.guildId !== guildId) {
     return Response.json({ error: '不正なリクエストです' }, { status: 403 });
   }
 
   // channelId が pending のチャンネル一覧に含まれるか検証
-  const validChannels = (pendingData.channels as Array<{ id: string; name: string }>) ?? [];
+  const validChannels =
+    (pendingData.channels as Array<{ id: string; name: string }> | undefined) ?? [];
   const selectedChannel = validChannels.find((c) => c.id === channelId);
   if (!selectedChannel) {
     return Response.json({ error: '無効なチャンネル ID です' }, { status: 400 });
   }
 
   // teams/{teamId}/discord/config に guildId / channelId / 表示用チャンネル名を保存
-  await db.doc(`teams/${teamId}/discord/config`).set(
-    { guildId, channelId, channelName: selectedChannel.name },
-    { merge: true }
-  );
+  await db
+    .doc(`teams/${teamId}/discord/config`)
+    .set({ guildId, channelId, channelName: selectedChannel.name }, { merge: true });
 
   // pending データを削除
   await db.doc(`discord_bot_invite_pending/${nonce}`).delete();

@@ -22,7 +22,7 @@ const InteractionSchema = z.object({
   type: z.number(),
   channel_id: z.string().optional(),
   message: z.object({ id: z.string() }).optional(),
-  guild_id: z.string().optional(),  // サーバー内コマンドの場合に含まれる（DM では undefined）
+  guild_id: z.string().optional(), // サーバー内コマンドの場合に含まれる（DM では undefined）
   id: z.string().optional(),
   token: z.string().optional(),
   application_id: z.string().optional(),
@@ -30,9 +30,13 @@ const InteractionSchema = z.object({
     .object({
       name: z.string().optional(),
       custom_id: z.string().optional(),
-      components: z.array(z.object({
-        components: z.array(z.object({ custom_id: z.string(), value: z.string() })),
-      })).optional(),
+      components: z
+        .array(
+          z.object({
+            components: z.array(z.object({ custom_id: z.string(), value: z.string() })),
+          })
+        )
+        .optional(),
       options: z
         .array(
           z.object({
@@ -110,29 +114,44 @@ export async function POST(req: NextRequest): Promise<Response> {
   const token = interaction.token ?? '';
 
   const custom = interaction.data?.custom_id ?? '';
-  if ((interaction.type === InteractionType.MESSAGE_COMPONENT || interaction.type === InteractionType.MODAL_SUBMIT) && custom.startsWith('vr:')) {
+  if (
+    (interaction.type === InteractionType.MESSAGE_COMPONENT ||
+      interaction.type === InteractionType.MODAL_SUBMIT) &&
+    custom.startsWith('vr:')
+  ) {
     const match = /^vr:(video|thumb|submit):([a-zA-Z0-9_-]+):([a-zA-Z0-9_-]+)$/.exec(custom);
     const guild = interaction.guild_id;
     const channel = interaction.channel_id;
     const user = interaction.member?.user?.id;
-    if (!match || !guild || !channel || !user || !token || !interaction.id ||
-        (interaction.type === InteractionType.MODAL_SUBMIT) !== (match[1] === 'submit')) {
+    if (
+      !match ||
+      !guild ||
+      !channel ||
+      !user ||
+      !token ||
+      !interaction.id ||
+      (interaction.type === InteractionType.MODAL_SUBMIT) !== (match[1] === 'submit')
+    ) {
       return Response.json({ type: 4, data: { flags: 64, content: 'この納品操作は使えません。' } });
     }
     if (match[1] === 'video') return Response.json(deliveryModal(custom));
-    const fields = interaction.data?.components?.flatMap(row => row.components) ?? [];
-    waitUntil(handleDelivery({
-      kind: match[1] === 'thumb' ? 'thumb' : 'submit',
-      teamId: match[2],
-      requestId: match[3],
-      guild, channel, user,
-      app: appId,
-      token,
-      interaction: interaction.id,
-      buttonId: interaction.message?.id,
-      url: fields.find(field => field.custom_id === 'url')?.value.trim() ?? '',
-      note: fields.find(field => field.custom_id === 'note')?.value.trim() ?? '',
-    }));
+    const fields = interaction.data?.components?.flatMap((row) => row.components) ?? [];
+    waitUntil(
+      handleDelivery({
+        kind: match[1] === 'thumb' ? 'thumb' : 'submit',
+        teamId: match[2],
+        requestId: match[3],
+        guild,
+        channel,
+        user,
+        app: appId,
+        token,
+        interaction: interaction.id,
+        buttonId: interaction.message?.id,
+        url: fields.find((field) => field.custom_id === 'url')?.value.trim() ?? '',
+        note: fields.find((field) => field.custom_id === 'note')?.value.trim() ?? '',
+      })
+    );
     return Response.json({ type: 5 });
   }
 
@@ -179,7 +198,10 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (!userMessage.trim() && !presetId) {
         return Response.json({
           type: 4,
-          data: { content: 'message か preset のどちらかを指定してね。例: `/risukerugg message:来週の予定を教えて`' },
+          data: {
+            content:
+              'message か preset のどちらかを指定してね。例: `/risukerugg message:来週の予定を教えて`',
+          },
         });
       }
 
@@ -187,7 +209,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
       return Response.json({
         type: 5, // DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE
-        data: {},  // flags なし = 通常投稿
+        data: {}, // flags なし = 通常投稿
       });
     }
 
@@ -220,7 +242,10 @@ export async function POST(req: NextRequest): Promise<Response> {
         );
         return Response.json({ type: 6 }); // DEFERRED_UPDATE_MESSAGE（無言の受け取り応答）
       }
-      return Response.json({ type: 4, data: { content: '❌ このボタンはサーバー内でのみ使えます。' } });
+      return Response.json({
+        type: 4,
+        data: { content: '❌ このボタンはサーバー内でのみ使えます。' },
+      });
     }
     // 投稿済みの旧工程ボタン: 工程は変えず、連携の終了を案内する
     if (customId.startsWith('step_done:') || customId.startsWith('step_start:')) {

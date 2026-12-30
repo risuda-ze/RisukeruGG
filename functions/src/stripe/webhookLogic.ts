@@ -22,8 +22,7 @@ export interface StripeEventLike {
  * - `customer.subscription.deleted`   → light（降格）
  * - それ以外（`invoice.payment_failed` 含む） → null（プラン変更なし）
  *
- * 支払い失敗時の猶予は Stripe 側に委ね、実際の降格は subscription.deleted の受信時のみ行う
- * （release-preparation.md T4 決定）。
+ * 支払い失敗時の猶予は Stripe 側に委ね、実際の降格は subscription.deleted の受信時のみ行う。
  */
 export function planForStripeEvent(eventType: string): PlanType | null {
   switch (eventType) {
@@ -90,7 +89,10 @@ async function applyEventToPlan(
     const uid = typeof obj.client_reference_id === 'string' ? obj.client_reference_id : undefined;
     const customerId = typeof obj.customer === 'string' ? obj.customer : undefined;
     if (!uid) {
-      return { action: 'ignored', reason: 'client_reference_id が無いためユーザーを特定できません' };
+      return {
+        action: 'ignored',
+        reason: 'client_reference_id が無いためユーザーを特定できません',
+      };
     }
     await port.applyPlan(uid, 'party', customerId);
     return { action: 'upgraded', uid };
@@ -103,7 +105,10 @@ async function applyEventToPlan(
   }
   const uid = await port.findUidByStripeCustomerId(customerId);
   if (!uid) {
-    return { action: 'ignored', reason: `customer ${customerId} に対応するユーザーが見つかりません` };
+    return {
+      action: 'ignored',
+      reason: `customer ${customerId} に対応するユーザーが見つかりません`,
+    };
   }
   await port.applyPlan(uid, 'light');
   return { action: 'downgraded', uid };

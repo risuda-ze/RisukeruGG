@@ -73,7 +73,7 @@ function buildDescription(schedule: ScheduleEntry, context: ExportContext): stri
   const categoryName = schedule.categoryId ? context.categoryNames[schedule.categoryId] : undefined;
   if (categoryName) header.push(`カテゴリ: ${categoryName}`);
   const participants = schedule.participantIds
-    .map((id) => context.memberNames[id])
+    .map((id): string | undefined => context.memberNames[id])
     .filter((name) => name !== undefined);
   if (participants.length > 0) header.push(`参加メンバー: ${participants.join('、')}`);
   if (schedule.collabPartnerName) header.push(`コラボ相手: ${schedule.collabPartnerName}`);

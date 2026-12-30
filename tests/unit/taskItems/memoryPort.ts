@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import type { TaskItem, TaskItemEvent } from '@/types/taskItems';
 import type { TaskItemsPort, TaskItemsTransaction } from '@/lib/taskItems/operations/port';
 
@@ -81,7 +82,7 @@ export class MemoryTaskItemsPort implements TaskItemsPort {
       });
     }
     for (const { id, patch } of tx.patches) {
-      const cur = this.items.get(id)!;
+      const cur = defined(this.items.get(id));
       this.items.set(id, { ...cur, ...patch, updatedBy: tx.actor, updatedAt: this.now });
     }
     for (const id of tx.deletes) this.items.delete(id);

@@ -43,6 +43,11 @@ export function digestHourOf(time: string | undefined): number {
   return Number.isInteger(h) && h >= 0 && h <= 23 ? h : 9;
 }
 
+/** ダイジェストの処理済みの記録の ID。起動の予定時刻を JST の yyyy-MM-ddTHH にする（IN-027-3） */
+export function digestRunId(d: Date): string {
+  return new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 13);
+}
+
 /** JST の暦日で日数差（b − a） */
 export function diffCalendarDaysJst(a: Date, b: Date): number {
   const toJstDay = (d: Date) => Math.floor((d.getTime() + 9 * 60 * 60 * 1000) / 86_400_000);

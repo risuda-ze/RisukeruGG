@@ -25,13 +25,7 @@ const textareaClass =
 const InsidePreCtx = createContext(false);
 
 /* ── コードコンポーネント ──────────────────────────────────────── */
-function CodeComp({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: React.ReactNode;
-}) {
+function CodeComp({ className, children }: { className?: string; children?: React.ReactNode }) {
   const insidePre = useContext(InsidePreCtx);
 
   if (insidePre) {
@@ -65,9 +59,7 @@ const MD_COMPONENTS: Components = {
   p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
 
   /* リスト */
-  ul: ({ children }) => (
-    <ul className="list-disc pl-4 mb-2 flex flex-col gap-0.5">{children}</ul>
-  ),
+  ul: ({ children }) => <ul className="list-disc pl-4 mb-2 flex flex-col gap-0.5">{children}</ul>,
   ol: ({ children }) => (
     <ol className="list-decimal pl-4 mb-2 flex flex-col gap-0.5">{children}</ol>
   ),
@@ -79,9 +71,7 @@ const MD_COMPONENTS: Components = {
       className="bg-surface px-3 py-2.5 rounded-[8px] text-[12px] font-mono overflow-x-auto mb-2"
       style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}
     >
-      <InsidePreCtx.Provider value={true}>
-        {children}
-      </InsidePreCtx.Provider>
+      <InsidePreCtx.Provider value={true}>{children}</InsidePreCtx.Provider>
     </pre>
   ),
   code: CodeComp,
@@ -179,9 +169,7 @@ export function MarkdownEditor({
     <div className={`flex flex-col gap-1.5 ${className ?? ''}`}>
       {/* ラベル行 */}
       <div className="flex items-center justify-between min-h-[22px]">
-        {label && (
-          <label className="text-[12px] font-semibold text-text-muted">{label}</label>
-        )}
+        {label && <label className="text-[12px] font-semibold text-text-muted">{label}</label>}
         {/* 編集 / 完了 ボタン（readOnly でない場合のみ） */}
         {!readOnly && (
           <button
@@ -199,9 +187,7 @@ export function MarkdownEditor({
             }}
             title={editing ? 'プレビューに戻る' : '説明を編集'}
           >
-            <span className="material-icons text-[14px]">
-              {editing ? 'check' : 'edit'}
-            </span>
+            <span className="material-icons text-[14px]">{editing ? 'check' : 'edit'}</span>
             {editing ? '完了' : '編集'}
           </button>
         )}
@@ -229,7 +215,9 @@ export function MarkdownEditor({
           ]
             .filter(Boolean)
             .join(' ')}
-          onClick={() => { if (!readOnly && !editing) setEditing(true); }}
+          onClick={() => {
+            if (!readOnly && !editing) setEditing(true);
+          }}
           title={readOnly ? undefined : '説明を編集'}
         >
           {value ? (

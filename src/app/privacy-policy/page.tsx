@@ -29,7 +29,12 @@ export default function PrivacyPolicyPage() {
           {/* ロゴ + アプリ名 */}
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 56 56" fill="none" className="h-8 w-8 shrink-0">
-              <rect width="56" height="56" rx="14" fill="color-mix(in oklab, var(--primary) 35%, transparent)" />
+              <rect
+                width="56"
+                height="56"
+                rx="14"
+                fill="color-mix(in oklab, var(--primary) 35%, transparent)"
+              />
               <path
                 d="M14 28c0-7.7 6.3-14 14-14s14 6.3 14 14-6.3 14-14 14-14-6.3-14-14Z"
                 fill="var(--primary)"
@@ -107,10 +112,12 @@ export default function PrivacyPolicyPage() {
             <li>ブリーフ情報（動画・配信の企画内容、工程、担当者、締切、工程ごとの入力項目）</li>
             <li>通知設定</li>
             <li>
-              Discord ユーザー名およびユーザーID（Discord連携でメンションを受け取るために任意で登録するもの）
+              Discord
+              ユーザー名およびユーザーID（Discord連携でメンションを受け取るために任意で登録するもの）
             </li>
             <li>
-              Discord サーバーID、チャンネルID、Webhook URL（チームの Discord 連携設定。メンバーのみが登録・閲覧）
+              Discord サーバーID、チャンネルID、Webhook URL（チームの Discord
+              連携設定。メンバーのみが登録・閲覧）
             </li>
           </ul>
 
@@ -126,18 +133,14 @@ export default function PrivacyPolicyPage() {
               書き出しのために Google
               から発行されるアクセストークンは、その操作の間だけユーザーのブラウザ内で使用し、当方のサーバーへの送信・保存は行いません。
             </li>
-            <li>
-              当方が保存するのは、書き出し先カレンダーの ID と最終書き出し日時のみです。
-            </li>
+            <li>当方が保存するのは、書き出し先カレンダーの ID と最終書き出し日時のみです。</li>
             <li>
               書き出しを行うと、チームの予定（タイトル・日時・説明・カテゴリ・参加メンバーの表示名・コラボ相手）が、操作したユーザー自身の
               Google カレンダーに登録されます。
             </li>
           </ul>
 
-          <h3 className="text-sm font-semibold text-text mb-2">
-            サービス利用時に自動取得する情報
-          </h3>
+          <h3 className="text-sm font-semibold text-text mb-2">サービス利用時に自動取得する情報</h3>
           <ul className="list-disc list-inside text-sm text-text-muted space-y-1 ml-2">
             <li>IPアドレス（Vercelアクセスログ）</li>
             <li>ブラウザのUser-Agent</li>
@@ -171,9 +174,13 @@ export default function PrivacyPolicyPage() {
           <ul className="list-disc list-inside text-sm text-text-muted space-y-2 ml-2">
             <li>ユーザーの同意がある場合</li>
             <li>法令に基づく場合</li>
-            <li>人の生命・身体または財産の保護のために必要であり、本人の同意を得ることが困難な場合</li>
+            <li>
+              人の生命・身体または財産の保護のために必要であり、本人の同意を得ることが困難な場合
+            </li>
             <li>公衆衛生の向上または児童の健全な育成のために特に必要な場合</li>
-            <li>国の機関もしくは地方公共団体またはその委託を受けた者が法令の定める事務を遂行することに対して協力する必要がある場合</li>
+            <li>
+              国の機関もしくは地方公共団体またはその委託を受けた者が法令の定める事務を遂行することに対して協力する必要がある場合
+            </li>
           </ul>
         </Section>
 
@@ -193,7 +200,9 @@ export default function PrivacyPolicyPage() {
               <tbody className="text-text-muted">
                 <tr className="border-b border-border">
                   <td className="py-3 pr-4 align-top whitespace-nowrap">Google LLC（Firebase）</td>
-                  <td className="py-3">ユーザー認証・データベース・ファイルストレージ・サーバーサイド処理</td>
+                  <td className="py-3">
+                    ユーザー認証・データベース・ファイルストレージ・サーバーサイド処理
+                  </td>
                 </tr>
                 <tr>
                   <td className="py-3 pr-4 align-top whitespace-nowrap">Vercel Inc.</td>
@@ -207,10 +216,13 @@ export default function PrivacyPolicyPage() {
         {/* ─── セクション 6: 外国への個人情報の提供 ─────── */}
         <Section title="6. 外国への個人情報の提供">
           <p className="text-sm text-text-muted leading-relaxed mb-3">
-            上記委託先（Google LLC・Vercel Inc.）は米国に所在します。米国は、個人情報保護委員会が定める「十分な保護水準を確保している外国」（十分性認定）には該当しませんが、当方は各社との間でデータ処理契約（DPA）を締結し、個人情報の適切な保護措置を確保しています。
+            上記委託先（Google LLC・Vercel
+            Inc.）は米国に所在します。米国は、個人情報保護委員会が定める「十分な保護水準を確保している外国」（十分性認定）には該当しませんが、当方は各社との間でデータ処理契約（DPA）を締結し、個人情報の適切な保護措置を確保しています。
           </p>
           <p className="text-sm text-text-muted leading-relaxed mb-3">
-            また、Discord連携を有効にしたチームでは、「9. Discord連携における情報の送信」に記載する情報が、チームの設定に基づき米国に所在する Discord Inc. へ送信されます。
+            また、Discord連携を有効にしたチームでは、「9.
+            Discord連携における情報の送信」に記載する情報が、チームの設定に基づき米国に所在する
+            Discord Inc. へ送信されます。
           </p>
           <p className="text-sm text-text-muted leading-relaxed mb-3">
             各委託先・送信先のプライバシーポリシーは以下よりご確認いただけます。
@@ -253,17 +265,24 @@ export default function PrivacyPolicyPage() {
         <Section title="7. Cookie・アクセス解析・広告配信について">
           <h3 className="text-sm font-semibold text-text mb-2">認証のためのCookie</h3>
           <p className="text-sm text-text-muted leading-relaxed mb-4">
-            本サービスは、ユーザー認証のために Firebase Authentication が発行する認証トークンをCookieまたはSession Storageに保存します。これらはサービスの提供に必要不可欠であり、ブラウザの設定で無効化した場合はサービスをご利用いただけなくなります。
+            本サービスは、ユーザー認証のために Firebase Authentication
+            が発行する認証トークンをCookieまたはSession
+            Storageに保存します。これらはサービスの提供に必要不可欠であり、ブラウザの設定で無効化した場合はサービスをご利用いただけなくなります。
           </p>
 
           <h3 className="text-sm font-semibold text-text mb-2">アクセス解析・エラー監視ツール</h3>
           <p className="text-sm text-text-muted leading-relaxed mb-4">
-            本サービスは、サービスの利用状況の把握と品質改善のため、今後、Google が提供するアクセス解析ツール（Google Analytics / Firebase Analytics）やエラー監視ツール（Sentry 等）を利用する場合があります。これらのツールはCookie等を用いて利用者の利用状況（アクセス状況・端末情報・発生したエラー情報等）を収集することがありますが、これらの情報は個人を直接特定するものではありません。利用者は、ブラウザの設定やGoogleが提供するオプトアウト手段により、これらの情報収集を無効化することができます。
+            本サービスは、サービスの利用状況の把握と品質改善のため、今後、Google
+            が提供するアクセス解析ツール（Google Analytics / Firebase
+            Analytics）やエラー監視ツール（Sentry
+            等）を利用する場合があります。これらのツールはCookie等を用いて利用者の利用状況（アクセス状況・端末情報・発生したエラー情報等）を収集することがありますが、これらの情報は個人を直接特定するものではありません。利用者は、ブラウザの設定やGoogleが提供するオプトアウト手段により、これらの情報収集を無効化することができます。
           </p>
 
           <h3 className="text-sm font-semibold text-text mb-2">第三者配信の広告について</h3>
           <p className="text-sm text-text-muted leading-relaxed">
-            本サービスは、無料プラン（LIGHTプラン）において、今後、第三者配信の広告サービス（Google AdSense 等）を利用する場合があります。これらの広告配信事業者は、利用者の興味・関心に応じた広告を表示するため、Cookie等を用いて本サービスや他のサイトへのアクセス情報を取得することがあります。利用者は、広告設定ページ等を通じて、パーソナライズド広告（興味・関心に基づく広告）を無効にすることができます。第三者による情報の取り扱いについては、各事業者のプライバシーポリシーをご確認ください。なお、これらのツール・広告を導入する際は、本ポリシーを更新のうえ周知いたします。
+            本サービスは、無料プラン（LIGHTプラン）において、今後、第三者配信の広告サービス（Google
+            AdSense
+            等）を利用する場合があります。これらの広告配信事業者は、利用者の興味・関心に応じた広告を表示するため、Cookie等を用いて本サービスや他のサイトへのアクセス情報を取得することがあります。利用者は、広告設定ページ等を通じて、パーソナライズド広告（興味・関心に基づく広告）を無効にすることができます。第三者による情報の取り扱いについては、各事業者のプライバシーポリシーをご確認ください。なお、これらのツール・広告を導入する際は、本ポリシーを更新のうえ周知いたします。
           </p>
         </Section>
 
@@ -284,13 +303,20 @@ export default function PrivacyPolicyPage() {
         {/* ─── セクション 9: Discord連携における情報の送信（2026-09-06 追加） ─── */}
         <Section title="9. Discord連携における情報の送信">
           <p className="text-sm text-text-muted leading-relaxed mb-3">
-            Discord連携を有効にしたチームでは、スケジュール、タスク、ブリーフの内容（タイトル、担当者名、締切、進捗等）が、チームが指定した Discord サーバーのチャンネルおよびスレッドへ送信されます。送信された情報は Discord Inc.（米国）が同社のプライバシーポリシーに基づき取り扱います。
+            Discord連携を有効にしたチームでは、スケジュール、タスク、ブリーフの内容（タイトル、担当者名、締切、進捗等）が、チームが指定した
+            Discord サーバーのチャンネルおよびスレッドへ送信されます。送信された情報は Discord
+            Inc.（米国）が同社のプライバシーポリシーに基づき取り扱います。
           </p>
           <p className="text-sm text-text-muted leading-relaxed mb-3">
-            当方は、Discord 上での情報の閲覧、保存、拡散について管理を行わず、責任を負いません。Bot を導入する Discord サーバーの参加者、権限およびチャンネルの設定は、チームのメンバーの責任で管理してください。
+            当方は、Discord 上での情報の閲覧、保存、拡散について管理を行わず、責任を負いません。Bot
+            を導入する Discord
+            サーバーの参加者、権限およびチャンネルの設定は、チームのメンバーの責任で管理してください。
           </p>
           <p className="text-sm text-text-muted leading-relaxed">
-            Discord連携の有効・無効および送信先の設定は、チームのメンバーがいつでも変更できます。メンション用に登録した Discord ユーザー名・ユーザーIDは、利用者本人がいつでも削除でき、アカウント削除時にはメンバー情報とともに消去されます。当方は Discord のメッセージ本文やアカウントの認証情報を取得・保持しません。
+            Discord連携の有効・無効および送信先の設定は、チームのメンバーがいつでも変更できます。メンション用に登録した
+            Discord
+            ユーザー名・ユーザーIDは、利用者本人がいつでも削除でき、アカウント削除時にはメンバー情報とともに消去されます。当方は
+            Discord のメッセージ本文やアカウントの認証情報を取得・保持しません。
           </p>
         </Section>
 
@@ -315,16 +341,20 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="list-disc list-inside text-sm text-text-muted space-y-2 mb-4 ml-2">
             <li>
-              <span className="font-medium text-text-2">開示請求</span>（第33条）：保有個人データの開示を求める権利
+              <span className="font-medium text-text-2">開示請求</span>
+              （第33条）：保有個人データの開示を求める権利
             </li>
             <li>
-              <span className="font-medium text-text-2">訂正・追加・削除請求</span>（第34条）：内容が事実でない場合に訂正等を求める権利
+              <span className="font-medium text-text-2">訂正・追加・削除請求</span>
+              （第34条）：内容が事実でない場合に訂正等を求める権利
             </li>
             <li>
-              <span className="font-medium text-text-2">利用停止・消去請求</span>（第35条）：不正な取得や目的外利用の場合に利用停止等を求める権利
+              <span className="font-medium text-text-2">利用停止・消去請求</span>
+              （第35条）：不正な取得や目的外利用の場合に利用停止等を求める権利
             </li>
             <li>
-              <span className="font-medium text-text-2">第三者提供の停止請求</span>（第37条）：第三者提供の停止を求める権利
+              <span className="font-medium text-text-2">第三者提供の停止請求</span>
+              （第37条）：第三者提供の停止を求める権利
             </li>
           </ul>
           <p className="text-sm text-text-muted leading-relaxed">
@@ -368,7 +398,10 @@ export default function PrivacyPolicyPage() {
           <p className="text-xs text-text-muted">
             © {new Date().getFullYear()} リスケるGG. All rights reserved.
           </p>
-          <Link href="/login" className="text-xs text-text-muted hover:text-brand-2 transition-colors">
+          <Link
+            href="/login"
+            className="text-xs text-text-muted hover:text-brand-2 transition-colors"
+          >
             ← ログインに戻る
           </Link>
         </div>

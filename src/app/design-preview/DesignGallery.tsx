@@ -42,7 +42,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Swatch({ name }: { name: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="h-14 rounded-md border border-border" style={{ background: `var(--${name})` }} />
+      <div
+        className="h-14 rounded-md border border-border"
+        style={{ background: `var(--${name})` }}
+      />
       <span className="text-caption text-text-2">--{name}</span>
     </div>
   );
@@ -51,7 +54,11 @@ function Swatch({ name }: { name: string }) {
 export function DesignGallery() {
   const { resolvedTheme, setTheme } = useTheme();
   // サーバーでは選択がわからないため、マウント後にだけ選択中を示す
-  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const theme = mounted ? resolvedTheme : undefined;
   const [modal, setModal] = useState<null | 'confirm' | 'danger'>(null);
   const [category, setCategory] = useState<string | null>(null);
@@ -64,32 +71,60 @@ export function DesignGallery() {
         <div>
           <p className="eyebrow text-text-2">RisukeruGG design system v3</p>
           <h1 className="mt-2">デザインシステム確認</h1>
-          <p className="mt-2 text-sm text-text-2">正本: docs/DESIGN.md。開発時のみ表示されるページです。</p>
+          <p className="mt-2 text-sm text-text-2">
+            正本: docs/DESIGN.md。開発時のみ表示されるページです。
+          </p>
         </div>
         <div className="flex gap-2" role="group" aria-label="テーマ">
-          <Button size="sm" variant={theme === 'dark' ? 'primary' : 'ghost'} onClick={() => setTheme('dark')}>
+          <Button
+            size="sm"
+            variant={theme === 'dark' ? 'primary' : 'ghost'}
+            onClick={() => setTheme('dark')}
+          >
             ダーク
           </Button>
-          <Button size="sm" variant={theme === 'light' ? 'primary' : 'ghost'} onClick={() => setTheme('light')}>
+          <Button
+            size="sm"
+            variant={theme === 'light' ? 'primary' : 'ghost'}
+            onClick={() => setTheme('light')}
+          >
             ライト
           </Button>
         </div>
       </header>
 
       <Section title="色">
-        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">{SURFACES.map((n) => <Swatch key={n} name={n} />)}</div>
-        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">{BRAND.map((n) => <Swatch key={n} name={n} />)}</div>
-        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">{TEXTS.map((n) => <Swatch key={n} name={n} />)}</div>
+        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
+          {SURFACES.map((n) => (
+            <Swatch key={n} name={n} />
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
+          {BRAND.map((n) => (
+            <Swatch key={n} name={n} />
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
+          {TEXTS.map((n) => (
+            <Swatch key={n} name={n} />
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {STATUS.map((n) => (
             <div key={n} className="flex flex-col gap-1.5">
               <div
                 className="flex h-14 items-center justify-center rounded-md border text-sm font-semibold"
-                style={{ background: `var(--${n}-tint)`, borderColor: `var(--${n})`, color: `var(--${n})` }}
+                style={{
+                  background: `var(--${n}-tint)`,
+                  borderColor: `var(--${n})`,
+                  color: `var(--${n})`,
+                }}
               >
                 {n}
               </div>
-              <span className="text-caption text-text-2">--{n} / --{n}-tint</span>
+              <span className="text-caption text-text-2">
+                --{n} / --{n}-tint
+              </span>
             </div>
           ))}
         </div>
@@ -198,15 +233,31 @@ export function DesignGallery() {
       <Section title="Input / Textarea / Dropdown / Switch">
         <Card className="grid gap-5 md:grid-cols-2">
           <Input label="タイトル" placeholder="予定のタイトルを入力" />
-          <Input label="メールアドレス" defaultValue="invalid" error="メールアドレスの形式が正しくありません" />
+          <Input
+            label="メールアドレス"
+            defaultValue="invalid"
+            error="メールアドレスの形式が正しくありません"
+          />
           <Input label="表示名" hint="チームメンバーに表示されます" defaultValue="りす" />
           <div className="flex flex-col gap-1.5">
             <span className="eyebrow text-text-2">カテゴリ</span>
-            <Dropdown options={OPTIONS} value={category} onChange={setCategory} placeholder="未選択" icon="task_alt" />
+            <Dropdown
+              options={OPTIONS}
+              value={category}
+              onChange={setCategory}
+              placeholder="未選択"
+              icon="task_alt"
+            />
           </div>
           <Textarea label="メモ" placeholder="補足を入力" className="md:col-span-2" />
           <div className="flex flex-wrap items-center gap-3">
-            <Dropdown size="sm" options={OPTIONS} value={category} onChange={setCategory} className="w-40" />
+            <Dropdown
+              size="sm"
+              options={OPTIONS}
+              value={category}
+              onChange={setCategory}
+              className="w-40"
+            />
             <select defaultValue="week" aria-label="表示">
               <option value="week">週</option>
               <option value="month">月</option>
@@ -228,10 +279,18 @@ export function DesignGallery() {
           <Button variant="subtle" onClick={() => toast.success('予定を保存しました')}>
             Toast: success
           </Button>
-          <Button variant="subtle" onClick={() => toast.error('保存に失敗しました。もう一度お試しください。')}>
+          <Button
+            variant="subtle"
+            onClick={() => toast.error('保存に失敗しました。もう一度お試しください。')}
+          >
             Toast: error
           </Button>
-          <Button variant="subtle" onClick={() => toast.info('新しいコメントがあります', { description: '「歌枠の準備」に1件' })}>
+          <Button
+            variant="subtle"
+            onClick={() =>
+              toast.info('新しいコメントがあります', { description: '「歌枠の準備」に1件' })
+            }
+          >
             Toast: info
           </Button>
           <p className="w-full text-caption text-text-2">
@@ -284,7 +343,9 @@ export function DesignGallery() {
           </>
         }
       >
-        <p className="text-text-2">12月24日 21:00 – 23:30「クリスマス歌枠」をチームのカレンダーに追加します。</p>
+        <p className="text-text-2">
+          12月24日 21:00 – 23:30「クリスマス歌枠」をチームのカレンダーに追加します。
+        </p>
         <div className="mt-4">
           <Input label="メモ" placeholder="任意" />
         </div>

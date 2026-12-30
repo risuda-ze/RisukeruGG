@@ -69,12 +69,13 @@ export function DateInput({
   const displayText = dateValue ? formatDisplay(dateValue) : '';
 
   return (
-    <div className={`flex flex-col gap-1.5 ${className ?? ''}`} ref={ref} style={{ position: 'relative' }}>
+    <div
+      className={`flex flex-col gap-1.5 ${className ?? ''}`}
+      ref={ref}
+      style={{ position: 'relative' }}
+    >
       {/* ラベル */}
-      <label
-        className="text-sm font-medium"
-        style={{ color: 'var(--text-2)' }}
-      >
+      <label className="text-sm font-medium" style={{ color: 'var(--text-2)' }}>
         {label}
         {required && <span style={{ color: 'var(--danger)', marginLeft: 2 }}>*</span>}
       </label>
@@ -92,7 +93,11 @@ export function DateInput({
         }}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="calendar_month" size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+        <Icon
+          name="calendar_month"
+          size={16}
+          style={{ color: 'var(--text-muted)', flexShrink: 0 }}
+        />
         <span
           style={{
             flex: 1,
@@ -116,8 +121,16 @@ export function DateInput({
       </button>
 
       {/* エラー・ヒント */}
-      {error && <p className="text-xs" style={{ color: 'var(--danger)' }}>{error}</p>}
-      {hint && !error && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>{hint}</p>}
+      {error && (
+        <p className="text-xs" style={{ color: 'var(--danger)' }}>
+          {error}
+        </p>
+      )}
+      {hint && !error && (
+        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+          {hint}
+        </p>
+      )}
 
       {/* MiniCalendar ドロップダウン（allDay） */}
       {open && (

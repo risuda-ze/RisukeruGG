@@ -34,8 +34,9 @@ export function formatUserMention(discordUserId: string): string {
  * メンション本文を組み立てる。ID が解決できていればメンション、なければ表示名の文字列。
  * 未解決時に付ける案内文は呼び出し側で制御する（毎回は付けない）。
  */
-export function formatMemberMention(
-  member: { displayName: string; discordUserId: string | null }
-): string {
+export function formatMemberMention(member: {
+  displayName: string;
+  discordUserId: string | null;
+}): string {
   return member.discordUserId ? formatUserMention(member.discordUserId) : member.displayName;
 }

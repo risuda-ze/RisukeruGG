@@ -1,4 +1,5 @@
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import type { DocumentData, Unsubscribe } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import type { ThemePreference } from '@/types/entities';
 
@@ -20,4 +21,11 @@ export async function updateUserProfile(
 /** テーマの選択を users/{uid}.theme に保存する（UI-036） */
 export async function updateUserTheme(uid: string, theme: ThemePreference): Promise<void> {
   await updateDoc(doc(db, 'users', uid), { theme });
+}
+
+/** users/{uid} を購読する。ドキュメントが無い間は callback を呼ばない */
+export function subscribeUserDoc(uid: string, callback: (data: DocumentData) => void): Unsubscribe {
+  return onSnapshot(doc(db, 'users', uid), (snap) => {
+    if (snap.exists()) callback(snap.data());
+  });
 }

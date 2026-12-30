@@ -8,7 +8,8 @@ import { Icon } from '@/components/ui/Icon';
 
 export const metadata: Metadata = {
   title: '特定商取引法に基づく表記',
-  description: 'リスケるGGの特定商取引法に基づく表記です。販売価格・支払方法・解約条件等を記載しています。',
+  description:
+    'リスケるGGの特定商取引法に基づく表記です。販売価格・支払方法・解約条件等を記載しています。',
 };
 
 // 特定商取引法に基づく表記の制定日・最終改定日
@@ -25,7 +26,12 @@ export default function TokushohoPage() {
           {/* ロゴ + アプリ名 */}
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 56 56" fill="none" className="h-8 w-8 shrink-0">
-              <rect width="56" height="56" rx="14" fill="color-mix(in oklab, var(--primary) 35%, transparent)" />
+              <rect
+                width="56"
+                height="56"
+                rx="14"
+                fill="color-mix(in oklab, var(--primary) 35%, transparent)"
+              />
               <path
                 d="M14 28c0-7.7 6.3-14 14-14s14 6.3 14 14-6.3 14-14 14-14-6.3-14-14Z"
                 fill="var(--primary)"
@@ -121,7 +127,10 @@ export default function TokushohoPage() {
           <p className="text-xs text-text-muted">
             © {new Date().getFullYear()} リスケるGG. All rights reserved.
           </p>
-          <Link href="/login" className="text-xs text-text-muted hover:text-brand-2 transition-colors">
+          <Link
+            href="/login"
+            className="text-xs text-text-muted hover:text-brand-2 transition-colors"
+          >
             ← ログインに戻る
           </Link>
         </div>

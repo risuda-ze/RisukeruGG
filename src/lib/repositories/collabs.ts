@@ -7,7 +7,7 @@ import type { CollabSession, CollabParticipant, CollabComment } from '@/types/en
 
 function toCollabSession(id: string, data: Record<string, unknown>): CollabSession {
   const responses = data.responses as {
-    dates: Record<string, 'ok' | 'ng' | 'maybe'>;
+    dates: Record<string, 'ok' | 'ng'>;
     alternativeDates: Timestamp[];
     respondedAt: Timestamp;
     note: string | null;
@@ -48,8 +48,10 @@ function toCollabSession(id: string, data: Record<string, unknown>): CollabSessi
     content: (data.content as string | null) ?? null,
     participants: (data.participants as CollabParticipant[] | null) ?? [],
     participantResponses:
-      (data.participantResponses as Record<string, Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>> | null) ??
-      {},
+      (data.participantResponses as Record<
+        string,
+        Record<string, 'ok' | 'ng' | 'pending'>
+      > | null) ?? {},
     comments,
   };
 }
@@ -127,8 +129,8 @@ export const respondToCollab = httpsCallable<
     sessionId: string;
     respondentName: string;
     dates: Record<string, 'ok' | 'ng' | 'pending'>;
-    alternativeDates?: string[];
-    note?: string | null;
+    alternativeDates: string[];
+    note: string | null;
   },
   { success: boolean }
 >(functions, 'respondToCollab');
@@ -156,6 +158,8 @@ const createCollabSessionDraftFn = httpsCallable<
     participants: CollabParticipant[];
     proposedDates: string[];
     icon?: string;
+    partnerName?: string;
+    expiresInDays?: number;
   },
   { sessionId: string }
 >(functions, 'createCollabSessionDraft');
@@ -173,6 +177,9 @@ export async function createCollabSessionDraft(
     participants: CollabParticipant[];
     proposedDates: Date[];
     icon?: string;
+    /* 「コピーして新規作成」で元のコラボから引き継ぐ値（CO-020） */
+    partnerName?: string;
+    expiresInDays?: number;
   }
 ): Promise<string> {
   const res = await createCollabSessionDraftFn({
@@ -182,7 +189,8 @@ export async function createCollabSessionDraft(
     participants: data.participants,
     proposedDates: data.proposedDates.map((d) => d.toISOString()),
     icon: data.icon,
+    partnerName: data.partnerName,
+    expiresInDays: data.expiresInDays,
   });
   return res.data.sessionId;
 }
-

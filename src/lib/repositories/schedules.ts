@@ -12,10 +12,10 @@ function toSchedule(id: string, data: Record<string, unknown>): ScheduleEntry {
     categoryId: (data.categoryId as string | null) ?? null,
     startAt: (data.startAt as Timestamp).toDate(),
     endAt: (data.endAt as Timestamp).toDate(),
-    description: (data.description as string) ?? '',
-    participantIds: (data.participantIds as string[]) ?? [],
+    description: (data.description as string | undefined) ?? '',
+    participantIds: (data.participantIds as string[] | undefined) ?? [],
     collabPartnerName: (data.collabPartnerName as string | null) ?? null,
-    linkedTaskIds: (data.linkedTaskIds as string[]) ?? [],
+    linkedTaskIds: (data.linkedTaskIds as string[] | undefined) ?? [],
     updatedAt: (data.updatedAt as Timestamp).toDate(),
     createdBy: data.createdBy as string,
     updatedBy: (data.updatedBy as string | null | undefined) ?? null,
@@ -50,10 +50,10 @@ export async function createSchedule(
     categoryId: data.categoryId,
     startAt: data.startAt.toISOString(),
     endAt: data.endAt.toISOString(),
-    description: data.description ?? '',
-    participantIds: data.participantIds ?? [],
+    description: data.description,
+    participantIds: data.participantIds,
     collabPartnerName: data.collabPartnerName ?? null,
-    linkedTaskIds: data.linkedTaskIds ?? [],
+    linkedTaskIds: data.linkedTaskIds,
     allDay: data.allDay,
   });
   return result.data.scheduleId;
@@ -97,7 +97,9 @@ export function subscribeSchedules(
      updateSchedule の楽観的ロックが確定まで必ず不一致になる。createdAt は Cloud Functions（createSchedule）が書くため未確定にならない */
   return onSnapshot(collection(db, 'teams', teamId, 'schedules'), (snap) => {
     callback(
-      snap.docs.map((d) => toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>))
+      snap.docs.map((d) =>
+        toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>)
+      )
     );
   });
 }

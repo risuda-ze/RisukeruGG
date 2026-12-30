@@ -16,7 +16,9 @@ const exportStateSchema = z.object({
   exportedAt: z
     .custom<{
       toDate: () => Date;
-    }>((v) => typeof v === 'object' && v !== null && 'toDate' in v && typeof v.toDate === 'function')
+    }>(
+      (v) => typeof v === 'object' && v !== null && 'toDate' in v && typeof v.toDate === 'function'
+    )
     .nullish(),
 });
 

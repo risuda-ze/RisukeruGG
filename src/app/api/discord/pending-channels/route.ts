@@ -23,11 +23,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   const db = getAdminFirestore();
   const snap = await db.doc(`discord_bot_invite_pending/${nonce}`).get();
 
-  if (!snap.exists) {
-    return Response.json({ error: 'チャンネル情報が見つかりません。やり直してください。' }, { status: 404 });
+  const data = snap.data();
+  if (!snap.exists || !data) {
+    return Response.json(
+      { error: 'チャンネル情報が見つかりません。やり直してください。' },
+      { status: 404 }
+    );
   }
 
-  const data = snap.data()!;
   const teamId = data.teamId as string;
 
   // 対象チームのメンバーであることを確認
@@ -38,6 +41,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   return Response.json({
     guildId: data.guildId as string,
-    channels: (data.channels as Array<{ id: string; name: string }>) ?? [],
+    channels: (data.channels as Array<{ id: string; name: string }> | undefined) ?? [],
   });
 }

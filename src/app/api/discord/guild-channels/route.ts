@@ -42,7 +42,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     // Bot がサーバーから削除されている場合など
     console.error('[discord/guild-channels] チャンネル一覧取得失敗:', err);
     return Response.json(
-      { error: 'チャンネル一覧の取得に失敗しました。Bot がサーバーに参加しているか確認してください。' },
+      {
+        error:
+          'チャンネル一覧の取得に失敗しました。Bot がサーバーに参加しているか確認してください。',
+      },
       { status: 502 }
     );
   }

@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-export function sh(cmd, args, { allowFail = false } = {}) {
+export function sh(cmd, args, { allowFail = false, env } = {}) {
   // シェルを介さない。shell: true は引数を引用符なしで連結するため、Windows で空白を含む引数が分割される。
   // 呼び出すのは gh / git（Windows でも .exe）だけ。.cmd のコマンドは起動できず、r.error で失敗する
-  const r = spawnSync(cmd, args, { encoding: 'utf8' });
+  const r = spawnSync(cmd, args, { encoding: 'utf8', env });
   if (r.error) throw new Error(`${cmd} を起動できない: ${r.error.message}`);
   if (r.status !== 0 && !allowFail) {
     throw new Error(`${cmd} ${args.join(' ')} が失敗: ${r.stderr || r.stdout}`);
@@ -84,21 +84,22 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
   const git = (a, opts) => sh('git', ['-C', repo, ...a], opts);
   const wt = mkdtempSync(join(tmpdir(), `${branch}-`));
   try {
+    // 前回の後始末に失敗すると、branch を使う一時ワークツリーが残る（ディレクトリだけ消えた prunable なものを含む）。
+    // 残っていると worktree add -B も branch -D も失敗するので先に外す。外すのはこの関数が作ったもの（tmpdir 直下の `${branch}-*`）だけ
+    const ours = (p) =>
+      dirname(resolve(p)) === resolve(tmpdir()) && basename(p).startsWith(`${branch}-`);
+    for (const block of git(['worktree', 'list', '--porcelain']).stdout.split(/\n\n/)) {
+      const path = block.match(/^worktree (.+)$/m)?.[1];
+      if (path && block.split('\n').includes(`branch refs/heads/${branch}`) && ours(path)) {
+        git(['worktree', 'remove', '--force', path]);
+      }
+    }
     if (git(['ls-remote', '--heads', 'origin', branch]).stdout.trim()) {
       git(['fetch', 'origin', branch]);
       git(['worktree', 'add', '--force', '-B', branch, wt, `origin/${branch}`]);
     } else {
       git(['worktree', 'add', '--force', '--detach', wt]);
-      // 前回 push だけ失敗すると未公開のローカルブランチが残り、switch --orphan が失敗するので作り直す（中身は srcDir からコピーし直す）。
-      // 一時ワークツリーが残っていると branch -D できないので先に外す。外すのはこの関数が作ったもの（tmpdir 直下の `${branch}-*`）だけ
-      const ours = (p) =>
-        dirname(resolve(p)) === resolve(tmpdir()) && basename(p).startsWith(`${branch}-`);
-      for (const block of git(['worktree', 'list', '--porcelain']).stdout.split(/\n\n/)) {
-        const path = block.match(/^worktree (.+)$/m)?.[1];
-        if (path && block.split('\n').includes(`branch refs/heads/${branch}`) && ours(path)) {
-          git(['worktree', 'remove', '--force', path]);
-        }
-      }
+      // 前回 push だけ失敗すると未公開のローカルブランチが残り、switch --orphan が失敗するので作り直す（中身は srcDir からコピーし直す）
       if (
         git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { allowFail: true })
           .status === 0
@@ -128,6 +129,31 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
 
 export function ghJson(args) {
   return JSON.parse(sh('gh', args).stdout);
+}
+
+// 画面に影響する変更（最終レポートに「画面の変更」節とスクリーンショットを求める）。
+// src/app/api/ は Route Handler で画面を持たないので除く
+export const UI_RE =
+  /^(src\/(app\/(?!api\/)|components\/|hooks\/|stores\/)|src\/.*\.css$|public\/)/;
+
+/**
+ * ラベル label の open Issue から、タイトルが一致するもの（前後の空白と大文字小文字は無視）を返す。無ければ undefined。
+ * 検索 API は使わない。作成直後の Issue が検索インデックスに載っておらず、見つからないことがある。
+ * gh issue list は --label・--search などの絞り込みを付けると検索 API に切り替わるので、--state だけで一覧を取り、ラベルは取得後に絞る
+ * ponytail: 一覧は 1000 件まで。open Issue 全体がそれを超えたら、gh api --paginate での全件取得に変える
+ */
+export function findOpenIssueByTitle(label, title) {
+  const want = title.trim().toLowerCase();
+  return ghJson([
+    'issue',
+    'list',
+    '--state',
+    'open',
+    '--limit',
+    '1000',
+    '--json',
+    'number,title,url,labels',
+  ]).find((i) => i.labels.some((l) => l.name === label) && i.title.trim().toLowerCase() === want);
 }
 
 export function args(options) {
@@ -164,6 +190,26 @@ export const isSpecOnly = (files, changedFiles) =>
   files.length === changedFiles &&
   files.every((f) => f.path.startsWith('docs/'));
 
+/** --label で足せるラベル。bug は本文の必須見出しを検査するため --kind bug だけで付ける */
+export const EXTRA_LABELS = ['pending', 'enhancement', 'documentation', 'security', 'agent'];
+
+/** 重要度のラベルの色と説明（基準の全文は docs/開発手順書.md） */
+export const PRIORITIES = {
+  高: {
+    color: 'B60205',
+    desc: '他人のデータの読み書き、課金・上限の回避、データの消失・破損が起こりうる',
+  },
+  中: { color: 'D4A72C', desc: '機能が仕様どおり動かない、失敗が利用者・運営に見えない' },
+  低: { color: 'BFBFBF', desc: 'ごく限られたエッジケースだけ、影響が小さい、動作に影響しない負債' },
+};
+/** Issue の先頭に置く重要度の行。重要度か理由が無ければ例外にする */
+export function priorityLine(priority, reason) {
+  if (!Object.hasOwn(PRIORITIES, priority ?? '') || !reason?.trim()) {
+    throw new Error('--priority 高|中|低 と --reason <その重要度にした理由> が必須');
+  }
+  return `**重要度: ${priority}** — ${reason.trim()}`;
+}
+
 // Bug Issue の本文に必須の見出し。人間用の .github/ISSUE_TEMPLATE/bug.yml の項目名と揃える
 export const BUG_SECTIONS = ['根拠', '期待する挙動の出典', '確認していないこと'];
 // 本文に無い、または中身が空の必須見出しを返す。見出しのレベル（## / ###）は問わない。
@@ -178,4 +224,15 @@ export function missingBugSections(body) {
     const content = (end < 0 ? rest : rest.slice(0, end)).join('\n');
     return !content.replace(/<!--[\s\S]*?-->/g, '').trim();
   });
+}
+
+/**
+ * Codex の返答（codex-review.mjs の SCHEMA の形）を読む。レビューが成立していなければ例外にする。
+ * Codex は、差分を読めなかったときも正常終了し、指摘 0 件を返すことがある
+ */
+export function parseCodexReview(json) {
+  const review = JSON.parse(json);
+  if (review.status !== 'reviewed') throw new Error(`読めなかった: ${review.summary}`);
+  if (!review.files_read.length) throw new Error('ファイルを 1 つも読んでいない');
+  return review;
 }

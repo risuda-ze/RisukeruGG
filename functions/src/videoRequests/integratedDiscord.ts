@@ -158,7 +158,7 @@ async function processIntegratedVideoRequest(ref: Ref, teamId: string) {
     const editors = await resolveEditors(team, r, guild);
     const groups = new Map<string, string[]>();
     for (const id of editors) {
-      const parent = routes.editorChannels?.[id] || routes.editorChannelId;
+      const parent = routes.editorChannels?.[id] ?? routes.editorChannelId;
       groups.set(parent, [...(groups.get(parent) ?? []), id]);
     }
     const parents = [...groups.keys(), ...(r.thumbnailTaskId ? [routes.thumbnailChannelId] : [])];
@@ -203,7 +203,7 @@ async function processIntegratedVideoRequest(ref: Ref, teamId: string) {
           '**プロマネ**',
           r.projectManagementUrl,
           '**共有事項**',
-          r.notes || '（なし）',
+          r.notes ?? '（なし）',
         ].join('\n'),
         button('video', ref)
       );

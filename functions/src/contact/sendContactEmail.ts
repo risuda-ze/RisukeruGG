@@ -97,7 +97,10 @@ ${body.trim()}
       });
     } catch (err) {
       console.error('Gmail SMTP error:', err);
-      throw new HttpsError('internal', 'メールの送信に失敗しました。しばらくしてからお試しください');
+      throw new HttpsError(
+        'internal',
+        'メールの送信に失敗しました。しばらくしてからお試しください'
+      );
     }
 
     // Firestore に送信記録を保存

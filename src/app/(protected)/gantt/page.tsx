@@ -8,6 +8,7 @@ import { GanttMobile } from '@/components/gantt/GanttMobile';
 import { GanttSearchFields } from '@/components/gantt/GanttSearchFields';
 import { GanttViewTabs } from '@/components/gantt/GanttViewTabs';
 import { TaskItemDrawer } from '@/components/gantt/TaskItemDrawer';
+import { useGanttBulkDelete } from '@/components/gantt/useGanttBulkDelete';
 import { TopBar } from '@/components/layout/TopBar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -28,7 +29,7 @@ import {
   type GanttSort,
 } from '@/lib/taskItems/gantt';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { LOAD_ERROR, useTaskItemsStore } from '@/stores/taskItems';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 
@@ -44,7 +45,7 @@ const SORT_OPTIONS = [
   { value: 'title:desc', label: 'タイトルの降順' },
 ];
 
-/** ガントチャート(β)（/gantt）。タスク詳細は /gantt?item={id} のドロワーで開く */
+/** ガントチャート（/gantt）。タスク詳細は /gantt?item={id} のドロワーで開く */
 export default function GanttPage() {
   // useSearchParams を使うので Suspense で包む
   return (
@@ -71,6 +72,7 @@ function GanttContent() {
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
 
   const [today] = useState(() => new Date());
@@ -82,6 +84,8 @@ function GanttContent() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   // 初期は開始日の早い順（PC のみ。モバイルは初期の並びのまま）
   const [sort, setSort] = useState<GanttSort>({ key: 'startAt', desc: false });
+  // 編集モード（行にチェックを入れて、まとめて削除する）
+  const bulkDelete = useGanttBulkDelete();
   const onExtend = (direction: 'past' | 'future') =>
     setRange((r) => extendGanttRange(r, direction));
 
@@ -122,12 +126,16 @@ function GanttContent() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <TopBar title="ガントチャート" subtitle="タスクを日付の軸で見る（β）">
+      <TopBar title="ガントチャート" subtitle="タスクを日付の軸で見る">
         {canWrite && (
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Icon name="add" size={14} />
-            タスクを追加
-          </Button>
+          // 1 つにまとめる（スタッフには TopBar の区切り線も出さない）
+          <>
+            {bulkDelete.editButton}
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Icon name="add" size={14} />
+              タスクを追加
+            </Button>
+          </>
         )}
       </TopBar>
       {/* 検索条件。対応不可時間と同じ作りで、初期は折り畳む */}
@@ -145,7 +153,7 @@ function GanttContent() {
             検索条件
             {isSearching(search) && <Badge variant="info">指定中</Badge>}
           </Button>
-          <Badge variant="info">β</Badge>
+          {bulkDelete.toolbar}
         </div>
         {filtersOpen && (
           // 読み込み済みのタスクを画面側で絞る（条件同士は AND）
@@ -177,6 +185,11 @@ function GanttContent() {
           </div>
         )}
       </div>
+      {categoriesError && (
+        <p role="alert" className="shrink-0 px-4 pt-4 text-sm text-danger md:px-7">
+          {CATEGORY_LOAD_ERROR}
+        </p>
+      )}
       <div className="min-h-0 flex-1">
         {loadError ? (
           <p role="alert" className="px-4 py-4 text-sm text-danger md:px-7">
@@ -201,6 +214,8 @@ function GanttContent() {
                 sort={sort}
                 onOpen={openItem}
                 onExtend={onExtend}
+                selection={bulkDelete.selection}
+                onRowsChange={bulkDelete.onRowsChange}
               />
             </div>
             <div className="h-full md:hidden">
@@ -219,6 +234,7 @@ function GanttContent() {
       </div>
 
       {adding && <AddTaskItemModal onClose={() => setAdding(false)} />}
+      {bulkDelete.dialog}
       {itemId && (
         <TaskItemDrawer
           itemId={itemId}

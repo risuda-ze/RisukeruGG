@@ -14,13 +14,22 @@ interface DiscordBriefSettingsProps {
 
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
 
-const REMINDER_DAY_LABELS: Record<TaskReminderDay, string> = { 0: '当日', 1: '1 日前', 3: '3 日前' };
+const REMINDER_DAY_LABELS: Record<TaskReminderDay, string> = {
+  0: '当日',
+  1: '1 日前',
+  3: '3 日前',
+};
 
 /**
  * タスクのスレッドとダイジェストの Discord 連携設定（IN-023 / IN-027 / IN-028）。
  * 進め方から作った親タスクのスレッドの親チャンネル、朝ダイジェストの送信先と時刻、締切前リマインドを送る日を設定する。
  */
-export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: DiscordBriefSettingsProps) {
+export function DiscordBriefSettings({
+  teamId,
+  idToken,
+  config,
+  onSaved,
+}: DiscordBriefSettingsProps) {
   const [channels, setChannels] = useState<Array<{ id: string; name: string }>>([]);
   // マウント時に一覧を取得するため初期値は true（effect 内で同期的に setState しない）
   const [loadingChannels, setLoadingChannels] = useState(true);
@@ -29,13 +38,17 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
   const [digestEnabled, setDigestEnabled] = useState(config.digestEnabled ?? true);
   const [digestChannelId, setDigestChannelId] = useState(config.digestChannelId ?? '');
   const [digestTime, setDigestTime] = useState(config.digestTime ?? '09:00');
-  const [reminderDays, setReminderDays] = useState<TaskReminderDay[]>(config.taskReminderDays ?? [1]);
+  const [reminderDays, setReminderDays] = useState<TaskReminderDay[]>(
+    config.taskReminderDays ?? [1]
+  );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/discord/guild-channels?teamId=${teamId}`, { headers: { Authorization: `Bearer ${idToken}` } })
+    fetch(`/api/discord/guild-channels?teamId=${teamId}`, {
+      headers: { Authorization: `Bearer ${idToken}` },
+    })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data: { channels: Array<{ id: string; name: string }> }) => {
         if (!cancelled) setChannels(data.channels);
@@ -73,7 +86,10 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
       setMessage({ type: 'success', text: '保存しました' });
       onSaved();
     } catch (err) {
-      setMessage({ type: 'error', text: err instanceof Error ? err.message : '保存に失敗しました' });
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : '保存に失敗しました',
+      });
     } finally {
       setSaving(false);
     }
@@ -86,7 +102,9 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
       disabled={loadingChannels}
       className="w-full bg-surface border border-border rounded-[8px] px-3 py-2 text-[13px] text-text focus:outline-none focus:border-primary"
     >
-      <option value="">通知チャンネルと同じ{config.channelName ? `（#${config.channelName}）` : ''}</option>
+      <option value="">
+        通知チャンネルと同じ{config.channelName ? `（#${config.channelName}）` : ''}
+      </option>
       {channels.map((ch) => (
         <option key={ch.id} value={ch.id}>
           #{ch.name}
@@ -100,10 +118,15 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
       <p className="text-[12px] font-semibold text-text">タスクのスレッドとダイジェスト</p>
       <p className="text-[11px] text-text-muted">
         進め方から作った親タスクごとにスレッドを立て、子タスクの完了をボタンで報告できます。毎朝、締切・遅延のダイジェストを送ります。
-        スレッド作成には Bot の権限更新が必要な場合があります。うまく動かないときは「Botをサーバーに追加」を再実行してください。
+        スレッド作成には Bot
+        の権限更新が必要な場合があります。うまく動かないときは「Botをサーバーに追加」を再実行してください。
       </p>
 
-      <Toggle label="進め方から作ったタスクにスレッドを立てる" checked={threadsEnabled} onChange={setThreadsEnabled} />
+      <Toggle
+        label="進め方から作ったタスクにスレッドを立てる"
+        checked={threadsEnabled}
+        onChange={setThreadsEnabled}
+      />
       <div className="space-y-1">
         <span className="text-[12px] text-text-muted">スレッドを立てるチャンネル</span>
         {channelSelect(briefChannelId, setBriefChannelId)}
@@ -135,7 +158,10 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
         <legend className="text-[12px] text-text-muted">締切前リマインドを送る日</legend>
         <div className="flex flex-wrap gap-4">
           {TASK_REMINDER_DAYS.map((d) => (
-            <label key={d} className="flex items-center gap-1.5 text-[13px] text-text cursor-pointer">
+            <label
+              key={d}
+              className="flex items-center gap-1.5 text-[13px] text-text cursor-pointer"
+            >
               <input
                 type="checkbox"
                 checked={reminderDays.includes(d)}
@@ -154,7 +180,10 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
       </fieldset>
 
       {message && (
-        <p className="text-[12px]" style={{ color: message.type === 'success' ? 'var(--success)' : 'var(--live)' }}>
+        <p
+          className="text-[12px]"
+          style={{ color: message.type === 'success' ? 'var(--success)' : 'var(--live)' }}
+        >
           {message.text}
         </p>
       )}
@@ -165,8 +194,21 @@ export function DiscordBriefSettings({ teamId, idToken, config, onSaved }: Disco
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
-    <Switch label={label} checked={checked} onCheckedChange={onChange} className="flex justify-between" />
+    <Switch
+      label={label}
+      checked={checked}
+      onCheckedChange={onChange}
+      className="flex justify-between"
+    />
   );
 }

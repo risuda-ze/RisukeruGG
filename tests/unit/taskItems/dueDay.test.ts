@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerTaskUpdateProposal, toAiTaskSummary } from '@/lib/ai/taskItemProposals';
 import { deadlineDayOf, lastDayOf } from '@/lib/taskItems/dates';
@@ -33,7 +34,7 @@ describe('締切の日', () => {
     vi.setSystemTime(d(13, 8));
     expect(getUrgencyLevel(dueDayOf(timedMidnight), false)).toBe('today');
     vi.setSystemTime(d(14, 8));
-    expect(getOverDays(dueDayOf(timedMidnight)!)).toBe(1);
+    expect(getOverDays(defined(dueDayOf(timedMidnight)))).toBe(1);
     expect(formatDue(timedMidnight)).toBe('12/13 00:00');
   });
 
@@ -49,7 +50,7 @@ describe('締切の日', () => {
     const lookups = { statuses: [], members: [], categories: [] };
     const port = new MemoryTaskItemsPort();
     const item = port.put({ id: 'a', ...timedMidnight });
-    const same = toAiTaskSummary(item, lookups, new Map()).dueDate!.replaceAll('/', '-');
+    const same = defined(toAiTaskSummary(item, lookups, new Map()).dueDate).replaceAll('/', '-');
     await registerTaskUpdateProposal(
       port,
       ctx,

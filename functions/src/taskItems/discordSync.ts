@@ -1,6 +1,6 @@
 import { logger } from 'firebase-functions/v2';
-import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/admin';
+import { claimOnce } from '../discord/claimOnce';
 import { createPublicThread, editMessage, sendMessage } from '../discord/rest';
 import { formatMemberMention } from '../discord/mentionFormat';
 import { resolveMemberMention, type MentionableMember } from '../discord/resolveMention';
@@ -101,24 +101,6 @@ export async function assigneeLabels(
 }
 
 /**
- * 変更の記録を処理済みとして記録する（無いときだけ作る）。作れたら true、
- * 同じ記録の 2 回目なら false（IN-024-6）。それ以外の失敗は例外を投げる
- */
-async function claimEvent(teamId: string, eventId: string): Promise<boolean> {
-  try {
-    await db
-      .doc(`teams/${teamId}/discordSyncedEvents/${eventId}`)
-      .create({ createdAt: FieldValue.serverTimestamp() });
-    return true;
-  } catch (err) {
-    // 6 = ALREADY_EXISTS
-    if ((err as { code?: unknown }).code !== 6) throw err;
-    logger.info('処理済みの変更の記録なので、Discord へ投稿しません', { teamId, eventId });
-    return false;
-  }
-}
-
-/**
  * 最上位 1 件について、スレッドの作成・要約の更新・追加された子の通知を行う。
  * Discord へ新しく投稿する前に claim を呼び、false なら投稿せずに終える
  */
@@ -208,9 +190,27 @@ async function syncRoot(
   } else {
     // 要約の投稿に失敗したままの親は、投稿し直す
     if (!(await claim())) return;
-    const summaryMessageId = await sendMessage(link.threadId, summary);
+    const { threadId } = link;
+    const summaryMessageId = await sendMessage(threadId, summary);
     if (summaryMessageId) {
-      await rootRef.update({ discord: { ...link, summaryMessageId } });
+      // 投稿の間に付け替え・別の同期が discord を変えていることがあるので、読み直して決める（IN-024-5）
+      const linked = await db.runTransaction(async (tx) => {
+        const current = (await tx.get(rootRef)).data()?.discord as DiscordLink | null | undefined;
+        // タスクが無い・discord が外れた・別のスレッドに変わった: 書かずに、この最上位の同期を終える
+        if (current?.threadId !== threadId) return false;
+        // summaryMessageId だけを書く。すでにあれば上書きしない。最終更新には数えない
+        if (!current.summaryMessageId)
+          tx.update(rootRef, { 'discord.summaryMessageId': summaryMessageId });
+        return true;
+      });
+      if (!linked) {
+        logger.info('要約の投稿の間に discord が変わったので、記録せずに同期を終えます', {
+          teamId,
+          rootId,
+          threadId,
+        });
+        return;
+      }
     } else {
       logger.warn('要約の投稿に失敗しました。次の同期で投稿し直します', {
         teamId,
@@ -263,7 +263,7 @@ export async function syncTaskItemEvent(
   const event = record as SyncEvent;
   // 処理済みの記録は 1 回の同期で 1 度だけ作る（付け替え前の最上位の同期とも共有する）
   let claimed: Promise<boolean> | null = null;
-  const claim = () => (claimed ??= claimEvent(teamId, eventId));
+  const claim = () => (claimed ??= claimOnce(`teams/${teamId}/discordSyncedEvents/${eventId}`));
   const beforeParentId =
     event.type === 'item.parent_changed'
       ? (event.before as { parentId?: unknown } | null)?.parentId

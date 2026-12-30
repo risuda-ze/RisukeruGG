@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const landingPageSource = readFileSync(
-  resolve(__dirname, '../../../src/app/page.tsx'),
-  'utf8',
-);
+const landingPageSource = readFileSync(resolve(__dirname, '../../../src/app/page.tsx'), 'utf8');
 const heroSection = landingPageSource.match(/<section class="hero">[\s\S]*?<\/section>/)?.[0] ?? '';
 const usecasesSection =
   landingPageSource.match(/<section class="usecases" id="usecases">[\s\S]*?<\/section>/)?.[0] ?? '';

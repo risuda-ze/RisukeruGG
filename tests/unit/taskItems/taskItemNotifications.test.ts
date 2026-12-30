@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defined } from '../../helpers/defined';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as DiscordRest from '../../../functions/src/discord/rest';
 
 /**
  * タスクの作成・変更の通知（functions/src/notifications/taskItemNotifications.ts）。
@@ -10,17 +12,24 @@ const fake = vi.hoisted(() => {
   type Data = Record<string, unknown>;
   const store = new Map<string, Data>();
   const snap = (path: string) => ({
-    id: path.split('/').pop()!,
+    id: defined(path.split('/').pop()),
     exists: store.has(path),
     data: () => store.get(path),
   });
   const db = {
-    doc: (path: string) => ({ get: async () => snap(path) }),
+    doc: (path: string) => ({
+      get: async () => snap(path),
+      /** 無いときだけ作る。あれば Firestore と同じく code 6（ALREADY_EXISTS）で失敗する */
+      create: async (data: Data) => {
+        if (store.has(path)) throw Object.assign(new Error(`ALREADY_EXISTS: ${path}`), { code: 6 });
+        store.set(path, data);
+      },
+    }),
     collection: (path: string) => ({
       where: (field: string, _op: '==', value: unknown) => ({
         get: async () => ({
           docs: [...store.keys()]
-            .filter((p) => p.startsWith(`${path}/`) && store.get(p)![field] === value)
+            .filter((p) => p.startsWith(`${path}/`) && defined(store.get(p))[field] === value)
             .map(snap),
         }),
       }),
@@ -29,19 +38,32 @@ const fake = vi.hoisted(() => {
   return { store, db };
 });
 
-const send = vi.hoisted(() => vi.fn(async (_channelId: string, _embed: unknown) => {}));
+const send = vi.hoisted(() =>
+  vi.fn(async (_channelId: string, _payload: { embeds?: unknown[] }) => {})
+);
 const warn = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../functions/src/lib/admin', () => ({ db: fake.db }));
-vi.mock('../../../functions/src/discord/sendBotMessage', () => ({ sendBotChannelMessage: send }));
+vi.mock('../../../functions/src/discord/rest', () => ({ sendMessage: send }));
 vi.mock('../../../functions/node_modules/firebase-functions/lib/esm/v2/index.mjs', () => ({
-  logger: { warn },
+  logger: { warn, info: vi.fn() },
 }));
 
 import {
-  notifyTaskItemOperation,
+  notifyTaskItemOperation as notifyOperation,
   selectTaskItemNotice,
 } from '../../../functions/src/notifications/taskItemNotifications';
+
+let eventSeq = 0;
+/** 変更の記録 1 件の通知。eventId を渡さなければ、毎回別の記録として扱う */
+const notifyTaskItemOperation = (
+  teamId: string,
+  data: Record<string, unknown>,
+  eventId = `ev${++eventSeq}`
+) => notifyOperation(teamId, eventId, data);
+/** タスク通知の処理済みの記録のドキュメントのパス */
+const notified = () =>
+  [...fake.store.keys()].filter((k) => k.startsWith(`${T}/discordNotifiedEvents/`));
 
 const T = 'teams/t1';
 /** Firestore の Timestamp の代わり（JST の日時） */
@@ -64,8 +86,8 @@ const item = (id: string, data: Record<string, unknown>) =>
 
 /** 送った Embed を「見出し」と「項目名: 値」にして返す */
 const sent = () =>
-  send.mock.calls.map(([, embed]) => {
-    const e = embed as { title: string; fields: { name: string; value: string }[] };
+  send.mock.calls.map(([, payload]) => {
+    const e = payload.embeds?.[0] as { title: string; fields: { name: string; value: string }[] };
     return [e.title, ...e.fields.map((f) => `${f.name}: ${f.value}`)];
   });
 
@@ -88,7 +110,10 @@ describe('作成の通知', () => {
       't1',
       record({ itemId: 'a', type: 'item.created', after: { title: '備品購入' }, opId: 'op1' })
     );
-    expect(send).toHaveBeenCalledWith('ch1', expect.anything());
+    expect(send).toHaveBeenCalledWith(
+      'ch1',
+      expect.objectContaining({ embeds: expect.any(Array) })
+    );
     expect(sent()).toEqual([
       ['📝 タスクが追加されました', 'タイトル: 備品購入', 'ステータス: 未着手', '担当: 田中'],
     ]);
@@ -461,6 +486,157 @@ describe('送信の失敗', () => {
       itemId: 'a',
       err,
     });
+  });
+});
+
+describe('同じ変更の記録が 2 回届いたとき（IN-003-5）', () => {
+  const createdRecord = () => {
+    item('a', { title: '備品購入' });
+    return record({ itemId: 'a', type: 'item.created', after: { title: '備品購入' }, opId: 'op1' });
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('AC-1: 作成の記録が 2 回届いても送信は 1 回だけで、処理済みの記録は 1 件', async () => {
+    const created = createdRecord();
+    await Promise.all([
+      notifyTaskItemOperation('t1', created, 'e1'),
+      notifyTaskItemOperation('t1', created, 'e1'),
+    ]);
+    await notifyTaskItemOperation('t1', created, 'e1');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(notified()).toEqual([`${T}/discordNotifiedEvents/e1`]);
+  });
+
+  it('AC-2: タイトルの変更の記録が 2 回届いても「タスクが更新されました」は 1 回だけ', async () => {
+    item('a', { title: 'b' });
+    const changed = record({
+      itemId: 'a',
+      type: 'item.title_changed',
+      before: 'a',
+      after: 'b',
+      opId: 'op1',
+    });
+    await notifyTaskItemOperation('t1', changed, 'e2');
+    await notifyTaskItemOperation('t1', changed, 'e2');
+    expect(sent().map((s) => s[0])).toEqual(['✏️ タスクが更新されました']);
+  });
+
+  it('AC-3: 記録の ID が違う 2 件の作成は 2 通送る', async () => {
+    const created = createdRecord();
+    await notifyTaskItemOperation('t1', created, 'e3a');
+    await notifyTaskItemOperation('t1', created, 'e3b');
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(notified()).toHaveLength(2);
+  });
+
+  it.each<[string, () => Record<string, unknown>]>([
+    [
+      '(a) 送信先が無いチーム',
+      () => {
+        fake.store.set(`${T}/discord/config`, { guildId: 'g1' });
+        return createdRecord();
+      },
+    ],
+    [
+      '(b) トグルが false',
+      () => {
+        fake.store.set(`${T}/discord/config`, { channelId: 'ch1', notifyOnTaskCreate: false });
+        return createdRecord();
+      },
+    ],
+    ['(c) Discord からの作成', () => ({ ...createdRecord(), source: 'discord' })],
+    [
+      '(d) カテゴリだけの変更',
+      () => {
+        item('a', { title: '備品購入' });
+        return record({
+          itemId: 'a',
+          type: 'item.category_changed',
+          before: null,
+          after: 'cat1',
+          opId: 'op1',
+        });
+      },
+    ],
+    [
+      '(e) 対象のタスクが削除済み',
+      () => record({ itemId: 'gone', type: 'item.created', after: { title: 'a' }, opId: 'op1' }),
+    ],
+    ['(f) seq が 1', () => ({ ...createdRecord(), seq: 1 })],
+  ])('AC-4: %s の記録では送らず、処理済みの記録を作らない', async (_label, setup) => {
+    await notifyTaskItemOperation('t1', setup(), 'e4');
+    expect(send).not.toHaveBeenCalled();
+    expect(notified()).toEqual([]);
+  });
+
+  it('AC-5: 処理済みの記録の作成が別の理由で失敗したら、送らずに warn を 1 件残し、例外を投げない', async () => {
+    const created = createdRecord();
+    const failure = Object.assign(new Error('UNAVAILABLE'), { code: 14 });
+    const original = fake.db.doc;
+    const spy = vi.spyOn(fake.db, 'doc').mockImplementation((path: string) =>
+      path.includes('/discordNotifiedEvents/')
+        ? {
+            ...original(path),
+            create: async () => {
+              throw failure;
+            },
+          }
+        : original(path)
+    );
+    try {
+      await expect(notifyTaskItemOperation('t1', created, 'e5')).resolves.toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(send).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      ['タスクの Discord 通知に失敗しました', { teamId: 't1', itemId: 'a', err: failure }],
+    ]);
+  });
+
+  it('AC-6: 1 回目の送信が例外で失敗した後、同じ記録の 2 回目では送り直さない', async () => {
+    const created = createdRecord();
+    send.mockRejectedValueOnce(new Error('Discord 500'));
+    await notifyTaskItemOperation('t1', created, 'e6');
+    await notifyTaskItemOperation('t1', created, 'e6');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(notified()).toEqual([`${T}/discordNotifiedEvents/e6`]);
+  });
+
+  it('AC-6: 実物の送信が HTTP 500 で失敗した（例外を投げずに終わる）後も、同じ記録の 2 回目では送り直さない', async () => {
+    const created = createdRecord();
+    const actual = await vi.importActual<typeof DiscordRest>('../../../functions/src/discord/rest');
+    const fetchMock = vi.fn(async () => new Response('error', { status: 500 }));
+    vi.stubEnv('DISCORD_BOT_TOKEN', 'token');
+    vi.stubGlobal('fetch', fetchMock);
+    send.mockImplementationOnce(actual.sendMessage as unknown as typeof send);
+    await expect(notifyTaskItemOperation('t1', created, 'e6b')).resolves.toBeUndefined();
+    await notifyTaskItemOperation('t1', created, 'e6b');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-7: 同期の処理済みの記録（discordSyncedEvents）があっても、通知は 1 通送る', async () => {
+    const created = createdRecord();
+    fake.store.set(`${T}/discordSyncedEvents/e7`, { createdAt: 'x' });
+    await notifyTaskItemOperation('t1', created, 'e7');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-9: Webhook だけのチームでも、同じ記録が 2 回届いたら送信は 1 回だけ', async () => {
+    const created = createdRecord();
+    const url = 'https://discord.com/api/webhooks/1/abc';
+    fake.store.set(`${T}/discord/config`, { webhookUrl: url });
+    const fetchMock = vi.fn(async (_url: string) => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await notifyTaskItemOperation('t1', created, 'e9');
+    await notifyTaskItemOperation('t1', created, 'e9');
+    expect(fetchMock.mock.calls.map(([target]) => target)).toEqual([url]);
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

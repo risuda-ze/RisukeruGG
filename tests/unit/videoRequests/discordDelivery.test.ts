@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   deliveryModal,
@@ -30,9 +31,11 @@ const thumbInput = {
   channel: 'thumb-thread',
   buttonId: '111111111111111111',
 };
-const request = () => store.get('teams/team/videoRequests/request')!;
-const item = (id: string) => store.get(`teams/team/taskItems/${id}`)!;
+const request = () => defined(store.get('teams/team/videoRequests/request'));
+const item = (id: string) => defined(store.get(`teams/team/taskItems/${id}`));
 const events = () => docsIn('teams/team/taskItemEvents');
+const at = { toDate: () => new Date('2026-12-01T00:00:00+09:00') };
+const dated = { createdAt: at, updatedAt: at };
 
 function setup(overrides: Record<string, unknown> = {}) {
   store.set('teams/team/discord/config', { guildId: 'guild' });
@@ -52,7 +55,12 @@ function setup(overrides: Record<string, unknown> = {}) {
     ...overrides,
   });
   for (const id of ['video-task', 'thumb-task'])
-    store.set(`teams/team/taskItems/${id}`, { title: id, columnId: 'doing', ancestorIds: [] });
+    store.set(`teams/team/taskItems/${id}`, {
+      title: id,
+      columnId: 'doing',
+      ancestorIds: [],
+      ...dated,
+    });
   const network = vi.fn(async (url: string) =>
     url.includes('/messages?')
       ? Response.json([
@@ -148,6 +156,7 @@ it('納品でタスクの配下も確認待ちへ移し、記録は対象の 1 �
     columnId: 'todo',
     parentId: 'video-task',
     ancestorIds: ['video-task'],
+    ...dated,
   });
   await handleDelivery(input);
   expect(item('child')).toMatchObject({ columnId: 'review' });

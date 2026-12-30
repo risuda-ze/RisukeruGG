@@ -64,7 +64,12 @@ export default function CollabPublicPage() {
       <header className="h-[56px] border-b border-border bg-surface flex items-center px-6">
         <div className="flex items-center gap-2">
           <svg viewBox="0 0 32 32" fill="none" className="h-7 w-7 shrink-0">
-            <rect width="32" height="32" rx="8" fill="color-mix(in oklab, var(--primary) 35%, transparent)" />
+            <rect
+              width="32"
+              height="32"
+              rx="8"
+              fill="color-mix(in oklab, var(--primary) 35%, transparent)"
+            />
             <rect x="13" y="12" width="2" height="6" rx="1" fill="var(--brand-2)" />
             <rect x="11" y="14" width="6" height="2" rx="1" fill="var(--brand-2)" />
             <circle cx="22" cy="14" r="1.2" fill="var(--warning)" />
@@ -132,7 +137,10 @@ export default function CollabPublicPage() {
                 style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
               >
                 <p className="font-semibold text-text mb-1">回答を修正したい場合は</p>
-                <p>このページの URL を再度開いて、同じお名前で回答し直してください。最後に送信した回答が有効になります。</p>
+                <p>
+                  このページの URL
+                  を再度開いて、同じお名前で回答し直してください。最後に送信した回答が有効になります。
+                </p>
               </div>
             </Card>
           )}

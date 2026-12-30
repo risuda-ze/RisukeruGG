@@ -9,7 +9,7 @@ interface CreateCollabSessionData {
   teamId: string;
   title: string;
   partnerName: string;
-  proposedDates: string[];
+  proposedDates?: string[];
   expiresInDays: number;
 }
 

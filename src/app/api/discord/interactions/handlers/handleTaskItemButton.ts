@@ -70,7 +70,7 @@ export async function handleTaskItemButton({
     }
 
     // 完了の状態が複数あるときは order が最小のもの
-    const doneStatus = doneStatuses[0];
+    const doneStatus = doneStatuses[0] as (typeof doneStatuses)[number] | undefined;
     if (!doneStatus) {
       await reply('完了の状態が設定されていません。');
       return;

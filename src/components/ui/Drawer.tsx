@@ -152,25 +152,46 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
 }
 
 function DrawerHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="drawer-header" className={cn('flex shrink-0 flex-col gap-1 px-4 pt-3', className)} {...props} />;
+  return (
+    <div
+      data-slot="drawer-header"
+      className={cn('flex shrink-0 flex-col gap-1 px-4 pt-3', className)}
+      {...props}
+    />
+  );
 }
 
 function DrawerBody({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="drawer-body" className={cn('min-h-0 overflow-y-auto px-4 py-4 text-sm', className)} {...props} />;
+  return (
+    <div
+      data-slot="drawer-body"
+      className={cn('min-h-0 overflow-y-auto px-4 py-4 text-sm', className)}
+      {...props}
+    />
+  );
 }
 
 function DrawerFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="drawer-footer"
-      className={cn('mt-auto flex shrink-0 flex-wrap justify-end gap-3 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]', className)}
+      className={cn(
+        'mt-auto flex shrink-0 flex-wrap justify-end gap-3 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]',
+        className
+      )}
       {...props}
     />
   );
 }
 
 function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
-  return <DrawerPrimitive.Title data-slot="drawer-title" className={cn('text-h3 text-text', className)} {...props} />;
+  return (
+    <DrawerPrimitive.Title
+      data-slot="drawer-title"
+      className={cn('text-h3 text-text', className)}
+      {...props}
+    />
+  );
 }
 
 function DrawerDescription({ className, ...props }: DrawerPrimitive.Description.Props) {

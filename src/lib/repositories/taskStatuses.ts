@@ -46,7 +46,10 @@ export class TaskStatusLimitError extends Error {
 /** 状態を追加する。件数が上限以上なら書き込まずに TaskStatusLimitError を投げる（集計の失敗はそのまま投げる） */
 export async function createColumn(
   teamId: string,
-  data: Omit<TaskStatus, 'id' | 'role' | 'createdAt' | 'icon' | 'createdBy' | 'updatedAt' | 'updatedBy'> & {
+  data: Omit<
+    TaskStatus,
+    'id' | 'role' | 'createdAt' | 'icon' | 'createdBy' | 'updatedAt' | 'updatedBy'
+  > & {
     icon?: string | null;
   }
 ): Promise<string> {
@@ -106,7 +109,10 @@ export async function reorderColumns(
 ): Promise<void> {
   const batch = writeBatch(db);
   for (const col of columns) {
-    batch.update(doc(db, 'teams', teamId, 'taskStatuses', col.id), { order: col.order, ...updatedFields() });
+    batch.update(doc(db, 'teams', teamId, 'taskStatuses', col.id), {
+      order: col.order,
+      ...updatedFields(),
+    });
   }
   await batch.commit();
 }
@@ -122,12 +128,12 @@ export function subscribeColumns(
     collection(db, 'teams', teamId, 'taskStatuses'),
     (snap) => {
       const cols = snap.docs
-        .map((d) => toColumn(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>))
+        .map((d) =>
+          toColumn(d.id, d.data({ serverTimestamps: 'estimate' }) as Record<string, unknown>)
+        )
         .sort((a, b) => a.order - b.order);
       callback(cols);
     },
     onError
   );
 }
-
-

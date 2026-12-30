@@ -26,13 +26,16 @@ const rule = {
       }
     }
 
-    /** コードの行末ではなく、行にコメントだけがあるか */
-    const isOwnLine = ({ loc }) =>
-      sourceCode.lines[loc.start.line - 1].slice(0, loc.start.column).trim() === '';
+    // 行にコメントだけがあるか。JSX のコメントは、波かっこだけで囲んだ形を認める
+    const isOwnLine = ({ loc }) => {
+      const before = sourceCode.lines[loc.start.line - 1].slice(0, loc.start.column).trim();
+      const after = sourceCode.lines[loc.end.line - 1].slice(loc.end.column).trim();
+      return (before === '' && after === '') || (before === '{' && after === '}');
+    };
 
     return {
       Program() {
-        // 途切れずに続く // コメントを 1 つのまとまりとして数える
+        // 行を空けずに続くコメント（// と /* */ の混在も含む）を 1 つのまとまりとして数える
         let run = null;
         const closeRun = () => {
           if (run) check(run.start, run.end);
@@ -40,11 +43,14 @@ const rule = {
         };
         for (const comment of sourceCode.getAllComments()) {
           const { start, end } = comment.loc;
-          if (comment.type === 'Line' && isOwnLine(comment)) {
+          // 数えないのは 1 行目の #! と JSDoc。JSDoc は /** だけで、/*** 以上で始まる見出しは対象にする
+          if (comment.type === 'Shebang') continue;
+          if (comment.type === 'Block' && /^\*(?!\*)/.test(comment.value)) continue;
+          if (isOwnLine(comment)) {
             if (run?.end.line !== start.line - 1) closeRun();
             run = { start: run?.start ?? start, end };
-          } else if (comment.type === 'Block' && !/^\*(?!\*)/.test(comment.value)) {
-            // JSDoc は /** だけ。/*** 以上で始まる見出しは対象にする
+          } else if (comment.type === 'Block') {
+            // コードと同じ行で始まる・終わる /* */ は単独で数える
             check(start, end);
           }
         }

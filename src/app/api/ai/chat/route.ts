@@ -1,33 +1,38 @@
 import { streamText, type ModelMessage } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import type { NextRequest } from 'next/server';
-import {
-  generateSystemPrompt,
-  type AiChatContext,
-} from '@/lib/ai/systemPrompt';
+import { verifyBetaAccess } from '@/lib/firebase/verifyBetaAccess';
+import { generateSystemPrompt, type AiChatContext } from '@/lib/ai/systemPrompt';
 import { aiToday } from '@/lib/ai/today';
 
 export async function POST(req: NextRequest) {
+  const denied = await verifyBetaAccess(req);
+  if (denied) return denied;
+
   if (!process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: 'ANTHROPIC_API_KEY が設定されていません' }, { status: 503 });
   }
 
-  const { messages: rawMessages, context } = await req.json() as {
+  const { messages: rawMessages, context } = (await req.json()) as {
     messages: Array<{ role: 'user' | 'assistant'; content: string }>;
-    context: AiChatContext;
+    context?: AiChatContext;
   };
   // AI SDK の ModelMessage 型にキャスト
   const messages = rawMessages as ModelMessage[];
 
   const { today, todayISO } = aiToday(new Date());
 
-  const systemPrompt = generateSystemPrompt(context ?? {
-    tasks: [],
-    schedules: [],
-    collabs: [],
-    members: [],
-    columns: [],
-  }, today, todayISO);
+  const systemPrompt = generateSystemPrompt(
+    context ?? {
+      tasks: [],
+      schedules: [],
+      collabs: [],
+      members: [],
+      columns: [],
+    },
+    today,
+    todayISO
+  );
 
   const result = streamText({
     model: anthropic('claude-haiku-4-5'),

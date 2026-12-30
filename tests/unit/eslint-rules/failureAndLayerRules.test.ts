@@ -1,5 +1,5 @@
 // @vitest-environment node
-// 空の .catch(() => {}) の禁止と「firebase/firestore は src/lib の中だけ」が、ui 部品のルールと重なるファイルでも上書きされずに効くことと、説明付きの @ts-expect-error の禁止を確かめる
+// 空の .catch(() => {}) の禁止と「firebase/firestore は src/lib の中だけ」（静的・動的 import）が、ui 部品のルールと重なるファイルでも上書きされずに効くことと、説明付きの @ts-expect-error の禁止を確かめる
 import { ESLint } from 'eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -20,12 +20,14 @@ async function messages(code: string, filePath: string) {
 
 const EMPTY_CATCH = 'export const f = (p: Promise<void>) => p.catch(() => {});\n';
 const FIRESTORE = "import { doc } from 'firebase/firestore';\nexport const d = doc;\n";
+const FIRESTORE_DYNAMIC = "export const load = () => import('firebase/firestore');\n";
+
+// 初回の lint で設定と Next.js のプラグインを読み込む。どのテストを単体で実行しても済んでいるよう、describe の外に置く
+beforeAll(async () => {
+  await eslint.lintText('', { filePath: 'src/components/sample/Sample.tsx' });
+}, 60_000);
 
 describe('空の .catch(() => {}) の禁止', () => {
-  beforeAll(async () => {
-    await eslint.lintText('', { filePath: 'src/components/sample/Sample.tsx' });
-  }, 60_000);
-
   it.each([
     ['src の .tsx（ui 部品のルールと同じ設定）', 'src/components/sample/Sample.tsx'],
     ['src の .ts', 'src/lib/sample.ts'],
@@ -85,6 +87,38 @@ describe('firebase/firestore は src/lib の中だけ', () => {
   it('画面では Base UI と Firestore の両方を検出する', async () => {
     const code = `${FIRESTORE}import { mergeProps } from '@base-ui/react';\nexport const m = mergeProps;\n`;
     expect(await messages(code, 'src/app/sample/page.tsx')).toHaveLength(2);
+  });
+});
+
+describe('firebase/firestore の動的 import は src/lib の中だけ', () => {
+  it.each([
+    ['store', 'src/stores/sample.ts'],
+    ['tsx（ui 部品のルールと同じ設定）', 'src/components/sample/Sample.tsx'],
+    ['src/components/ui の部品', 'src/components/ui/Sample.tsx'],
+    ['src/lib に似た名前のフォルダ', 'src/stores/lib/sample.ts'],
+  ])('%s では検出する', async (_name, filePath) => {
+    expect(await messages(FIRESTORE_DYNAMIC, filePath)).toEqual([
+      expect.stringContaining('動的 import（await import(…)）でも src/lib/ の中だけ'),
+    ]);
+  });
+
+  it('サブパス（firebase/firestore/lite）も検出する', async () => {
+    const code = "export const load = () => import('firebase/firestore/lite');\n";
+    expect(await messages(code, 'src/stores/sample.ts')).toHaveLength(1);
+  });
+
+  it('src/lib の中は許す', async () => {
+    expect(await messages(FIRESTORE_DYNAMIC, 'src/lib/repositories/sample.ts')).toEqual([]);
+  });
+
+  it('ほかのモジュールの動的 import は検出しない', async () => {
+    const code = "export const load = () => import('firebase/firestorex');\n";
+    expect(await messages(code, 'src/stores/sample.ts')).toEqual([]);
+  });
+
+  it('空の catch・ui 部品のルールも同じファイルで効いたまま', async () => {
+    const code = `${FIRESTORE_DYNAMIC}${EMPTY_CATCH}export function S() { return <button type="button">x</button>; }\n`;
+    expect(await messages(code, 'src/components/sample/Sample.tsx')).toHaveLength(3);
   });
 });
 

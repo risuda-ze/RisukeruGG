@@ -72,9 +72,7 @@ async function main() {
   const outPath = join(projectRoot, 'public', 'og-image.png');
 
   // ロゴを右側に収まるサイズへリサイズ（元 744×600、アスペクト比維持）
-  const logo = await sharp(logoPath)
-    .resize({ width: 380, height: 380, fit: 'inside' })
-    .toBuffer();
+  const logo = await sharp(logoPath).resize({ width: 380, height: 380, fit: 'inside' }).toBuffer();
   const logoMeta = await sharp(logo).metadata();
 
   // 右側中央に配置

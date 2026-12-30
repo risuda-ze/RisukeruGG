@@ -4,23 +4,22 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
-import { getEventLastDay } from '@/lib/utils/eventDays';
 import { ja } from 'date-fns/locale';
 import { useAIChatStore } from '@/stores/aiChat';
 import type { ChatMessage, Proposal, ProposalStatus } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
-import { useCategoryStore } from '@/stores/categories';
+import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
 import { useScheduleStore } from '@/stores/schedule';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useTaskItemRootTitles } from '@/hooks/useTaskItemRootTitles';
 import { subscribeTeamAiSettings, EMPTY_AI_SETTINGS } from '@/lib/repositories/aiSettings';
 import { createSchedule } from '@/lib/repositories/schedules';
-import {
-  fetchTaskItemsInStatuses,
-  firestoreTaskItemsPort,
-} from '@/lib/repositories/taskItems';
+import { fetchTaskItemsInStatuses, firestoreTaskItemsPort } from '@/lib/repositories/taskItems';
 import { createCollabSession } from '@/lib/repositories/collabs';
 import { canRegisterProposals } from '@/lib/ai/proposalPermission';
+import { parseProposalDateTime } from '@/lib/ai/parseProposal';
+import { toAiScheduleContext } from '@/lib/ai/scheduleContext';
+import { TaskItemOperationError } from '@/lib/taskItems/operations';
 import {
   AI_TASK_CONTEXT_LIMIT,
   buildAiTaskContext,
@@ -33,6 +32,7 @@ import { doneStatusIds, dueDayOf, sortByDue } from '@/lib/taskItems/list';
 import type { TeamAiSettings } from '@/types/entities';
 import type { TaskItem } from '@/types/taskItems';
 import { Icon } from '@/components/ui/Icon';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Pressable } from '@/components/ui/Pressable';
 
@@ -123,6 +123,8 @@ function formatDateTimeDisplay(iso: string): string {
 interface ProposalCardProps {
   proposals: Proposal[];
   status: ProposalStatus;
+  /** まだ登録していない提案の件数。カードの提案の先頭から、これを除いた件数が登録済み */
+  pendingCount: number;
   /** 登録・更新できるか。スタッフはタスク・コラボの提案を登録できない */
   canRegister: boolean;
   onConfirm: () => void;
@@ -217,15 +219,28 @@ function ProposalItemDetail({
   );
 }
 
-function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, resolveTask }: ProposalCardProps) {
-  const first = proposals[0];
+function ProposalCard({
+  proposals,
+  status,
+  pendingCount,
+  canRegister,
+  onConfirm,
+  onReject,
+  resolveTask,
+}: ProposalCardProps) {
+  const first = proposals[0] as (typeof proposals)[number] | undefined;
   if (!first) return null;
   const isMultiple = proposals.length > 1;
-  const confirmLabel = isMultiple
-    ? `まとめて登録する（${proposals.length}件）`
-    : first.type === 'task_update'
-      ? '更新する'
-      : '登録する';
+  const confirmLabel =
+    status === 'error'
+      ? `もう一度登録する（${pendingCount}件）`
+      : isMultiple
+        ? `まとめて登録する（${proposals.length}件）`
+        : first.type === 'task_update'
+          ? '更新する'
+          : '登録する';
+  // 先頭から順に登録して途中で止めるので、登録済みは必ず先頭から続く
+  const registeredCount = status === 'done' ? 0 : proposals.length - pendingCount;
 
   return (
     <div className="mt-3 rounded-[14px] border border-primary/20 bg-primary/5 p-4 flex flex-col gap-2.5">
@@ -234,14 +249,23 @@ function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, res
         <span className="material-icons text-[16px] text-primary">{TYPE_ICONS[first.type]}</span>
         <span className="text-[12px] font-bold text-primary uppercase tracking-wide">
           {TYPE_LABELS[first.type]}
-          {isMultiple && <span className="ml-1 normal-case font-normal">× {proposals.length}件</span>}
+          {isMultiple && (
+            <span className="ml-1 normal-case font-normal">× {proposals.length}件</span>
+          )}
         </span>
       </div>
 
       {/* 提案リスト */}
       <div className="flex flex-col gap-2">
         {proposals.map((p, i) => (
-          <ProposalItemDetail key={i} proposal={p} resolveTask={resolveTask} />
+          <div key={i} className="flex items-start justify-between gap-2">
+            <ProposalItemDetail proposal={p} resolveTask={resolveTask} />
+            {i < registeredCount && (
+              <Badge variant="success" className="shrink-0">
+                登録済み
+              </Badge>
+            )}
+          </div>
         ))}
       </div>
 
@@ -252,15 +276,10 @@ function ProposalCard({ proposals, status, canRegister, onConfirm, onReject, res
             <Icon name="check" size={16} />
             登録しました！
           </div>
-          <Link
-            href={TYPE_ROUTES[first.type]}
-            className="text-[13px] text-brand-2 hover:underline"
-          >
+          <Link href={TYPE_ROUTES[first.type]} className="text-[13px] text-brand-2 hover:underline">
             確認する →
           </Link>
         </div>
-      ) : status === 'error' ? (
-        <p className="text-[13px] text-live pt-1">登録に失敗しました。もう一度お試しください。</p>
       ) : !canRegister ? (
         <p className="text-[13px] text-text-muted pt-1">
           タスク・コラボの登録と更新はメンバーのみ行えます。メンバーに依頼してください。
@@ -310,6 +329,7 @@ export function AIChatPage() {
   // アプリデータ
   const members = useAuthStore((s) => s.members);
   const currentUser = useAuthStore((s) => s.currentUser);
+  const idToken = useAuthStore((s) => s.idToken);
   const myRole = members.find((m) => m.userId === currentUser?.uid)?.role ?? null;
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const statuses = useTaskStatusesStore((s) => s.statuses);
@@ -317,6 +337,7 @@ export function AIChatPage() {
   const statusesError = useTaskStatusesStore((s) => s.error);
   const subscribeStatuses = useTaskStatusesStore((s) => s.subscribe);
   const categories = useCategoryStore((s) => s.categories);
+  const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
   const schedules = useScheduleStore((s) => s.schedules);
   const lookups: AiTaskLookups = useMemo(
@@ -374,7 +395,15 @@ export function AIChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [currentTeamId, statusesLoading, statusesError, openStatusKey, pinnedTaskId, reloadKey, loadKey]);
+  }, [
+    currentTeamId,
+    statusesLoading,
+    statusesError,
+    openStatusKey,
+    pinnedTaskId,
+    reloadKey,
+    loadKey,
+  ]);
 
   const contextItems = useMemo(
     () => (pinnedItem ? [...taskItems, pinnedItem] : taskItems),
@@ -451,13 +480,7 @@ export function AIChatPage() {
         .filter((s) => s.startAt >= sevenDaysAgo)
         .sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
         .slice(0, 60)
-        .map((s) => ({
-          title: s.title,
-          startAt: format(s.startAt, 'yyyy/MM/dd HH:mm'),
-          /* 終日予定は排他的終了（翌日00:00）のため、AIには「含まれる最終日」を渡す */
-          endAt: format(s.allDay ? getEventLastDay(s) : s.endAt, 'yyyy/MM/dd HH:mm'),
-          allDay: s.allDay ?? false,
-        })),
+        .map((s) => toAiScheduleContext(s)),
       collabs: [],
       members: members.map((m) => ({ displayName: m.displayName, role: m.role })),
       // タスクの状態一覧（AIがステータスを指定するために使う）
@@ -508,6 +531,7 @@ export function AIChatPage() {
     setError(null);
 
     try {
+      if (!idToken) throw new Error('ID トークンがありません');
       // messagesRef で常に最新の会話履歴を参照（stale closure 対策）
       const apiMessages = [...messagesRef.current, userMsg].map((m) => ({
         role: m.role,
@@ -516,7 +540,7 @@ export function AIChatPage() {
 
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ messages: apiMessages, context: buildContext() }),
       });
 
@@ -525,7 +549,7 @@ export function AIChatPage() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
 
-      while (true) {
+      for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         const chunk = decoder.decode(value, { stream: true });
@@ -551,65 +575,97 @@ export function AIChatPage() {
       source: 'ai' as const,
     };
 
-    try {
-      await Promise.all(
-        pendingProposals.map(async (p) => {
-          if (p.type === 'schedule') {
-            const participantIds = (p.participantNames ?? [])
-              .map((name) => members.find((m) => m.displayName === name)?.userId)
-              .filter((id): id is string => !!id);
+    /** 提案を 1 件登録する。日時は時刻帯の指定が無ければ JST として読む（AI-014-2） */
+    async function registerOne(p: Proposal) {
+      if (p.type === 'schedule') {
+        const participantIds = (p.participantNames ?? [])
+          .map((name) => members.find((m) => m.displayName === name)?.userId)
+          .filter((id): id is string => !!id);
 
-            await createSchedule(currentTeamId, {
-              title: p.title ?? '',
-              categoryId: null,
-              startAt: new Date(p.startAt ?? ''),
-              endAt: new Date(p.endAt ?? ''),
-              description: p.description ?? '',
-              participantIds,
-              collabPartnerName: null,
-              linkedTaskIds: [],
-              createdBy: currentUser.uid,
-              allDay: false,
-            });
-          } else if (p.type === 'task') {
-            await registerTaskProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
-          } else if (p.type === 'collab') {
-            await createCollabSession({
-              teamId: currentTeamId,
-              title: p.title ?? '',
-              partnerName: p.partnerName ?? '',
-              proposedDates: (p.proposedDates ?? []).map((d) => new Date(d).toISOString()),
-              expiresInDays: 7,
-            });
-          } else if (p.type === 'task_update') {
-            // 既存タスクの部分更新。changes に含まれる項目だけを 1 回の保存で変える
-            await registerTaskUpdateProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
-          }
-        })
-      );
-      setReloadKey((k) => k + 1);
+        await createSchedule(taskCtx.teamId, {
+          title: p.title ?? '',
+          categoryId: null,
+          startAt: parseProposalDateTime(p.startAt ?? ''),
+          endAt: parseProposalDateTime(p.endAt ?? ''),
+          description: p.description ?? '',
+          participantIds,
+          collabPartnerName: null,
+          linkedTaskIds: [],
+          createdBy: taskCtx.actorId,
+          allDay: false,
+        });
+      } else if (p.type === 'task') {
+        await registerTaskProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
+      } else if (p.type === 'collab') {
+        await createCollabSession({
+          teamId: taskCtx.teamId,
+          title: p.title ?? '',
+          partnerName: p.partnerName ?? '',
+          proposedDates: (p.proposedDates ?? []).map((d) => parseProposalDateTime(d).toISOString()),
+          expiresInDays: 7,
+        });
+      } else {
+        // task_update: 既存タスクの部分更新。changes に含まれる項目だけを 1 回の保存で変える
+        await registerTaskUpdateProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
+      }
+    }
 
-      // 全件のタイトル・種別を列挙して完了メッセージにする
-      const summary = pendingProposals
-        .map((p) => {
-          if (p.type === 'task_update') {
-            const name =
-              p.changes?.title ?? resolveTaskSummary(p.taskId ?? '')?.title ?? 'タスク';
-            return `「${name}」を更新`;
-          }
-          return `「${p.title}」を${TYPE_LABELS[p.type]}に追加`;
-        })
-        .join('、');
+    // 先頭から 1 件ずつ順に登録し、失敗したらそこで止める。登録できた提案は取り消さない（AI-013-2）
+    const registered: Proposal[] = [];
+    let failureReason: string | null = null;
+    for (const p of pendingProposals) {
+      try {
+        await registerOne(p);
+      } catch (err) {
+        if (err instanceof TaskItemOperationError) {
+          failureReason = err.message;
+        } else {
+          failureReason = '登録中にエラーが発生しました';
+          console.error('AI 相談の登録エラー:', err);
+        }
+        break;
+      }
+      registered.push(p);
+      // 1 件登録できるたびに除く（実行中に画面を離れて戻っても、登録済みの提案を二重に登録しない）
+      setPendingProposals(pendingProposals.slice(registered.length));
+    }
+    if (registered.length > 0) setReloadKey((k) => k + 1);
+
+    // 今回の実行で登録した提案のタイトル・種別の列挙
+    const summary = registered
+      .map((p) => {
+        if (p.type === 'task_update') {
+          const name = p.changes?.title ?? resolveTaskSummary(p.taskId ?? '')?.title ?? 'タスク';
+          return `「${name}」を更新`;
+        }
+        return `「${p.title}」を${TYPE_LABELS[p.type]}に追加`;
+      })
+      .join('、');
+
+    if (failureReason === null) {
       setProposalStatus('done');
       addMessage({
         id: crypto.randomUUID(),
         role: 'assistant',
         content: `完了したよ！${summary}したよ 🎉 他にも何かあれば気軽に話しかけてね！`,
       });
-    } catch {
-      setProposalStatus('error');
+      return;
     }
+    setProposalStatus('error');
+    addMessage({
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: [
+        ...(registered.length > 0 ? [`${summary}したよ。`] : []),
+        `❌ ${failureReason}`,
+        `残りの提案 ${pendingProposals.length - registered.length} 件は「もう一度登録する」で登録できるよ。直すなら「修正する」を押してね。`,
+      ].join('\n'),
+    });
   }
+
+  /** 肯定の返答で登録できるか。途中で失敗した後（error）は、残った提案を登録する */
+  const canConfirmByText =
+    pendingProposals.length > 0 && (proposalStatus === 'pending' || proposalStatus === 'error');
 
   // ── 提案を修正する ───────────────────────────────────────────
   function handleReject() {
@@ -631,7 +687,7 @@ export function AIChatPage() {
     if (!trimmed || isLoading || proposalStatus === 'loading') return;
 
     // 確認パターン + 提案中 → ユーザーメッセージを追加してそのまま登録実行
-    if (CONFIRM_PATTERN.test(trimmed) && pendingProposals.length > 0 && proposalStatus === 'pending') {
+    if (CONFIRM_PATTERN.test(trimmed) && canConfirmByText) {
       addMessage({ id: crypto.randomUUID(), role: 'user', content: trimmed });
       setInput('');
       void handleRegister();
@@ -668,6 +724,7 @@ export function AIChatPage() {
           <ProposalCard
             proposals={proposals}
             status={proposalStatus}
+            pendingCount={pendingProposals.length}
             canRegister={canRegisterProposals(myRole, proposals)}
             onConfirm={handleRegister}
             onReject={handleReject}
@@ -704,6 +761,12 @@ export function AIChatPage() {
         タスクを読み込めませんでした。AI にタスクの情報を渡せていません
       </p>
     ) : null;
+  // カテゴリを読めないときも、カテゴリの無いコンテキストで相談していることを隠さない
+  const categoryErrorLine = categoriesError ? (
+    <p role="alert" className="text-[12px] text-live">
+      {CATEGORY_LOAD_ERROR}。AI にカテゴリの情報を渡せていません
+    </p>
+  ) : null;
 
   // ── レンダリング ──────────────────────────────────────────────
   return (
@@ -731,7 +794,12 @@ export function AIChatPage() {
 
         {/* 会話リセットボタン（メッセージがあるときのみ表示） */}
         {hasMessages && (
-          <Button variant="subtle" size="icon-sm" onClick={clearMessages} aria-label="会話をリセット">
+          <Button
+            variant="subtle"
+            size="icon-sm"
+            onClick={clearMessages}
+            aria-label="会話をリセット"
+          >
             <Icon name="delete_outline" size={20} />
           </Button>
         )}
@@ -787,6 +855,7 @@ export function AIChatPage() {
           <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex flex-col gap-2">
             {pinnedChip}
             {taskErrorLine}
+            {categoryErrorLine}
             {/* 定型指示（会話中はコンパクトに表示。AI-023） */}
             {aiSettings.presets.length > 0 && (
               <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -796,7 +865,10 @@ export function AIChatPage() {
                     size="sm"
                     key={p.id}
                     type="button"
-                    onClick={() => { setInput(p.body); textareaRef.current?.focus(); }}
+                    onClick={() => {
+                      setInput(p.body);
+                      textareaRef.current?.focus();
+                    }}
                     disabled={isLoading}
                     className="shrink-0"
                   >
@@ -813,9 +885,7 @@ export function AIChatPage() {
                 onKeyDown={handleKeyDown}
                 rows={1}
                 placeholder={
-                  pendingProposals.length > 0 && proposalStatus === 'pending'
-                    ? '「OK」で登録、修正内容も話せます'
-                    : 'メッセージを入力...'
+                  canConfirmByText ? '「OK」で登録、修正内容も話せます' : 'メッセージを入力...'
                 }
                 disabled={isLoading || proposalStatus === 'loading'}
                 className="flex-1 bg-canvas border border-border text-text text-[14px] px-4 py-2.5 rounded-[14px] outline-none transition-colors focus:border-primary placeholder:text-text-muted/50 disabled:opacity-50 resize-none overflow-y-auto max-h-[40vh]"
@@ -851,6 +921,7 @@ export function AIChatPage() {
           <div className="w-full max-w-[600px] flex flex-col gap-3">
             {pinnedChip}
             {taskErrorLine}
+            {categoryErrorLine}
             <form onSubmit={handleSubmit} className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}
@@ -873,10 +944,16 @@ export function AIChatPage() {
 
             {/* 定型指示（チーム設定）+ 例示チップ */}
             <div className="flex flex-wrap gap-2 justify-center">
-              {[...aiSettings.presets.map((p) => ({ label: `★ ${p.name}`, text: p.body })), ...EXAMPLE_CHIPS].map((chip) => (
+              {[
+                ...aiSettings.presets.map((p) => ({ label: `★ ${p.name}`, text: p.body })),
+                ...EXAMPLE_CHIPS,
+              ].map((chip) => (
                 <Pressable
                   key={chip.label}
-                  onClick={() => { setInput(chip.text); textareaRef.current?.focus(); }}
+                  onClick={() => {
+                    setInput(chip.text);
+                    textareaRef.current?.focus();
+                  }}
                   disabled={isLoading}
                   className="text-[12px] text-brand-2 bg-primary/5 hover:bg-primary/10 px-3 py-1.5 rounded-full transition-colors border border-primary/10 disabled:opacity-50"
                 >

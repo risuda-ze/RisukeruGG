@@ -67,7 +67,8 @@ export default function DiscordIntegrationPage() {
           <div>
             <h2 className="text-[15px] font-bold text-text mb-1">Discord通知Bot</h2>
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              DiscordサーバーにRisukeruGG Botを追加すると、スケジュール通知やAIアシスタントがDiscordで使えるようになります。
+              DiscordサーバーにRisukeruGG
+              Botを追加すると、スケジュール通知やAIアシスタントがDiscordで使えるようになります。
             </p>
           </div>
         </div>
@@ -100,7 +101,10 @@ export default function DiscordIntegrationPage() {
                     </div>
                     <div className="flex-1 -mt-0.5">
                       <p className="text-[14px] font-semibold text-text mb-1">{step.title}</p>
-                      <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                      <p
+                        className="text-[13px] leading-relaxed"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
                         {step.description}
                       </p>
                       <div
@@ -122,12 +126,10 @@ export default function DiscordIntegrationPage() {
 
             {/* 右: 設定セクション */}
             <div className="space-y-5">
-              <DiscordSettingsSection teamId={teamId} isMember={isMember} />
+              {/* チームを切り替えたら、前のチームの設定と入力を持ち越さない */}
+              <DiscordSettingsSection key={teamId} teamId={teamId} isMember={isMember} />
               {!isMember && (
-                <p
-                  className="text-[12px] text-center pb-4"
-                  style={{ color: 'var(--text-muted)' }}
-                >
+                <p className="text-[12px] text-center pb-4" style={{ color: 'var(--text-muted)' }}>
                   Discord連携の設定はチームの「メンバー」のみが行えます。
                 </p>
               )}

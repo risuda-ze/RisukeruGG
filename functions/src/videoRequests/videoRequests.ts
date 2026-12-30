@@ -98,7 +98,22 @@ function webActor(uid: string): TaskItemActor {
   return { actorId: uid, source: 'web' };
 }
 
-function validateInput(input: CreateVideoRequestData) {
+/** 検証前の入力。title・summary は実行時に欠けていることがある */
+type UnvalidatedVideoRequestData = Omit<CreateVideoRequestData, 'title' | 'summary'> & {
+  title?: string;
+  summary?: string;
+};
+/** validateInput を通った入力。必須の文字列が入っている */
+type ValidatedVideoRequestData = UnvalidatedVideoRequestData & {
+  title: string;
+  summary: string;
+  projectManagementUrl: string;
+  titleIdea: string;
+};
+
+function validateInput(
+  input: UnvalidatedVideoRequestData
+): asserts input is ValidatedVideoRequestData {
   if (!input.teamId || !input.title?.trim() || !input.summary?.trim()) {
     throw new HttpsError('invalid-argument', '必須項目が不足しています');
   }
@@ -163,9 +178,9 @@ async function getEditorsInTransaction(
   );
   const cachedDiscordIds: string[] = [];
   for (const member of editorDocs) {
-    if (!member.exists)
+    const data = member.data();
+    if (!member.exists || !data)
       throw new HttpsError('not-found', '選択した担当編集者がチームに見つかりません');
-    const data = member.data()!;
     if (!data.discordUserId && !data.discordUsername) {
       throw new HttpsError(
         'failed-precondition',
@@ -228,7 +243,10 @@ export const createVideoRequest = onCall(
       const editorDiscordIds = input.editorDiscordIds
         ? [...new Set(input.editorDiscordIds)]
         : await getEditorsInTransaction(tx, input.teamId, editorMemberIds);
-      const dates = videoTaskDates(parseDate(input.startAt), parseDate(input.finalPackageDueAt)!);
+      const finalPackageDueAt = parseDate(input.finalPackageDueAt);
+      if (!finalPackageDueAt)
+        throw new HttpsError('invalid-argument', '初稿納期と完パケ納期を入力してください');
+      const dates = videoTaskDates(parseDate(input.startAt), finalPackageDueAt);
       createVideoTaskItem(tx, input.teamId, taskRef.id, ctx.uid, {
         title: `動画依頼: ${input.title.trim()}`,
         columnId: pendingColumnId,
@@ -257,9 +275,9 @@ export const createVideoRequest = onCall(
         editorDiscordIds,
         videoType: input.videoType === 'short' ? 'short' : 'long',
         summary: input.summary.trim(),
-        projectManagementUrl: input.projectManagementUrl || null,
-        notes: input.notes || null,
-        titleIdea: input.titleIdea || null,
+        projectManagementUrl: input.projectManagementUrl,
+        notes: input.notes === '' ? null : (input.notes ?? null),
+        titleIdea: input.titleIdea,
         startAt: parseDate(input.startAt),
         firstDraftDueAt: parseDate(input.firstDraftDueAt),
         finalPackageDueAt: parseDate(input.finalPackageDueAt),
@@ -304,12 +322,13 @@ export const updateVideoRequest = onCall(
     const now = FieldValue.serverTimestamp();
     await db.runTransaction(async (tx) => {
       const current = await tx.get(requestRef);
-      if (!current.exists) throw new HttpsError('not-found', '動画依頼が見つかりません');
+      const currentData = current.data();
+      if (!current.exists || !currentData)
+        throw new HttpsError('not-found', '動画依頼が見つかりません');
       const editorMemberIds = input.editorDiscordIds ? [] : [...new Set(input.editorMemberIds)];
       const editorDiscordIds = input.editorDiscordIds
         ? [...new Set(input.editorDiscordIds)]
         : await getEditorsInTransaction(tx, input.teamId, editorMemberIds);
-      const currentData = current.data()!;
       const discord = currentData.discord as { status?: string } | undefined;
       if (currentData.discordTransport === 'integrated' && discord?.status === 'creating')
         throw new HttpsError(
@@ -322,9 +341,9 @@ export const updateVideoRequest = onCall(
         editorDiscordIds,
         videoType: input.videoType === 'short' ? 'short' : 'long',
         summary: input.summary.trim(),
-        projectManagementUrl: input.projectManagementUrl!.trim(),
-        notes: input.notes || null,
-        titleIdea: input.titleIdea!.trim(),
+        projectManagementUrl: input.projectManagementUrl.trim(),
+        notes: input.notes === '' ? null : (input.notes ?? null),
+        titleIdea: input.titleIdea.trim(),
         startAt: parseDate(input.startAt),
         firstDraftDueAt: parseDate(input.firstDraftDueAt),
         finalPackageDueAt: parseDate(input.finalPackageDueAt),
@@ -363,7 +382,9 @@ export const updateVideoRequest = onCall(
       if (!sameDate(currentData.finalPackageDueAt, next.finalPackageDueAt))
         addChange('both', '完パケ納期', dateLabel(next.finalPackageDueAt));
       // タスクの読み込みを、依頼への書き込みより先に済ませる
-      const dates = videoTaskDates(next.startAt, next.finalPackageDueAt!);
+      if (!next.finalPackageDueAt)
+        throw new HttpsError('invalid-argument', '初稿納期と完パケ納期を入力してください');
+      const dates = videoTaskDates(next.startAt, next.finalPackageDueAt);
       const applyThumbnailTask = currentData.thumbnailTaskId
         ? await planVideoTaskItemEdit(
             tx,
@@ -437,12 +458,14 @@ export const reviewThumbnail = onCall(
     request: CallableRequest<{
       teamId: string;
       videoRequestId: string;
-      action: 'revise' | 'approve';
+      /** 外部入力のため任意の文字列が届く。下で approve / revise だけを通す */
+      action: string;
       message?: string;
     }>
   ) => {
     const { teamId, videoRequestId, action } = request.data;
-    requireMemberRole(await getAuthContext(request, teamId));
+    const ctx = await getAuthContext(request, teamId);
+    requireMemberRole(ctx);
     const message = request.data.message?.trim();
     if (action !== 'approve' && (action !== 'revise' || !message || message.length > 1500))
       throw new HttpsError('invalid-argument', '修正内容を入力してください');
@@ -467,7 +490,7 @@ export const reviewThumbnail = onCall(
         teamId,
         data.thumbnailTaskId,
         columnId,
-        webActor(request.auth!.uid)
+        webActor(ctx.uid)
       );
       tx.update(ref, {
         thumbnailStatus: action === 'approve' ? 'completed' : 'in_progress',
@@ -478,7 +501,7 @@ export const reviewThumbnail = onCall(
         type: action === 'approve' ? 'thumbnail_approved' : 'thumbnail_revision',
         message: message ?? '',
         status: 'bot_queued',
-        createdBy: request.auth!.uid,
+        createdBy: ctx.uid,
         createdAt: now,
         updatedAt: now,
       });
@@ -488,7 +511,9 @@ export const reviewThumbnail = onCall(
 
 export const requestVideoRevision = onCall(
   { region: REGION },
-  async (request: CallableRequest<{ teamId: string; videoRequestId: string; message: string }>) => {
+  async (
+    request: CallableRequest<{ teamId: string; videoRequestId: string; message?: string }>
+  ) => {
     const { teamId, videoRequestId, message } = request.data;
     if (!teamId || !videoRequestId || !message?.trim())
       throw new HttpsError('invalid-argument', '必須項目が不足しています');
@@ -496,8 +521,9 @@ export const requestVideoRevision = onCall(
     requireMemberRole(ctx);
     const ref = db.doc(`teams/${teamId}/videoRequests/${videoRequestId}`);
     const snap = await ref.get();
-    if (!snap.exists) throw new HttpsError('not-found', '動画依頼が見つかりません');
-    const progressColumnId = await getProgressColumnId(teamId, snap.data()!);
+    const current = snap.data();
+    if (!snap.exists || !current) throw new HttpsError('not-found', '動画依頼が見つかりません');
+    const progressColumnId = await getProgressColumnId(teamId, current);
     const event = ref.collection('discordEvents').doc();
     const now = FieldValue.serverTimestamp();
     await db.runTransaction(async (tx) => {
@@ -561,7 +587,7 @@ export const approveVideoRequest = onCall(
 /** メンバーがプロジェクトファイル・素材などのメンバー共有資料のURLを追加する。納品状態は変更しない。 */
 export const addVideoMemberResourceUrl = onCall(
   { region: REGION },
-  async (request: CallableRequest<{ teamId: string; videoRequestId: string; url: string }>) => {
+  async (request: CallableRequest<{ teamId: string; videoRequestId: string; url?: string }>) => {
     const { teamId, videoRequestId, url } = request.data;
     if (!teamId || !videoRequestId || !url?.trim()) {
       throw new HttpsError('invalid-argument', '共有資料のURLを入力してください');

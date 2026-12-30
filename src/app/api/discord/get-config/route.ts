@@ -28,23 +28,23 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const snap = await db.doc(`teams/${teamId}/discord/config`).get();
-  if (!snap.exists) {
+  const data = snap.data();
+  if (!snap.exists || !data) {
     return Response.json({ config: null });
   }
 
-  const data = snap.data()!;
   // 通知トグルは未設定をデフォルト有効（opt-out）として扱う
   const config: DiscordTeamConfig = {
-    webhookUrl: (data.webhookUrl as string) ?? '',
+    webhookUrl: (data.webhookUrl as string | undefined) ?? '',
     guildId: (data.guildId as string | undefined) ?? undefined,
     channelId: (data.channelId as string | undefined) ?? undefined,
     channelName: (data.channelName as string | undefined) ?? undefined,
-    notifyOnTaskCreate: (data.notifyOnTaskCreate as boolean) ?? true,
-    notifyOnTaskUpdate: (data.notifyOnTaskUpdate as boolean) ?? true,
-    notifyOnCollabCreate: (data.notifyOnCollabCreate as boolean) ?? true,
-    notifyOnCollabResponse: (data.notifyOnCollabResponse as boolean) ?? true,
-    notifyBefore1h: (data.notifyBefore1h as boolean) ?? true,
-    notifyBefore15min: (data.notifyBefore15min as boolean) ?? true,
+    notifyOnTaskCreate: (data.notifyOnTaskCreate as boolean | undefined) ?? true,
+    notifyOnTaskUpdate: (data.notifyOnTaskUpdate as boolean | undefined) ?? true,
+    notifyOnCollabCreate: (data.notifyOnCollabCreate as boolean | undefined) ?? true,
+    notifyOnCollabResponse: (data.notifyOnCollabResponse as boolean | undefined) ?? true,
+    notifyBefore1h: (data.notifyBefore1h as boolean | undefined) ?? true,
+    notifyBefore15min: (data.notifyBefore15min as boolean | undefined) ?? true,
     // 進め方から生成した親タスクの Discord スレッドと朝ダイジェスト。項目名の brief* は保存済みのキーのため変えない。未設定は既定値で返す
     briefThreadsEnabled: (data.briefThreadsEnabled as boolean | undefined) ?? true,
     briefChannelId: (data.briefChannelId as string | undefined) ?? undefined,

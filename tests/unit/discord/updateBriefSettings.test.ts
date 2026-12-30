@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -23,7 +24,7 @@ const fake = vi.hoisted(() => {
 
 vi.mock('@/lib/firebase/admin', () => ({ getAdminFirestore: () => fake.db }));
 vi.mock('@/lib/firebase/verifyBearerToken', () => ({
-  verifyBearerToken: async (req: NextRequest) => ({ uid: req.headers.get('x-uid')! }),
+  verifyBearerToken: async (req: NextRequest) => ({ uid: defined(req.headers.get('x-uid')) }),
 }));
 vi.mock('@/lib/discord/sendBotMessage', () => ({ fetchGuildTextChannels: vi.fn() }));
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { delete: () => 'DELETE_FIELD' } }));
@@ -59,12 +60,12 @@ beforeEach(() => {
 it('AC-112: メンバーが [3, 0, 3] を保存すると、重複を除いた [0, 3] が保存される', async () => {
   const res = await post('u_member', [3, 0, 3]);
   expect(res.status).toBe(200);
-  expect(fake.store.get(CONFIG)!.taskReminderDays).toEqual([0, 3]);
+  expect(defined(fake.store.get(CONFIG)).taskReminderDays).toEqual([0, 3]);
 });
 
 it('AC-112: 空の配列は「送らない」として保存される', async () => {
   await post('u_member', []);
-  expect(fake.store.get(CONFIG)!.taskReminderDays).toEqual([]);
+  expect(defined(fake.store.get(CONFIG)).taskReminderDays).toEqual([]);
 });
 
 it.each([[[2]], [[1, 5]], [['1']], [undefined]])(

@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -41,19 +42,18 @@ describe('TeamJoinForm の確認ダイアログの案内', () => {
 
   const openConfirm = () => {
     act(() => root.render(<TeamJoinForm />));
-    const input = container.querySelector<HTMLInputElement>('input')!;
+    const input = defined(container.querySelector<HTMLInputElement>('input'));
     act(() => {
       // React の onChange を発火させるため、ネイティブの setter で値を入れる
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-        input,
-        'BETA002'
-      );
+      defined(
+        defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')).set
+      ).call(input, 'BETA002');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => {
-      container
-        .querySelector('form')!
-        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      defined(container.querySelector('form')).dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true })
+      );
     });
   };
 

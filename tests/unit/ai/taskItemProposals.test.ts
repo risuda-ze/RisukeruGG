@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AI_TASK_CONTEXT_LIMIT,
@@ -69,7 +70,7 @@ describe('コンテキスト', () => {
         })
       );
     }
-    const child = items.find((i) => i.id === 'open_1')!;
+    const child = defined(items.find((i) => i.id === 'open_1'));
     child.parentId = 'root';
     child.ancestorIds = ['root'];
 
@@ -94,7 +95,7 @@ describe('提案 task の登録', () => {
       { title: 'サムネ作成', dueDate: '2026-12-20', assigneeName: '田中', columnName: '作業中' },
       lookups
     );
-    expect(port.items.get(id!)).toMatchObject({
+    expect(port.items.get(defined(id))).toMatchObject({
       title: 'サムネ作成',
       parentId: null,
       ancestorIds: [],
@@ -111,7 +112,7 @@ describe('提案 task の登録', () => {
 
   it('AC-38: dueDate と columnName が無ければ、日時なし・先頭の状態で作る', async () => {
     const { id } = await registerTaskProposal(port, ctx, { title: 'タスク' }, lookups);
-    expect(port.items.get(id!)).toMatchObject({
+    expect(port.items.get(defined(id))).toMatchObject({
       columnId: 'col_todo',
       startAt: null,
       dueAt: null,
@@ -298,7 +299,7 @@ describe('状態名の解決（完全一致を優先）', () => {
       { title: 'x', columnName: '完了' },
       doneLookups
     );
-    expect(port.items.get(id!)?.columnId).toBe('col_closed');
+    expect(port.items.get(defined(id))?.columnId).toBe('col_closed');
   });
 
   it('AC-2: task_update は並びで先の部分一致より完全一致の状態に変える', async () => {
@@ -319,7 +320,7 @@ describe('状態名の解決（完全一致を優先）', () => {
       { title: 'x', columnName: '確認' },
       reviewLookups
     );
-    expect(port.items.get(id!)?.columnId).toBe('col_wait');
+    expect(port.items.get(defined(id))?.columnId).toBe('col_wait');
   });
 
   it('AC-4: 完全一致が無ければ task_update は部分一致のうち並びで先の状態に変える', async () => {
@@ -352,8 +353,8 @@ describe('状態名の解決（完全一致を優先）', () => {
       doneLookups
     );
     const missing = await registerTaskProposal(port, ctx, { title: 'y' }, doneLookups);
-    expect(port.items.get(empty.id!)?.columnId).toBe('col_open');
-    expect(port.items.get(missing.id!)?.columnId).toBe('col_open');
+    expect(port.items.get(defined(empty.id))?.columnId).toBe('col_open');
+    expect(port.items.get(defined(missing.id))?.columnId).toBe('col_open');
   });
 
   it('AC-7: task_update の columnName がどの状態名とも一致せず含まれもしなければ状態は変えない', async () => {

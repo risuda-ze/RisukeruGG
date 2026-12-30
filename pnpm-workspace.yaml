@@ -25,15 +25,11 @@ overrides:
   browserslist: '>=4.28.7 <5'
   # 不正入力でプロセスが終了する DoS（<2.11.0）。古い版が lockfile に残るため範囲で強制
   baseline-browser-mapping: '>=2.11.0 <3'
-  # ai / @ai-sdk/anthropic 経由のトランジティブ依存（リソース消費の脆弱性）
-  '@ai-sdk/provider-utils': '>=4.0.33 <5'
   body-parser: '>=1.20.9 <2'
   'brace-expansion@<2': '>=1.1.21 <2'
   'brace-expansion@>=3': '>=5.0.12'
   # next の optionalDependency が sharp 0.34.x を解決するため強制的にパッチ済みへ
   sharp: '>=0.35.5 <1'
-  # react-big-calendar 経由。ReDoS（<2.31.0）
-  moment: '>=2.31.0 <3'
   # firebase-admin 経由。multipart 解析の DoS（<3.2.1）
   '@fastify/busboy': '>=3.2.1 <4'
   # firebase-functions(express) 経由。IPv4-mapped IPv6 による IP 偽装（<2.0.8）

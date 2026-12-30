@@ -20,4 +20,5 @@ description: review-finding Issue のうち2回以上発生した指摘を、ESL
 
 1. 変換したルールを有効にした状態で `pnpm lint` を実行し、既存の違反件数を出す
 2. 既存違反は同じ PR で直す（件数が多ければ違反修正の PR を先に出す）。ルールの除外リストや抑制コメントでの回避はしない
-3. PR 本文に `Closes #<finding Issue>` を書く。わざと違反を入れたときのエラーメッセージ例も貼る
+3. ルール・`no-restricted-syntax` などの項目を追加・削除・変更したら、同じ PR で `docs/lint規約一覧.md` の表を更新する（弾くもの・理由・由来の Issue 番号）
+4. PR 本文に `Closes #<finding Issue>` を書く。わざと違反を入れたときのエラーメッセージ例も貼る

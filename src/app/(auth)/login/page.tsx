@@ -63,7 +63,12 @@ export default function LoginPage() {
           <div className="flex flex-col items-center mb-8">
             <div className="mb-4">
               <svg viewBox="0 0 56 56" fill="none" className="h-14 w-14">
-                <rect width="56" height="56" rx="14" fill="color-mix(in oklab, var(--primary) 35%, transparent)" />
+                <rect
+                  width="56"
+                  height="56"
+                  rx="14"
+                  fill="color-mix(in oklab, var(--primary) 35%, transparent)"
+                />
                 <path
                   d="M14 28c0-7.7 6.3-14 14-14s14 6.3 14 14-6.3 14-14 14-14-6.3-14-14Z"
                   fill="var(--primary)"

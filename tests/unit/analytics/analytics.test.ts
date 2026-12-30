@@ -7,7 +7,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  */
 
 // firebase/analytics と firebase/app をモックし、実際の初期化を回避する。
-const logEvent = vi.fn<(analytics: unknown, name: string, params?: Record<string, unknown>) => void>();
+const logEvent =
+  vi.fn<(analytics: unknown, name: string, params?: Record<string, unknown>) => void>();
 const getAnalytics = vi.fn<() => unknown>(() => ({ __mock: 'analytics' }));
 let isSupportedResult = true;
 const isSupported = vi.fn<() => Promise<boolean>>(() => Promise.resolve(isSupportedResult));

@@ -69,6 +69,14 @@ const firestoreImport = {
   message:
     'firebase/firestore は src/lib/ の中だけで使う（src/lib/repositories/* など）。画面・store からはその関数を呼ぶ。',
 };
+// 動的 import は no-restricted-imports の対象外なので、構文で止める
+const firestoreDynamicImportRules = [
+  {
+    selector: String.raw`ImportExpression[source.value=/^firebase\/firestore(\/|$)/]`,
+    message:
+      'firebase/firestore は動的 import（await import(…)）でも src/lib/ の中だけで使う。Firestore の読み書きを 1 か所に集めるため。画面・store からは src/lib/repositories/* の関数を呼ぶ。',
+  },
+];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -81,7 +89,7 @@ const eslintConfig = defineConfig([
       eqeqeq: ['error', 'smart'],
       'local/todo-needs-issue': 'error',
       'local/max-comment-lines': 'warn',
-      // src/**/*.tsx では下の ui 部品のブロックが上書きするので、そちらにも emptyCatchRules を並べる
+      // src では下のブロックが上書きするので、そちらにも emptyCatchRules を並べる
       'no-restricted-syntax': ['error', ...emptyCatchRules],
       'no-empty': ['error', { allowEmptyCatch: false }],
       'prefer-const': 'error',
@@ -114,13 +122,38 @@ const eslintConfig = defineConfig([
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
       '@typescript-eslint/restrict-template-expressions': 'error',
+      // 実行時にありうる値を守る条件は消さず、型を実態に合わせる（`| undefined` を足す・zod で検証する）
+      '@typescript-eslint/no-unnecessary-condition': 'error',
+      // `!` の代わりに絞り込むか、明示的にエラーにする。テストは tests/helpers/defined.ts の defined()
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      // 空文字・0・false でも右辺を使いたいときは、`||` ではなく明示的な比較で書く
+      '@typescript-eslint/prefer-nullish-coalescing': 'error',
+    },
+  },
+  {
+    // no-restricted-syntax を別の設定で足すと上書きになる。足すときは、重なるブロックすべてに並べる
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...emptyCatchRules, ...firestoreDynamicImportRules],
     },
   },
   {
     files: ['src/**/*.tsx'],
-    ignores: ['src/components/ui/**'],
+    ignores: ['src/components/ui/**', 'src/lib/**'],
     rules: {
-      // no-restricted-syntax を別の設定で足すと上書きになる。足すときは下のルールと並べる
+      'no-restricted-syntax': [
+        'error',
+        ...emptyCatchRules,
+        ...firestoreDynamicImportRules,
+        ...uiPartsRulesExceptCard,
+        ...cardRules,
+      ],
+    },
+  },
+  {
+    files: ['src/lib/**/*.tsx'],
+    rules: {
       'no-restricted-syntax': [
         'error',
         ...emptyCatchRules,
@@ -156,6 +189,8 @@ const eslintConfig = defineConfig([
     'review-artifacts/**',
     '.claude/**',
     '.clone/**',
+    // VS Code の拡張機能が作るファイル（git 管理外）
+    '.github/modernize/**',
   ]),
 ]);
 

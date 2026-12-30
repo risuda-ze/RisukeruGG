@@ -1,9 +1,18 @@
-// 使い方: node scripts/agent/file-issue.mjs --kind task|finding|bug --title <タイトル> --body-file <本文.md>
+// 使い方: node scripts/agent/file-issue.mjs --kind task|finding|bug --title <タイトル> --body-file <本文.md> [--priority 高|中|低 --reason <理由>（task・bug は必須）] [--label <ラベル>]...
 // 同じタイトルの open Issue があればコメント追記、なければ作成する。発見元のブランチ・PR を本文に付ける
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh, ghJson, args, assertNoSensitive, missingBugSections } from './lib.mjs';
+import {
+  sh,
+  args,
+  assertNoSensitive,
+  missingBugSections,
+  findOpenIssueByTitle,
+  priorityLine,
+  PRIORITIES,
+  EXTRA_LABELS,
+} from './lib.mjs';
 
 /** task: 作業中に見つけた範囲外の課題 / finding: レビューで出た共通指摘（コメント数 = 発生回数） */
 const LABELS = {
@@ -21,6 +30,9 @@ const { values: v } = args({
   kind: { type: 'string' },
   title: { type: 'string' },
   'body-file': { type: 'string' },
+  priority: { type: 'string' },
+  reason: { type: 'string' },
+  label: { type: 'string', multiple: true, default: [] },
 });
 const label = LABELS[v.kind];
 if (!label || !v.title || !v['body-file']) {
@@ -28,13 +40,30 @@ if (!label || !v.title || !v['body-file']) {
   process.exit(1);
 }
 
-const rawBody = readFileSync(v['body-file'], 'utf8').trim();
+const unknown = v.label.filter((l) => !EXTRA_LABELS.includes(l));
+if (unknown.length) {
+  console.error(`--label に使えるのは ${EXTRA_LABELS.join('・')} だけ: ${unknown.join('、')}`);
+  process.exit(1);
+}
+
+let rawBody = readFileSync(v['body-file'], 'utf8').trim();
 if (v.kind === 'bug') {
   const missing = missingBugSections(rawBody);
   if (missing.length) {
     console.error(
       `Bug の本文に必須の見出しが無いか空のため起票しない。次の見出しを書いて再実行する: ${missing.join('、')}`
     );
+    process.exit(1);
+  }
+}
+
+// finding の優先順位は発生回数（コメント数）で決まるので、重要度を付けない
+const priority = v.kind === 'finding' ? null : v.priority;
+if (v.kind !== 'finding') {
+  try {
+    rawBody = `${priorityLine(v.priority, v.reason)}\n\n${rawBody}`;
+  } catch (e) {
+    console.error(`重要度が無いため起票しない。${e.message}`);
     process.exit(1);
   }
 }
@@ -50,29 +79,15 @@ assertNoSensitive(body, 'Issue の本文');
 const bodyFile = join(mkdtempSync(join(tmpdir(), 'issue-')), 'body.md');
 writeFileSync(bodyFile, body);
 
-sh('gh', [
-  'label',
-  'create',
-  label.name,
-  '--color',
-  label.color,
-  '--description',
-  label.desc,
-  '--force',
-]);
+const priorityLabel = priority && {
+  name: `重要度: ${priority}`,
+  ...PRIORITIES[priority],
+};
+for (const l of [label, priorityLabel].filter(Boolean)) {
+  sh('gh', ['label', 'create', l.name, '--color', l.color, '--description', l.desc, '--force']);
+}
 const title = v.title.trim();
-const dup = ghJson([
-  'issue',
-  'list',
-  '--state',
-  'open',
-  '--label',
-  label.name,
-  '--search',
-  `${title} in:title`,
-  '--json',
-  'number,title,url',
-]).find((i) => i.title.trim().toLowerCase() === title.toLowerCase());
+const dup = findOpenIssueByTitle(label.name, title);
 
 if (dup) {
   sh('gh', ['issue', 'comment', String(dup.number), '--body-file', bodyFile]);
@@ -87,6 +102,8 @@ if (dup) {
       '--label',
       label.name,
       ...(label.extra ? ['--label', label.extra] : []),
+      ...v.label.flatMap((l) => ['--label', l]),
+      ...(priorityLabel ? ['--label', priorityLabel.name] : []),
       '--body-file',
       bodyFile,
     ]).stdout.trim()

@@ -16,7 +16,11 @@ export function Spinner({ size = 'md', className }: SpinnerProps) {
   return (
     <div
       data-slot="spinner"
-      className={cn('animate-spin rounded-full border-brand-2/30 border-t-brand-2', sizeClasses[size], className)}
+      className={cn(
+        'animate-spin rounded-full border-brand-2/30 border-t-brand-2',
+        sizeClasses[size],
+        className
+      )}
       role="status"
       aria-label="読み込み中"
     />

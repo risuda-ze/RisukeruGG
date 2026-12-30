@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    // Node 25 以降は標準の localStorage / sessionStorage が既定で有効になり、jsdom のものより優先される。テストでは無効にする
+    execArgv: 'localStorage' in globalThis ? ['--no-experimental-webstorage'] : [],
     globals: true,
     setupFiles: ['./tests/unit/setup.ts'],
     include: ['tests/unit/**/*.test.ts', 'tests/unit/**/*.test.tsx'],

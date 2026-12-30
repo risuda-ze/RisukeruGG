@@ -22,6 +22,7 @@ export function useGoogleCalendarExport() {
   const schedulesLoading = useScheduleStore((s) => s.loading);
   const categories = useCategoryStore((s) => s.categories);
   const categoriesLoading = useCategoryStore((s) => s.loading);
+  const categoriesError = useCategoryStore((s) => s.error);
 
   const running = useGoogleCalendarExportStore((s) => s.running);
   const progress = useGoogleCalendarExportStore((s) => s.progress);
@@ -35,10 +36,11 @@ export function useGoogleCalendarExport() {
     currentTeam?.id === currentTeamId &&
     !schedulesLoading &&
     !categoriesLoading &&
+    !categoriesError &&
     members.length > 0;
 
   async function run() {
-    if (!ready || !currentUser || !currentTeamId || !currentTeam) return;
+    if (!ready || !currentUser || !currentTeamId) return;
     const { start, setProgress, finish } = useGoogleCalendarExportStore.getState();
     if (useGoogleCalendarExportStore.getState().running) return;
     const user = currentUser;

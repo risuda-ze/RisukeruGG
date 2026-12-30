@@ -21,7 +21,9 @@ test('AC-35: サイドバーに「タスク管理」「タスク管理 v2」が�
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/schedule');
   const sidebar = page.locator('aside');
-  await expect(sidebar.getByRole('link', { name: 'ガントチャート' })).toBeVisible({ timeout: 15000 });
+  await expect(sidebar.getByRole('link', { name: 'ガントチャート' })).toBeVisible({
+    timeout: 15000,
+  });
   await expect(sidebar.getByRole('link', { name: /^タスク管理/ })).toHaveCount(0);
 });
 
@@ -31,7 +33,7 @@ test('AC-35: モバイルの「その他」に「タスク管理 v2」が無く�
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/schedule');
   await page.getByRole('button', { name: 'その他のメニュー' }).click();
-  await expect(page.getByRole('link', { name: 'ガントチャート（β）' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ガントチャート' })).toBeVisible();
   await expect(page.getByRole('link', { name: /^タスク管理/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'メニューを閉じる' }).click();
 

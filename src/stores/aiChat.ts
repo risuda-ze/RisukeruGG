@@ -79,9 +79,7 @@ export const useAIChatStore = create<AIChatStore>((set) => ({
   // ストリーミングチャンクをアシスタントメッセージに追記する
   updateLastAssistantMessage: (id, chunk) =>
     set((s) => ({
-      messages: s.messages.map((m) =>
-        m.id === id ? { ...m, content: m.content + chunk } : m
-      ),
+      messages: s.messages.map((m) => (m.id === id ? { ...m, content: m.content + chunk } : m)),
     })),
 
   setIsLoading: (v) => set({ isLoading: v }),

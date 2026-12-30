@@ -48,11 +48,12 @@ export const leaveSpecificTeam = onCall(
     }
 
     const memberDoc = await db.doc(`teams/${teamId}/members/${uid}`).get();
-    if (!memberDoc.exists) {
+    const memberData = memberDoc.data();
+    if (!memberDoc.exists || !memberData) {
       throw new HttpsError('not-found', 'このチームに所属していません');
     }
 
-    const isMember = toTeamRole(memberDoc.data()!.role) === 'member';
+    const isMember = toTeamRole(memberData.role) === 'member';
     if (isMember) {
       const membersSnap = await db.collection(`teams/${teamId}/members`).get();
       const isSolo = membersSnap.size <= 1;

@@ -12,14 +12,13 @@ import {
   saveReportFromStdin,
   pushDirToBranch,
   assertNoSensitive,
+  UI_RE,
 } from './lib.mjs';
 
 const BRANCH = 'review-reports';
-// 画面に影響する変更
-const UI_RE = /^(src\/(app|components|hooks|stores)\/|src\/.*\.css$|public\/)/;
 // lint / E2E / CI の定義
 const DEF_RE =
-  /^(eslint\.config\.mjs|eslint-rules\/|playwright\.config\.ts|tests\/e2e\/|\.github\/workflows\/|\.github\/rulesets\/)/;
+  /^(eslint\.config\.mjs|eslint-rules\/|playwright\.config\.ts|tests\/e2e\/|\.github\/workflows\/)/;
 // 変更内容に応じた必須節。無ければ投稿しない（画面の変更 → スクリーンショット、lint/E2E 定義の変更 → 変更レポート）
 const SECTIONS = { ui: '## 画面の変更', def: '## lint / E2E 定義の変更' };
 

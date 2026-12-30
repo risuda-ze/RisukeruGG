@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
@@ -16,6 +17,10 @@ import { signInWithEmulator } from '../../helpers/auth';
  * タスク（taskItems）の購読・読み込みは 1 の前に済んでいて、変更が無いので拒否されない。
  * よってエラーの表示は、状態の購読の権限拒否からだけ出る。
  * （1 で members の購読も評価し直されて拒否されるが、タスクの表示には使わない）
+ *
+ * カテゴリ（categories）の購読の失敗も、同じ利用者・チームと同じやり方（2 でカテゴリを書き換える）で確かめる。
+ *
+ * 日時の欠けたドキュメントによる変換の失敗は、ルールではなくデータで起こし、直したら開き直さずに戻ることも確かめる。
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -51,6 +56,15 @@ const statusFields = () => ({
   createdAt: { timestampValue: new Date().toISOString() },
 });
 
+const CATEGORY_NAME = '購読エラー確認用のカテゴリ';
+const categoryFields = () => ({
+  name: str(CATEGORY_NAME),
+  order: { integerValue: '0' },
+  color: str('#7c3aed'),
+  icon: NULL,
+  createdAt: { timestampValue: new Date().toISOString() },
+});
+
 test.beforeAll(async ({ request }) => {
   const email = `status-error-${Date.now().toString(36)}@example.com`;
   const signUp = await request.post(
@@ -64,8 +78,10 @@ test.beforeAll(async ({ request }) => {
     .poll(
       async () =>
         (teamId =
-          ((await readFields(request, `users/${uid}`))?.currentTeamId as { stringValue?: string })
-            ?.stringValue ?? ''),
+          (
+            (await readFields(request, `users/${uid}`))?.currentTeamId as
+              { stringValue?: string } | undefined
+          )?.stringValue ?? ''),
       { timeout: 60000 }
     )
     .not.toBe('');
@@ -75,7 +91,7 @@ test.beforeAll(async ({ request }) => {
       timeout: 60000,
     })
     .not.toBeNull();
-  user = { email, uid, teamId, member: member! };
+  user = { email, uid, teamId, member: defined(member) };
 
   const team = `teams/${teamId}`;
   const now = { timestampValue: new Date().toISOString() };
@@ -85,6 +101,7 @@ test.beforeAll(async ({ request }) => {
     displayName: str('other'),
   });
   await writeDoc(request, `${team}/taskStatuses/todo`, statusFields());
+  await writeDoc(request, `${team}/categories/cat`, categoryFields());
   // 締切が近い担当タスク。ダッシュボード・ガント・一覧・所属者の画面のどれにも出る
   await writeDoc(request, `${team}/taskItems/assigned`, {
     title: str('状態の購読エラー確認用のタスク'),
@@ -122,14 +139,16 @@ async function openAsMember(page: Page, path: string) {
   await page.goto(path);
 }
 
-/** メンバーから外し、状態を書き換えて、状態の購読だけをルールで拒否させる */
-async function denyStatuses(page: Page) {
+/** メンバーから外し、指定のドキュメントを書き換えて、その購読だけをルールで拒否させる */
+async function deny(page: Page, path: string, fields: Fields) {
   const res = await page.request.delete(`${FIRESTORE}/teams/${user.teamId}/members/${user.uid}`, {
     headers: OWNER,
   });
   expect(res.ok()).toBe(true);
-  await writeDoc(page.request, `teams/${user.teamId}/taskStatuses/todo`, statusFields());
+  await writeDoc(page.request, `teams/${user.teamId}/${path}`, fields);
 }
+const denyStatuses = (page: Page) => deny(page, 'taskStatuses/todo', statusFields());
+const denyCategories = (page: Page) => deny(page, 'categories/cat', categoryFields());
 
 const loadError = (page: Page) =>
   page.getByRole('alert').filter({ hasText: 'タスクを読み込めませんでした' });
@@ -169,4 +188,144 @@ test('/team/{uid}: 担当中のタスクの件数を出さず、エラーを出�
   await expect(loadError(page)).toBeVisible();
   await expect(page.getByTestId('assigned-task-items')).toHaveCount(0);
   await expect(page.getByText('担当しているタスクはありません')).toHaveCount(0);
+});
+
+test.describe('カテゴリの購読の失敗', () => {
+  const categoryError = (page: Page) =>
+    page.getByRole('alert').filter({ hasText: 'カテゴリを読み込めませんでした' });
+
+  // 画面ごとに、読み込みが済んだことが分かる表示を待ってから失敗させる。タスクの表示は残る
+  for (const { path, ready } of [
+    { path: '/dashboard', ready: (page: Page) => page.getByTestId('upcoming-task-item') },
+    { path: '/gantt', ready: (page: Page) => page.getByTestId('gantt-row') },
+    { path: '/gantt/list', ready: (page: Page) => page.getByTestId('task-item-row') },
+    { path: '/schedule', ready: (page: Page) => page.getByRole('button', { name: '予定を追加' }) },
+    {
+      path: '/settings/playbooks',
+      ready: (page: Page) => page.getByText('進め方がまだありません'),
+    },
+  ]) {
+    test(`${path}: エラーを出す`, async ({ page }) => {
+      await openAsMember(page, path);
+      await expect(ready(page).first()).toBeVisible({ timeout: 30000 });
+      await expect(categoryError(page)).toHaveCount(0);
+      await denyCategories(page);
+      await expect(categoryError(page)).toBeVisible();
+    });
+  }
+
+  test('/settings/categories: 「カテゴリがありません」で代えず、エラーを出す', async ({ page }) => {
+    await openAsMember(page, '/settings/categories');
+    await expect(page.getByText(CATEGORY_NAME).first()).toBeVisible({ timeout: 30000 });
+    await denyCategories(page);
+    await expect(categoryError(page)).toBeVisible();
+    await expect(page.getByText(CATEGORY_NAME)).toHaveCount(0);
+    await expect(page.getByText('カテゴリがありません')).toHaveCount(0);
+  });
+});
+
+test.describe('日時の欠損による変換の失敗', () => {
+  const BROKEN_TITLE = '日時の欠損の確認用のタスク';
+  const now = () => ({ timestampValue: new Date().toISOString() });
+
+  const brokenTask = () => ({
+    title: str(BROKEN_TITLE),
+    columnId: str('todo'),
+    categoryId: NULL,
+    description: NULL,
+    assigneeId: str(user.uid),
+    startAt: now(),
+    dueAt: { timestampValue: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+    allDay: { booleanValue: false },
+    parentId: NULL,
+    ancestorIds: { arrayValue: {} },
+    order: { integerValue: '1' },
+    createdBy: str(user.uid),
+    updatedBy: str(user.uid),
+    createdAt: now(),
+  });
+
+  /** 欠損のドキュメントを置いて run を動かし、終わりに消す */
+  async function withDoc(
+    page: Page,
+    path: string,
+    fields: Fields,
+    run: (path: string) => Promise<void>
+  ) {
+    const full = `teams/${user.teamId}/${path}`;
+    await writeDoc(page.request, full, fields);
+    try {
+      await run(full);
+    } finally {
+      const res = await page.request.delete(`${FIRESTORE}/${full}`, { headers: OWNER });
+      expect(res.ok()).toBe(true);
+    }
+  }
+
+  const spinner = (page: Page) => page.locator('[data-slot="spinner"]');
+
+  for (const { path, rows } of [
+    { path: () => '/gantt', rows: 'gantt-row' },
+    { path: () => '/gantt/list', rows: 'task-item-row' },
+    { path: () => `/team/${user.uid}`, rows: 'assigned-task-items' },
+  ]) {
+    test(`${rows}: updatedAt の無いタスクはエラーを出し、直すと戻る`, async ({ page }) => {
+      await withDoc(page, 'taskItems/broken', brokenTask(), async (doc) => {
+        await openAsMember(page, path());
+        await expect(loadError(page)).toBeVisible({ timeout: 30000 });
+        await expect(spinner(page)).toHaveCount(0);
+        await expect(page.getByTestId(rows)).toHaveCount(0);
+
+        await writeDoc(page.request, doc, { ...brokenTask(), updatedAt: now() });
+        await expect(loadError(page)).toHaveCount(0);
+        await expect(page.getByText(BROKEN_TITLE).first()).toBeVisible();
+      });
+    });
+  }
+
+  test('タスク詳細: createdAt が null の記録はエラーを出し、直すと消える', async ({ page }) => {
+    const event = (createdAt: Fields[string]) => ({
+      itemId: str('assigned'),
+      rootId: str('assigned'),
+      type: str('item.created'),
+      before: NULL,
+      after: NULL,
+      actorId: str(user.uid),
+      source: str('web'),
+      seq: { integerValue: '0' },
+      createdAt,
+    });
+    await withDoc(page, 'taskItemEvents/broken', event(NULL), async (doc) => {
+      await openAsMember(page, '/gantt/list?item=assigned');
+      const error = page
+        .getByRole('alert')
+        .filter({ hasText: '子タスクと変更の記録を読み込めませんでした' });
+      await expect(error).toBeVisible({ timeout: 30000 });
+      await expect(spinner(page)).toHaveCount(0);
+
+      await writeDoc(page.request, doc, event(now()));
+      await expect(error).toHaveCount(0);
+      await expect(page.getByTestId('task-item-events').getByRole('listitem')).toHaveCount(1);
+    });
+  });
+
+  test('動画依頼: updatedAt の無い依頼はエラーを出し、直すと戻る', async ({ page }) => {
+    const request = () => ({
+      teamId: str(user.teamId),
+      title: str('日時の欠損の確認用の動画依頼'),
+      createdBy: str(user.uid),
+      createdAt: now(),
+    });
+    await withDoc(page, 'videoRequests/broken', request(), async (doc) => {
+      await openAsMember(page, '/video-requests');
+      const failed = page.getByText('動画依頼の読み込みに失敗しました。');
+      await expect(failed).toBeVisible({ timeout: 30000 });
+      await expect(failed.locator('..')).toContainText('動画依頼 broken の updatedAt');
+      await expect(spinner(page)).toHaveCount(0);
+
+      await writeDoc(page.request, doc, { ...request(), updatedAt: now() });
+      await expect(failed).toHaveCount(0);
+      await expect(page.getByText('日時の欠損の確認用の動画依頼')).toBeVisible();
+    });
+  });
 });

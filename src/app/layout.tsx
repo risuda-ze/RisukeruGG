@@ -69,7 +69,11 @@ export default function RootLayout({
   return (
     // next-themes が描画前に data-theme を付けるため、属性の不一致警告を抑える
     <html lang="ja" className="h-full" suppressHydrationWarning>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons" precedence="default" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/icon?family=Material+Icons"
+        precedence="default"
+      />
       <body className="min-h-full flex flex-col antialiased">
         <ThemeProvider>
           <AnalyticsListener />

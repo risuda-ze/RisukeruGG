@@ -82,7 +82,9 @@ function PartyAvatars({ participants, max = 4 }: PartyAvatarsProps) {
         )}
       </div>
       {participants.length > 0 && (
-        <span className="ml-2 text-caption whitespace-nowrap text-text-muted">{participants.length}名</span>
+        <span className="ml-2 text-caption whitespace-nowrap text-text-muted">
+          {participants.length}名
+        </span>
       )}
     </div>
   );
@@ -90,8 +92,8 @@ function PartyAvatars({ participants, max = 4 }: PartyAvatarsProps) {
 
 // 回答済み参加者数を計算
 function countResponded(collab: CollabSession): number {
-  return Object.keys(collab.participantResponses ?? {}).filter(
-    (pid) => Object.values(collab.participantResponses?.[pid] ?? {}).some((v) => v !== 'pending')
+  return Object.keys(collab.participantResponses ?? {}).filter((pid) =>
+    Object.values(collab.participantResponses?.[pid] ?? {}).some((v) => v !== 'pending')
   ).length;
 }
 
@@ -104,10 +106,13 @@ function ZoneEmpty({ isFixed }: { isFixed: boolean }) {
       data-testid="collab-empty"
       className="flex items-center gap-2.25 p-4.5 text-sm text-text-muted"
     >
-      {isFixed
-        ? <Icon name="event_available" size={18} />
-        : <span className="material-icons" style={{ fontSize: 18 }}>pending_actions</span>
-      }
+      {isFixed ? (
+        <Icon name="event_available" size={18} />
+      ) : (
+        <span className="material-icons" style={{ fontSize: 18 }}>
+          pending_actions
+        </span>
+      )}
       <span>{isFixed ? '確定したコラボはありません' : 'コラボ調整はありません'}</span>
     </Card>
   );
@@ -154,7 +159,10 @@ function CollabRow({ collab, onOpen, onDelete }: CollabRowProps) {
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span data-testid="collab-row-title" className="text-base leading-snug font-semibold text-text">
+          <span
+            data-testid="collab-row-title"
+            className="text-base leading-snug font-semibold text-text"
+          >
             {collab.title}
           </span>
           <CollabBadge status={collab.status} />
@@ -225,16 +233,20 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
   const total = participants.length;
   const responded = countResponded(collab);
   const pct = total > 0 ? (responded / total) * 100 : 0;
+  const fixedDate = isFixed ? collab.confirmedDate : null;
 
   return (
     <Card
       accent={isFixed ? 'success' : 'primary'}
       interactive
+      data-testid="collab-card"
       className={cn('flex flex-col gap-2.25', POP_IN)}
       onClick={() => onOpen(collab)}
     >
       <div className="flex items-start gap-2.5">
-        <span className="min-w-0 flex-1 text-sm leading-snug font-semibold text-text">{collab.title}</span>
+        <span className="min-w-0 flex-1 text-sm leading-snug font-semibold text-text">
+          {collab.title}
+        </span>
         <CollabBadge status={collab.status} />
       </div>
       <div className="flex items-center gap-2 text-caption text-text-muted">
@@ -249,20 +261,32 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
           {format(collab.createdAt, 'M/d', { locale: ja })}
         </span>
       </div>
-      {isFixed && collab.confirmedDate ? (
-        <div className="font-num flex items-center gap-1.5 text-sm font-bold text-success">
-          <Icon name="event_available" size={15} />
-          {format(collab.confirmedDate, 'M/d(E) HH:mm', { locale: ja })}
-        </div>
-      ) : total > 0 ? (
+      {(fixedDate !== null || total > 0 || onDelete !== undefined) && (
         <div className="flex items-center gap-2.5">
-          <div className="h-1.25 flex-1 overflow-hidden rounded-full bg-surface">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-          </div>
-          <span className="shrink-0 text-caption whitespace-nowrap text-text-2">{responded}/{total}人回答</span>
+          {fixedDate ? (
+            <div className="font-num flex items-center gap-1.5 text-sm font-bold text-success">
+              <Icon name="event_available" size={15} />
+              {format(fixedDate, 'M/d(E) HH:mm', { locale: ja })}
+            </div>
+          ) : (
+            total > 0 && (
+              <>
+                <div className="h-1.25 flex-1 overflow-hidden rounded-full bg-surface">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="shrink-0 text-caption whitespace-nowrap text-text-2">
+                  {responded}/{total}人回答
+                </span>
+              </>
+            )
+          )}
+          {/* 削除は状態・参加者数によらずメンバーに出す（CO-031） */}
           {onDelete && (
             <span
-              onClick={(e) => { e.stopPropagation(); onDelete(collab); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(collab);
+              }}
               className="ml-auto cursor-pointer text-text-muted"
               title="削除"
             >
@@ -270,7 +294,7 @@ function MCollabCard({ collab, onOpen, onDelete }: CollabRowProps) {
             </span>
           )}
         </div>
-      ) : null}
+      )}
     </Card>
   );
 }
@@ -294,13 +318,18 @@ function CollabZone({ zone, sessions, onOpen, onDelete }: CollabZoneProps) {
             isFixed ? 'bg-success-tint text-success' : 'bg-surface-2 text-brand-2'
           )}
         >
-          {isFixed
-            ? <Icon name="event_available" size={15} />
-            : <span className="material-icons" style={{ fontSize: 15 }}>pending_actions</span>
-          }
+          {isFixed ? (
+            <Icon name="event_available" size={15} />
+          ) : (
+            <span className="material-icons" style={{ fontSize: 15 }}>
+              pending_actions
+            </span>
+          )}
         </div>
         <span className="text-h3 whitespace-nowrap">{isFixed ? '予定確定' : '調整中'}</span>
-        <Badge variant="neutral" className="font-num">{sessions.length}</Badge>
+        <Badge variant="neutral" className="font-num">
+          {sessions.length}
+        </Badge>
         {!isFixed && <span className="ml-auto text-sm text-text-muted">回答待ち・日程調整中</span>}
       </div>
       <div className="flex flex-col gap-3">
@@ -328,7 +357,13 @@ interface CollabBoardProps {
   onStartNew: () => void;
 }
 function CollabBoard({
-  adjustSessions, fixedSessions, isMobile, canEdit, onOpen, onDelete, onStartNew,
+  adjustSessions,
+  fixedSessions,
+  isMobile,
+  canEdit,
+  onOpen,
+  onDelete,
+  onStartNew,
 }: CollabBoardProps) {
   const [activeZone, setActiveZone] = useState<'adjust' | 'fixed'>('adjust');
   const [hintVisible, setHintVisible] = useState(false);
@@ -341,7 +376,10 @@ function CollabBoard({
   ] as const;
 
   return (
-    <div data-testid="collab-board" className="flex min-h-0 flex-1 flex-col overflow-hidden px-7 pt-4.5">
+    <div
+      data-testid="collab-board"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden px-7 pt-4.5"
+    >
       {/* コントロールバー */}
       <div className="flex items-center justify-end gap-2 px-4 md:px-7 py-2 shrink-0">
         {/* PC のみ表示。モバイルの作成導線は下部 FAB（タスク画面と同型）に集約 */}
@@ -439,12 +477,7 @@ function CollabBoard({
               onOpen={onOpen}
               onDelete={onDelete}
             />
-            <CollabZone
-              zone="fixed"
-              sessions={fixedSessions}
-              onOpen={onOpen}
-              onDelete={onDelete}
-            />
+            <CollabZone zone="fixed" sessions={fixedSessions} onOpen={onOpen} onDelete={onDelete} />
           </>
         )}
       </div>
@@ -475,6 +508,7 @@ export default function CollabsPage() {
   const [loading, setLoading] = useState(true);
   const [selectedSession, setSelectedSession] = useState<CollabSession | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [duplicateSource, setDuplicateSource] = useState<CollabSession | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const isMobile = useMediaQuery(768);
 
@@ -555,7 +589,18 @@ export default function CollabsPage() {
           onDeleted={handleCloseModal}
           onSaved={handleCloseModal}
           onReopen={handleCloseModal}
-          onDuplicate={() => {}}
+          onDuplicate={setDuplicateSource}
+        />
+      )}
+
+      {/* コピーして新規作成（CO-020）。元の詳細画面は onDuplicate の後に閉じる */}
+      {duplicateSource && (
+        <CollabDetailModal
+          session={null}
+          duplicateFrom={duplicateSource}
+          canEdit={canEdit}
+          onClose={() => setDuplicateSource(null)}
+          onDeleted={() => setDuplicateSource(null)}
         />
       )}
     </div>

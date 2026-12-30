@@ -24,14 +24,15 @@ export async function getAuthContext(
   const uid = callableRequest.auth.uid;
   const memberSnap = await db.doc(`teams/${teamId}/members/${uid}`).get();
 
-  if (!memberSnap.exists) {
+  const memberData = memberSnap.data();
+  if (!memberSnap.exists || !memberData) {
     throw new HttpsError('permission-denied', 'チームメンバーではありません');
   }
 
   return {
     uid,
     teamId,
-    role: toTeamRole(memberSnap.data()!.role),
+    role: toTeamRole(memberData.role),
   };
 }
 
@@ -50,8 +51,9 @@ export function requireAuth(callableRequest: CallableRequest): string {
 
 export async function getUserDoc(uid: string) {
   const snap = await db.doc(`users/${uid}`).get();
-  if (!snap.exists) {
+  const data = snap.data();
+  if (!snap.exists || !data) {
     throw new HttpsError('not-found', 'ユーザーが見つかりません');
   }
-  return snap.data()!;
+  return data;
 }

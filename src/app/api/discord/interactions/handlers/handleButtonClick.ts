@@ -1,6 +1,14 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { sendFollowUp } from '../discordFollowUp';
-import { getSession, deleteSession, clearPendingProposals, upsertSession } from '../sessionManager';
+import {
+  getSession,
+  deleteSession,
+  clearPendingProposals,
+  canOperate,
+  takePendingProposals,
+  restorePendingProposals,
+} from '../sessionManager';
 import { registerSchedule } from '../register/registerSchedule';
 import { registerTask } from '../register/registerTask';
 import { registerTaskUpdate } from '../register/registerTaskUpdate';
@@ -21,6 +29,50 @@ interface ButtonClickParams {
   token: string;
 }
 
+/** 提案を確認待ちに戻せず「登録する」で登録し直せないときの案内 */
+const lostGuide = (count: number) =>
+  `⚠️ 残りの提案 ${count} 件は確認待ちに戻せなかったよ。登録するには、AI に依頼し直してね。`;
+
+/**
+ * 登録を始める前の準備。タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。
+ * 照合できなければ rejection を返し、同じ確定のスケジュール・コラボも登録しない。
+ * 状態・カテゴリもこのときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）。
+ */
+async function prepareRegistration(
+  db: Firestore,
+  teamId: string,
+  hasTask: boolean,
+  discordUserId: string,
+  discordUsername: string | undefined
+) {
+  let taskCtx: TaskItemContext | null = null;
+  let lookups: DiscordTaskLookups | null = null;
+  if (hasTask) {
+    const actor = await resolveDiscordActor(db, teamId, discordUserId, discordUsername);
+    if (!actor.ok) {
+      return {
+        rejection:
+          actor.reason === 'ambiguous'
+            ? '❌ 同じ Discord ユーザー名が複数の所属者に登録されているため、操作できません。'
+            : '❌ Discord ユーザー名が登録されていないため、タスクを登録・更新できません。RisukeruGG の個人設定で登録してください。',
+      };
+    }
+    if (actor.role !== 'member') {
+      return { rejection: '❌ タスクの登録・更新はメンバーのみ行えます。' };
+    }
+    taskCtx = { teamId, actorId: actor.uid, role: 'member', source: 'discord' };
+    lookups = await loadTaskLookups(db, teamId);
+  }
+  // スケジュールの参加者の名前→ID 解決用
+  const members = lookups
+    ? lookups.members
+    : (await db.collection(`teams/${teamId}/members`).get()).docs.map((d) => ({
+        userId: d.id,
+        displayName: d.data().displayName as string,
+      }));
+  return { rejection: null, taskCtx, lookups, members };
+}
+
 /**
  * Discord ボタンクリック処理。
  * confirm / revise / cancel の 3 種類のアクションを処理する。
@@ -35,24 +87,25 @@ export async function handleButtonClick({
   appId,
   token,
 }: ButtonClickParams): Promise<void> {
-  const session = await getSession(guildId);
+  // confirm は先に提案を取り出し、続けて押されても二重に登録しない（#488）
+  const session =
+    action === 'confirm'
+      ? await takePendingProposals(guildId, discordUserId)
+      : await getSession(guildId);
 
   if (!session) {
-    await sendFollowUp(appId, token, 'セッションが見つかりません。`/risukerugg message:リセット` で再開してください。');
+    await sendFollowUp(
+      appId,
+      token,
+      'セッションが見つかりません。`/risukerugg message:リセット` で再開してください。'
+    );
     return;
   }
 
   // ─── 操作権限チェック（confirm / revise は発行者本人のみ） ──────────────────
-  if (action === 'confirm' || action === 'revise') {
-    const initiator = session.initiatorDiscordUserId;
-    if (initiator && discordUserId && initiator !== discordUserId) {
-      await sendFollowUp(
-        appId,
-        token,
-        '❌ この操作はプロポーザルを発行した本人のみが実行できます。'
-      );
-      return;
-    }
+  if ((action === 'confirm' || action === 'revise') && !canOperate(session, discordUserId)) {
+    await sendFollowUp(appId, token, '❌ この操作はプロポーザルを発行した本人のみが実行できます。');
+    return;
   }
 
   if (action === 'cancel') {
@@ -73,19 +126,28 @@ export async function handleButtonClick({
     return;
   }
 
-  // confirm: pendingProposals を取得して全件登録処理
-  if (!session.pendingProposals || session.pendingProposals.length === 0) {
-    await sendFollowUp(appId, token, '登録する内容が見つかりませんでした。もう一度 AI に依頼してみてください。');
+  // confirm: 取り出した提案を全件登録する
+  const taken = session.pendingProposals;
+  if (!taken?.length) {
+    await sendFollowUp(
+      appId,
+      token,
+      '登録できる提案が無いよ。「登録する」を押したばかりなら、結果の返信を待ってね。返信が無いときは、登録できた分を Web で確かめて、残りを AI に依頼し直してね。'
+    );
     return;
   }
 
   // Zod で全件再検証（セッション保存後に型が変化した場合やプロンプトインジェクション経由のデータを拒否）
   // 1件でも無効ならセッションごと破棄する（部分登録による意図しない状態を避ける）
   const proposals = [];
-  for (const raw of session.pendingProposals) {
+  for (const raw of taken) {
     const validationResult = ProposalDataSchema.safeParse(raw);
     if (!validationResult.success) {
-      await sendFollowUp(appId, token, '登録データが無効です。もう一度 AI に依頼してみてください。');
+      await sendFollowUp(
+        appId,
+        token,
+        '登録データが無効です。もう一度 AI に依頼してみてください。'
+      );
       await deleteSession(guildId);
       return;
     }
@@ -95,36 +157,40 @@ export async function handleButtonClick({
   const db = getAdminFirestore();
   const teamId = session.teamId;
 
-  // タスクの登録・更新を含むときは、押した人を所属者と照合する（TE-025）。拒否したら同じ確定のスケジュール・コラボも登録せず、セッションは残す。
-  // 状態・カテゴリもこのときだけ読む（スケジュール・コラボだけの確定はタスクのデータに依らない）
-  let taskCtx: TaskItemContext | null = null;
-  let lookups: DiscordTaskLookups | null = null;
-  if (proposals.some((p) => p.type === 'task' || p.type === 'task_update')) {
-    const actor = await resolveDiscordActor(db, teamId, discordUserId, discordUsername);
-    if (!actor.ok) {
-      await sendFollowUp(
-        appId,
-        token,
-        actor.reason === 'ambiguous'
-          ? '❌ 同じ Discord ユーザー名が複数の所属者に登録されているため、操作できません。'
-          : '❌ Discord ユーザー名が登録されていないため、タスクを登録・更新できません。RisukeruGG の個人設定で登録してください。'
-      );
-      return;
+  const restore = async (remaining: Array<Record<string, unknown>>) => {
+    try {
+      return await restorePendingProposals(guildId, remaining, session.initiatorDiscordUserId);
+    } catch (sessionErr) {
+      console.error('Discord Bot 提案の書き戻しエラー:', sessionErr);
+      return false;
     }
-    if (actor.role !== 'member') {
-      await sendFollowUp(appId, token, '❌ タスクの登録・更新はメンバーのみ行えます。');
-      return;
-    }
-    taskCtx = { teamId, actorId: actor.uid, role: 'member', source: 'discord' };
-    lookups = await loadTaskLookups(db, teamId);
+  };
+
+  let setup;
+  try {
+    setup = await prepareRegistration(
+      db,
+      teamId,
+      proposals.some((p) => p.type === 'task' || p.type === 'task_update'),
+      discordUserId,
+      discordUsername
+    );
+  } catch (err) {
+    if (!(await restore(taken))) await sendFollowUp(appId, token, lostGuide(taken.length));
+    throw err;
   }
-  // スケジュールの参加者の名前→ID 解決用
-  const members = lookups
-    ? lookups.members
-    : (await db.collection(`teams/${teamId}/members`).get()).docs.map((d) => ({
-        userId: d.id,
-        displayName: d.data().displayName as string,
-      }));
+  if (setup.rejection !== null) {
+    const restored = await restore(taken);
+    await sendFollowUp(
+      appId,
+      token,
+      restored ? setup.rejection : `${setup.rejection}\n${lostGuide(taken.length)}`
+    );
+    return;
+  }
+  const { taskCtx, lookups, members } = setup;
+  const taskSetupMissing =
+    'タスクの提案があるのに、操作者の照合と状態・カテゴリの読み込みが済んでいません';
   const port = new AdminTaskItemsPort(db);
 
   // 全件を順に登録し、完了メッセージを積み上げる。途中で失敗したらそこで止める（IN-020-3）
@@ -135,10 +201,12 @@ export async function handleButtonClick({
         const id = await registerSchedule(teamId, proposal, members);
         completionLines.push(`✅ スケジュール「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task') {
-        const id = await registerTask(port, taskCtx!, proposal, lookups!);
+        if (!taskCtx || !lookups) throw new Error(taskSetupMissing);
+        const id = await registerTask(port, taskCtx, proposal, lookups);
         completionLines.push(`✅ タスク「${proposal.title}」を登録したよ！（ID: ${id}）`);
       } else if (proposal.type === 'task_update') {
-        const title = await registerTaskUpdate(port, taskCtx!, proposal, lookups!);
+        if (!taskCtx || !lookups) throw new Error(taskSetupMissing);
+        const title = await registerTaskUpdate(port, taskCtx, proposal, lookups);
         completionLines.push(`✏️ タスク「${title}」を更新したよ！`);
       } else {
         const id = await registerCollab(session.teamId, proposal);
@@ -148,20 +216,11 @@ export async function handleButtonClick({
       const reason =
         err instanceof TaskItemOperationError ? err.message : '登録中にエラーが発生しました';
       if (!(err instanceof TaskItemOperationError)) console.error('Discord Bot 登録エラー:', err);
-      // 登録できた提案は取り消さず、セッションから除く。失敗した提案とそれより後だけを残す
-      const remaining = session.pendingProposals.slice(index);
-      let guide = `残りの提案 ${remaining.length} 件は「登録する」でもう一度登録できるよ。直すなら「修正する」、やめるなら「キャンセル」を押してね。`;
-      // 先頭で失敗したときは残す提案が保存済みと同じなので、更新しない
-      if (index > 0) {
-        try {
-          await upsertSession(guildId, { pendingProposals: remaining });
-        } catch (sessionErr) {
-          // セッションに登録できた提案も残っているので、再登録でなくキャンセルを案内する
-          console.error('Discord Bot セッション更新エラー:', sessionErr);
-          guide =
-            '⚠️ セッションを更新できなかったよ。「登録する」をもう一度押すと、登録できた提案も重複して登録されるため、「キャンセル」を押して、残りは AI に依頼し直してね。';
-        }
-      }
+      // 登録できた提案は取り消さない。失敗した提案とそれより後だけを確認待ちに戻す
+      const remaining = taken.slice(index);
+      const guide = (await restore(remaining))
+        ? `残りの提案 ${remaining.length} 件は「登録する」でもう一度登録できるよ。直すなら「修正する」、やめるなら「キャンセル」を押してね。`
+        : lostGuide(remaining.length);
       await sendFollowUp(appId, token, [...completionLines, `❌ ${reason}`, guide].join('\n'));
       return;
     }
@@ -171,11 +230,9 @@ export async function handleButtonClick({
   try {
     await deleteSession(guildId);
   } catch (sessionErr) {
-    // 登録できた分を伝えるのを優先し、重複を避ける案内を添えて返信する
+    // 登録できた分を伝えるのを優先し、案内を添えて返信する
     console.error('Discord Bot セッション削除エラー:', sessionErr);
-    completionLines.push(
-      '⚠️ セッションを消せなかったよ。「登録する」をもう一度押すと、同じ提案が重複して登録されるため、「キャンセル」を押してね。'
-    );
+    completionLines.push('⚠️ セッションを消せなかったよ。次の依頼の前に「キャンセル」を押してね。');
   }
   await sendFollowUp(appId, token, completionLines.join('\n'));
 }

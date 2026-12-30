@@ -8,7 +8,7 @@ import { withErrorBoundary } from '../lib/withErrorBoundary';
 import { notifyDiscord } from '../discord/notifyDiscord';
 import { discordBotToken } from '../discord/botToken';
 import { assertActiveCollabLimit, assertCollabQuota, incrementCollabCount } from './lib';
-import { parseProposedDates, normalizeParticipants } from './draftValidation';
+import { parseProposedDates, normalizeParticipants, isValidExpiresInDays } from './draftValidation';
 
 /** クライアント側 CollabParticipant と同一形状 */
 interface CollabParticipantInput {
@@ -24,9 +24,12 @@ interface CreateCollabSessionDraftData {
   participants: CollabParticipantInput[];
   proposedDates: string[]; // ISO 文字列
   icon?: string;
+  /** 「コピーして新規作成」で元のコラボから引き継ぐ値（CO-020）。通常の新規作成では渡さない */
+  partnerName?: unknown;
+  expiresInDays?: unknown;
 }
 
-/** クライアント直接作成のコラボセッションは作成から30日で失効 */
+/** 有効期限の指定がない作成（通常の新規作成）は作成から30日で失効 */
 const EXPIRES_IN_DAYS = 30;
 
 /**
@@ -42,6 +45,8 @@ export const createCollabSessionDraft = onCall(
   { region: 'asia-northeast1', secrets: [discordBotToken] },
   async (request: CallableRequest<CreateCollabSessionDraftData>) => {
     const { teamId, title, content, participants, proposedDates, icon } = request.data;
+    const partnerName = request.data.partnerName ?? '';
+    const expiresInDays = request.data.expiresInDays ?? EXPIRES_IN_DAYS;
 
     return withErrorBoundary(
       'createCollabSessionDraft',
@@ -77,6 +82,13 @@ export const createCollabSessionDraft = onCall(
           throw new HttpsError('invalid-argument', '参加者の形式が不正です');
         }
 
+        if (typeof partnerName !== 'string' || partnerName.length > 100) {
+          throw new HttpsError('invalid-argument', 'コラボ相手名の形式が不正です');
+        }
+        if (!isValidExpiresInDays(expiresInDays)) {
+          throw new HttpsError('invalid-argument', '有効期限は1〜30日で設定してください');
+        }
+
         // --- 認証・権限 ---
         const ctx = await getAuthContext(request, teamId);
         requireMemberRole(ctx);
@@ -91,14 +103,14 @@ export const createCollabSessionDraft = onCall(
 
         // --- 作成 ---
         const sessionId = randomUUID();
-        const expiresAt = new Date(Date.now() + EXPIRES_IN_DAYS * 24 * 60 * 60 * 1000);
+        const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
         await db.runTransaction(async (tx) => {
           const sessionRef = db.doc(`teams/${teamId}/collabSessions/${sessionId}`);
 
           tx.set(sessionRef, {
             title,
-            partnerName: '',
+            partnerName,
             status: 'open',
             content: content ?? '',
             participants: normalizedParticipants,

@@ -5,6 +5,7 @@ import {
   barLabel,
   barPosition,
   buildGanttRows,
+  bulkDeleteTargetIds,
   dayIndex,
   dedupeDatedUndated,
   extendGanttRange,
@@ -271,6 +272,28 @@ describe('検索（AC-40・AC-41）', () => {
         })
       )
     ).toEqual(['p2', 'p1']);
+  });
+});
+
+describe('bulkDeleteTargetIds（gantt-bulk-delete）', () => {
+  const p = item({ id: 'p' });
+  const c1 = item({ id: 'c1', parentId: 'p', ancestorIds: ['p'] });
+  const g = item({ id: 'g', parentId: 'c1', ancestorIds: ['p', 'c1'] });
+  const s = item({ id: 's' });
+
+  it('AC-9: 親だけの選択は、親だけが対象', () => {
+    expect(bulkDeleteTargetIds([p])).toEqual(['p']);
+  });
+
+  it('AC-10: 親と子の選択は、親だけが対象（子は親の削除で消える）', () => {
+    expect(bulkDeleteTargetIds([p, c1])).toEqual(['p']);
+  });
+
+  it('祖先が選択に無いタスクは対象に残り、並びは渡した順のまま', () => {
+    // 孫 g は、直近の親 c1 が選択に無くても、祖先 p が選択にあれば除く
+    expect(bulkDeleteTargetIds([s, p, g])).toEqual(['s', 'p']);
+    expect(bulkDeleteTargetIds([c1, g, s])).toEqual(['c1', 's']);
+    expect(bulkDeleteTargetIds([])).toEqual([]);
   });
 });
 

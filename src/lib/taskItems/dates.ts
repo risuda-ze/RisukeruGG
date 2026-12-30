@@ -86,14 +86,16 @@ function truncateMs(d: Date): Date {
  */
 export function normalizeDates(input: TaskItemDatesInput): DateRange | null {
   const { startAt, dueAt, allDay } = input;
-  if (!startAt && !dueAt) return null;
+  const startOrDue = startAt ?? dueAt;
+  const dueOrStart = dueAt ?? startAt;
+  if (!startOrDue || !dueOrStart) return null;
   let range: DateRange;
   if (allDay) {
-    const startDay = startOfDayJst((startAt ?? dueAt)!);
-    const dueDay = startOfDayJst((dueAt ?? startAt)!);
+    const startDay = startOfDayJst(startOrDue);
+    const dueDay = startOfDayJst(dueOrStart);
     range = { startAt: startDay, dueAt: addDaysJst(dueDay, 1), allDay: true };
   } else {
-    const due = truncateMs((dueAt ?? startAt)!);
+    const due = truncateMs(dueOrStart);
     const start = startAt ? truncateMs(startAt) : startOfDayJst(due);
     range = { startAt: start, dueAt: due, allDay: false };
   }

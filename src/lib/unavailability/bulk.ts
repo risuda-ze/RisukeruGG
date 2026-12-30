@@ -79,7 +79,7 @@ export function parseCsv(text: string): CsvResult {
     .map((raw, index) => ({ line: index + 1, cells: raw.split(',').map((cell) => cell.trim()) }))
     .filter(({ cells }) => cells.join('') !== '');
 
-  const header = rows[0];
+  const header = rows[0] as (typeof rows)[number] | undefined;
   if (!header || header.cells.join(',').toLowerCase() !== CSV_HEADER) {
     return {
       ok: false,

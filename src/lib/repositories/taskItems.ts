@@ -10,12 +10,13 @@ import {
   serverTimestamp,
   where,
   writeBatch,
-  type FirestoreError,
   type Query,
+  type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { createdFields, updatedFields } from '@/lib/firebase/audit';
+import { convertSnapshot } from '@/lib/firebase/snapshot';
 import { toTaskItem, toTaskItemEvent } from '@/lib/taskItems/convert';
 import type { TaskItem, TaskItemEvent } from '@/types/taskItems';
 import type { TaskItemsPort, TaskItemsTransaction } from '@/lib/taskItems/operations/port';
@@ -28,19 +29,23 @@ const eventsCol = (teamId: string) => collection(db, 'teams', teamId, 'taskItemE
 
 async function fetchItems(q: Query): Promise<TaskItem[]> {
   const snap = await getDocs(q);
-  return snap.docs.map((d) => toTaskItem(d.id, d.data()));
+  return snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' })));
 }
 
 function subscribeItems(
   q: Query,
   callback: (items: TaskItem[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   return onSnapshot(
     q,
-    // 書き込み直後の未確定の updatedAt を推定値で読む（null だと 1970 年扱いになり、ガントの重複除去で古い方に負ける）
-    (snap) =>
-      callback(snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' })))),
+    convertSnapshot(
+      // 書き込み直後の未確定の日時は推定値で読む（null のままだと変換が例外になる。1 回読みも同じ）
+      (snap: QuerySnapshot) =>
+        snap.docs.map((d) => toTaskItem(d.id, d.data({ serverTimestamps: 'estimate' }))),
+      callback,
+      onError
+    ),
     onError
   );
 }
@@ -53,7 +58,7 @@ export function subscribeTaskItemsInRange(
   from: Date,
   to: Date,
   callback: (items: TaskItem[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   const q = query(
     itemsCol(teamId),
@@ -69,7 +74,7 @@ export function subscribeTaskItemsInRange(
 export function subscribeUndatedTaskItems(
   teamId: string,
   callback: (items: TaskItem[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   return subscribeItems(query(itemsCol(teamId), where('dueAt', '==', null)), callback, onError);
 }
@@ -79,7 +84,7 @@ export function subscribeTaskItemChildren(
   teamId: string,
   parentId: string,
   callback: (items: TaskItem[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   return subscribeItems(
     query(itemsCol(teamId), where('parentId', '==', parentId)),
@@ -111,7 +116,7 @@ export function subscribeTaskItemsForList(
   statusIds: readonly string[],
   includeAll: boolean,
   callback: (items: TaskItem[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   if (includeAll) return subscribeItems(itemsCol(teamId), callback, onError);
   if (statusIds.length === 0) {
@@ -130,7 +135,7 @@ export function subscribeTaskItemsByAssignee(
   teamId: string,
   uid: string,
   callback: (items: TaskItem[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   return subscribeItems(query(itemsCol(teamId), where('assigneeId', '==', uid)), callback, onError);
 }
@@ -154,16 +159,18 @@ export function subscribeTaskItemEvents(
   teamId: string,
   itemId: string,
   callback: (events: TaskItemEvent[]) => void,
-  onError?: (err: FirestoreError) => void
+  onError?: (err: Error) => void
 ): Unsubscribe {
   const q = query(eventsCol(teamId), where('itemId', '==', itemId), orderBy('createdAt', 'desc'));
   return onSnapshot(
     q,
-    // 書き込み直後のローカルスナップショットでも、未確定の createdAt を推定値で出す
-    (snap) =>
-      callback(
-        snap.docs.map((d) => toTaskItemEvent(d.id, d.data({ serverTimestamps: 'estimate' })))
-      ),
+    convertSnapshot(
+      // 書き込み直後のローカルスナップショットでも、未確定の createdAt を推定値で出す
+      (snap: QuerySnapshot) =>
+        snap.docs.map((d) => toTaskItemEvent(d.id, d.data({ serverTimestamps: 'estimate' }))),
+      callback,
+      onError
+    ),
     onError
   );
 }
@@ -181,7 +188,7 @@ export class FirestoreTaskItemsPort implements TaskItemsPort {
 
   async getItem(teamId: string, id: string): Promise<TaskItem | null> {
     const snap = await getDoc(itemDoc(teamId, id));
-    return snap.exists() ? toTaskItem(snap.id, snap.data()) : null;
+    return snap.exists() ? toTaskItem(snap.id, snap.data({ serverTimestamps: 'estimate' })) : null;
   }
 
   async getItems(teamId: string, ids: readonly string[]): Promise<TaskItem[]> {

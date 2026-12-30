@@ -209,7 +209,8 @@ async function applyWiden(
   if (confirm && !(await confirm({ before: changes[0].before, after: changes[0].after })))
     return false;
   for (const c of changes) {
-    const a = ancestors.find((x) => x.id === c.id)!;
+    const a = ancestors.find((x) => x.id === c.id);
+    if (!a) throw new Error(`planWiden が祖先にないタスク ${c.id} を返しました`);
     tx.patches.push({ id: c.id, patch: datesFields(c.after) });
     tx.events.push(event(ctx, a, 'item.dates_changed', c.before, c.after));
   }
@@ -220,7 +221,7 @@ async function applyWiden(
 
 /** 状態の先頭（order 最小） */
 function firstStatusId(statuses: readonly TaskStatus[]): string {
-  const first = [...statuses].sort((a, b) => a.order - b.order)[0];
+  const first = [...statuses].sort((a, b) => a.order - b.order)[0] as TaskStatus | undefined;
   if (!first) throw new TaskItemOperationError('invalid-argument', '状態が 1 つもありません');
   return first.id;
 }
@@ -529,6 +530,25 @@ export async function deleteTaskItem(
   return { committed: true };
 }
 
+/**
+ * 複数のタスクを、渡された順に 1 件ずつ deleteTaskItem で削除する（対象 1 件が 1 操作）。
+ * すでに無い対象は削除済みとして次へ進む。それ以外の失敗はそこで止めて投げ、前の分は取り消さない
+ */
+export async function deleteTaskItems(
+  port: TaskItemsPort,
+  ctx: TaskItemContext,
+  ids: readonly string[]
+): Promise<void> {
+  assertCanWriteTaskItems(ctx);
+  for (const id of ids) {
+    try {
+      await deleteTaskItem(port, ctx, id);
+    } catch (e) {
+      if (!(e instanceof TaskItemOperationError && e.code === 'not-found')) throw e;
+    }
+  }
+}
+
 /* ── 進め方から生成 ───────────────────────────────────── */
 
 /**
@@ -561,7 +581,7 @@ export async function generateTaskItemsFromPlaybook(
     linkedScheduleId: null,
   };
 
-  const children: TaskItemDraft[] = playbook.steps.map((s, i) => {
+  const children = playbook.steps.map((s, i) => {
     const childDueDay = addDaysJst(dueDay, -(s.leadDays - minLead));
     return {
       ...base,
@@ -580,7 +600,7 @@ export async function generateTaskItemsFromPlaybook(
       order: (i + 1) * ORDER_STEP,
       playbookId: null,
       playbookVersion: null,
-    };
+    } satisfies TaskItemDraft;
   });
   const parent: TaskItemDraft = {
     ...base,
@@ -588,7 +608,7 @@ export async function generateTaskItemsFromPlaybook(
     title: input.title,
     categoryId: null,
     assigneeId: null,
-    startAt: new Date(Math.min(...children.map((c) => c.startAt!.getTime()))),
+    startAt: new Date(Math.min(...children.map((c) => c.startAt.getTime()))),
     dueAt: addDaysJst(dueDay, 1),
     parentId: null,
     ancestorIds: [],

@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth';
-import { subscribeTeamAiSettings, saveTeamAiSettings, EMPTY_AI_SETTINGS } from '@/lib/repositories/aiSettings';
+import {
+  subscribeTeamAiSettings,
+  saveTeamAiSettings,
+  EMPTY_AI_SETTINGS,
+} from '@/lib/repositories/aiSettings';
 import { teamAiSettingsSchema, AI_PRESETS_MAX } from '@/lib/validations/ai';
 import { AI_CAPABILITIES, STAGE_LABELS, SURFACE_LABELS } from '@/lib/ai/capabilities/registry';
 import { getPromptTemplate } from '@/lib/ai/prompts/manifest';
@@ -60,7 +64,10 @@ export default function AiSettingsPage() {
     if (!teamId) return;
     const parsed = teamAiSettingsSchema.safeParse({ teamInstructions: instructions, presets });
     if (!parsed.success) {
-      setMessage({ type: 'error', text: parsed.error.issues[0]?.message ?? '入力内容を確認してください' });
+      setMessage({
+        type: 'error',
+        text: parsed.error.issues[0]?.message ?? '入力内容を確認してください',
+      });
       return;
     }
     setSaving(true);
@@ -114,7 +121,8 @@ export default function AiSettingsPage() {
             })}
           </ul>
           <p className="px-4 py-3 text-[11px] text-text-muted border-t border-border">
-            入力欄は 1 つで、どの能力を使うかは AI が判断します。提案はすべて確認してから登録されます。
+            入力欄は 1 つで、どの能力を使うかは AI
+            が判断します。提案はすべて確認してから登録されます。
           </p>
         </Card>
 
@@ -122,7 +130,8 @@ export default function AiSettingsPage() {
         <Card className="space-y-3">
           <CardHeader title="チームからの追加指示" />
           <p className="text-[12px] text-text-muted">
-            用語・呼び方・優先したい書き方など、このチームの AI に共通で伝えたいことを書きます（{TEAM_INSTRUCTIONS_MAX}文字以内）。対応範囲や提案の形式を変える指示は無視されます。
+            用語・呼び方・優先したい書き方など、このチームの AI に共通で伝えたいことを書きます（
+            {TEAM_INSTRUCTIONS_MAX}文字以内）。対応範囲や提案の形式を変える指示は無視されます。
           </p>
           <Textarea
             value={instructions}
@@ -151,7 +160,10 @@ export default function AiSettingsPage() {
                   variant="secondary"
                   disabled={presets.length >= AI_PRESETS_MAX}
                   onClick={() => {
-                    setPresets((prev) => [...prev, { id: crypto.randomUUID().slice(0, 8), name: '', body: '' }]);
+                    setPresets((prev) => [
+                      ...prev,
+                      { id: crypto.randomUUID().slice(0, 8), name: '', body: '' },
+                    ]);
                     setDirty(true);
                   }}
                 >
@@ -163,12 +175,19 @@ export default function AiSettingsPage() {
           />
           <p className="text-[12px] text-text-muted">
             繰り返し使う決まり文句を登録します。Web の「AIに相談」ではチップとして、Discord では{' '}
-            <code className="text-[11px]">/risukerugg</code> の「preset」候補として選べます（最大 {AI_PRESETS_MAX} 件）。
+            <code className="text-[11px]">/risukerugg</code> の「preset」候補として選べます（最大{' '}
+            {AI_PRESETS_MAX} 件）。
           </p>
-          {presets.length === 0 && <p className="text-[12px] text-text-muted">まだ登録されていません</p>}
+          {presets.length === 0 && (
+            <p className="text-[12px] text-text-muted">まだ登録されていません</p>
+          )}
           <ul className="space-y-3">
             {presets.map((p, i) => (
-              <li key={p.id} className="rounded-[12px] border border-border p-3 space-y-2" style={{ background: 'var(--canvas)' }}>
+              <li
+                key={p.id}
+                className="rounded-[12px] border border-border p-3 space-y-2"
+                style={{ background: 'var(--canvas)' }}
+              >
                 <div className="flex items-end gap-2">
                   <div className="flex-1">
                     <Input
@@ -210,7 +229,10 @@ export default function AiSettingsPage() {
         </Card>
 
         {message && (
-          <p className="text-[12px]" style={{ color: message.type === 'success' ? 'var(--success)' : 'var(--live)' }}>
+          <p
+            className="text-[12px]"
+            style={{ color: message.type === 'success' ? 'var(--success)' : 'var(--live)' }}
+          >
             {message.text}
           </p>
         )}
@@ -220,7 +242,9 @@ export default function AiSettingsPage() {
               保存する
             </Button>
             {saved.updatedAt && (
-              <span className="text-[11px] text-text-muted">最終更新 {saved.updatedAt.toLocaleString('ja-JP')}</span>
+              <span className="text-[11px] text-text-muted">
+                最終更新 {saved.updatedAt.toLocaleString('ja-JP')}
+              </span>
             )}
           </div>
         ) : (

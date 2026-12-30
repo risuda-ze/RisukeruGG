@@ -1,6 +1,7 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { db } from '../lib/admin';
+import { claimOnce } from '../discord/claimOnce';
 import { notifyDiscord } from '../discord/notifyDiscord';
 import { discordBotToken } from '../discord/botToken';
 import type { DiscordEmbed, DiscordEmbedField } from '../discord/sendWebhook';
@@ -82,7 +83,7 @@ const NOTIFIED_CHANGES = ['item.title_changed', 'item.assignee_changed'];
  * 使うのは操作の対象のタスク（seq 0 の itemId）の記録だけ。自動で広がった親の記録は使わない。
  */
 export function selectTaskItemNotice(events: TaskItemNoticeEvent[]): TaskItemNotice {
-  const head = events[0];
+  const head = events[0] as TaskItemNoticeEvent | undefined;
   if (!head) return null;
   if (head.type === 'item.created') {
     // Discord からの作成は Bot の返信と重なるため送らない
@@ -218,8 +219,8 @@ async function buildNoticeEmbed(
     ]);
     return buildTaskItemCreatedEmbed({
       title: after.title,
-      statusName: statuses[item.columnId] ?? null,
-      assigneeName: members[item.assigneeId] ?? null,
+      statusName: statuses[item.columnId as string] ?? null,
+      assigneeName: members[item.assigneeId as string] ?? null,
       rootTitle: (root?.data()?.title as string | undefined) ?? null,
       childCount: after.childCount ?? null,
     });
@@ -240,10 +241,12 @@ async function buildNoticeEmbed(
 /**
  * 変更の記録 1 件の作成を受け、その操作の通知を 1 通送る。
  * seq が 0 の記録だけで動き、同じ opId の記録を読んでまとめる。opId の無い記録は、その 1 件だけの操作。
+ * eventId は変更の記録のドキュメント ID。同じ記録の 2 回目を見分けるのに使う（IN-003-5）。
  * 送信の失敗はログに残すだけで、例外を投げない（IN-005）。
  */
 export async function notifyTaskItemOperation(
   teamId: string,
+  eventId: string,
   record: FirebaseFirestore.DocumentData
 ): Promise<void> {
   if ((record.seq ?? 0) !== 0) return;
@@ -255,7 +258,12 @@ export async function notifyTaskItemOperation(
     await notifyDiscord(
       teamId,
       head.type === 'item.created' ? 'notifyOnTaskCreate' : 'notifyOnTaskUpdate',
-      () => buildNoticeEmbed(teamId, head, record.opId)
+      async () => {
+        const embed = await buildNoticeEmbed(teamId, head, record.opId);
+        if (!embed) return null;
+        // 送ると決まった記録だけを処理済みにする。同じ記録の 2 回目は送らない（IN-003-5）
+        return (await claimOnce(`teams/${teamId}/discordNotifiedEvents/${eventId}`)) ? embed : null;
+      }
     );
   } catch (err) {
     logger.warn('タスクの Discord 通知に失敗しました', { teamId, itemId: head.itemId, err });
@@ -271,6 +279,6 @@ export const notifyTaskItemEvent = onDocumentCreated(
   },
   async (event) => {
     const record = event.data?.data();
-    if (record) await notifyTaskItemOperation(event.params.teamId, record);
+    if (record) await notifyTaskItemOperation(event.params.teamId, event.params.eventId, record);
   }
 );

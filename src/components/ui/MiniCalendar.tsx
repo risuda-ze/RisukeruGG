@@ -40,7 +40,7 @@ function parseText(text: string): Date | null {
     parseInt(m[2]) - 1,
     parseInt(m[3]),
     m[4] ? parseInt(m[4]) : 0,
-    m[5] ? parseInt(m[5]) : 0,
+    m[5] ? parseInt(m[5]) : 0
   );
   return isNaN(d.getTime()) ? null : d;
 }
@@ -67,7 +67,10 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
   useEffect(() => {
     const prev = prevValueRef.current;
     prevValueRef.current = value;
-    if (!value) { setReadoutText(''); return; }
+    if (!value) {
+      setReadoutText('');
+      return;
+    }
     if (prev && prev.getTime() === value.getTime()) return;
     setYm({ y: value.getFullYear(), m: value.getMonth() + 1 });
     setHour(String(value.getHours()).padStart(2, '0'));
@@ -86,8 +89,13 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
     setYm(({ y, m }) => {
       let nm = m + delta;
       let ny = y;
-      if (nm < 1) { nm = 12; ny--; }
-      else if (nm > 12) { nm = 1; ny++; }
+      if (nm < 1) {
+        nm = 12;
+        ny--;
+      } else if (nm > 12) {
+        nm = 1;
+        ny++;
+      }
       return { y: ny, m: nm };
     });
   };
@@ -131,14 +139,11 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
   };
 
   const selDay =
-    value && value.getFullYear() === ym.y && value.getMonth() + 1 === ym.m
-      ? value.getDate() : null;
+    value && value.getFullYear() === ym.y && value.getMonth() + 1 === ym.m ? value.getDate() : null;
   const todayDay =
-    today.getFullYear() === ym.y && today.getMonth() + 1 === ym.m
-      ? today.getDate() : null;
+    today.getFullYear() === ym.y && today.getMonth() + 1 === ym.m ? today.getDate() : null;
   const minDay =
-    min && min.getFullYear() === ym.y && min.getMonth() + 1 === ym.m
-      ? min.getDate() : null;
+    min && min.getFullYear() === ym.y && min.getMonth() + 1 === ym.m ? min.getDate() : null;
 
   return (
     <div className="minical" data-testid="mini-calendar">
@@ -147,7 +152,9 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
         <button type="button" className="minical__nav" onClick={() => shift(-1)} title="前の月">
           <Icon name="chevron_left" size={15} />
         </button>
-        <span className="minical__title">{ym.y}年 {ym.m}月</span>
+        <span className="minical__title">
+          {ym.y}年 {ym.m}月
+        </span>
         <button type="button" className="minical__nav" onClick={() => shift(1)} title="次の月">
           <Icon name="chevron_right" size={15} />
         </button>
@@ -155,7 +162,6 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
 
       {/* ── 左右分割ボディ ── */}
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-
         {/* 左: カレンダーグリッド（flex:1 で広く） */}
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           <div className="minical__grid">
@@ -172,9 +178,11 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
               const cls = [
                 'minical__day',
                 day === todayDay ? 'is-today' : '',
-                day === selDay  ? 'is-sel'   : '',
+                day === selDay ? 'is-sel' : '',
                 minDay !== null && day < minDay ? 'is-disabled' : '',
-              ].filter(Boolean).join(' ');
+              ]
+                .filter(Boolean)
+                .join(' ');
               return (
                 <button
                   key={day}
@@ -223,7 +231,9 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
                   }}
                 />
               </div>
-              <span className="minical__colon" style={{ fontSize: '0.9rem', flexShrink: 0 }}>:</span>
+              <span className="minical__colon" style={{ fontSize: '0.9rem', flexShrink: 0 }}>
+                :
+              </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Dropdown
                   options={MINUTES}
@@ -252,7 +262,14 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
                 transition: 'border-color 150ms, box-shadow 150ms',
               }}
             >
-              <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600, letterSpacing: '0.05em' }}>
+              <span
+                style={{
+                  fontSize: '0.64rem',
+                  color: 'var(--text-muted)',
+                  fontWeight: 600,
+                  letterSpacing: '0.05em',
+                }}
+              >
                 確定日時
               </span>
               <input
@@ -269,10 +286,18 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
                   width: '100%',
                   cursor: 'text',
                 }}
-                onChange={(e) => { setReadoutText(e.target.value); setReadoutEditing(true); }}
+                onChange={(e) => {
+                  setReadoutText(e.target.value);
+                  setReadoutEditing(true);
+                }}
                 onFocus={() => setReadoutEditing(true)}
                 onBlur={commitReadout}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitReadout(); } }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitReadout();
+                  }
+                }}
               />
             </div>
           </div>
@@ -289,9 +314,14 @@ export function MiniCalendar({ value, onChange, min, allDay = false }: MiniCalen
             placeholder="日付を選択"
             readOnly
             style={{
-              flex: 1, minWidth: 0, border: 'none', outline: 'none',
+              flex: 1,
+              minWidth: 0,
+              border: 'none',
+              outline: 'none',
               background: 'transparent',
-              color: readoutText ? 'var(--text)' : 'var(--text-muted)', fontSize: '0.82rem', fontWeight: 600,
+              color: readoutText ? 'var(--text)' : 'var(--text-muted)',
+              fontSize: '0.82rem',
+              fontWeight: 600,
               cursor: 'default',
             }}
           />

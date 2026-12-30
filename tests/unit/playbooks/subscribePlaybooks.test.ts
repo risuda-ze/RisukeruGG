@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -29,7 +30,8 @@ function pendingDoc(id: string) {
   return {
     id,
     data: (options?: { serverTimestamps?: string }) => {
-      const at = options?.serverTimestamps === 'estimate' ? { toDate: () => new Date(ESTIMATE) } : null;
+      const at =
+        options?.serverTimestamps === 'estimate' ? { toDate: () => new Date(ESTIMATE) } : null;
       return { name: '動画制作', version: 1, steps: [], createdAt: at, updatedAt: at };
     },
   };
@@ -40,16 +42,24 @@ describe('subscribePlaybooks', () => {
     const received: unknown[][] = [];
     subscribePlaybooks('t1', (items) => received.push(items));
 
-    fs.listener!({ docs: [pendingDoc('p1')] });
+    defined(fs.listener)({ docs: [pendingDoc('p1')] });
     expect(received[0]).toEqual([
-      expect.objectContaining({ id: 'p1', createdAt: new Date(ESTIMATE), updatedAt: new Date(ESTIMATE) }),
+      expect.objectContaining({
+        id: 'p1',
+        createdAt: new Date(ESTIMATE),
+        updatedAt: new Date(ESTIMATE),
+      }),
     ]);
   });
 
   it('日時の欠損を既定日時で埋めない', () => {
     subscribePlaybooks('t1', () => {});
-    const broken = { id: 'p2', data: () => ({ name: '欠損', steps: [], createdAt: null, updatedAt: null }) };
+    const broken = {
+      id: 'p2',
+      data: () => ({ name: '欠損', steps: [], createdAt: null, updatedAt: null }),
+    };
 
-    expect(() => fs.listener!({ docs: [broken] })).toThrow();
+    const listener = defined(fs.listener);
+    expect(() => listener({ docs: [broken] })).toThrow();
   });
 });

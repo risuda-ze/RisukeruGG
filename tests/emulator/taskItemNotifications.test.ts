@@ -1,5 +1,6 @@
 // タスクの作成・変更の通知（変更仕様 briefs-to-task-items の PR F）を、操作層が Firestore Emulator に書いた記録を 1 件ずつ処理に渡し（トリガーと同じ入力）、
 // 送る Embed を見て確かめる。差し替えるのは Discord への送信だけ。実行方法は vitest.emulator.config.ts を参照。
+import { defined } from '../helpers/defined';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -25,9 +26,9 @@ import type { Playbook } from '@/types/playbooks';
 // 終日の日時は実行環境の時刻帯の 00:00 で保存される。通知は JST で表示するため、JST で実行する
 const send = vi.hoisted(() => {
   process.env.TZ = 'Asia/Tokyo';
-  return vi.fn(async (_channelId: string, _embed: unknown) => {});
+  return vi.fn(async (_channelId: string, _payload: { embeds?: unknown[] }) => {});
 });
-vi.mock('../../functions/src/discord/sendBotMessage', () => ({ sendBotChannelMessage: send }));
+vi.mock('../../functions/src/discord/rest', () => ({ sendMessage: send }));
 
 import { notifyTaskItemOperation } from '../../functions/src/notifications/taskItemNotifications';
 
@@ -55,7 +56,10 @@ let port: AdminTaskItemsPort;
 const create = async (
   input: Parameters<typeof createTaskItemInputSchema.parse>[0],
   context = ctx
-) => (await createTaskItem(port, context, createTaskItemInputSchema.parse(input), statuses)).id!;
+) =>
+  defined(
+    (await createTaskItem(port, context, createTaskItemInputSchema.parse(input), statuses)).id
+  );
 
 /** まだ渡していない記録を、トリガーと同じく 1 件ずつ通知の処理に渡し、送った Embed を返す */
 const delivered = new Set<string>();
@@ -64,10 +68,10 @@ async function notices(): Promise<string[][]> {
   const snap = await db.collection(`${T}/taskItemEvents`).get();
   for (const doc of snap.docs.filter((e) => !delivered.has(e.id))) {
     delivered.add(doc.id);
-    await notifyTaskItemOperation(TEAM, doc.data());
+    await notifyTaskItemOperation(TEAM, doc.id, doc.data());
   }
-  return send.mock.calls.map(([, embed]) => {
-    const e = embed as { title: string; fields: { name: string; value: string }[] };
+  return send.mock.calls.map(([, payload]) => {
+    const e = payload.embeds?.[0] as { title: string; fields: { name: string; value: string }[] };
     return [e.title, ...e.fields.map((f) => `${f.name}: ${f.value}`)];
   });
 }
@@ -104,6 +108,20 @@ describe('タスクの作成・変更の通知（操作層が書いた記録）'
   it('Discord からの作成は送らない', async () => {
     await create({ title: '備品購入' }, { ...ctx, source: 'discord' });
     expect(await notices()).toEqual([]);
+  });
+
+  it('同じ記録が 2 回届いても 1 通だけ送り、処理済みの記録を 1 件残す（IN-003-5）', async () => {
+    await create({ title: '備品購入' });
+    const [record] = (await db.collection(`${T}/taskItemEvents`).get()).docs;
+    send.mockClear();
+    await Promise.all([
+      notifyTaskItemOperation(TEAM, record.id, record.data()),
+      notifyTaskItemOperation(TEAM, record.id, record.data()),
+    ]);
+    await notifyTaskItemOperation(TEAM, record.id, record.data());
+    expect(send).toHaveBeenCalledTimes(1);
+    const claimed = await db.collection(`${T}/discordNotifiedEvents`).get();
+    expect(claimed.docs.map((d) => d.id)).toEqual([record.id]);
   });
 
   it('AC-54: 進め方（工程 5 件）からの生成は 1 通だけ', async () => {

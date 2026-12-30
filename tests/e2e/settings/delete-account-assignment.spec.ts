@@ -1,3 +1,4 @@
+import { defined } from '../../helpers/defined';
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
@@ -27,7 +28,7 @@ async function uidOf(request: APIRequestContext, teamId: string, displayName: st
     ?.name.split('/')
     .pop();
   expect(uid).toBeTruthy();
-  return uid!;
+  return defined(uid);
 }
 
 async function setRole(request: APIRequestContext, teamId: string, uid: string, role: string) {
@@ -196,7 +197,7 @@ test('アクティブでないチームで指名して削除すると、指名�
     ).toBe(404);
     const ghost = (await (
       await request.get(`${FIRESTORE}/users/${uid}`, { headers: OWNER })
-    ).json()) as { fields: Record<string, { booleanValue?: boolean }> };
+    ).json()) as { fields: Record<string, { booleanValue?: boolean } | undefined> };
     expect(ghost.fields.deleted?.booleanValue).toBe(true);
     expect(ghost.fields).not.toHaveProperty('teamIds');
     // 認証アカウントも消えている（US-007）
