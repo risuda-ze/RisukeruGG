@@ -105,6 +105,7 @@ Discord への通知が Webhook（旧方式）と Bot の 2 系統あり、チ�
 
 - `functions/src/discord/sendWebhook.ts`（削除）、`notifyDiscord.ts`、`rest.ts`
 - `functions/src/notifications/scheduleReminders.ts`、`taskItemNotifications.ts`（型の import）
+- `functions/src/notifications/collabNotifications.ts`（型の import。`collab-create-notification.md` の実装が先に入ったときだけ）
 - `functions/src/teams/updateDiscordSettings.ts`
 - `src/components/team/DiscordSettingsSection.tsx`、`src/app/api/discord/get-config/route.ts`、`src/lib/repositories/teams.ts`、`src/types/entities.ts`、`src/app/privacy-policy/page.tsx`
 - `firestore.rules`（コメントだけ）
@@ -125,6 +126,7 @@ Discord への通知が Webhook（旧方式）と Bot の 2 系統あり、チ�
 - Webhook だけのチームの通知は、Functions のデプロイの時点で止まる。リリースノートの「変更」に、旧方式の通知が終わることと、Bot の追加で再開できることを書く（リリース準備で行う）
 - プライバシーポリシーから Webhook URL を外してから移行が済むまで、保存済みの URL が残る。移行はリリースの当日に行い、延ばすのは「実行手順」1 の条件がそろわないときだけにする
 - 変更仕様 `discord-settings-unify.md` と同じ画面を変える。後から実装する側が、先に入った変更に合わせる
+- 変更仕様 `collab-create-notification.md` が足すコラボ調整の作成通知も `notifyDiscord` で送るので、この廃止の対象に入る。実装の順番は問わない。処理済みの記録は Embed を生成する関数の中で作るため、`channelId` が無いチームでは作られない（AC-2）
 
 ## 根拠・仮定
 

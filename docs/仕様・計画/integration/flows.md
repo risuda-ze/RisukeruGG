@@ -29,9 +29,9 @@
 
 ## 通知配送フロー
 
-1. タスク作成・変更（Firestore トリガー）、コラボ調整の作成・回答（Cloud Functions）、または開始前リマインダー（毎分の定期実行）が発火する
+1. タスク作成・変更とコラボ調整の作成（Firestore トリガー）、コラボ調整への回答（`respondToCollab`）、または開始前リマインダー（毎分の定期実行）が発火する
 2. `teams/{teamId}/discord/config` を読み、`channelId` が未設定なら送らずに終える。設定済みなら該当トグルを確認する（未設定はデフォルト有効、`false` のみスキップ）。タスク・コラボは共通ヘルパー `notifyDiscord` が `notifyOnTaskCreate` / `notifyOnTaskUpdate` / `notifyOnCollabCreate` / `notifyOnCollabResponse` を、開始前リマインダーは `scheduleReminders` が `notifyBefore1h` / `notifyBefore15min` を確認する
-3. タスク作成・変更の通知は、送る内容が決まった後、送信の前に、処理済みの記録 `teams/{teamId}/discordNotifiedEvents/{記録の ID}` を、無いときだけ作る。すでにあれば（同じ記録の 2 回目）送らずに終える。作れなかったときは送らず、ログに残す（IN-003-5）
+3. タスク作成・変更とコラボ調整の作成の通知は、送る内容が決まった後、送信の前に、処理済みの記録 `teams/{teamId}/discordNotifiedEvents/{変更の記録の ID、またはコラボの ID}` を、無いときだけ作る。すでにあれば（同じ変更の記録・同じコラボの作成の 2 回目）送らずに終える。作れなかったときは送らず、ログに残す（IN-003-5）
 4. Bot API で `channelId` のチャンネルへ送信する。`notifyDiscord` は送信が確定した後に Embed を遅延生成する
 5. 送信失敗はログに記録するのみで、本体処理は成功させる
 6. スケジュールの作成・変更、チームの参加・退出・ロール変更・Kick は通知しない
