@@ -332,6 +332,8 @@ export function AIChatPage() {
     setProposalMessageId,
     pinnedTaskId,
     setPinnedTaskId,
+    taskReloadKey,
+    requestTaskReload,
     clearMessages,
   } = useAIChatStore();
 
@@ -368,8 +370,6 @@ export function AIChatPage() {
   const taskLoadError = taskFetchError || statusesError;
   /** 読み込みが済んだ条件。今の条件と同じになるまで、新しいメッセージを送らない */
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  /** 提案の登録が成功したら増やして読み直す */
-  const [reloadKey, setReloadKey] = useState(0);
   // 配列のままだと状態の購読が届くたびに読み直すので、文字列にして比べる
   const openStatusKey = useMemo(() => {
     const doneIds = doneStatusIds(statuses);
@@ -379,7 +379,7 @@ export function AIChatPage() {
       .join('\n');
   }, [statuses]);
 
-  const loadKey = `${currentTeamId}|${openStatusKey}|${pinnedTaskId}|${reloadKey}`;
+  const loadKey = `${currentTeamId}|${openStatusKey}|${pinnedTaskId}|${taskReloadKey}`;
   // 読み込む前に送ると、タスクの無いコンテキストで答えてしまう。失敗はエラーを出したうえで送れるようにする
   const tasksReady = !currentTeamId || loadedKey === loadKey || taskLoadError;
 
@@ -410,7 +410,7 @@ export function AIChatPage() {
     statusesError,
     openStatusKey,
     pinnedTaskId,
-    reloadKey,
+    taskReloadKey,
     loadKey,
   ]);
 
@@ -638,7 +638,7 @@ export function AIChatPage() {
       // 1 件登録できるたびに除く（実行中に画面を離れて戻っても、登録済みの提案を二重に登録しない）
       setPendingProposals(pendingProposals.slice(registered.length));
     }
-    if (registered.length > 0) setReloadKey((k) => k + 1);
+    if (registered.length > 0) requestTaskReload();
 
     // 今回の実行で登録した提案のタイトル・種別の列挙
     const summary = registered
