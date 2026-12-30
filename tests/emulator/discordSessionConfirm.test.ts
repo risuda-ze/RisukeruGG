@@ -6,6 +6,7 @@ import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestor
 import { handleButtonClick } from '@/app/api/discord/interactions/handlers/handleButtonClick';
 import { handleAiConversation } from '@/app/api/discord/interactions/handlers/handleRisukerugg';
 import { registerSchedule } from '@/app/api/discord/interactions/register/registerSchedule';
+import type * as RegisterSchedule from '@/app/api/discord/interactions/register/registerSchedule';
 import {
   restorePendingProposals,
   takePendingProposals,
@@ -16,10 +17,7 @@ import {
 } from '@/app/api/discord/interactions/sessionManager';
 
 vi.mock('@/app/api/discord/interactions/register/registerSchedule', async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import('@/app/api/discord/interactions/register/registerSchedule')
-    >();
+  const actual = await importOriginal<typeof RegisterSchedule>();
   return { registerSchedule: vi.fn(actual.registerSchedule) };
 });
 
@@ -190,9 +188,9 @@ async function confirmInterrupted(
       return new Response('{}');
     });
   } else {
-    const { registerSchedule: actual } = await vi.importActual<
-      typeof import('@/app/api/discord/interactions/register/registerSchedule')
-    >('@/app/api/discord/interactions/register/registerSchedule');
+    const { registerSchedule: actual } = await vi.importActual<typeof RegisterSchedule>(
+      '@/app/api/discord/interactions/register/registerSchedule'
+    );
     vi.mocked(registerSchedule).mockImplementationOnce(async (...args) => {
       const id = await actual(...args);
       await run();
