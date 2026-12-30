@@ -250,6 +250,22 @@ describe('AI 相談はチームが決まるまで送信しない', () => {
     await expectSendable();
   });
 
+  it('登録の後のタスクの読み直し中は送信できず、終わった後は送信できる', async () => {
+    await userDoc({ currentTeamId: 't1' });
+    await members();
+    expect(sendButton().disabled).toBe(false);
+
+    let finishReload = (_items: unknown[]) => {};
+    h.fetchTaskItemsInStatuses.mockImplementationOnce(
+      () => new Promise((resolve) => (finishReload = resolve))
+    );
+    await emit(() => useAIChatStore.getState().requestTaskReload());
+    await expectBlocked();
+
+    await emit(() => finishReload([]));
+    await expectSendable();
+  });
+
   it.each([
     ['ログアウトしてから', true],
     ['直接', false],
