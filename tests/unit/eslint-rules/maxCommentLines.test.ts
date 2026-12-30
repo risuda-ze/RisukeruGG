@@ -76,6 +76,8 @@ describe('local/max-comment-lines', () => {
     ['式の途中の /**', ['export const a = 1 +', ...JSDOC, '  2;'], ['2-4']],
     ['式の文の前の /**', [...JSDOC, "test('a', () => {});"], ['1-3']],
     ['再エクスポートの前の /**', [...JSDOC, "export * from 'a';"], ['1-3']],
+    ['export default の値の前の /**', [...JSDOC, 'export default { a: 1 };'], ['1-3']],
+    ['名前だけの export の前の /**', ['const a = 1;', ...JSDOC, 'export { a };'], ['2-4']],
     ['分割代入の名前の前の /**', ['export const {', ...JSDOC, '  a,', '} = b;'], ['2-4']],
     ['宣言との間に別のコメントがある /**', [...JSDOC, '/** 別 */', CODE], ['1-3']],
     [
@@ -117,6 +119,11 @@ describe('local/max-comment-lines', () => {
     ['interface の構築シグネチャ', ['interface A {', ...JSDOC, '  new (): A;', '}']],
     ['type のメンバー', ['type A = {', '  a: string;', ...JSDOC, '  b: string;', '};']],
     ['インデックスシグネチャ', ['type A = {', ...JSDOC, '  [k: string]: string;', '};']],
+    ['export default のオーバーロード', [...JSDOC, 'export default function f(a: string): void;']],
+    [
+      'パラメータプロパティ',
+      ['class A {', '  constructor(', ...JSDOC, '  private a: string', '  ) {}', '}'],
+    ],
     ['abstract のメンバー', ['abstract class A {', ...JSDOC, '  abstract f(): void;', '}']],
   ])('TypeScript の %s の直前の /** は検出しない', (_name, lines) => {
     expect(reportedLines(lines, tsParser)).toEqual([]);

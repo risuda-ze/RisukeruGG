@@ -13,9 +13,11 @@ const DOCUMENTABLE = [
   'TSEnumDeclaration',
   'TSModuleDeclaration',
   'ExportNamedDeclaration[declaration]',
-  'ExportDefaultDeclaration[declaration.type=/Declaration$/]',
+  // Declar は TSDeclareFunction（export default のオーバーロード）も含む。値の export default は含まない
+  'ExportDefaultDeclaration[declaration.type=/Declar/]',
   'ObjectExpression > Property',
   'PropertyDefinition',
+  'TSParameterProperty',
   'MethodDefinition',
   'AccessorProperty',
   'TSAbstractPropertyDefinition',
