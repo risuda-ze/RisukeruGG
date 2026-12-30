@@ -41,7 +41,7 @@ function currentBranch() {
 let askReason = null;
 
 /**
- * ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
+ * ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。コマンドになりうる本文は runnableBodies が別に判定する。
  * 戻り値は行ごとの { line, bodies, lead }。bodies はその行で始まったヒアドキュメントの本文（<< の出現順）、
  * lead はその行で閉じた PowerShell の here-string（@' 〜 '@ / @" 〜 "@）の本文（gh へ標準入力で渡す本文の検査に使う）。
  * here-string の本文の行はコマンドとしても判定する（@"..."@ の中の $(...) は実行されるため。従来どおり拒否側に倒す）。
@@ -322,11 +322,6 @@ function joinContinued(cmd) {
   }
   return out.join('\n');
 }
-const joined = joinContinued(command);
-// 判定する読み方。行継続が無ければ 1 つ
-const readings = joined === command ? [command] : [command, joined];
-const lineSets = readings.map((r) => stripHeredocs(r));
-const lines = lineSets.flat();
 /**
  * 引用符の範囲を、bash と PowerShell のどちらでも同じに読めるコマンドか。次のどれかがあると読み方が食い違いうる。
  * - 単一引用符の外の \ と `（片方のシェルだけでエスケープになる）・$(（中で引用符が入れ子になる）・<#（PowerShell のコメント）
@@ -346,8 +341,6 @@ function isPlain(line) {
     !/["']/.test(line.replace(new RegExp(ATOM, 'g'), ''))
   );
 }
-const plain = lines.every(({ line }) => isPlain(line));
-
 // コマンド名 names のどれかで始まるセグメント（前の環境変数の代入は読み飛ばす）
 const startsWith = (names) =>
   new RegExp(`^(?:\\w+=\\S*\\s+)*(?:${names})(?:\\.exe)?(?=\\s|$)`, 'i');
@@ -365,6 +358,8 @@ const MOVE_CMD = startsWith(MOVE);
 const SELF_EXEC = [
   [startsWith('printf'), /\s-v/],
   [startsWith('sort'), /\s--c/i],
+  // --receive-pack / --exec / --upload-pack と ext:: の URL（長いオプションは先頭部分でも指定できる）
+  [/^git(?:\s+-C\s+\S+)?\s+(?:push|fetch)\b/i, /\s--(?:rece|exe|upl)|::/i],
 ];
 // コマンド名の表 cmd のコマンドで始まり、引数の中でも別のコマンドを起動しないセグメントか。
 // 括弧・波括弧（$( )・<( )・>( )・スクリプトブロック）と &（リダイレクトの 2>&1・&> 以外）が無いこと
@@ -383,6 +378,81 @@ function views(seg, hide = false) {
     seg.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === '\\' ? q : open ? q.slice(1, -1) : "''"));
   return [view(!hide), view(false)];
 }
+
+/**
+ * ヒアドキュメントの本文を外せる（本文がコマンドにならないと分かる）コマンド。標準入力も、書いたファイルも実行しない。
+ * git push / fetch はオプションと URL で別のコマンドを起動するので、SELF_EXEC の条件を付ける。gh は alias・extension が本文を実行できるので、サブコマンドを限る。
+ * コマンド名の後ろは空白か行末だけ（PowerShell は cat<<EOF・x=<<EOF を 1 つのコマンド名と読み、構文エラーにせず次の行を実行する）。
+ * 環境変数の代入が前にある形は含めない（後段が実行するコマンドを差し替えられる）。
+ * ponytail: 表で決める。表に無いコマンドと並べると本文も判定する（本文が無害なら通る）。誤拒否が問題になったら、実行しないと確かめたコマンドを足す
+ */
+const KEEPS_DATA = new RegExp(
+  `^(?:(?:${DATA}|head|tail|wc|sort|uniq|cut|cat|tee|select-object|measure-object|out-string|out-host|${MOVE}|ls|mkdir|rm` +
+    '|gh\\s+(?:pr|issue|release|api)' +
+    "|git(?:\\s+-C\\s+(?:''|[^\\s']+))?\\s+(?:add|commit|status|log|diff|show|switch|checkout|push|fetch)" +
+    '|node\\s+scripts/agent/(?:file-issue|post-review|publish-report)\\.mjs' +
+    ')(?=\\s|$))',
+  'i'
+);
+// --body "$(cat <<'EOF' 〜 )" の形（本文を外した後）。値になるだけで実行されない
+const CAT_VALUE = /"\$\(cat <<-?[ \t]*(['"]?)\w+\1[ \t]*\n[ \t]*\)"/g;
+// 引用符なしの終端語の本文で、bash が実行するコマンド置換（$( )・` `・${ cmd; }）
+const SUBSTITUTION = /\$\(|`|\$\{[\s|]/;
+
+// 引用符の塊か、語の先頭の # 以降のコメント。左から順に読むので、コメント内の引用符は次の行と対にならない
+const ATOM_OR_COMMENT = new RegExp(`${ATOM}|(?<![^\\s;&|()])#[^\\n]*`, 'g');
+
+// 本文を除いたコマンド code の全部が、本文を実行しないと分かる形か。1 つでも分からなければ false
+function keepsData(code) {
+  const text = code
+    .replace(ATOM_OR_COMMENT, (q) => (q[0] === '#' ? '' : q))
+    .replace(CAT_VALUE, "'<cat>'")
+    .replace(/\d*>&\d|&>/g, ' ');
+  const exposed = text.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? "''" : q));
+  const bare = text.replace(new RegExp(ATOM, 'g'), '');
+  // 二重引用符の中も含む置換と bash の $'...'、引用符の外の括弧（サブシェル・関数定義・プロセス置換）、閉じない引用符、
+  // 語に続く <<（PowerShell はコマンド名や引数の一部と読む）
+  if (/\$\(|`|\$''/.test(exposed) || /["'()]|[^\s<]<</.test(bare)) return false;
+  return splitOutside(text, '&&|\\|\\||[;|&\\n]').every((part, k) => {
+    const seg = part.trim();
+    if (k % 2 || !seg) return true;
+    return (
+      KEEPS_DATA.test(views(seg)[1]) &&
+      // 引数を実行するオプションがあるコマンドは、本文が引数になる形（'<cat>'）も含めない
+      !SELF_EXEC.some(
+        ([cmd, option]) => cmd.test(seg) && (seg.includes("'<cat>'") || option.test(views(seg)[0]))
+      )
+    );
+  });
+}
+
+// cmd のヒアドキュメントの本文のうち、コマンドとして判定するもの
+function runnableBodies(cmd) {
+  const ls = stripHeredocs(cmd);
+  if (!ls.some(({ bodies }) => bodies.length)) return [];
+  const safe = keepsData(ls.map((l) => l.line).join('\n'));
+  return ls.flatMap(({ line, bodies }) => {
+    const tags = heredocTags(line);
+    return bodies.filter(
+      (body, i) =>
+        !safe ||
+        // 終端語が引用符なしなら、bash は本文の置換を実行する（行末の \ は次の行とつないで読む）
+        (new RegExp(`(?<!<)<<-?\\s*${tags[i]}(?!\\w)`).test(line) &&
+          SUBSTITUTION.test(body.replace(/\\\n/g, '')))
+    );
+  });
+}
+
+// 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
+// Set は反復中に足した要素も回る
+const readingSet = new Set([command, joinContinued(command)]);
+for (const r of readingSet) {
+  for (const body of runnableBodies(r)) readingSet.add(body).add(joinContinued(body));
+}
+const readings = [...readingSet];
+const lineSets = readings.map((r) => stripHeredocs(r));
+const lines = lineSets.flat();
+const plain = lines.every(({ line }) => isPlain(line));
 
 // -R / --repo だけの並び（個数の上限なし）。値が同じ語にある形と、= だけの語をはさんで次の語が値になる形（値は無くてもよい）
 // どの語も 1 通りにしか読めない形に分け、繰り返しても後戻りが増えないようにする

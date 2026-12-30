@@ -76,6 +76,103 @@ describe.concurrent('guard.mjs のヒアドキュメント', () => {
   );
 });
 
+describe.concurrent('guard.mjs の実行されうるヒアドキュメント本文', () => {
+  const MERGE = 'gh pr merge 1 --admin';
+  const denied = 'gh pr merge は orchestrator だけ';
+  const wrap = (head: string, body = MERGE, tail = '') => `${head}\n${body}\nEOF${tail}`;
+
+  it.each([
+    // 引用符なしの本文のコマンド置換（#678）
+    ['<<EOF の $( )', wrap('cat <<EOF', `$(${MERGE})`)],
+    ['<<-EOF の $( )', wrap('cat <<-EOF > a.md', `\t$(${MERGE})`)],
+    ['<<EOF のバッククォート', wrap('cat <<EOF', `\`${MERGE}\``)],
+    ['<<EOF の ${ ; }', wrap('cat <<EOF', `\${ ${MERGE}; }`)],
+    ['--body-file - の $( )', wrap('gh issue comment 1 --body-file - <<EOF', `$(${MERGE})`)],
+    ['行継続で分けた $( )', wrap('cat <<EOF', `$\\\n(${MERGE})`)],
+    // 本文を実行する受け手（#698）
+    ['bash -c "$(cat)"', wrap("bash -c \"$(cat <<'EOF'", MERGE, '\n)"')],
+    ['eval "$(cat)"', wrap("eval \"$(cat <<'EOF'", MERGE, '\n)"')],
+    ['bash <<', wrap("bash <<'EOF'")],
+    ['cat | bash', wrap("cat <<'EOF' | bash")],
+    ['行末の | の次の bash', wrap("cat <<'EOF' |", MERGE, '\nbash')],
+    ['行継続の | bash', wrap("cat <<'EOF' \\\n| bash")],
+    ['echo の中の bash', wrap("echo \"$(bash <<'EOF'", MERGE, '\n)"')],
+    ['コマンドの位置の "$(cat)"', wrap("\"$(cat <<'EOF'", MERGE, '\n)"')],
+    ['"$(cat)" のパイプの先の bash', wrap("echo \"$(cat <<'EOF'", MERGE, '\n)" | bash')],
+    ['{ cat; } | bash', wrap("{ cat <<'EOF'; } | bash")],
+    ['tee のプロセス置換', wrap("cat <<'EOF' | tee >(bash)")],
+    ['書いて && bash', wrap("cat <<'EOF' > a.sh && bash a.sh")],
+    ['書いて次の行で source', wrap("cat <<'EOF' > a.sh", MERGE, '\nsource a.sh')],
+    ['書いて | bash', wrap("cat <<'EOF' | tee a.sh | sh")],
+    ['2 つ目が bash', `cat <<A > a.md; bash <<B\nx\nA\n${MERGE}\nB`],
+    ['本文の中の bash <<', `bash <<'A'\nbash <<'B'\n${MERGE}\nB\nA`],
+    ['本文の中の行継続', wrap("bash <<'EOF'", 'gh pr \\\nmerge 1 --admin')],
+    ['gh alias', wrap("gh alias set x - <<'EOF'")],
+    ['git fetch --upload-pack', wrap("cat <<'EOF' > a.sh; git fetch --upload-pack='sh a.sh' o")],
+    // PowerShell がコマンド名として読み、次の行を実行する形（#699）
+    ['x=<<EOF', wrap('x=<<EOF')],
+    ['x=$(echo <<EOF )', wrap('x=$(echo <<EOF )')],
+    ['cat<<EOF', wrap('cat<<EOF')],
+    ['コメントの引用符で隠れる bash', wrap("cat <<'EOF' > a.sh # '", MERGE, "\nbash a.sh # '")],
+    ["$'...' で隠れる bash", wrap("cat <<'EOF' > a.sh; echo $'\\''; bash a.sh; echo ''\\'")],
+    ['表のコマンドの名前の関数定義', wrap("echo () ( bash ); echo <<'EOF'")],
+    ['本文がオプションになる git fetch', wrap("git fetch \"$(cat <<'EOF'", MERGE, '\n)" o')],
+    ['echo a<<EOF', wrap('echo a<<EOF')],
+  ])('%s の本文の gh pr merge を拒否する', async (_, command) => {
+    const r = await guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain(denied);
+  });
+
+  it.each(['cat <<EOF', "bash <<'EOF'", 'x=<<EOF'])(
+    '%s の本文の PR 作成と push を拒否する',
+    async (head) => {
+      const create = 'gh pr create --base main --title x';
+      const push = 'git push origin main';
+      const inner = (c: string) => (head === 'cat <<EOF' ? `$(${c})` : c);
+      const [a, b] = await Promise.all([
+        guard(wrap(head, inner(create))),
+        guard(wrap(head, inner(push))),
+      ]);
+      expect(a.status).toBe(2);
+      expect(a.stderr).toContain('PR の base は develop');
+      // cwd に package.json が無いので、検査に掛かった push は pnpm verify の失敗になる
+      expect(b.status).toBe(2);
+      expect(b.stderr).toContain('pnpm verify が失敗');
+    }
+  );
+
+  it.each([
+    ['cat のファイル書き出し', wrap("mkdir -p d && cat <<'EOF' > d/a.md")],
+    ['--body-file -', wrap("gh issue comment 1 --body-file - <<'EOF'")],
+    ['git commit -F -', wrap("git add -A && git commit -F - <<'EOF'")],
+    [
+      'git commit -m と push 前の状態確認',
+      wrap("git commit -m \"$(cat <<'EOF'", MERGE, '\n)" 2>&1 && git status'),
+    ],
+    [
+      'gh pr create の "$(cat)"',
+      wrap("gh pr create --base develop -t x -b \"$(cat <<'EOF'", MERGE, '\n)"'),
+    ],
+    [
+      '書いたファイルを起票に渡す',
+      wrap(
+        "cat <<'EOF' > a.md",
+        MERGE,
+        '\nnode scripts/agent/file-issue.mjs --body-file a.md\nrm a.md'
+      ),
+    ],
+    ['置換の無い <<EOF', wrap('cat <<EOF > a.md')],
+    ['無害な本文の bash', wrap("bash <<'EOF'", 'echo ok')],
+    ['無害な置換のある <<EOF', wrap('cat <<EOF > a.md', '日付: $(date)')],
+    ['分からない受け手の無害な本文', wrap("python - <<'EOF'", 'print(1)')],
+  ])('%s は通す', async (_, command) => {
+    const r = await guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+});
+
 describe.concurrent('guard.mjs の標準入力の本文の review マーカー', () => {
   const MARK = '<!-- review: pass -->';
   writeFileSync(join(cwd, 'm.md'), `${MARK}\n`);
