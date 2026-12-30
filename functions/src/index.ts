@@ -33,6 +33,7 @@ export * from './collab/expireCollabSessions';
 // Phase 8: US6 — Discord 通知
 export * from './notifications/scheduleReminders';
 export * from './notifications/taskItemNotifications';
+export * from './notifications/collabNotifications';
 
 // タスク × Discord: スレッド同期・朝ダイジェスト
 export * from './taskItems/discordTriggers';
