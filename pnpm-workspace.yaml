@@ -25,8 +25,6 @@ overrides:
   browserslist: '>=4.28.7 <5'
   # 不正入力でプロセスが終了する DoS（<2.11.0）。古い版が lockfile に残るため範囲で強制
   baseline-browser-mapping: '>=2.11.0 <3'
-  # ai / @ai-sdk/anthropic 経由のトランジティブ依存（リソース消費の脆弱性）
-  '@ai-sdk/provider-utils': '>=4.0.33 <5'
   body-parser: '>=1.20.9 <2'
   'brace-expansion@<2': '>=1.1.21 <2'
   'brace-expansion@>=3': '>=5.0.12'
