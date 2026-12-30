@@ -129,8 +129,8 @@ export const respondToCollab = httpsCallable<
     sessionId: string;
     respondentName: string;
     dates: Record<string, 'ok' | 'ng' | 'pending'>;
-    alternativeDates?: string[];
-    note?: string | null;
+    alternativeDates: string[];
+    note: string | null;
   },
   { success: boolean }
 >(functions, 'respondToCollab');
