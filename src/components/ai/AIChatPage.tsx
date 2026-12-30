@@ -127,6 +127,8 @@ interface ProposalCardProps {
   pendingCount: number;
   /** 登録・更新できるか。スタッフはタスク・コラボの提案を登録できない */
   canRegister: boolean;
+  /** 応答待ちの間は登録を始めない（AI-012） */
+  isAwaitingReply: boolean;
   onConfirm: () => void;
   onReject: () => void;
   /** task_update の差分表示用: taskId から現在値を引く（見つからなければ null） */
@@ -224,6 +226,7 @@ function ProposalCard({
   status,
   pendingCount,
   canRegister,
+  isAwaitingReply,
   onConfirm,
   onReject,
   resolveTask,
@@ -286,7 +289,13 @@ function ProposalCard({
         </p>
       ) : (
         <div className="flex gap-2 pt-1">
-          <Button size="sm" className="flex-1" onClick={onConfirm} loading={status === 'loading'}>
+          <Button
+            size="sm"
+            className="flex-1"
+            onClick={onConfirm}
+            loading={status === 'loading'}
+            disabled={isAwaitingReply}
+          >
             {status !== 'loading' && (
               <>
                 <Icon name="check" size={15} />
@@ -425,15 +434,11 @@ export function AIChatPage() {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  // stale closure 対策: messages と proposalMessageId の最新値を ref で保持
+  // stale closure 対策: messages の最新値を ref で保持
   const messagesRef = useRef<ChatMessage[]>([]);
-  const proposalMessageIdRef = useRef<string | null>(null);
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
-  useEffect(() => {
-    proposalMessageIdRef.current = proposalMessageId;
-  }, [proposalMessageId]);
 
   // ピン留めタスク（タスク詳細ドロワーから「AIに相談」で遷移した場合）
   const pinnedTask = pinnedItem?.id === pinnedTaskId ? pinnedItem : null;
@@ -504,20 +509,6 @@ export function AIChatPage() {
     aiSettings.teamInstructions,
   ]);
 
-  // ── ストリーミング完了後: アシスタントメッセージから提案を解析 ───────
-  useEffect(() => {
-    if (isLoading) return;
-    const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
-    if (!lastAssistant) return;
-    const { proposals } = parseProposalFromContent(lastAssistant.content);
-    if (proposals.length > 0 && lastAssistant.id !== proposalMessageIdRef.current) {
-      proposalMessageIdRef.current = lastAssistant.id;
-      setProposalMessageId(lastAssistant.id);
-      setPendingProposals(proposals);
-      setProposalStatus('pending');
-    }
-  }, [isLoading, messages, setProposalMessageId, setPendingProposals, setProposalStatus]);
-
   // ── APIへのメッセージ送信（ストリーミング）─────────────────────
   async function sendMessage(text: string) {
     if (!text.trim() || isLoading || !tasksReady) return;
@@ -556,10 +547,28 @@ export function AIChatPage() {
         updateLastAssistantMessage(assistantMsg.id, chunk);
       }
     } catch {
-      setError('エラーが発生しました。もう一度お試しください。');
+      if (findReply()) setError('エラーが発生しました。もう一度お試しください。');
     } finally {
-      setIsLoading(false);
+      const reply = findReply();
+      if (reply) {
+        setIsLoading(false);
+        showProposals(reply);
+      }
     }
+
+    /** この送信の応答。会話がリセットされた後は無いので、今の会話に何も反映しない（AI-005） */
+    function findReply() {
+      return useAIChatStore.getState().messages.find((m) => m.id === assistantMsg.id);
+    }
+  }
+
+  /** 応答が提案を含めば、確認待ちの提案を入れ替える。応答の後ろに足されたメッセージには左右されない */
+  function showProposals(reply: ChatMessage) {
+    const { proposals } = parseProposalFromContent(reply.content);
+    if (proposals.length === 0) return;
+    setProposalMessageId(reply.id);
+    setPendingProposals(proposals);
+    setProposalStatus('pending');
   }
 
   // ── Firestore への登録実行 ────────────────────────────────────
@@ -669,7 +678,6 @@ export function AIChatPage() {
 
   // ── 提案を修正する ───────────────────────────────────────────
   function handleReject() {
-    proposalMessageIdRef.current = null;
     setProposalMessageId(null);
     setPendingProposals([]);
     setProposalStatus('pending');
@@ -726,6 +734,7 @@ export function AIChatPage() {
             status={proposalStatus}
             pendingCount={pendingProposals.length}
             canRegister={canRegisterProposals(myRole, proposals)}
+            isAwaitingReply={isLoading}
             onConfirm={handleRegister}
             onReject={handleReject}
             resolveTask={resolveTaskSummary}
@@ -798,6 +807,7 @@ export function AIChatPage() {
             variant="subtle"
             size="icon-sm"
             onClick={clearMessages}
+            disabled={proposalStatus === 'loading'}
             aria-label="会話をリセット"
           >
             <Icon name="delete_outline" size={20} />
