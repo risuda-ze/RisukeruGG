@@ -36,7 +36,8 @@ const FIRESTORE = 'http://localhost:8080/v1/projects/demo-risukeru/databases/(de
 const OWNER = { Authorization: 'Bearer owner' };
 
 type Fields = Record<string, unknown>;
-let user: { email: string; uid: string; teamId: string; member: Fields };
+const noMember: Fields = {};
+let user = { email: '', uid: '', teamId: '', member: noMember };
 
 async function readFields(request: APIRequestContext, path: string): Promise<Fields | null> {
   const res = await request.get(`${FIRESTORE}/${path}`, { headers: OWNER });
@@ -76,6 +77,8 @@ test.beforeAll(async ({ request }) => {
   );
   expect(signUp.ok()).toBe(true);
   const uid = ((await signUp.json()) as { localId: string }).localId;
+  // この後で失敗しても afterAll が利用者を消せるように、先に入れる
+  user = { ...user, email, uid };
   let teamId = '';
   await expect
     .poll(
@@ -130,15 +133,22 @@ test.beforeAll(async ({ request }) => {
 
 // 作った利用者とチームを消す
 test.afterAll(async ({ request }) => {
-  const team = `teams/${user.teamId}`;
-  for (const sub of ['members', 'taskStatuses', 'categories', 'taskItems', 'taskItemEvents']) {
-    const res = await request.get(`${FIRESTORE}/${team}/${sub}`, { headers: OWNER });
-    const { documents = [] } = (await res.json()) as { documents?: { name: string }[] };
-    for (const { name } of documents) {
-      await request.delete(`http://localhost:8080/v1/${name}`, { headers: OWNER });
+  if (!user.uid) return;
+  // teamId が取れる前に失敗したときは、利用者だけを消す
+  if (user.teamId) {
+    const team = `teams/${user.teamId}`;
+    for (const sub of ['members', 'taskStatuses', 'categories', 'taskItems', 'taskItemEvents']) {
+      const res = await request.get(`${FIRESTORE}/${team}/${sub}`, { headers: OWNER });
+      const { documents = [] } = (await res.json()) as { documents?: { name: string }[] };
+      for (const { name } of documents) {
+        await request.delete(`http://localhost:8080/v1/${name}`, { headers: OWNER });
+      }
     }
+    const code = (await readFields(request, team))?.teamCode as { stringValue: string } | undefined;
+    if (code)
+      await request.delete(`${FIRESTORE}/teamCodes/${code.stringValue}`, { headers: OWNER });
+    await request.delete(`${FIRESTORE}/${team}`, { headers: OWNER });
   }
-  await request.delete(`${FIRESTORE}/${team}`, { headers: OWNER });
   await request.delete(`${FIRESTORE}/users/${user.uid}`, { headers: OWNER });
   await request.post(
     'http://localhost:9098/identitytoolkit.googleapis.com/v1/projects/demo-risukeru/accounts:delete',
@@ -279,6 +289,18 @@ test.describe('設定画面の追加フォームと並び替え', () => {
       await expect(name).toBeEnabled({ timeout: 30000 });
     });
   }
+
+  test('幅 375px で長い名前を入れても、追加フォームの入力欄は広がらない', async ({ page }) => {
+    await openAsMember(page, '/settings/categories');
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const kind of ['カテゴリ', 'ステータス']) {
+      const form = addForm(page, `${kind}名`);
+      const name = form.getByPlaceholder(`${kind}名`);
+      await name.fill('W'.repeat(30), { timeout: 30000 });
+      const formWidth = defined(await form.boundingBox()).width;
+      expect(defined(await name.boundingBox()).width).toBeLessThanOrEqual(formWidth);
+    }
+  });
 
   test('並び替えの保存に失敗したら、並びを操作の前に戻してエラーを出す', async ({ page }) => {
     const second = `teams/${user.teamId}/taskStatuses/second`;

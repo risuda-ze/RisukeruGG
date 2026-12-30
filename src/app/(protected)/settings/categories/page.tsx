@@ -335,8 +335,9 @@ function KanbanStatusSettings() {
         <Card>
           <h4 className="text-sm font-medium text-text mb-3">ステータスを追加</h4>
           <form onSubmit={handleAddColumn}>
-            {/* 一覧を読み込めていない間は order が決まらないので、追加させない */}
-            <fieldset disabled={columnsError} className="space-y-3">
+            {/* 一覧を読み込めていない間は order が決まらないので、追加させない。
+                min-w-0 は、長い名前で fieldset がカードより広がらないように付ける */}
+            <fieldset disabled={columnsError} className="min-w-0 space-y-3">
               <Input
                 label=""
                 value={newColName}
@@ -739,8 +740,9 @@ function CategorySettings() {
         <Card>
           <h4 className="text-sm font-medium text-text mb-3">カテゴリを追加</h4>
           <form onSubmit={handleAdd}>
-            {/* 一覧を読み込めていない間は order が決まらないので、追加させない */}
-            <fieldset disabled={categoriesError} className="space-y-3">
+            {/* 一覧を読み込めていない間は order が決まらないので、追加させない。
+                min-w-0 は、長い名前で fieldset がカードより広がらないように付ける */}
+            <fieldset disabled={categoriesError} className="min-w-0 space-y-3">
               <Input
                 label=""
                 value={newName}
