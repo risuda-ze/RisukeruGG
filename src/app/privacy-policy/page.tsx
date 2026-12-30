@@ -15,9 +15,12 @@ export const metadata: Metadata = {
 
 // プライバシーポリシーの制定日・最終改定日
 const EFFECTIVE_DATE = '2026年7月15日';
-// 2026-09-06 改定: Discord 連携で取得・送信する情報の明記、機密情報の取り扱いの節を追加
-// 2026-11-19 改定: Google カレンダーへの書き出しで取り扱う情報を追加
-const LAST_UPDATED = '2026年11月19日';
+/**
+ * 2026-09-06 改定: Discord 連携で取得・送信する情報の明記、機密情報の取り扱いの節を追加
+ * 2026-11-19 改定: Google カレンダーへの書き出しで取り扱う情報を追加
+ * 2026-12-30 改定: 取得する情報から Discord の Webhook URL を削除
+ */
+const LAST_UPDATED = '2026年12月30日';
 
 export default function PrivacyPolicyPage() {
   return (
@@ -116,7 +119,7 @@ export default function PrivacyPolicyPage() {
               ユーザー名およびユーザーID（Discord連携でメンションを受け取るために任意で登録するもの）
             </li>
             <li>
-              Discord サーバーID、チャンネルID、Webhook URL（チームの Discord
+              Discord サーバーID、チャンネルID（チームの Discord
               連携設定。メンバーのみが登録・閲覧）
             </li>
           </ul>

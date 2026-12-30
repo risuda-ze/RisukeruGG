@@ -16,7 +16,7 @@ const TOGGLES = [
 ] as const;
 const [TASK_CREATE, TASK_UPDATE] = TOGGLES.map(([label]) => label);
 const ALL_ON = Object.fromEntries(TOGGLES.map(([, key]) => [key, true]));
-const CONNECTED = { webhookUrl: '', guildId: 'g1', channelId: 'c1', ...ALL_ON };
+const CONNECTED = { guildId: 'g1', channelId: 'c1', ...ALL_ON };
 const SAVE_ERROR = '保存に失敗しました。もう一度お試しください。';
 
 const mocks = vi.hoisted(() => ({
@@ -76,6 +76,7 @@ function holdSave() {
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   mocks.save.mockReset().mockResolvedValue(undefined);
+  mocks.search = new URLSearchParams();
   mocks.toast.error.mockClear();
   container = document.body.appendChild(document.createElement('div'));
   root = createRoot(container);
@@ -94,7 +95,6 @@ it('AC-1: 保存に成功すると、切り替えた表示のまま 6 値を 1 �
   expect(mocks.save).toHaveBeenCalledOnce();
   expect(mocks.save).toHaveBeenCalledWith({
     teamId: 't1',
-    webhookUrl: '',
     ...ALL_ON,
     notifyOnTaskCreate: false,
   });
@@ -165,30 +165,64 @@ it('AC-6: オフのトグルをオンにする保存に失敗すると、オフ�
   expect(checked(label)).toBe('false');
 });
 
-it('AC-7: 未接続の Webhook フォームのトグルは、切り替えても保存しない', async () => {
-  await render(null);
-  await toggle(TASK_CREATE);
+const button = (text: string) =>
+  defined([...container.querySelectorAll('button')].find((b) => b.textContent === text));
+
+it.each([
+  ['設定が無い', null],
+  ['Webhook だけの設定の', { ...ALL_ON, webhookUrl: 'https://discord.com/api/webhooks/1/abc' }],
+])(
+  '廃止 AC-5: %sチームは Bot の追加だけが出て、Webhook の入力欄もトグルも無い',
+  async (_, config) => {
+    await render(config);
+    expect(button('🎮Botをサーバーに追加')).toBeTruthy();
+    expect(container.textContent).not.toContain('Webhook');
+    expect(container.querySelector('input')).toBeNull();
+    expect(switches()).toEqual([]);
+  }
+);
+
+/** ?discord=channel-select の画面。チャンネル一覧は 1 件、get-config は config を返す */
+async function renderChannelSelect(config: object) {
+  mocks.search = new URLSearchParams('discord=channel-select&nonce=n1');
+  let saved: object | null = config;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.startsWith('/api/discord/pending-channels')) {
+        return Response.json({ guildId: 'g1', channels: [{ id: 'c1', name: 'お知らせ' }] });
+      }
+      // 接続は merge で書く（残っているトグルは変わらず、無い項目は get-config が既定のオンで返す）
+      if (url === '/api/discord/save-guild-config') saved = { ...CONNECTED, ...saved };
+      if (url === '/api/discord/disconnect-guild') saved = null;
+      return Response.json({ config: saved });
+    })
+  );
+  await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+}
+
+it('廃止 AC-10: オフのまま Bot を接続すると、接続済みの画面でもオフと出る', async () => {
+  await renderChannelSelect({ ...ALL_ON, notifyOnTaskCreate: false });
+  await act(async () => button('保存する').click());
+  expect(container.textContent).toContain('Discord Bot 接続済み');
   expect(checked(TASK_CREATE)).toBe('false');
-  expect(mocks.save).not.toHaveBeenCalled();
 });
 
 it.each(['解除の前', '解除の応答待ちの間'])(
-  '回帰: %sに始めた保存が登録解除の後に失敗しても、解除で戻した初期値を変えない',
+  '廃止 AC-12: %sに始めた保存が解除の後に失敗しても、接続し直すと 6 トグルがすべてオン',
   async (timing) => {
     vi.stubGlobal('confirm', () => true);
     const save = holdSave();
-    await render({ ...CONNECTED, notifyOnTaskCreate: false });
-    let finishDisconnect!: (res: Response) => void;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (finishDisconnect = resolve)))
-    );
-    const disconnect = () =>
-      act(async () =>
-        defined(
-          [...container.querySelectorAll('button')].find((b) => b.textContent === '登録を解除する')
-        ).click()
-      );
+    await renderChannelSelect({ ...CONNECTED, notifyOnTaskCreate: false });
+    // 解除の応答を保留し、応答の前後どちらで保存を始めても確かめる
+    const respond = window.fetch;
+    let finishDisconnect!: () => void;
+    const held = new Promise<void>((resolve) => (finishDisconnect = resolve));
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/api/discord/disconnect-guild') await held;
+      return respond(url);
+    });
+    const disconnect = () => act(async () => button('登録を解除する').click());
 
     if (timing === '解除の前') {
       await toggle(TASK_CREATE);
@@ -197,12 +231,13 @@ it.each(['解除の前', '解除の応答待ちの間'])(
       await disconnect();
       await toggle(TASK_CREATE);
     }
-    expect(mocks.save).toHaveBeenCalledOnce();
-    await act(async () => finishDisconnect(Response.json({})));
+    await act(async () => finishDisconnect());
     expect(container.textContent).not.toContain('Discord Bot 接続済み');
-
     await save.fail();
-    expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
     expect(mocks.toast.error).toHaveBeenCalledWith(SAVE_ERROR);
+
+    await act(async () => button('保存する').click());
+    expect(container.textContent).toContain('Discord Bot 接続済み');
+    expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
   }
 );
