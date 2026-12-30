@@ -44,6 +44,7 @@ AI 応答の `%%PROPOSAL%%`〜`%%/PROPOSAL%%` ブロック（JSON）を解析し
 | `proposalStatus`    | `pending` \| `loading` \| `done` \| `error` | 提案カードの UI 状態。`error` は登録の途中で失敗し、残った提案がある |
 | `proposalMessageId` | string \| null                              | 提案を含むメッセージの ID                                            |
 | `pinnedTaskId`      | string \| null                              | タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID  |
+| `taskReloadKey`     | number                                      | 提案を 1 件以上登録できたら増やす。`/chat` はタスクを読み直す        |
 
 ## TeamAiSettings（AI 設定。AI-022 / AI-023）
 
