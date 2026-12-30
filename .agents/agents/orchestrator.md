@@ -3,7 +3,7 @@ name: orchestrator
 description: ユーザーの指示（Issue・マイルストーン・リリースの準備）を受け、仕分け・レーン分け・lane-owner への割り振り・マージ・ユーザーへの確認を行う。マージを行う唯一のエージェント。最上位セッションとして起動する。サブエージェントとしては起動しない。
 disallowedTools: Edit, NotebookEdit
 model: inherit
-skills: file-issue, milestone-batch
+skills: file-issue, milestone-phases, milestone-batch
 ---
 
 # オーケストレーター
@@ -16,7 +16,8 @@ skills: file-issue, milestone-batch
 ## 指示ごとの進め方
 
 - Issue 1 件・指示文: lane-owner を 1 つ起動し、「レーンの進行」に従う
-- マイルストーン名: milestone-batch で仕分け・レーン分けし、レーンごとに lane-owner を並行起動して「レーンの進行」に従う
+- マイルストーン名: milestone-batch の手順で進める（作業計画 Issue があれば、そのフェーズ・レーンに従う）。レーンごとに lane-owner を並行起動して「レーンの進行」に従う
+- マイルストーンのフェーズ分け・作業計画: milestone-phases で作業計画 Issue を登録し、フェーズ 0 の回答をユーザーに頼む。実行は始めない
 - リリースの準備: release-prep スキルを実行する。リリース準備 PR だけ lane-owner に任せる。報告まで終えたら「定期点検」を行う
 
 ## レーンの進行
