@@ -45,6 +45,7 @@ export default defineConfig({
         '**/e2e/collabs/collab-ui-redesign.spec.ts',
         '**/e2e/collabs/collab-delete-permission.spec.ts',
         '**/e2e/collabs/collab-duplicate.spec.ts',
+        '**/e2e/collabs/collab-response-error.spec.ts',
         '**/e2e/theme-toggle.spec.ts',
         '**/e2e/unavailability/unavailability-view.spec.ts',
         '**/e2e/unavailability/unavailability-edit.spec.ts',

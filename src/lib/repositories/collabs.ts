@@ -7,7 +7,7 @@ import type { CollabSession, CollabParticipant, CollabComment } from '@/types/en
 
 function toCollabSession(id: string, data: Record<string, unknown>): CollabSession {
   const responses = data.responses as {
-    dates: Record<string, 'ok' | 'ng' | 'maybe'>;
+    dates: Record<string, 'ok' | 'ng'>;
     alternativeDates: Timestamp[];
     respondedAt: Timestamp;
     note: string | null;
@@ -50,7 +50,7 @@ function toCollabSession(id: string, data: Record<string, unknown>): CollabSessi
     participantResponses:
       (data.participantResponses as Record<
         string,
-        Record<string, 'ok' | 'ng' | 'maybe' | 'pending'>
+        Record<string, 'ok' | 'ng' | 'pending'>
       > | null) ?? {},
     comments,
   };
@@ -129,8 +129,8 @@ export const respondToCollab = httpsCallable<
     sessionId: string;
     respondentName: string;
     dates: Record<string, 'ok' | 'ng' | 'pending'>;
-    alternativeDates?: string[];
-    note?: string | null;
+    alternativeDates: string[];
+    note: string | null;
   },
   { success: boolean }
 >(functions, 'respondToCollab');
