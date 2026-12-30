@@ -479,7 +479,10 @@ export default function CollabResponseForm({
         description="一言コメントや都合のつかない理由など、自由に記入してください。"
         active={currentStep === 2}
       />
-      <div className="pl-8">{step3Submit}</div>
+      <div className="pl-8">
+        {step3Submit}
+        {error && <p className="text-live text-[12px] mt-1">{error}</p>}
+      </div>
       <div className="mt-2 pl-8">
         <Button variant="ghost" size="sm" type="button" onClick={() => setCurrentStep(1)}>
           <Icon name="chevron_right" size={16} className="rotate-180" />

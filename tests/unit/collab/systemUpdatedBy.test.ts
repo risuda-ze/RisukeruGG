@@ -26,10 +26,17 @@ vi.mock('../../../functions/src/lib/admin', () => {
           data: () => ({
             status: 'open',
             title: 'コラボ',
+            proposedDates: [{}],
             expiresAt: { toDate: () => new Date(Date.now() + 86_400_000) },
           }),
         }),
-        update: async (data: Record<string, unknown>) => record(path)(data),
+        // respondToCollab はフィールドと値を交互に渡す
+        update: async (...args: unknown[]) =>
+          record(path)(
+            Object.fromEntries(
+              args.flatMap((v, i) => (i % 2 === 0 ? [[String(v), args[i + 1]]] : []))
+            )
+          ),
       }),
       collection: (path: string) =>
         path === 'teams'
@@ -68,7 +75,14 @@ describe('操作者がいないコラボの更新', () => {
 
   it('外部参加者の回答は updatedBy を system にする', async () => {
     const request = {
-      data: { teamId: 't1', sessionId: 's1', respondentName: 'ゲスト', dates: { d1: 'ok' } },
+      data: {
+        teamId: 't1',
+        sessionId: 's1',
+        respondentName: 'ゲスト',
+        dates: { '0': 'ok' },
+        alternativeDates: [],
+        note: null,
+      },
     };
     await respondToCollab.run(request as never);
     expect(state.updates).toHaveLength(1);
