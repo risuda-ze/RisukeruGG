@@ -40,6 +40,7 @@ export interface GanttSelection {
  * 返した editButton・toolbar・dialog を画面に置き、selection と onRowsChange を GanttChart に渡す。
  * md 未満の間は表示を出さず、編集モード・チェック・エラーは持ち続ける。
  * アクティブチームが変わったら、編集モード・チェック・エラー・確認を何も削除せずに破棄する。
+ * 実行中の削除は元のチームで続け、失敗のエラーは編集モードや権限に関係なく toolbar に出す。
  */
 export function useGanttBulkDelete(): {
   editButton: ReactNode;
@@ -63,6 +64,8 @@ export function useGanttBulkDelete(): {
   // 別タブの切り替えでは currentTeamId が先に変わり、ctx の元になる currentTeam は後から変わるので両方を見る
   const teamKey = useAuthStore((s) => `${s.currentTeamId}/${s.currentTeam?.id}`);
   const [shownTeamKey, setShownTeamKey] = useState(teamKey);
+  const currentTeamId = useAuthStore((s) => s.currentTeamId);
+  const [errorTeamId, setErrorTeamId] = useState(currentTeamId);
 
   // md 未満になったら、開いている確認を何も削除せずに閉じる。削除の実行中は終わるまで閉じない
   if (isMobile && confirm && !busy) setDialog({ confirm: null, error });
@@ -72,7 +75,12 @@ export function useGanttBulkDelete(): {
     setShownTeamKey(teamKey);
     setEditing(false);
     setCheckedIds(new Set());
-    setDialog((s) => ({ confirm: busy ? s.confirm : null, error: null }));
+    setDialog((s) => ({ ...s, confirm: busy ? s.confirm : null }));
+  }
+  // エラーは teamKey で消さない。切り替え後に currentTeam が届く前に削除が失敗すると、届いた時点で消えるため
+  if (errorTeamId !== currentTeamId) {
+    setErrorTeamId(currentTeamId);
+    setDialog((s) => ({ ...s, error: null }));
   }
 
   // 選択に数えるのは、チェックが入っていて、行として表示されているタスクだけ
@@ -141,18 +149,22 @@ export function useGanttBulkDelete(): {
         {editing ? '編集を終了' : '編集'}
       </Button>
     ),
-    toolbar: shown && editing && ctx && (
+    toolbar: !isMobile && (
       <>
-        <span className="text-[13px] text-text-2">{selected.length} 件選択中</span>
-        <Button
-          variant="danger"
-          size="sm"
-          disabled={selected.length === 0 || busy}
-          onClick={() => openDelete(ctx)}
-        >
-          <Icon name="delete_outline" size={14} />
-          削除
-        </Button>
+        {canWrite && editing && ctx && (
+          <>
+            <span className="text-[13px] text-text-2">{selected.length} 件選択中</span>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={selected.length === 0 || busy}
+              onClick={() => openDelete(ctx)}
+            >
+              <Icon name="delete_outline" size={14} />
+              削除
+            </Button>
+          </>
+        )}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
