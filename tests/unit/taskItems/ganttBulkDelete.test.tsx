@@ -17,6 +17,9 @@ const { mocks, noop, EMPTY, STATUSES, MEMBERS } = vi.hoisted(() => ({
     port: null as MemoryTaskItemsPort | null,
     /** ストアが返すタスク。リアルタイムの読み込みの代わりに、テストが port.items を写す */
     undated: [] as TaskItem[],
+    /** users/{uid}.currentTeamId と、購読が届いた teams/{id} */
+    currentTeamId: 't1',
+    currentTeam: null as { id: string; name?: string } | null,
   },
   noop: () => () => {},
   EMPTY: [] as never[],
@@ -40,7 +43,12 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/stores/auth', () => ({
   useAuthStore: (selector: (s: unknown) => unknown) =>
-    selector({ currentUser: { uid: 'me' }, currentTeam: { id: 't1' }, members: MEMBERS }),
+    selector({
+      currentUser: { uid: 'me' },
+      currentTeamId: mocks.currentTeamId,
+      currentTeam: mocks.currentTeam,
+      members: MEMBERS,
+    }),
 }));
 vi.mock('@/stores/taskItems', () => ({
   LOAD_ERROR: 'タスクを読み込めませんでした',
@@ -104,6 +112,16 @@ describe('ガントの編集モードとまとめての削除', () => {
       mobile = next;
       for (const listener of [...mediaListeners]) listener({ matches: next });
     });
+
+  /** 別タブでのチーム切り替え。currentTeamId が先に変わり、teams の購読は後から届く */
+  const setTeam = async (
+    currentTeamId: string,
+    currentTeam: { id: string; name?: string } | null = mocks.currentTeam
+  ) => {
+    mocks.currentTeamId = currentTeamId;
+    mocks.currentTeam = currentTeam;
+    await render();
+  };
 
   const button = (name: string) =>
     [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === name);
@@ -182,6 +200,9 @@ describe('ガントの編集モードとまとめての削除', () => {
     port = new MemoryTaskItemsPort();
     mocks.port = port;
     mocks.undated = [];
+    mocks.currentTeamId = 't1';
+    mocks.currentTeam = { id: 't1' };
+    MEMBERS[0].role = 'member';
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
   });
@@ -424,6 +445,146 @@ describe('ガントの編集モードとまとめての削除', () => {
 
     expect(dialog()).toBeNull();
     expect(port.commits).toHaveLength(0);
+    expect(checkedIds()).toEqual(['A', 'B']);
+  });
+
+  for (const [label, loaded] of [
+    ['読み込み後', true],
+    ['配下の件数の読み込み中', false],
+  ] as const) {
+    it(`#799: 確認ダイアログ（${label}）の間にチームが変わると、閉じて何も削除せず、戻しても選択は復活しない`, async () => {
+      await openEditing({ id: 'A' }, { id: 'B' });
+      await select('A', 'B');
+      const held = deferred<number>();
+      if (!loaded) port.countDescendants = () => held.promise;
+      await click('削除');
+      if (loaded) await until(() => expect(defined(button('削除する')).disabled).toBe(false));
+
+      await setTeam('t2');
+      expect(dialog()).toBeNull();
+      await act(async () => held.resolve(0));
+      await setTeam('t2', { id: 't2' });
+      expect(dialog()).toBeNull();
+      expect(button('編集')).toBeDefined();
+      expect(container.textContent).not.toContain('件選択中');
+
+      await setTeam('t1', { id: 't1' });
+      expect(dialog()).toBeNull();
+      await click('編集');
+      expect(checkedIds()).toEqual([]);
+      expect(port.commits).toHaveLength(0);
+    });
+  }
+
+  it('#799: currentTeamId が変わってから teams の購読が届くまでに入れた選択と確認も、届いたら破棄する', async () => {
+    await openEditing({ id: 'A' });
+    await setTeam('t2');
+    await click('編集');
+    await select('A');
+    await click('削除');
+    await until(() => expect(defined(button('削除する')).disabled).toBe(false));
+
+    await setTeam('t2', { id: 't2' });
+    expect(dialog()).toBeNull();
+    expect(button('編集')).toBeDefined();
+    expect(port.commits).toHaveLength(0);
+  });
+
+  it('#799: チームが変わると、エラーの表示も破棄する', async () => {
+    await openEditing({ id: 'A' });
+    await select('A');
+    port.countDescendants = () => Promise.reject(new Error('unavailable'));
+    await click('削除');
+    await until(() => expect(alertText()).not.toBeNull());
+
+    await setTeam('t2', { id: 't2' });
+    await setTeam('t1', { id: 't1' });
+    expect(alertText()).toBeNull();
+    await click('編集');
+    expect(alertText()).toBeNull();
+  });
+
+  /** 2 件の削除を A の commit で止める。teams は commit を呼んだチーム */
+  async function deleteHeld() {
+    await openEditing({ id: 'A' }, { id: 'B' });
+    await select('A', 'B');
+    const held = deferred();
+    const teams: string[] = [];
+    const commit = port.commit.bind(port);
+    port.commit = async (teamId, tx) => {
+      teams.push(teamId);
+      if (tx.deletes.includes('A')) await held.promise;
+      await commit(teamId, tx);
+    };
+    await click('削除');
+    await until(() => expect(defined(button('削除する')).disabled).toBe(false));
+    await click('削除する');
+    return { held, teams };
+  }
+  const FAILED = `削除できなかったタスクがあります: ${SAVE_ERROR}`;
+
+  it('#799: 削除の実行中にチームが変わると、元のチームに対して最後まで実行してから閉じる', async () => {
+    const { held, teams } = await deleteHeld();
+
+    await setTeam('t2', { id: 't2' });
+    expect(dialog()).not.toBeNull();
+    await act(async () => held.resolve());
+    await until(() => expect(dialog()).toBeNull());
+    expect(teams).toEqual(['t1', 't1']);
+    expect(alertText()).toBeNull();
+    expect(button('編集')).toBeDefined();
+    expect(container.textContent).not.toContain('件選択中');
+  });
+
+  for (const [label, role, arrived] of [
+    ['teams の購読が届いた後', 'member', true],
+    ['teams の購読が届く前', 'member', false],
+    ['変わった後のチームではスタッフ', 'staff', true],
+  ] as const) {
+    it(`#799: チームが変わった後に削除が失敗すると、通常の表示にエラーを出す（${label}）`, async () => {
+      const { held, teams } = await deleteHeld();
+
+      MEMBERS[0].role = role;
+      await setTeam('t2', arrived ? { id: 't2' } : undefined);
+      await act(async () => held.reject(new Error('unavailable')));
+      await until(() => expect(dialog()).toBeNull());
+      await setTeam('t2', { id: 't2' });
+      expect(teams).toEqual(['t1']);
+      expect(alertText()).toBe(FAILED);
+      expect(button('編集を終了')).toBeUndefined();
+      expect(container.textContent).not.toContain('件選択中');
+    });
+  }
+
+  it('#799: チームが変わった後の削除の失敗も、md 未満の間は出さず、md 以上に戻ると出す', async () => {
+    const { held } = await deleteHeld();
+
+    await setTeam('t2', { id: 't2' });
+    await setMobile(true);
+    await act(async () => held.reject(new Error('unavailable')));
+    await until(() => expect(dialog()).toBeNull());
+    expect(alertText()).toBeNull();
+
+    await setMobile(false);
+    expect(alertText()).toBe(FAILED);
+  });
+
+  it('#799: 削除の実行中にどのチームにも属さなくなっても、失敗のエラーを出す', async () => {
+    const { held } = await deleteHeld();
+
+    await setTeam('', null);
+    await act(async () => held.reject(new Error('unavailable')));
+    await until(() => expect(alertText()).toBe(FAILED));
+  });
+
+  it('#799: チームが変わらない更新（名前の変更など）では、確認と選択を破棄しない', async () => {
+    await openEditing({ id: 'A' }, { id: 'B' });
+    await select('A', 'B');
+    await click('削除');
+    await until(() => expect(defined(button('削除する')).disabled).toBe(false));
+
+    await setTeam('t1', { id: 't1', name: '新しい名前' });
+    expect(dialog()).not.toBeNull();
     expect(checkedIds()).toEqual(['A', 'B']);
   });
 });
