@@ -4,7 +4,7 @@ import { signInWithEmulator } from '../../helpers/auth';
 /**
  * 確定済みコラボの「コピーして新規作成」は、タイトルを引き継いだ新規作成フォームを開く（CO-019・CO-020）。
  * Emulator + シード（scripts/seed.mjs）が必要。作成までは行わず、データは変更しない
- * （パートナー名・有効期限を引き継いで作成することは tests/unit/collab/collabDuplicate.test.tsx で確かめる）。
+ * （相手名・有効期限を渡して作成することは tests/unit/collab/collabDuplicate.test.tsx で確かめる）。
  */
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -33,6 +33,16 @@ test('確定済みコラボの詳細から「コピーして新規作成」で�
     '確定済みコラボ配信'
   );
   await expect(page.getByRole('button', { name: '新規追加' })).toBeVisible();
+
+  // 元の相手名と有効期限が入っていて、変えられる
+  const partner = page.getByLabel('コラボ相手名', { exact: true });
+  const days = page.getByLabel('有効期限（作成からの日数）', { exact: true });
+  await expect(partner).toHaveValue('ゲーム実況者D');
+  await expect(days).toHaveValue('12');
+  await partner.fill('別の相手');
+  await days.selectOption('3');
+  await expect(partner).toHaveValue('別の相手');
+  await expect(days).toHaveValue('3');
 
   // 元のコラボは予定確定のまま
   await page.getByRole('button', { name: '閉じる' }).click();

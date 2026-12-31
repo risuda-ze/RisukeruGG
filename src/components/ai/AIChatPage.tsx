@@ -332,6 +332,8 @@ export function AIChatPage() {
     setProposalMessageId,
     pinnedTaskId,
     setPinnedTaskId,
+    taskReloadKey,
+    requestTaskReload,
     clearMessages,
   } = useAIChatStore();
 
@@ -341,6 +343,8 @@ export function AIChatPage() {
   const idToken = useAuthStore((s) => s.idToken);
   const myRole = members.find((m) => m.userId === currentUser?.uid)?.role ?? null;
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
+  const userDocStatus = useAuthStore((s) => s.userDocStatus);
+  const membersStatus = useAuthStore((s) => s.membersStatus);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
   const statusesError = useTaskStatusesStore((s) => s.error);
@@ -368,8 +372,6 @@ export function AIChatPage() {
   const taskLoadError = taskFetchError || statusesError;
   /** 読み込みが済んだ条件。今の条件と同じになるまで、新しいメッセージを送らない */
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  /** 提案の登録が成功したら増やして読み直す */
-  const [reloadKey, setReloadKey] = useState(0);
   // 配列のままだと状態の購読が届くたびに読み直すので、文字列にして比べる
   const openStatusKey = useMemo(() => {
     const doneIds = doneStatusIds(statuses);
@@ -379,9 +381,13 @@ export function AIChatPage() {
       .join('\n');
   }, [statuses]);
 
-  const loadKey = `${currentTeamId}|${openStatusKey}|${pinnedTaskId}|${reloadKey}`;
+  const loadKey = `${currentTeamId}|${openStatusKey}|${pinnedTaskId}|${taskReloadKey}`;
   // 読み込む前に送ると、タスクの無いコンテキストで答えてしまう。失敗はエラーを出したうえで送れるようにする
   const tasksReady = !currentTeamId || loadedKey === loadKey || taskLoadError;
+  // currentTeamId が null の間は、未所属と未着を区別できない
+  const teamReady = userDocStatus !== 'loading' && (!currentTeamId || membersStatus !== 'loading');
+  const canSend = teamReady && tasksReady;
+  const teamLoadError = currentTeamId ? membersStatus === 'error' : userDocStatus === 'error';
 
   useEffect(() => {
     if (!currentTeamId || statusesLoading || statusesError) return;
@@ -410,7 +416,7 @@ export function AIChatPage() {
     statusesError,
     openStatusKey,
     pinnedTaskId,
-    reloadKey,
+    taskReloadKey,
     loadKey,
   ]);
 
@@ -487,7 +493,10 @@ export function AIChatPage() {
         .slice(0, 60)
         .map((s) => toAiScheduleContext(s)),
       collabs: [],
-      members: members.map((m) => ({ displayName: m.displayName, role: m.role })),
+      // 読めなかったときの members は、切り替え前のチームのもののことがある
+      members: teamLoadError
+        ? []
+        : members.map((m) => ({ displayName: m.displayName, role: m.role })),
       // タスクの状態一覧（AIがステータスを指定するために使う）
       columns: statuses.map((c) => ({ name: c.name })),
       // カテゴリ一覧（task_update の categoryName 解決用）
@@ -505,13 +514,14 @@ export function AIChatPage() {
     categories,
     schedules,
     members,
+    teamLoadError,
     pinnedTask,
     aiSettings.teamInstructions,
   ]);
 
   // ── APIへのメッセージ送信（ストリーミング）─────────────────────
   async function sendMessage(text: string) {
-    if (!text.trim() || isLoading || !tasksReady) return;
+    if (!text.trim() || isLoading || !canSend) return;
 
     const userMsg: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text };
     const assistantMsg: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', content: '' };
@@ -638,7 +648,7 @@ export function AIChatPage() {
       // 1 件登録できるたびに除く（実行中に画面を離れて戻っても、登録済みの提案を二重に登録しない）
       setPendingProposals(pendingProposals.slice(registered.length));
     }
-    if (registered.length > 0) setReloadKey((k) => k + 1);
+    if (registered.length > 0) requestTaskReload();
 
     // 今回の実行で登録した提案のタイトル・種別の列挙
     const summary = registered
@@ -702,7 +712,7 @@ export function AIChatPage() {
       return;
     }
 
-    if (!tasksReady) return;
+    if (!canSend) return;
     setInput('');
     void sendMessage(trimmed);
   }
@@ -770,6 +780,12 @@ export function AIChatPage() {
         タスクを読み込めませんでした。AI にタスクの情報を渡せていません
       </p>
     ) : null;
+  // チームの情報を読めないときも、それが無いコンテキストで相談していることを隠さない
+  const teamErrorLine = teamLoadError ? (
+    <p role="alert" className="text-[12px] text-live">
+      チームの情報を読み込めませんでした。AI にチームの情報を渡せていません
+    </p>
+  ) : null;
   // カテゴリを読めないときも、カテゴリの無いコンテキストで相談していることを隠さない
   const categoryErrorLine = categoriesError ? (
     <p role="alert" className="text-[12px] text-live">
@@ -864,6 +880,7 @@ export function AIChatPage() {
           {/* 下部固定入力欄 */}
           <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex flex-col gap-2">
             {pinnedChip}
+            {teamErrorLine}
             {taskErrorLine}
             {categoryErrorLine}
             {/* 定型指示（会話中はコンパクトに表示。AI-023） */}
@@ -903,7 +920,7 @@ export function AIChatPage() {
               <Button
                 type="submit"
                 size="icon"
-                disabled={!input.trim() || isLoading || proposalStatus === 'loading' || !tasksReady}
+                disabled={!input.trim() || isLoading || proposalStatus === 'loading' || !canSend}
               >
                 <Icon name="send" size={20} />
               </Button>
@@ -930,6 +947,7 @@ export function AIChatPage() {
           {/* 入力エリア */}
           <div className="w-full max-w-[600px] flex flex-col gap-3">
             {pinnedChip}
+            {teamErrorLine}
             {taskErrorLine}
             {categoryErrorLine}
             <form onSubmit={handleSubmit} className="flex items-end gap-2">
@@ -943,11 +961,7 @@ export function AIChatPage() {
                 disabled={isLoading}
                 className="flex-1 bg-surface border border-border text-text text-[14px] px-4 py-3 rounded-[14px] outline-none transition-colors focus:border-primary placeholder:text-text-muted/50 disabled:opacity-50 resize-none overflow-y-auto max-h-[40vh] shadow-sm"
               />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!input.trim() || isLoading || !tasksReady}
-              >
+              <Button type="submit" size="icon" disabled={!input.trim() || isLoading || !canSend}>
                 <Icon name="send" size={20} />
               </Button>
             </form>

@@ -119,6 +119,8 @@ function GanttContent() {
               チームに参加すると、タスクをガントチャートで管理できます。
             </p>
           </Card>
+          {/* 削除の実行中にどのチームにも属さなくなった場合の、失敗のエラー */}
+          {bulkDelete.toolbar}
         </div>
       </div>
     );

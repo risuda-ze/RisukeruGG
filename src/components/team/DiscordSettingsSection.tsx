@@ -8,7 +8,6 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Switch } from '@/components/ui/Switch';
-import { Input } from '@/components/ui/Input';
 import { updateDiscordSettings } from '@/lib/repositories/teams';
 import { DiscordBriefSettings } from '@/components/team/DiscordBriefSettings';
 import type { DiscordTeamConfig } from '@/types/entities';
@@ -71,8 +70,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [editChannelId, setEditChannelId] = useState('');
   const [savingChannelChange, setSavingChannelChange] = useState(false);
 
-  // Sprint 1 Webhook 設定用の state（guildId 未設定時のみ表示）
-  const [webhookUrl, setWebhookUrl] = useState('');
   // 通知トグル（未設定はデフォルト有効）
   const [notifyOnTaskCreate, setNotifyOnTaskCreate] = useState(true);
   const [notifyOnTaskUpdate, setNotifyOnTaskUpdate] = useState(true);
@@ -80,7 +77,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [notifyOnCollabResponse, setNotifyOnCollabResponse] = useState(true);
   const [notifyBefore1h, setNotifyBefore1h] = useState(true);
   const [notifyBefore15min, setNotifyBefore15min] = useState(true);
-  const [savingWebhook, setSavingWebhook] = useState(false);
   const [savingNotify, setSavingNotify] = useState(false);
   // 登録解除でトグルを初期値に戻した回数。解除をまたいだ保存の失敗で、初期値を書き換えないために見る
   const notifyResetCount = useRef(0);
@@ -112,7 +108,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
         setError(clearLoadError);
         setConfig(cfg);
         if (cfg) {
-          setWebhookUrl(cfg.webhookUrl);
           setNotifyOnTaskCreate(cfg.notifyOnTaskCreate);
           setNotifyOnTaskUpdate(cfg.notifyOnTaskUpdate);
           setNotifyOnCollabCreate(cfg.notifyOnCollabCreate);
@@ -120,7 +115,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
           setNotifyBefore1h(cfg.notifyBefore1h);
           setNotifyBefore15min(cfg.notifyBefore15min);
         } else {
-          setWebhookUrl('');
           setNotifyOnTaskCreate(true);
           setNotifyOnTaskUpdate(true);
           setNotifyOnCollabCreate(true);
@@ -339,7 +333,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       // config ドキュメントごと削除されるため、UI 状態も未連携・初期値へ戻す
       setConfig(null);
       setChannelEditOpen(false);
-      setWebhookUrl('');
       notifyResetCount.current += 1;
       setNotifyOnTaskCreate(true);
       setNotifyOnTaskUpdate(true);
@@ -350,29 +343,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       showToast('success', 'Discord の登録を解除しました');
     } catch {
       setError('解除に失敗しました');
-    }
-  }
-
-  async function handleWebhookSave(e: React.SubmitEvent) {
-    e.preventDefault();
-    setSavingWebhook(true);
-    setError(null);
-    try {
-      await updateDiscordSettings({
-        teamId,
-        webhookUrl,
-        notifyOnTaskCreate,
-        notifyOnTaskUpdate,
-        notifyOnCollabCreate,
-        notifyOnCollabResponse,
-        notifyBefore1h,
-        notifyBefore15min,
-      });
-      showToast('success', 'Discord 通知設定を保存しました');
-    } catch {
-      showToast('error', '保存に失敗しました。もう一度お試しください。');
-    } finally {
-      setSavingWebhook(false);
     }
   }
 
@@ -395,11 +365,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     setValue(value);
     setSavingNotify(true);
     try {
-      await updateDiscordSettings({
-        teamId,
-        webhookUrl: config?.webhookUrl ?? '',
-        ...next,
-      });
+      await updateDiscordSettings({ teamId, ...next });
     } catch {
       if (notifyResetCount.current === resetCount) setValue(!value);
       showToast('error', '保存に失敗しました。もう一度お試しください。');
@@ -562,63 +528,6 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
               <span className="mr-1.5">🎮</span>
               Botをサーバーに追加
             </Button>
-
-            {/* Sprint 1 フォールバック: Webhook URL 設定 */}
-            <details className="text-[12px] text-text-muted">
-              <summary className="cursor-pointer hover:text-text transition-colors">
-                Webhook URL で通知する（旧方式）
-              </summary>
-              <form onSubmit={handleWebhookSave} className="mt-3 space-y-4">
-                <div>
-                  <Input
-                    label="Webhook URL"
-                    value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
-                    placeholder="https://discord.com/api/webhooks/..."
-                    type="url"
-                  />
-                  <p className="text-[11px] text-text-muted mt-1">
-                    Discord のサーバー設定 → 連携サービス → ウェブフック → URL をコピー
-                  </p>
-                </div>
-                <div className="space-y-3">
-                  <p className="text-[12px] font-semibold text-text">通知タイミング</p>
-                  <ToggleRow
-                    label="タスク作成時に通知"
-                    checked={notifyOnTaskCreate}
-                    onChange={setNotifyOnTaskCreate}
-                  />
-                  <ToggleRow
-                    label="タスク変更時に通知"
-                    checked={notifyOnTaskUpdate}
-                    onChange={setNotifyOnTaskUpdate}
-                  />
-                  <ToggleRow
-                    label="コラボ調整の作成時に通知"
-                    checked={notifyOnCollabCreate}
-                    onChange={setNotifyOnCollabCreate}
-                  />
-                  <ToggleRow
-                    label="コラボ調整への回答時に通知"
-                    checked={notifyOnCollabResponse}
-                    onChange={setNotifyOnCollabResponse}
-                  />
-                  <ToggleRow
-                    label="スケジュール開始1時間前に通知"
-                    checked={notifyBefore1h}
-                    onChange={setNotifyBefore1h}
-                  />
-                  <ToggleRow
-                    label="スケジュール開始15分前に通知"
-                    checked={notifyBefore15min}
-                    onChange={setNotifyBefore15min}
-                  />
-                </div>
-                <Button type="submit" size="sm" loading={savingWebhook}>
-                  保存する
-                </Button>
-              </form>
-            </details>
           </div>
         )}
 
