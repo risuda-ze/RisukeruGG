@@ -51,39 +51,44 @@
 
 「設定」は `teams/{teamId}/discord/config`。断りが無ければ、操作するのはメンバーで、設定は `guildId`・`channelId` を持つ。「エラー文言」は「Discord Bot が接続されていません」。
 
-| ID    | 入力・操作                                                                                                         | 期待結果                                                                                                        |
-| ----- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| AC-1  | 設定が無いチームで `updateDiscordSettings` を呼ぶ                                                                  | `failed-precondition` とエラー文言で失敗する。設定のドキュメントは無いまま                                      |
-| AC-2  | 設定が無いチームと、`guildId` の無い設定があるチームで、`update-channel` と `update-brief-settings` をそれぞれ呼ぶ | いずれも 400 とエラー文言。設定が無いチームでは無いまま、あるチームでは内容が変わらない                         |
-| AC-3  | `update-channel` がチャンネル一覧を問い合わせている間に、設定を削除する                                            | 400 とエラー文言。設定のドキュメントは無いまま。ギルドコマンドの登録は 0 回                                     |
-| AC-4  | `update-brief-settings` がチャンネル一覧を問い合わせている間に、設定を削除する                                     | 400 とエラー文言。設定のドキュメントは無いまま                                                                  |
-| AC-5  | `disconnect-guild` が Discord と通信している間に `updateDiscordSettings` を呼ぶ                                    | 保存は成功する。解除が終わると設定のドキュメントは無い                                                          |
-| AC-6  | 設定があるチームで `updateDiscordSettings` を呼ぶ                                                                  | 成功し、6 トグルだけが変わる。`guildId`・`channelId` とほかの項目は変わらない                                   |
-| AC-7  | `guildId` が無く、`notifyOnTaskCreate` だけがある設定で `updateDiscordSettings` を呼ぶ                             | 成功し、6 トグルが保存される。`guildId` は無いまま                                                              |
-| AC-8  | `briefChannelId`・`digestChannelId` と名前がある設定で、両方を `null` にして `update-brief-settings` を呼ぶ        | 成功し、`briefChannelId`・`briefChannelName`・`digestChannelId`・`digestChannelName` が消える。`guildId` は残る |
-| AC-9  | 設定が無いチームで、Bot 招待後の通知チャンネルを保存する（`save-guild-config`）                                    | 成功し、`guildId`・`channelId`・`channelName` を持つ設定ができる                                                |
-| AC-10 | 接続済みの画面でトグルを切り替え、保存が `failed-precondition` とエラー文言で失敗する                              | トグルの表示が元に戻り、toast にエラー文言が出る。「接続済み」の表示は残り、設定を読み直さない                  |
-| AC-11 | 接続済みの画面でトグルを切り替え、保存が通信の切断・`internal`・`permission-denied` でそれぞれ失敗する             | トグルの表示が元に戻り、toast に「保存に失敗しました。もう一度お試しください。」が出る                          |
-| AC-12 | 接続済みの画面で通知チャンネルの変更を保存し、API が 400 とエラー文言を返す                                        | 画面にエラー文言が出る。通知チャンネル名は変わらない                                                            |
-| AC-13 | 接続済みの画面でスレッドとダイジェストの設定を保存し、API が 400 とエラー文言を返す                                | 画面にエラー文言が出る。「保存しました」は出ない                                                                |
-| AC-14 | 設定が無いチームで、スタッフが 3 つの保存をそれぞれ呼ぶ                                                            | `updateDiscordSettings` は `permission-denied`、2 つの API は 403。設定のドキュメントは無いまま                 |
+| ID    | 入力・操作                                                                                                                                     | 期待結果                                                                                                                                                                                                                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-1  | 設定が無いチームで `updateDiscordSettings` を呼ぶ                                                                                              | `failed-precondition` とエラー文言で失敗する。設定のドキュメントは無いまま                                                                                                                                                                               |
+| AC-2  | 設定が無いチームと、`guildId` の無い設定があるチームで、`update-channel` と `update-brief-settings` をそれぞれ呼ぶ                             | いずれも 400 とエラー文言。設定が無いチームでは無いまま、あるチームでは内容が変わらない                                                                                                                                                                  |
+| AC-3  | `update-channel` がチャンネル一覧を問い合わせている間に、設定を削除する                                                                        | 400 とエラー文言。設定のドキュメントは無いまま。ギルドコマンドの登録は 0 回                                                                                                                                                                              |
+| AC-4  | `update-brief-settings` がチャンネル一覧を問い合わせている間に、設定を削除する                                                                 | 400 とエラー文言。設定のドキュメントは無いまま                                                                                                                                                                                                           |
+| AC-5  | `disconnect-guild` が Discord と通信している間に `updateDiscordSettings` を呼ぶ                                                                | 保存は成功する。解除が終わると設定のドキュメントは無い                                                                                                                                                                                                   |
+| AC-6  | 設定があるチームで `updateDiscordSettings` を呼ぶ                                                                                              | 成功し、6 トグルだけが変わる。`guildId`・`channelId` とほかの項目は変わらない                                                                                                                                                                            |
+| AC-7  | `guildId` が無く、`notifyOnTaskCreate` だけがある設定で `updateDiscordSettings` を呼ぶ                                                         | 成功し、6 トグルが保存される。`guildId` は無いまま                                                                                                                                                                                                       |
+| AC-8  | `briefChannelId`・`digestChannelId` と名前がある設定で、両方を `null` にして `update-brief-settings` を呼ぶ                                    | 成功し、`briefChannelId`・`briefChannelName`・`digestChannelId`・`digestChannelName` が消える。`guildId` は残る                                                                                                                                          |
+| AC-9  | 設定が無いチームで、Bot 招待後の通知チャンネルを保存する（`save-guild-config`）                                                                | 成功し、`guildId`・`channelId`・`channelName` を持つ設定ができる                                                                                                                                                                                         |
+| AC-10 | 接続済みの画面でトグルを切り替え、保存が `failed-precondition` とエラー文言で失敗する                                                          | トグルの表示が元に戻り、toast にエラー文言が出る。「接続済み」の表示は残り、設定を読み直さない                                                                                                                                                           |
+| AC-11 | 接続済みの画面でトグルを切り替え、保存が通信の切断・`internal`・`permission-denied` でそれぞれ失敗する                                         | トグルの表示が元に戻り、toast に「保存に失敗しました。もう一度お試しください。」が出る                                                                                                                                                                   |
+| AC-12 | 接続済みの画面で通知チャンネルの変更を保存し、API が 400 とエラー文言を返す                                                                    | 画面にエラー文言が出る。通知チャンネル名は変わらない                                                                                                                                                                                                     |
+| AC-13 | 接続済みの画面でスレッドとダイジェストの設定を保存し、API が 400 とエラー文言を返す                                                            | 画面にエラー文言が出る。「保存しました」は出ない                                                                                                                                                                                                         |
+| AC-14 | 設定が無いチームで、スタッフが 3 つの保存をそれぞれ呼ぶ                                                                                        | `updateDiscordSettings` は `permission-denied`、2 つの API は 403。設定のドキュメントは無いまま                                                                                                                                                          |
+| AC-15 | 設定があるチームで、一覧にある別のチャンネルを指定して `update-channel` を呼ぶ                                                                 | 200。`channelId`・`channelName` が指定したチャンネルに変わり、`guildId` とほかの項目は変わらない。ギルドコマンドの登録は 1 回                                                                                                                            |
+| AC-16 | 設定があるチームで、スレッドとダイジェストに一覧にあるチャンネルをそれぞれ指定して `update-brief-settings` を呼ぶ                              | 200。`briefChannelId`・`briefChannelName`・`digestChannelId`・`digestChannelName` が指定したチャンネルになり、`briefThreadsEnabled`・`digestEnabled`・`digestTime`・`taskReminderDays` が送った値になる。`guildId`・`channelId` とほかの項目は変わらない |
+| AC-17 | 設定があるチームで 3 つの保存をそれぞれ呼び、書き込みを、コード 14（UNAVAILABLE）の例外と、コードの無い例外で失敗させる                        | いずれも、その例外のまま失敗する。`updateDiscordSettings` は `failed-precondition` にならず、2 つの API は 400 とエラー文言を返さない。`update-channel` のギルドコマンドの登録は 0 回                                                                    |
+| AC-18 | `update-channel` と、チャンネルを指定した `update-brief-settings` がチャンネル一覧を問い合わせている間に、設定を削除し、問い合わせも失敗させる | いずれも 502 と、今の一覧の取得の失敗の文言。設定のドキュメントは無いまま。ギルドコマンドの登録は 0 回                                                                                                                                                   |
 
-AC-1〜AC-9 は Firestore Emulator で確かめる（代替の Firestore では、`update` の失敗のコードを確かめられないため）。
+AC-1〜AC-9・AC-15・AC-16 は Firestore Emulator で確かめる（代替の Firestore では、`update` の失敗のコードと、実際に保存される内容を確かめられないため）。AC-17・AC-18 は、代替の Firestore を使うユニットテストで確かめる（AC-17 の失敗は、代替が例外を投げて起こす。AC-18 は書き込みに進まない）。
 
 ## 影響ファイル（想定）
 
 - `functions/src/teams/updateDiscordSettings.ts`（書き込みと、merge の理由のコメント）
 - `src/app/api/discord/update-channel/route.ts`、`src/app/api/discord/update-brief-settings/route.ts`
 - `src/components/team/DiscordSettingsSection.tsx`
-- `tests/emulator/`: AC-1〜AC-9 のテストを足す
-- `tests/unit/discord/updateChannel.test.ts`・`updateBriefSettings.test.ts`: 代替の Firestore に `update` を足し、書き込みの確認を `update` に替える
-- `tests/unit/teams/discordWebhookRemoval.test.ts`: 代替の Firestore に `update` を足す。AC-7 の前半は、設定が無い状態から保存できる前提なので、設定を置いてから保存する
-- `tests/unit/teams/discordNotifyToggleRollback.test.tsx`、`tests/e2e/settings/discord-notify-toggle.spec.ts`: AC-10 を足す
+- `tests/emulator/`: AC-1〜AC-9・AC-15・AC-16 のテストを足す
+- `tests/unit/discord/updateChannel.test.ts`・`updateBriefSettings.test.ts`: 代替の Firestore に `update` を足し、書き込みの確認を `update` に替える。AC-14（2 つの API。設定が無いチームのスタッフ）・AC-17・AC-18 を足す
+- `tests/unit/teams/discordWebhookRemoval.test.ts`: 代替の Firestore に `update` を足す。AC-7 の前半は、設定が無い状態から保存できる前提なので、設定を置いてから保存する。変更仕様の AC-14（`updateDiscordSettings`。設定が無いチームのスタッフ）と AC-17 を足す
+- `tests/unit/teams/discordNotifyToggleRollback.test.tsx`、`tests/e2e/settings/discord-notify-toggle.spec.ts`: AC-10 を足す。AC-11 の `internal`・`permission-denied` は前者に足す（通信の切断は、後者の今の AC-8 が確かめている）
+- `tests/unit/teams/discordSettingsReload.test.tsx`: AC-13 を足す。AC-12 は、このファイルの今の AC-11 が確かめているので足さない
 
 ## 制約・注意
 
 - 権限: 3 つの保存はメンバーだけ
-- Discord への問い合わせに失敗したとき（502）の動きは変えない。解除の処理で Bot が退出した後、設定が消える前に届いた通知チャンネルの変更は、この失敗になりうる
+- Discord への問い合わせに失敗したとき（502）の動きは変えない。解除の処理は Bot を退出させた後に設定を消すので、この間に問い合わせた通知チャンネルの変更と、チャンネルを指定したスレッドとダイジェストの設定の保存は、解除が原因でも接続のエラーではなく、この失敗になりうる
 
 ## 根拠・仮定
 
