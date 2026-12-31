@@ -2,6 +2,7 @@ import { defined } from '../../helpers/defined';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 import { selectDropdownOption } from '../../helpers/dropdown';
+import { deleteE2ETaskItems } from '../../helpers/e2eTasks';
 
 /**
  * タスクの一覧（/gantt/list）・所属者詳細の「担当中のタスク」・ダッシュボードの「締切が近いタスク」
@@ -82,7 +83,10 @@ async function deleteFromList(page: Page, row: Locator) {
 
 test('メンバー: キーボードで一覧へ切り替え、担当者で絞り込み、行から詳細を開いて完了にする（AC-21・AC-22・AC-24・AC-27・AC-121）', async ({
   page,
+  request,
 }) => {
+  // 件数を数えるので、同じ実行のリトライに残った 1 回目のタスクを先に消す
+  await deleteE2ETaskItems(request);
   const stamp = Date.now();
   const parent = `E2E一覧の親 ${stamp}`;
   const child = `E2E一覧の子 ${stamp}`;
@@ -178,7 +182,10 @@ test('メンバー: キーボードで一覧へ切り替え、担当者で絞り
 
 test('所属者詳細の「担当中のタスク」と、担当者を指定して開く一覧（AC-26・AC-30）', async ({
   page,
+  request,
 }) => {
+  // 件数を数えるので、同じ実行のリトライに残った 1 回目のタスクを先に消す
+  await deleteE2ETaskItems(request);
   const stamp = Date.now();
   const parent = `E2E担当の親 ${stamp}`;
   const child = `E2E担当の子 ${stamp}`;
