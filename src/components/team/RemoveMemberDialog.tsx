@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { removeTeamMember } from '@/lib/repositories/teams';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import type { TeamMember } from '@/types/entities';
 
 interface RemoveMemberDialogProps {
@@ -23,6 +25,12 @@ export function RemoveMemberDialog({
 }: RemoveMemberDialogProps) {
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useCloseOnTeamChange(true, removing, () => {
+    // 閉じると失敗の表示が消えるので、表示済みの失敗も含めて toast に出す
+    if (error) toast.error(error);
+    onClose();
+  });
 
   async function handleConfirm() {
     setRemoving(true);

@@ -12,6 +12,7 @@ import {
   priorityLine,
   PRIORITIES,
   EXTRA_LABELS,
+  ghJson,
 } from './lib.mjs';
 
 /** task: 作業中に見つけた範囲外の課題 / finding: レビューで出た共通指摘（コメント数 = 発生回数） */
@@ -26,6 +27,17 @@ const LABELS = {
 // bug: 作業中に見つけたバグ。本文に必須見出し（BUG_SECTIONS）が無いと起票しない。
 // bug は agent-found に加えて既存の bug ラベルを付ける（bug は作り直さず、色・説明を上書きしない）
 LABELS.bug = { ...LABELS.task, extra: 'bug' };
+// キーは CLI の引数ではなく本文の行にする。手順とスクリプトは版がずれて動き、古いスクリプトは知らない引数で失敗するため
+const findingKeys = (text) => [...text.matchAll(/^指摘キー:[ \t]*(\S.*?)\s*$/gm)].map((m) => m[1]);
+// 再実行で同じ指摘を追記すると、finding の発生回数（コメント数）が増える。
+// 1 件にまとめた記録は、未記録のキーが 1 つでもあれば追記する
+function isRecorded(number, keys) {
+  if (!keys.length) return false;
+  const issue = ghJson(['issue', 'view', String(number), '--json', 'body,comments']);
+  const recorded = new Set([issue, ...issue.comments].flatMap((c) => findingKeys(c.body)));
+  return keys.every((k) => recorded.has(k));
+}
+
 const { values: v } = args({
   kind: { type: 'string' },
   title: { type: 'string' },
@@ -89,7 +101,9 @@ for (const l of [label, priorityLabel].filter(Boolean)) {
 const title = v.title.trim();
 const dup = findOpenIssueByTitle(label.name, title);
 
-if (dup) {
+if (dup && isRecorded(dup.number, findingKeys(rawBody))) {
+  console.log(`記録済みのため追記しない: ${dup.url}`);
+} else if (dup) {
   sh('gh', ['issue', 'comment', String(dup.number), '--body-file', bodyFile]);
   console.log(`既存 Issue に追記: ${dup.url}`);
 } else {
