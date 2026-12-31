@@ -4,7 +4,7 @@ import { db } from '../lib/admin';
 import { claimOnce } from '../discord/claimOnce';
 import { notifyDiscord } from '../discord/notifyDiscord';
 import { discordBotToken } from '../discord/botToken';
-import type { DiscordEmbed, DiscordEmbedField } from '../discord/sendWebhook';
+import type { DiscordEmbed, DiscordEmbedField } from '../discord/rest';
 
 const REGION = 'asia-northeast1';
 

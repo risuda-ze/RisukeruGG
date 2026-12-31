@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { getAdminFirestore } from '@/lib/firebase/admin';
+import { registerGuildCommands } from '@/lib/discord/registerGuildCommands';
 import { fetchGuildTextChannels } from '@/lib/discord/sendBotMessage';
 import { verifyBearerToken } from '@/lib/firebase/verifyBearerToken';
 import { toTeamRole } from '@/lib/utils/teamRoles';
@@ -7,6 +8,7 @@ import { toTeamRole } from '@/lib/utils/teamRoles';
 /**
  * 接続済みチームの Discord 通知チャンネルを変更する。
  * Bot 招待フローをやり直さずに、通知先チャンネルだけを更新できる。
+ * 保存のたびにギルドコマンドを登録し直す（同じチャンネルの保存し直しで定義の変更を反映するため）。
  *
  * 認証: Firebase Bearer トークン必須。対象チームのメンバーのみ変更可能。
  * channelId は Bot トークンで取得した実チャンネル一覧と照合して検証する（改ざん防止）。
@@ -65,6 +67,13 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // channelId と表示用のチャンネル名を保存
   await configRef.set({ channelId, channelName: channel.name }, { merge: true });
+
+  try {
+    await registerGuildCommands(guildId);
+  } catch (err) {
+    // コマンド登録失敗はログのみ（設定保存は成功させる）
+    console.error('[discord/update-channel] ギルドコマンド登録失敗:', err);
+  }
 
   return Response.json({ success: true });
 }

@@ -627,16 +627,15 @@ describe('同じ変更の記録が 2 回届いたとき（IN-003-5）', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('AC-9: Webhook だけのチームでも、同じ記録が 2 回届いたら送信は 1 回だけ', async () => {
+  it('AC-1: Webhook だけのチームには何も送らず、処理済みの記録も作らない', async () => {
     const created = createdRecord();
-    const url = 'https://discord.com/api/webhooks/1/abc';
-    fake.store.set(`${T}/discord/config`, { webhookUrl: url });
-    const fetchMock = vi.fn(async (_url: string) => new Response(null, { status: 204 }));
+    fake.store.set(`${T}/discord/config`, { webhookUrl: 'https://discord.com/api/webhooks/1/abc' });
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     await notifyTaskItemOperation('t1', created, 'e9');
-    await notifyTaskItemOperation('t1', created, 'e9');
-    expect(fetchMock.mock.calls.map(([target]) => target)).toEqual([url]);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+    expect(notified()).toEqual([]);
   });
 });
 

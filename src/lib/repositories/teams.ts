@@ -1,4 +1,4 @@
-import type { Unsubscribe } from 'firebase/firestore';
+import type { FirestoreError, Unsubscribe } from 'firebase/firestore';
 import { doc, getDoc, getDocs, collection, onSnapshot } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '@/lib/firebase/client';
@@ -106,11 +106,16 @@ export function subscribeTeam(teamId: string, callback: (team: Team | null) => v
 
 export function subscribeMembers(
   teamId: string,
-  callback: (members: TeamMember[]) => void
+  callback: (members: TeamMember[]) => void,
+  onError: (err: FirestoreError) => void
 ): Unsubscribe {
-  return onSnapshot(collection(db, 'teams', teamId, 'members'), (snap) => {
-    callback(snap.docs.map((d) => toTeamMember(d.id, d.data() as Record<string, unknown>)));
-  });
+  return onSnapshot(
+    collection(db, 'teams', teamId, 'members'),
+    (snap) => {
+      callback(snap.docs.map((d) => toTeamMember(d.id, d.data() as Record<string, unknown>)));
+    },
+    onError
+  );
 }
 
 // Admin SDK 経由で Security Rules をバイパスするため CF を使用する
@@ -174,7 +179,6 @@ export const switchActiveTeam = httpsCallable<
 export const updateDiscordSettings = httpsCallable<
   {
     teamId: string;
-    webhookUrl: string;
     guildId?: string;
     channelId?: string;
     notifyOnTaskCreate: boolean;
