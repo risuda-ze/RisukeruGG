@@ -59,6 +59,7 @@ export default defineConfig({
         '**/e2e/settings/discord-notify-toggle.spec.ts',
         '**/e2e/settings/playbooks.spec.ts',
         '**/e2e/settings/categories.spec.ts',
+        '**/e2e/settings/ai-preset-labels.spec.ts',
         '**/e2e/navigation.spec.ts',
         '**/e2e/gantt/gantt.spec.ts',
         '**/e2e/gantt/bulk-delete-team-switch.spec.ts',

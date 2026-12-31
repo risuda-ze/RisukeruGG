@@ -21,13 +21,10 @@ interface CreateCollabSessionDraftData {
   participants: CollabParticipantInput[];
   proposedDates: string[]; // ISO 文字列
   icon?: string;
-  /** 「コピーして新規作成」で元のコラボから引き継ぐ値（CO-020）。通常の新規作成では渡さない */
+  /** 必須。古い画面は渡さないので、型を信用せず検査する */
   partnerName?: unknown;
   expiresInDays?: unknown;
 }
-
-/** 有効期限の指定がない作成（通常の新規作成）は作成から30日で失効 */
-const EXPIRES_IN_DAYS = 30;
 
 /**
  * コラボ詳細画面「新規追加」用の作成 CF。
@@ -41,9 +38,10 @@ const EXPIRES_IN_DAYS = 30;
 export const createCollabSessionDraft = onCall(
   { region: 'asia-northeast1' },
   async (request: CallableRequest<CreateCollabSessionDraftData>) => {
-    const { teamId, title, content, participants, proposedDates, icon } = request.data;
-    const partnerName = request.data.partnerName ?? '';
-    const expiresInDays = request.data.expiresInDays ?? EXPIRES_IN_DAYS;
+    const { teamId, title, content, participants, proposedDates, icon, expiresInDays } =
+      request.data;
+    const partnerName =
+      typeof request.data.partnerName === 'string' ? request.data.partnerName.trim() : '';
 
     return withErrorBoundary(
       'createCollabSessionDraft',
@@ -79,8 +77,15 @@ export const createCollabSessionDraft = onCall(
           throw new HttpsError('invalid-argument', '参加者の形式が不正です');
         }
 
-        if (typeof partnerName !== 'string' || partnerName.length > 100) {
-          throw new HttpsError('invalid-argument', 'コラボ相手名の形式が不正です');
+        if (!partnerName) {
+          // 相手名の入力欄が無い古い画面にも届くので、再読み込みを案内する
+          throw new HttpsError(
+            'invalid-argument',
+            'コラボ相手名を入力してください。入力欄が表示されていないときは、ページを再読み込みしてください'
+          );
+        }
+        if (partnerName.length > 100) {
+          throw new HttpsError('invalid-argument', 'コラボ相手名は100文字以内で入力してください');
         }
         if (!isValidExpiresInDays(expiresInDays)) {
           throw new HttpsError('invalid-argument', '有効期限は1〜30日で設定してください');

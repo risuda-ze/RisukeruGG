@@ -16,6 +16,7 @@ import { useAuthStore } from '@/stores/auth';
 import { Icon } from '@/components/ui/Icon';
 import { Badge, badgeVariants } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Input, fieldClass, fieldLabelClass } from '@/components/ui/Input';
 import { Pressable } from '@/components/ui/Pressable';
 import { cn } from '@/lib/utils/cn';
 import { DialogShell } from '@/components/ui/Dialog';
@@ -183,6 +184,12 @@ export function CollabDetailModal({
   const [editingTitle, setEditingTitle] = useState(isNew);
   const [titleValue, setTitleValue] = useState(session?.title ?? duplicateFrom?.title ?? '');
 
+  /* コラボ相手名・有効期限（新規作成だけで使う。コピーは元の値を初期値にする: CO-020） */
+  const [partnerName, setPartnerName] = useState((duplicateFrom?.partnerName ?? '').trim());
+  const [expiresInDays, setExpiresInDays] = useState(
+    duplicateFrom ? inheritedExpiresInDays(duplicateFrom) : 30
+  );
+
   /* 内容編集 */
   const [editingContent, setEditingContent] = useState(false);
   const [contentValue, setContentValue] = useState(session?.content ?? '');
@@ -327,6 +334,11 @@ export function CollabDetailModal({
       setCreateError('タイトルを入力してください');
       return;
     }
+    const trimmedPartnerName = partnerName.trim();
+    if (!trimmedPartnerName) {
+      setCreateError('コラボ相手名を入力してください');
+      return;
+    }
     if (participants.length === 0) {
       setCreateError('参加者を1人以上追加してください');
       return;
@@ -344,10 +356,8 @@ export function CollabDetailModal({
         participants,
         proposedDates,
         icon: iconValue,
-        ...(duplicateFrom && {
-          partnerName: duplicateFrom.partnerName,
-          expiresInDays: inheritedExpiresInDays(duplicateFrom),
-        }),
+        partnerName: trimmedPartnerName,
+        expiresInDays,
       });
       onSaved?.();
       onClose();
@@ -688,6 +698,45 @@ export function CollabDetailModal({
                 {format(session.confirmedDate, 'M月d日（E） HH:mm', { locale: ja })}
               </div>
             </div>
+          )}
+
+          {isNew && (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="collab-partner-name" className={fieldLabelClass}>
+                    コラボ相手名
+                  </label>
+                  {/* 読み上げ名を「コラボ相手名」だけにするため label の外に置く */}
+                  <Badge variant="warning">必須</Badge>
+                </div>
+                <Input
+                  id="collab-partner-name"
+                  value={partnerName}
+                  onChange={(e) => setPartnerName(e.target.value)}
+                  maxLength={100}
+                  required
+                  placeholder="コラボ相手の名前を入力..."
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="collab-expires-in-days" className={fieldLabelClass}>
+                  有効期限（作成からの日数）
+                </label>
+                <select
+                  id="collab-expires-in-days"
+                  value={expiresInDays}
+                  onChange={(e) => setExpiresInDays(Number(e.target.value))}
+                  className={cn(fieldClass, 'h-11')}
+                >
+                  {Array.from({ length: 30 }, (_, i) => i + 1).map((days) => (
+                    <option key={days} value={days}>
+                      {days}日
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
           )}
 
           {/* 内容 */}

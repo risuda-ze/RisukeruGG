@@ -179,7 +179,6 @@ export const switchActiveTeam = httpsCallable<
 export const updateDiscordSettings = httpsCallable<
   {
     teamId: string;
-    webhookUrl: string;
     guildId?: string;
     channelId?: string;
     notifyOnTaskCreate: boolean;
