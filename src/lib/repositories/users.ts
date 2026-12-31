@@ -1,5 +1,5 @@
 import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
-import type { DocumentData, Unsubscribe } from 'firebase/firestore';
+import type { DocumentData, FirestoreError, Unsubscribe } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import type { ThemePreference } from '@/types/entities';
 
@@ -23,9 +23,18 @@ export async function updateUserTheme(uid: string, theme: ThemePreference): Prom
   await updateDoc(doc(db, 'users', uid), { theme });
 }
 
-/** users/{uid} を購読する。ドキュメントが無い間は callback を呼ばない */
-export function subscribeUserDoc(uid: string, callback: (data: DocumentData) => void): Unsubscribe {
-  return onSnapshot(doc(db, 'users', uid), (snap) => {
-    if (snap.exists()) callback(snap.data());
-  });
+/**
+ * users/{uid} を購読する。ドキュメントが無いことも分かるように、その場合は null を渡す。
+ * fromCache が true の null は、サーバーに届かず（オフライン）有無を確かめられていないことを表す
+ */
+export function subscribeUserDoc(
+  uid: string,
+  callback: (data: DocumentData | null, fromCache: boolean) => void,
+  onError: (err: FirestoreError) => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => callback(snap.exists() ? snap.data() : null, snap.metadata.fromCache),
+    onError
+  );
 }
