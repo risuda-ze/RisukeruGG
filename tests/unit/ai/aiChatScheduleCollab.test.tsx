@@ -241,6 +241,66 @@ describe('AI 相談にスケジュールとコラボ調整を渡す', () => {
     ]);
   });
 
+  it('開始がちょうど 7 日前の予定は渡し、それより前に始まった予定は終了が先でも渡さない', async () => {
+    await openTeam();
+    await list('t1', 'schedules', [
+      schedule('edge', 'ちょうど 7 日前', '2026-12-07T00:00:00Z'),
+      {
+        ...schedule('over', '7 日前の 1 分前', '2026-12-06T23:59:00Z'),
+        endAt: ts('2026-12-15T00:00:00Z'),
+      },
+    ]);
+    await list('t1', 'collabSessions', []);
+    await expectSent();
+    expect(context().schedules.map((s: { title: string }) => s.title)).toEqual(['ちょうど 7 日前']);
+  });
+
+  it('予定は開始の早いほうから 60 件まで渡す', async () => {
+    await openTeam();
+    const titles = Array.from({ length: 61 }, (_, i) => `予定${i}`);
+    const docs = titles.map((title, i) =>
+      schedule(title, title, new Date(Date.UTC(2026, 11, 15, i)).toISOString())
+    );
+    await list('t1', 'schedules', docs.reverse());
+    await list('t1', 'collabSessions', []);
+    await expectSent();
+    expect(context().schedules.map((s: { title: string }) => s.title)).toEqual(titles.slice(0, 60));
+  });
+
+  it('コラボ調整は全ての状態を渡す', async () => {
+    const statuses = ['open', 'confirmed', 'cancelled', 'expired'];
+    await openTeam();
+    await list('t1', 'schedules', []);
+    await list(
+      't1',
+      'collabSessions',
+      statuses.map((status) => ({ ...collab(status, status, '2026-12-01T00:00:00Z'), status }))
+    );
+    await expectSent();
+    expect(
+      context()
+        .collabs.map((c: { status: string }) => c.status)
+        .sort()
+    ).toEqual([...statuses].sort());
+  });
+
+  it('コラボ調整は作成の新しいほうから 10 件まで渡す', async () => {
+    await openTeam();
+    await list('t1', 'schedules', []);
+    const titles = Array.from({ length: 11 }, (_, i) => `コラボ${i}`);
+    await list(
+      't1',
+      'collabSessions',
+      titles.map((title, i) =>
+        collab(title, title, new Date(Date.UTC(2026, 11, 1, i)).toISOString())
+      )
+    );
+    await expectSent();
+    expect(context().collabs.map((c: { title: string }) => c.title)).toEqual(
+      titles.slice(1).reverse()
+    );
+  });
+
   it('スタッフにもコラボ調整を渡す（閲覧は所属者）', async () => {
     await openTeam('staff');
     await list('t1', 'schedules', []);
@@ -276,10 +336,27 @@ describe('AI 相談にスケジュールとコラボ調整を渡す', () => {
       expect(context()[key]).toEqual([]);
     });
 
+    it('値が届いた後に購読が失敗したら、表示を出して前の値を渡さない', async () => {
+      await list('t1', path, [doc]);
+      await emit(() => listener(`teams/t1/${path}`).error(new Error('permission-denied')));
+      expect(alerts()).toEqual([error]);
+      await expectSent();
+      expect(context()[key]).toEqual([]);
+    });
+
+    it('オフラインでもキャッシュに値があれば、表示を出さずに渡す', async () => {
+      await list('t1', path, [doc], true);
+      expect(alerts()).toEqual([]);
+      await expectSent();
+      expect(context()[key]).toMatchObject([{ title: doc.title }]);
+    });
+
     it('オフラインで空なら表示して送信でき、サーバーから 0 件が届いたら表示を消す', async () => {
       await list('t1', path, [], true);
       expect(alerts()).toEqual([error]);
       await expectSent();
+      // 送信後は会話中の画面
+      expect(alerts()).toEqual([error]);
 
       await list('t1', path, []);
       expect(alerts()).toEqual([]);
