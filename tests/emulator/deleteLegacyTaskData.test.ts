@@ -63,7 +63,7 @@ const execute = (apply = false) => {
   lines = [];
   return run(db, { apply, log: (line: string) => lines.push(line) });
 };
-const cli = (args: string[], env: NodeJS.ProcessEnv = {}) =>
+const cli = (args: string[], env: Record<string, string> = {}) =>
   spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: 'utf8',
     env: { ...process.env, GCLOUD_PROJECT: PROJECT, ...env },
@@ -108,8 +108,8 @@ it('AC-1・AC-5: 引数なしは接続先と件数を出し、中身を出さず
   expect(res.stdout).toContain('対象: 11 件（チーム 2 件）');
   expect(res.stdout + res.stderr).not.toContain(SECRET);
   expect(await remaining(OLD)).toHaveLength(Object.keys(OLD).length);
-  // 子プロセスでの firebase-admin の読み込みは、既定の 5 秒を超えることがある
-}, 30_000);
+  // 子プロセスでの firebase-admin の読み込みは、負荷があると 1 回で 30 秒を超える（起動 1 回あたり 60 秒）
+}, 60_000);
 
 it('AC-2・AC-3・AC-5・AC-6: --apply は旧データだけを消し、流し直すと対象は 0 件', async () => {
   expect(await execute(true)).toBe(0);
@@ -173,4 +173,5 @@ it('AC-9: 知らない引数と、接続先の設定が無いときは、終了�
   expect(noTarget.status).toBe(1);
   expect(noTarget.stderr).toContain('FIREBASE_SERVICE_ACCOUNT_KEY 環境変数が設定されていません');
   expect(await remaining(OLD)).toHaveLength(Object.keys(OLD).length);
-}, 30_000);
+  // 子プロセスを 2 回起動する
+}, 120_000);
