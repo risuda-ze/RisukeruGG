@@ -66,6 +66,7 @@ export default defineConfig({
         '**/e2e/gantt/list.spec.ts',
         '**/e2e/gantt/status-subscribe-error.spec.ts',
         '**/e2e/team/leave-team-subscription.spec.ts',
+        '**/e2e/team/leave-team-switch.spec.ts',
         '**/e2e/team/member-filter.spec.ts',
         '**/e2e/team/account-menu-team-switch.spec.ts',
         '**/e2e/team/team-tab.spec.ts',
