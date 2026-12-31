@@ -27,6 +27,8 @@ description: パッチバージョンアップ時に、正本仕様（docs/仕�
 ## 起票
 
 1. 候補をまとめ、同じ現象（同じ事柄の食い違いが複数ファイルにあるもの）は 1 件にする
-2. `gh issue list --state open --search "<要約の語> in:title"` で既存 Issue を探し、同じ内容があれば起票しない
-3. 1 件ずつ本文を一時ファイルに書き、`node scripts/agent/file-issue.mjs --kind task --title "<タイトル>" --body-file <本文> --priority 高|中|低 --reason "<理由>"` で起票する（file-issue スキル）
+2. `gh issue list --state open --limit 1000` で open Issue の一覧を取り、タイトルで照合する。似たタイトルは `gh issue view <番号>` で本文を開き、同じ内容なら起票しない
+   - `--search`・`--label` などの絞り込みは付けない。検索 API に切り替わり、作成直後の Issue を見落とすことがある
+   - 取れた件数が `--limit` と同じなら、増やして取り直す
+3. 1 件ずつ本文を一時ファイルに書き、`node scripts/agent/file-issue.mjs --kind task|bug --title "<タイトル>" --body-file <本文> --priority 高|中|低 --reason "<理由>"` で起票する（file-issue スキル）。`--kind`・ラベル・本文の見出しは `reference/issue-format.md` に従う
 4. 起票した URL を分類ごとに並べて報告する。0 件なら「指摘なし」と走査した SHA を報告する
