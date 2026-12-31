@@ -21,6 +21,7 @@ import {
 import { toJstWallClock, type DateRange } from '@/lib/taskItems/dates';
 import { formatDateRange, formatItemDates } from '@/lib/taskItems/gantt';
 import {
+  SAVE_ERROR,
   TaskItemOperationError,
   canStaffChangeStatus,
   changeTaskItemStatus,
@@ -42,7 +43,6 @@ import { TaskItemDatesFields, toDatesInput } from './TaskItemDatesFields';
 import { useConfirmWiden } from './useConfirmWiden';
 
 const NONE = '';
-const SAVE_ERROR = '保存に失敗しました。時間をおいてもう一度お試しください';
 
 interface Props {
   itemId: string;
