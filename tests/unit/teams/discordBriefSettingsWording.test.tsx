@@ -26,7 +26,6 @@ beforeEach(async () => {
         teamId="t1"
         idToken="token"
         config={{ briefThreadsEnabled: false } as DiscordTeamConfig}
-        onSaved={() => {}}
       />
     )
   );
@@ -110,7 +109,6 @@ it('AC-112: 保存済みの [0, 3] で開き直すと、同じチェックが入
         teamId="t1"
         idToken="token"
         config={{ taskReminderDays: [0, 3] } as DiscordTeamConfig}
-        onSaved={() => {}}
       />
     )
   );
