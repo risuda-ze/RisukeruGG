@@ -30,7 +30,7 @@ export function LeaveTeamDialog({
   const hasOtherTeams = useAuthStore((s) => s.teamIds.some((id) => id !== teamId));
 
   useCloseOnTeamChange(open, loading, () => {
-    // 実行中にチームが変わって失敗したら、閉じた後も見えるよう toast に出す
+    // 閉じると失敗の表示が消えるので、表示済みの失敗も含めて toast に出す
     if (error) toast.error(error);
     setError(null);
     onClose();

@@ -27,7 +27,7 @@ export function RemoveMemberDialog({
   const [error, setError] = useState<string | null>(null);
 
   useCloseOnTeamChange(true, removing, () => {
-    // 実行中にチームが変わって失敗したら、閉じた後も見えるよう toast に出す
+    // 閉じると失敗の表示が消えるので、表示済みの失敗も含めて toast に出す
     if (error) toast.error(error);
     onClose();
   });
