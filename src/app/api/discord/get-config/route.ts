@@ -35,7 +35,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // 通知トグルは未設定をデフォルト有効（opt-out）として扱う
   const config: DiscordTeamConfig = {
-    webhookUrl: (data.webhookUrl as string | undefined) ?? '',
     guildId: (data.guildId as string | undefined) ?? undefined,
     channelId: (data.channelId as string | undefined) ?? undefined,
     channelName: (data.channelName as string | undefined) ?? undefined,
