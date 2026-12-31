@@ -98,12 +98,16 @@ test('AC-9: 通知チャンネルを変更すると、設定を読み直さず�
   await expect(open).toBeVisible({ timeout: 15000 });
   const before = loads;
   await open.click();
-  // 変更のフォームは、スレッドとダイジェストの節より前にある
+  // 変更のフォームは、スレッドとダイジェストの節より前にある。
+  // フォームが出る前は先頭の select が別の欄になるので、描画を待ってから操作する
+  const cancel = page.getByRole('button', { name: 'キャンセル' });
+  await expect(cancel).toBeVisible();
   const channel = page.locator('main select').first();
   await channel.selectOption('ch_chat');
   await page.getByRole('button', { name: '保存する' }).first().click();
   await expect(page.getByText('通知チャンネル: #雑談')).toBeVisible();
   await open.click();
+  await expect(cancel).toBeVisible();
   await expect(channel).toHaveValue('ch_chat');
   expect(loads).toBe(before);
 });
