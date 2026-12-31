@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
@@ -15,6 +16,7 @@ import {
 } from '@/lib/repositories/taskStatuses';
 import { createCategory, updateCategory, deleteCategory } from '@/lib/repositories/categories';
 import { countTaskItemsByStatus } from '@/lib/repositories/taskItems';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -130,6 +132,7 @@ function KanbanStatusSettings() {
 
   const [deleteConfirmColumn, setDeleteConfirmColumn] = useState<TaskStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
+  useCloseOnTeamChange(deleteConfirmColumn !== null, deleting, () => setDeleteConfirmColumn(null));
 
   if (!teamId) {
     return (
@@ -195,24 +198,30 @@ function KanbanStatusSettings() {
     }
   }
 
+  // 失敗した書き込みは Firestore が取り消して購読に流し直すので、ここで並びは戻さない
+  async function saveOrder(teamId: string, reordered: TaskStatus[]) {
+    try {
+      await reorderColumns(
+        teamId,
+        reordered.map((c, i) => ({ id: c.id, order: i }))
+      );
+    } catch {
+      toast.error('ステータスの並び替えに失敗しました');
+    }
+  }
+
   async function handleMoveUp(index: number) {
     if (index === 0 || !teamId) return;
     const reordered = [...columns];
     [reordered[index - 1], reordered[index]] = [reordered[index], reordered[index - 1]];
-    await reorderColumns(
-      teamId,
-      reordered.map((c, i) => ({ id: c.id, order: i }))
-    );
+    await saveOrder(teamId, reordered);
   }
 
   async function handleMoveDown(index: number) {
     if (index === columns.length - 1 || !teamId) return;
     const reordered = [...columns];
     [reordered[index], reordered[index + 1]] = [reordered[index + 1], reordered[index]];
-    await reorderColumns(
-      teamId,
-      reordered.map((c, i) => ({ id: c.id, order: i }))
-    );
+    await saveOrder(teamId, reordered);
   }
 
   const fallbackColumn = deleteConfirmColumn
@@ -327,97 +336,103 @@ function KanbanStatusSettings() {
       {isMember && (
         <Card>
           <h4 className="text-sm font-medium text-text mb-3">ステータスを追加</h4>
-          <form onSubmit={handleAddColumn} className="space-y-3">
-            <Input
-              label=""
-              value={newColName}
-              onChange={(e) => setNewColName(e.target.value)}
-              placeholder="ステータス名"
-              maxLength={30}
-              error={addError ?? undefined}
-            />
+          <form onSubmit={handleAddColumn}>
+            {/* 一覧を読み込めていない間は order が決まらないので、追加させない。
+                min-w-0 は、長い名前で fieldset がカードより広がらないように付ける */}
+            <fieldset disabled={columnsError} className="min-w-0 space-y-3">
+              <Input
+                label=""
+                value={newColName}
+                onChange={(e) => setNewColName(e.target.value)}
+                placeholder="ステータス名"
+                maxLength={30}
+                error={addError ?? undefined}
+              />
 
-            {/* アイコン選択 */}
-            <div>
-              <p className="text-[12px] font-medium text-text-muted mb-1.5">アイコン（任意）</p>
-              <div className="flex gap-1.5 flex-wrap">
-                <Pressable
-                  type="button"
-                  onClick={() => setNewColIcon(null)}
-                  className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
-                    newColIcon === null
-                      ? 'border-brand-2 bg-primary/35'
-                      : 'border-transparent bg-surface hover:bg-card'
-                  }`}
-                  title="なし"
-                >
-                  <span className="text-[10px] text-text-muted font-bold">—</span>
-                </Pressable>
-                {TASK_ICON_OPTIONS.map((icon) => (
+              {/* アイコン選択 */}
+              <div>
+                <p className="text-[12px] font-medium text-text-muted mb-1.5">アイコン（任意）</p>
+                <div className="flex gap-1.5 flex-wrap">
                   <Pressable
-                    key={icon}
                     type="button"
-                    onClick={() => setNewColIcon(icon)}
+                    onClick={() => setNewColIcon(null)}
                     className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
-                      newColIcon === icon
+                      newColIcon === null
                         ? 'border-brand-2 bg-primary/35'
                         : 'border-transparent bg-surface hover:bg-card'
                     }`}
-                    title={icon}
+                    title="なし"
                   >
-                    <span className="material-icons text-[18px] text-text">{icon}</span>
+                    <span className="text-[10px] text-text-muted font-bold">—</span>
                   </Pressable>
-                ))}
-              </div>
-            </div>
-
-            {/* カラー選択 */}
-            <div>
-              <p className="text-[12px] font-medium text-text-muted mb-1.5">カラー</p>
-              <div className="flex gap-1.5 flex-wrap">
-                {DEFAULT_COLORS.map((color) => (
-                  <Pressable
-                    key={color}
-                    type="button"
-                    onClick={() => setNewColColor(color)}
-                    className={`w-6 h-6 rounded-full border-2 transition-all ${newColColor === color ? 'border-text scale-110' : 'border-transparent'}`}
-                    style={{ backgroundColor: color }}
-                    aria-label={`色 ${color}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* プレビュー */}
-            {newColName && (
-              <div className="flex items-center gap-2 py-2">
-                <div
-                  className="w-7 h-7 rounded-[6px] flex items-center justify-center"
-                  style={{ background: `${newColColor}26`, color: newColColor }}
-                >
-                  {newColIcon ? (
-                    <span className="material-icons text-[16px]">{newColIcon}</span>
-                  ) : (
-                    <span
-                      className="w-3 h-3 rounded-full"
-                      style={{ backgroundColor: newColColor }}
-                    />
-                  )}
+                  {TASK_ICON_OPTIONS.map((icon) => (
+                    <Pressable
+                      key={icon}
+                      type="button"
+                      onClick={() => setNewColIcon(icon)}
+                      className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
+                        newColIcon === icon
+                          ? 'border-brand-2 bg-primary/35'
+                          : 'border-transparent bg-surface hover:bg-card'
+                      }`}
+                      title={icon}
+                    >
+                      <span className="material-icons text-[18px] text-text">{icon}</span>
+                    </Pressable>
+                  ))}
                 </div>
-                <span className="text-[13px] font-semibold text-text">{newColName}</span>
               </div>
-            )}
 
-            {atStatusLimit && <p className="text-[12px] text-text-muted">{STATUS_LIMIT_MESSAGE}</p>}
+              {/* カラー選択 */}
+              <div>
+                <p className="text-[12px] font-medium text-text-muted mb-1.5">カラー</p>
+                <div className="flex gap-1.5 flex-wrap">
+                  {DEFAULT_COLORS.map((color) => (
+                    <Pressable
+                      key={color}
+                      type="button"
+                      onClick={() => setNewColColor(color)}
+                      className={`w-6 h-6 rounded-full border-2 transition-all ${newColColor === color ? 'border-text scale-110' : 'border-transparent'}`}
+                      style={{ backgroundColor: color }}
+                      aria-label={`色 ${color}`}
+                    />
+                  ))}
+                </div>
+              </div>
 
-            <Button
-              type="submit"
-              size="sm"
-              loading={adding}
-              disabled={!newColName.trim() || atStatusLimit}
-            >
-              追加する
-            </Button>
+              {/* プレビュー */}
+              {newColName && (
+                <div className="flex items-center gap-2 py-2">
+                  <div
+                    className="w-7 h-7 rounded-[6px] flex items-center justify-center"
+                    style={{ background: `${newColColor}26`, color: newColColor }}
+                  >
+                    {newColIcon ? (
+                      <span className="material-icons text-[16px]">{newColIcon}</span>
+                    ) : (
+                      <span
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: newColColor }}
+                      />
+                    )}
+                  </div>
+                  <span className="text-[13px] font-semibold text-text">{newColName}</span>
+                </div>
+              )}
+
+              {atStatusLimit && (
+                <p className="text-[12px] text-text-muted">{STATUS_LIMIT_MESSAGE}</p>
+              )}
+
+              <Button
+                type="submit"
+                size="sm"
+                loading={adding}
+                disabled={!newColName.trim() || atStatusLimit}
+              >
+                追加する
+              </Button>
+            </fieldset>
           </form>
         </Card>
       )}
@@ -598,6 +613,7 @@ function CategorySettings() {
 
   const [deleteConfirm, setDeleteConfirm] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
+  useCloseOnTeamChange(deleteConfirm !== null, deleting, () => setDeleteConfirm(null));
 
   if (!teamId) {
     return (
@@ -726,98 +742,105 @@ function CategorySettings() {
       {isMember && (
         <Card>
           <h4 className="text-sm font-medium text-text mb-3">カテゴリを追加</h4>
-          <form onSubmit={handleAdd} className="space-y-3">
-            <Input
-              label=""
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="カテゴリ名"
-              maxLength={30}
-              error={addError ?? undefined}
-            />
+          <form onSubmit={handleAdd}>
+            {/* 一覧を読み込めていない間は order が決まらないので、追加させない。
+                min-w-0 は、長い名前で fieldset がカードより広がらないように付ける */}
+            <fieldset disabled={categoriesError} className="min-w-0 space-y-3">
+              <Input
+                label=""
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="カテゴリ名"
+                maxLength={30}
+                error={addError ?? undefined}
+              />
 
-            {/* アイコン選択 */}
-            <div>
-              <p className="text-[12px] font-medium text-text-muted mb-1.5">アイコン（任意）</p>
-              <div className="flex gap-1.5 flex-wrap">
-                <Pressable
-                  type="button"
-                  onClick={() => setNewIcon(null)}
-                  className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
-                    newIcon === null
-                      ? 'border-brand-2 bg-primary/35'
-                      : 'border-transparent bg-surface hover:bg-card'
-                  }`}
-                  title="なし"
-                >
-                  <span className="text-[10px] text-text-muted font-bold">—</span>
-                </Pressable>
-                {TASK_ICON_OPTIONS.map((icon) => (
+              {/* アイコン選択 */}
+              <div>
+                <p className="text-[12px] font-medium text-text-muted mb-1.5">アイコン（任意）</p>
+                <div className="flex gap-1.5 flex-wrap">
                   <Pressable
-                    key={icon}
                     type="button"
-                    onClick={() => setNewIcon(icon)}
+                    onClick={() => setNewIcon(null)}
                     className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
-                      newIcon === icon
+                      newIcon === null
                         ? 'border-brand-2 bg-primary/35'
                         : 'border-transparent bg-surface hover:bg-card'
                     }`}
-                    title={icon}
+                    title="なし"
                   >
-                    <span className="material-icons text-[18px] text-text">{icon}</span>
+                    <span className="text-[10px] text-text-muted font-bold">—</span>
                   </Pressable>
-                ))}
-              </div>
-            </div>
-
-            {/* カラー選択 */}
-            <div>
-              <p className="text-[12px] font-medium text-text-muted mb-1.5">カラー</p>
-              <div className="flex gap-1.5 flex-wrap">
-                {DEFAULT_COLORS.map((color) => (
-                  <Pressable
-                    key={color}
-                    type="button"
-                    onClick={() => setNewColor(color)}
-                    className={`w-6 h-6 rounded-full border-2 transition-all ${
-                      newColor === color ? 'border-text scale-110' : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: color }}
-                    aria-label={`色 ${color}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* プレビュー */}
-            {newName && (
-              <div className="flex items-center gap-2 py-1">
-                <div
-                  className="w-7 h-7 rounded-[6px] flex items-center justify-center"
-                  style={{ background: `${newColor}26`, color: newColor }}
-                >
-                  {newIcon ? (
-                    <span className="material-icons text-[16px]">{newIcon}</span>
-                  ) : (
-                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: newColor }} />
-                  )}
+                  {TASK_ICON_OPTIONS.map((icon) => (
+                    <Pressable
+                      key={icon}
+                      type="button"
+                      onClick={() => setNewIcon(icon)}
+                      className={`w-8 h-8 rounded-[6px] flex items-center justify-center border-2 transition-all ${
+                        newIcon === icon
+                          ? 'border-brand-2 bg-primary/35'
+                          : 'border-transparent bg-surface hover:bg-card'
+                      }`}
+                      title={icon}
+                    >
+                      <span className="material-icons text-[18px] text-text">{icon}</span>
+                    </Pressable>
+                  ))}
                 </div>
-                <Badge
-                  className="text-[12px] normal-case tracking-normal"
-                  style={{
-                    background: `${newColor}22`,
-                    color: newColor,
-                    border: `1px solid ${newColor}44`,
-                  }}
-                >
-                  {newName}
-                </Badge>
               </div>
-            )}
 
-            <Button type="submit" size="sm" loading={adding} disabled={!newName.trim()}>
-              追加する
-            </Button>
+              {/* カラー選択 */}
+              <div>
+                <p className="text-[12px] font-medium text-text-muted mb-1.5">カラー</p>
+                <div className="flex gap-1.5 flex-wrap">
+                  {DEFAULT_COLORS.map((color) => (
+                    <Pressable
+                      key={color}
+                      type="button"
+                      onClick={() => setNewColor(color)}
+                      className={`w-6 h-6 rounded-full border-2 transition-all ${
+                        newColor === color ? 'border-text scale-110' : 'border-transparent'
+                      }`}
+                      style={{ backgroundColor: color }}
+                      aria-label={`色 ${color}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* プレビュー */}
+              {newName && (
+                <div className="flex items-center gap-2 py-1">
+                  <div
+                    className="w-7 h-7 rounded-[6px] flex items-center justify-center"
+                    style={{ background: `${newColor}26`, color: newColor }}
+                  >
+                    {newIcon ? (
+                      <span className="material-icons text-[16px]">{newIcon}</span>
+                    ) : (
+                      <span
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: newColor }}
+                      />
+                    )}
+                  </div>
+                  <Badge
+                    className="text-[12px] normal-case tracking-normal"
+                    style={{
+                      background: `${newColor}22`,
+                      color: newColor,
+                      border: `1px solid ${newColor}44`,
+                    }}
+                  >
+                    {newName}
+                  </Badge>
+                </div>
+              )}
+
+              <Button type="submit" size="sm" loading={adding} disabled={!newName.trim()}>
+                追加する
+              </Button>
+            </fieldset>
           </form>
         </Card>
       )}

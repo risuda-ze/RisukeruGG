@@ -38,8 +38,12 @@ async function gotoCollabs(page: Page) {
   await expect(board(page)).toBeVisible({ timeout: 15000 });
 }
 
-/** 新規作成モーダルからコラボを 1 件作成する（タイトル・外部参加者・候補日程 1 件） */
-async function createCollab(page: Page, title: string) {
+const partnerInput = (page: Page) => modal(page).getByLabel('コラボ相手名', { exact: true });
+const daysSelect = (page: Page) =>
+  modal(page).getByLabel('有効期限（作成からの日数）', { exact: true });
+
+/** 新規作成モーダルを開き、タイトル・外部参加者・候補日程 1 件を入れる */
+async function fillCollabForm(page: Page, title: string) {
   await page.getByRole('button', { name: 'コラボ調整開始' }).click();
   await expect(modal(page)).toBeVisible({ timeout: 5000 });
 
@@ -60,7 +64,12 @@ async function createCollab(page: Page, title: string) {
   await page.getByText('2099/12/31（木） 10:00', { exact: true }).click();
   await expect(page.getByTestId('mini-calendar')).toHaveCount(0);
   await page.getByRole('button', { name: '追加', exact: true }).last().click();
+}
 
+/** 新規作成モーダルからコラボを 1 件作成する */
+async function createCollab(page: Page, title: string) {
+  await fillCollabForm(page, title);
+  await partnerInput(page).fill('テスト相手');
   await page.getByRole('button', { name: '新規追加' }).click();
   await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
 }
@@ -123,6 +132,72 @@ test.describe('SC-001〜SC-008: taro でサインイン', () => {
       const title = uniqueTitle('E2E新規作成');
       await createCollab(page, title);
       await expect(zoneRows(page, 'adjust').filter({ hasText: title })).toHaveCount(1);
+    });
+  });
+
+  test.describe('コラボ相手名と有効期限（CO-001・CO-036）', () => {
+    test('AC-1: 新規作成フォームに相手名（必須）と有効期限（初期値 30 日）が出る', async ({
+      page,
+    }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      await page.getByRole('button', { name: 'コラボ調整開始' }).click();
+
+      await expect(partnerInput(page)).toHaveValue('');
+      await expect(modal(page).getByText('必須', { exact: true })).toBeVisible();
+      await expect(daysSelect(page)).toHaveValue('30');
+      await expect(daysSelect(page).locator('option')).toHaveText(
+        Array.from({ length: 30 }, (_, i) => `${i + 1}日`)
+      );
+    });
+
+    test('AC-2: 相手名が空・空白だけなら作成しない', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      const title = uniqueTitle('E2E相手名なし');
+      await fillCollabForm(page, title);
+
+      for (const name of ['', ' 　']) {
+        await partnerInput(page).fill(name);
+        await page.getByRole('button', { name: '新規追加' }).click();
+        await expect(modal(page).getByText('コラボ相手名を入力してください')).toBeVisible();
+        await expect(modal(page).getByRole('heading', { level: 2 })).toHaveText(title);
+      }
+      await modal(page).getByRole('button', { name: '閉じる' }).click();
+      await expect(rows(page).filter({ hasText: title })).toHaveCount(0);
+    });
+
+    test('AC-3: 入れた相手名と有効期限が、一覧とコピーのフォームに出る', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      const title = uniqueTitle('E2E相手名');
+      await fillCollabForm(page, title);
+      await partnerInput(page).fill('テスト相手');
+      await daysSelect(page).selectOption('7');
+      await page.getByRole('button', { name: '新規追加' }).click();
+      await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
+
+      const adjustRow = zoneRows(page, 'adjust').filter({ hasText: title });
+      await expect(adjustRow).toContainText('テスト相手');
+      await adjustRow.getByRole('button', { name: '詳細' }).click();
+      await modal(page).getByRole('button', { name: '承諾' }).click();
+      await modal(page).getByRole('button', { name: '調整を確定' }).click();
+      await expect(modal(page)).not.toBeVisible({ timeout: 10000 });
+
+      const fixedRow = zoneRows(page, 'fixed').filter({ hasText: title });
+      await fixedRow.getByRole('button', { name: '詳細' }).click();
+      await modal(page).getByRole('button', { name: 'コピーして新規作成' }).click();
+      await expect(partnerInput(page)).toHaveValue('テスト相手');
+      await expect(daysSelect(page)).toHaveValue('7');
+    });
+
+    test('AC-5: 既存のコラボの詳細画面に入力欄が無い', async ({ page }) => {
+      await page.setViewportSize(PC_VIEWPORT);
+      await gotoCollabs(page);
+      await rows(page).first().click();
+      await expect(modal(page)).toBeVisible();
+      await expect(partnerInput(page)).toHaveCount(0);
+      await expect(daysSelect(page)).toHaveCount(0);
     });
   });
 

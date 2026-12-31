@@ -2,8 +2,8 @@ import { defined } from '../../helpers/defined';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-// 状態（taskStatuses）・カテゴリの購読の失敗で、各画面が読み込み中で止まらずエラーを出す（emulator 専用）。日時の欠けたデータの変換失敗は、直せば開き直さず戻る
-// Security Rules は変えない。専用の利用者とソロチーム（onUserCreate）に状態・担当タスク・メンバーを足し、ほかの spec・シードには触れない
+// 状態・カテゴリの購読の失敗でエラーを出し読み込み中で止まらないこと、設定画面の追加フォームの無効と並び替えの失敗、日時の欠損は直せば開き直さず戻ること（emulator 専用）
+// Security Rules は変えない。専用の利用者とソロチーム（onUserCreate）に状態・カテゴリ・担当タスク・メンバーを足し、ほかの spec・シードには触れない
 
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -15,7 +15,8 @@ const FIRESTORE = 'http://localhost:8080/v1/projects/demo-risukeru/databases/(de
 const OWNER = { Authorization: 'Bearer owner' };
 
 type Fields = Record<string, unknown>;
-let user: { email: string; uid: string; teamId: string; member: Fields };
+const noMember: Fields = {};
+let user = { email: '', uid: '', teamId: '', member: noMember };
 
 async function readFields(request: APIRequestContext, path: string): Promise<Fields | null> {
   const res = await request.get(`${FIRESTORE}/${path}`, { headers: OWNER });
@@ -55,6 +56,8 @@ test.beforeAll(async ({ request }) => {
   );
   expect(signUp.ok()).toBe(true);
   const uid = ((await signUp.json()) as { localId: string }).localId;
+  // この後で失敗しても afterAll が利用者を消せるように、先に入れる
+  user = { ...user, email, uid };
   let teamId = '';
   await expect
     .poll(
@@ -107,6 +110,31 @@ test.beforeAll(async ({ request }) => {
   });
 });
 
+// 作った利用者とチームを消す
+test.afterAll(async ({ request }) => {
+  if (!user.uid) return;
+  // teamId が取れる前に失敗したときは、利用者だけを消す
+  if (user.teamId) {
+    const team = `teams/${user.teamId}`;
+    for (const sub of ['members', 'taskStatuses', 'categories', 'taskItems', 'taskItemEvents']) {
+      const res = await request.get(`${FIRESTORE}/${team}/${sub}`, { headers: OWNER });
+      const { documents = [] } = (await res.json()) as { documents?: { name: string }[] };
+      for (const { name } of documents) {
+        await request.delete(`http://localhost:8080/v1/${name}`, { headers: OWNER });
+      }
+    }
+    const code = (await readFields(request, team))?.teamCode as { stringValue: string } | undefined;
+    if (code)
+      await request.delete(`${FIRESTORE}/teamCodes/${code.stringValue}`, { headers: OWNER });
+    await request.delete(`${FIRESTORE}/${team}`, { headers: OWNER });
+  }
+  await request.delete(`${FIRESTORE}/users/${user.uid}`, { headers: OWNER });
+  await request.post(
+    'http://localhost:9098/identitytoolkit.googleapis.com/v1/projects/demo-risukeru/accounts:delete',
+    { headers: OWNER, data: { localId: user.uid } }
+  );
+});
+
 /** メンバーに戻してからサインインし、画面を開く */
 async function openAsMember(page: Page, path: string) {
   await writeDoc(page.request, `teams/${user.teamId}/members/${user.uid}`, user.member);
@@ -122,15 +150,23 @@ async function openAsMember(page: Page, path: string) {
 }
 
 /**
+ * メンバーから外す（isTeamMember が偽になる）。画面の読み込みが終わってから呼ぶ。
+ * これだけなら状態の購読は評価し直されず一覧が残り、書き込みだけが拒否される（並び替えの保存の失敗で使う）。
+ */
+async function removeMember(page: Page) {
+  const res = await page.request.delete(`${FIRESTORE}/teams/${user.teamId}/members/${user.uid}`, {
+    headers: OWNER,
+  });
+  expect(res.ok()).toBe(true);
+}
+
+/**
  * メンバーから外し、指定のドキュメントを書き換えて、その購読だけをルールで拒否させる。画面の読み込みが終わってから呼ぶ。
  * Emulator は開いている購読のルールを、購読先のドキュメントが変わったときにだけ評価し直すため、拒否される読み取りは書き換えた先の購読だけになる。
  * タスク（taskItems）は読み込みが済んでいて変更が無いので拒否されない。members の購読も拒否されるが、タスクの表示には使わない。
  */
 async function deny(page: Page, path: string, fields: Fields) {
-  const res = await page.request.delete(`${FIRESTORE}/teams/${user.teamId}/members/${user.uid}`, {
-    headers: OWNER,
-  });
-  expect(res.ok()).toBe(true);
+  await removeMember(page);
   await writeDoc(page.request, `teams/${user.teamId}/${path}`, fields);
 }
 const denyStatuses = (page: Page) => deny(page, 'taskStatuses/todo', statusFields());
@@ -207,6 +243,84 @@ test.describe('カテゴリの購読の失敗', () => {
     await expect(categoryError(page)).toBeVisible();
     await expect(page.getByText(CATEGORY_NAME)).toHaveCount(0);
     await expect(page.getByText('カテゴリがありません')).toHaveCount(0);
+  });
+});
+
+test.describe('設定画面の追加フォームと並び替え', () => {
+  const addForm = (page: Page, placeholder: string) =>
+    page.locator('form').filter({ has: page.getByPlaceholder(placeholder) });
+
+  for (const { kind, other, deny: denyList } of [
+    { kind: 'ステータス', other: 'カテゴリ', deny: denyStatuses },
+    { kind: 'カテゴリ', other: 'ステータス', deny: denyCategories },
+  ]) {
+    test(`${kind}の一覧の購読に失敗している間は、追加フォームを無効にする`, async ({ page }) => {
+      await openAsMember(page, '/settings/categories');
+      const form = addForm(page, `${kind}名`);
+      const name = form.getByPlaceholder(`${kind}名`);
+      const submit = form.getByRole('button', { name: '追加する' });
+      await name.fill('追加しない名前', { timeout: 30000 });
+      await expect(submit).toBeEnabled();
+
+      await denyList(page);
+      await expect(
+        page.getByRole('alert').filter({ hasText: `${kind}を読み込めませんでした` })
+      ).toBeVisible();
+      await expect(name).toBeDisabled();
+      await expect(submit).toBeDisabled();
+      await expect(form.getByTitle('flag')).toBeDisabled();
+      await expect(addForm(page, `${other}名`).getByPlaceholder(`${other}名`)).toBeEnabled();
+
+      // 開き直して購読できれば、使える状態に戻る
+      await openAsMember(page, '/settings/categories');
+      await expect(name).toBeEnabled({ timeout: 30000 });
+    });
+  }
+
+  test('幅 375px で長い名前を入れても、追加フォームの入力欄は広がらない', async ({ page }) => {
+    await openAsMember(page, '/settings/categories');
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const kind of ['カテゴリ', 'ステータス']) {
+      const form = addForm(page, `${kind}名`);
+      const name = form.getByPlaceholder(`${kind}名`);
+      await name.fill('W'.repeat(30), { timeout: 30000 });
+      const formWidth = defined(await form.boundingBox()).width;
+      expect(defined(await name.boundingBox()).width).toBeLessThanOrEqual(formWidth);
+    }
+  });
+
+  test('並び替えの保存に失敗したら、並びを操作の前に戻してエラーを出す', async ({ page }) => {
+    const second = `teams/${user.teamId}/taskStatuses/second`;
+    await writeDoc(page.request, second, {
+      ...statusFields(),
+      name: str('確認中'),
+      order: { integerValue: '1' },
+    });
+    try {
+      await openAsMember(page, '/settings/categories');
+      const moveUp = page.getByRole('button', { name: '上へ移動' });
+      // 「上へ移動」を持つ行は状態の一覧の行だけ
+      const rows = page.locator('div.gap-3').filter({ has: moveUp });
+      const error = page.getByText('ステータスの並び替えに失敗しました');
+      await expect(rows).toHaveText([/未着手/, /確認中/], { timeout: 30000 });
+
+      await moveUp.nth(1).click();
+      await expect(rows).toHaveText([/確認中/, /未着手/]);
+      // 保存の完了を待ってから権限を外す
+      await expect
+        .poll(async () => (await readFields(page.request, second))?.order)
+        .toEqual({ integerValue: '0' });
+      await expect(error).toHaveCount(0);
+
+      await removeMember(page);
+      await moveUp.nth(1).click();
+      await expect(error).toBeVisible();
+      await expect(rows).toHaveText([/確認中/, /未着手/]);
+      expect((await readFields(page.request, second))?.order).toEqual({ integerValue: '0' });
+    } finally {
+      const res = await page.request.delete(`${FIRESTORE}/${second}`, { headers: OWNER });
+      expect(res.ok()).toBe(true);
+    }
   });
 });
 

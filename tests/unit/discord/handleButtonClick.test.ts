@@ -26,7 +26,7 @@ const state = vi.hoisted((): { port: unknown; session: Record<string, unknown> |
 }));
 const resolveDiscordActor = vi.hoisted(() => vi.fn());
 const registerSchedule = vi.hoisted(() => vi.fn(async () => 'sch_1'));
-const deleteSession = vi.hoisted(() => vi.fn(async () => {}));
+const deleteSessionUnlessPending = vi.hoisted(() => vi.fn(async () => {}));
 /** 提案の書き戻し。代役のセッションに反映する */
 const restorePendingProposals = vi.hoisted(() =>
   vi.fn(async (_guildId: string, proposals: unknown, _initiator: unknown) => {
@@ -67,7 +67,7 @@ vi.mock('@/app/api/discord/interactions/sessionManager', async (importOriginal) 
     return read;
   },
   restorePendingProposals,
-  deleteSession,
+  deleteSessionUnlessPending,
   clearPendingProposals: async () => {},
 }));
 vi.mock('@/app/api/discord/interactions/register/registerSchedule', () => ({ registerSchedule }));
@@ -129,7 +129,7 @@ beforeEach(() => {
   state.port = port;
   resolveDiscordActor.mockReset();
   registerSchedule.mockClear();
-  deleteSession.mockClear();
+  deleteSessionUnlessPending.mockClear();
   restorePendingProposals.mockClear();
   loadTaskLookups.mockClear();
   readPaths.length = 0;
@@ -158,7 +158,7 @@ describe('/risukerugg の登録', () => {
       expect.objectContaining({ type: 'item.created', actorId: 'u_member', source: 'discord' }),
     ]);
     expect(replies()).toEqual([`✅ タスク「サムネ作成」を登録したよ！（ID: ${item.id}）`]);
-    expect(deleteSession).toHaveBeenCalledWith('g1');
+    expect(deleteSessionUnlessPending).toHaveBeenCalledWith('g1');
   });
 
   it('締切 12/20 の task は、実行環境の時刻帯に依らず JST の日の境界の終日で保存される', async () => {
@@ -208,7 +208,7 @@ describe('/risukerugg の登録', () => {
     await confirm();
     expect(port.commits).toEqual([]);
     expect(replies()).toEqual(['❌ タスクの登録・更新はメンバーのみ行えます。']);
-    expect(deleteSession).not.toHaveBeenCalled();
+    expect(deleteSessionUnlessPending).not.toHaveBeenCalled();
     expect(state.session?.pendingProposals).toEqual([TASK]);
   });
 
@@ -220,7 +220,7 @@ describe('/risukerugg の登録', () => {
     expect(replies()).toEqual([
       '❌ Discord ユーザー名が登録されていないため、タスクを登録・更新できません。RisukeruGG の個人設定で登録してください。',
     ]);
-    expect(deleteSession).not.toHaveBeenCalled();
+    expect(deleteSessionUnlessPending).not.toHaveBeenCalled();
     expect(state.session?.pendingProposals).toEqual([TASK]);
   });
 
@@ -240,7 +240,7 @@ describe('/risukerugg の登録', () => {
     await confirm();
     expect(registerSchedule).not.toHaveBeenCalled();
     expect(port.commits).toEqual([]);
-    expect(deleteSession).not.toHaveBeenCalled();
+    expect(deleteSessionUnlessPending).not.toHaveBeenCalled();
     expect(state.session?.pendingProposals).toEqual([SCHEDULE, TASK]);
   });
 
@@ -272,7 +272,7 @@ describe('/risukerugg の登録', () => {
       expect(registerSchedule).toHaveBeenCalledTimes(1);
       expect(port.commits).toEqual([]);
       expect(replies()).toEqual(lines(DONE, NOT_FOUND, rest(1)));
-      expect(deleteSession).not.toHaveBeenCalled();
+      expect(deleteSessionUnlessPending).not.toHaveBeenCalled();
       expect(state.session?.pendingProposals).toEqual([MISSING]);
     });
 
@@ -303,7 +303,7 @@ describe('/risukerugg の登録', () => {
       expect(registerSchedule).not.toHaveBeenCalled();
       expect(replies()).toEqual(lines(NOT_FOUND, rest(2)));
       expect(state.session?.pendingProposals).toEqual([MISSING, SCHEDULE]);
-      expect(deleteSession).not.toHaveBeenCalled();
+      expect(deleteSessionUnlessPending).not.toHaveBeenCalled();
     });
 
     it('AC-5: 操作層以外のエラーは「登録中にエラーが発生しました」を返し、ログに残す', async () => {
@@ -320,7 +320,7 @@ describe('/risukerugg の登録', () => {
 
   it('AC-8: 全件成功してセッションの削除に失敗すると、ログに残し、キャンセルを案内する', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    deleteSession.mockRejectedValueOnce(new Error('firestore down'));
+    deleteSessionUnlessPending.mockRejectedValueOnce(new Error('firestore down'));
     propose(SCHEDULE);
     await confirm();
     expect(replies()).toEqual([
@@ -331,6 +331,14 @@ describe('/risukerugg の登録', () => {
     ]);
     expect(error).toHaveBeenCalledWith('Discord Bot セッション削除エラー:', expect.any(Error));
     error.mockRestore();
+  });
+
+  it('AC-11: 無効な提案のときにセッションの削除に失敗すると、返信の後に同じ例外で終わる', async () => {
+    const failure = new Error('firestore down');
+    deleteSessionUnlessPending.mockRejectedValueOnce(failure);
+    propose({ type: 'unknown' });
+    await expect(confirm()).rejects.toBe(failure);
+    expect(replies()).toEqual(['登録データが無効です。もう一度 AI に依頼してみてください。']);
   });
 
   describe('提案の取り出しと書き戻し（IN-020-4）', () => {

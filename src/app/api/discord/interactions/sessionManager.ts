@@ -125,3 +125,16 @@ export async function deleteSession(guildId: string): Promise<void> {
   const db = getAdminFirestore();
   await db.doc(`discord_sessions/${guildId}`).delete();
 }
+
+/**
+ * 「登録する」の処理が終わるときの削除（IN-020-4）。処理中に出た新しい提案があれば残す。
+ * 判定と削除を分けると、間に書かれた提案が消えるためトランザクションにする。
+ */
+export async function deleteSessionUnlessPending(guildId: string): Promise<void> {
+  const db = getAdminFirestore();
+  const ref = db.doc(`discord_sessions/${guildId}`);
+  await db.runTransaction(async (tx) => {
+    const session = toSession(await tx.get(ref));
+    if (!session?.pendingProposals?.length) tx.delete(ref);
+  });
+}

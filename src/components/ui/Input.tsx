@@ -1,7 +1,7 @@
 'use client';
 
 import type { InputHTMLAttributes } from 'react';
-import { forwardRef } from 'react';
+import { forwardRef, useId } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -18,7 +18,9 @@ export const fieldLabelClass = 'eyebrow text-text-2';
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, hint, className, id, ...props }, ref) => {
-    const inputId = id !== undefined && id !== '' ? id : label?.toLowerCase().replace(/\s+/g, '-');
+    // label の文言から作ると、同じラベルの欄が並ぶ画面で id が重複する（#693）
+    const autoId = useId();
+    const inputId = id !== undefined && id !== '' ? id : autoId;
     return (
       <div className="flex flex-col gap-1.5">
         {label && (

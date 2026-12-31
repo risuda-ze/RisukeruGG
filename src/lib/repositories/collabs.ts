@@ -158,8 +158,8 @@ const createCollabSessionDraftFn = httpsCallable<
     participants: CollabParticipant[];
     proposedDates: string[];
     icon?: string;
-    partnerName?: string;
-    expiresInDays?: number;
+    partnerName: string;
+    expiresInDays: number;
   },
   { sessionId: string }
 >(functions, 'createCollabSessionDraft');
@@ -177,9 +177,8 @@ export async function createCollabSessionDraft(
     participants: CollabParticipant[];
     proposedDates: Date[];
     icon?: string;
-    /* 「コピーして新規作成」で元のコラボから引き継ぐ値（CO-020） */
-    partnerName?: string;
-    expiresInDays?: number;
+    partnerName: string;
+    expiresInDays: number;
   }
 ): Promise<string> {
   const res = await createCollabSessionDraftFn({

@@ -7,7 +7,6 @@ import { signInWithEmulator } from '../../helpers/auth';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const CONFIG = {
-  webhookUrl: '',
   guildId: 'guild1',
   channelId: 'ch_notify',
   channelName: 'お知らせ',
