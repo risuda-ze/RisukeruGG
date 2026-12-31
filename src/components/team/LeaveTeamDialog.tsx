@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { leaveTeam, useAuthStore } from '@/stores/auth';
 
 interface LeaveTeamDialogProps {
@@ -26,6 +28,13 @@ export function LeaveTeamDialog({
   const [error, setError] = useState<string | null>(null);
   // 退出後にほかの所属チームが残らないときだけ、新しいソロチームが作られる
   const hasOtherTeams = useAuthStore((s) => s.teamIds.some((id) => id !== teamId));
+
+  useCloseOnTeamChange(open, loading, () => {
+    // 実行中にチームが変わって失敗したら、閉じた後も見えるよう toast に出す
+    if (error) toast.error(error);
+    setError(null);
+    onClose();
+  });
 
   const handleLeave = async () => {
     if (isLastMemberWithOthers) return;
