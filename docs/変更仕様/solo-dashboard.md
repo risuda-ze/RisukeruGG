@@ -42,7 +42,7 @@
   | 4   | `members` が 0 件（2・3 以外）                                                                                  | 1 と同じ `Spinner`                                                               |
   | 5   | `members` が 1 件                                                                                               | 通常のダッシュボード。右カラムの「チームメンバー」欄の位置に、欄の代わりにカード |
   | 6   | `members` が 2 件以上                                                                                           | 通常のダッシュボード（今と同じ）                                                 |
-  - 2 は `members` の件数を見ない。失敗しても、前のチームの `members`・`currentTeam` が残ることがあるため。条件は #891 の `AIChatPage` の `teamLoadError` と同じ
+  - 2 は `members` の件数を見ない。失敗しても、前のチームの `members`・`currentTeam` が残ることがあるため。条件は `src/components/ai/AIChatPage.tsx` の `teamLoadError` と同じ
   - 5・6 は `membersStatus` が `'loading'` でも出す。アクティブチームが変わる間も前の `members` が残るため、読み込み中に戻すと、「脱退して参加」で退出後のチームもソロチームのときに、途中でカードが消え、参加の失敗のエラーが出なくなる
   - 「チームメンバー」欄の見出し・「管理 →」も、ソロチームでは出さない
 
@@ -59,7 +59,7 @@
   | 同じ操作で、退出後のアクティブチームの所属者が 2 人以上と届いた（ほかに所属していた、所属者 2 人以上のチームに替わったとき）                      | 上の行と同じ                                                                                                               | 届くとカードが消え、所属者 2 人以上の表示になる。続く参加に失敗しても、エラーは残らない（今と同じ。#923 で扱い、この変更では直さない） |
   | `users/{uid}` の購読だけが失敗した                                                                                                                | `userDocStatus` が `'error'`、`membersStatus` は変わらない                                                                 | 今の表示を続ける。表示中のチームの所属者は読めているため                                                                               |
   - 「前の表示」は、前のチームの所属者での表示。ほかの欄は `currentTeam` のチームを読むので、所属者より先に新しいチームの内容に替わることがある
-  - アカウントメニューの「チーム変更」は、切り替えの後に画面を再読み込みする（`src/components/layout/TeamSwitcher.tsx:52`）。再読み込みの後は、前の表示ではなく `Spinner` から始まる
+  - チームスイッチャー（PC のサイドバーと、アカウントメニューの「チーム変更」）は、切り替えの後に画面を再読み込みする（`src/components/layout/TeamSwitcher.tsx:52`）。再読み込みの後は、前の表示ではなく `Spinner` から始まる
   - エラーになるとカードも消えるので、入力中のチームコードは残らない
 
 - カードの位置と幅:
@@ -70,7 +70,7 @@
   - 規約改定のお知らせ: 閉じていなければ出す
   - 告知バナー: LIGHT プランで 768px 未満のときだけ出す。PARTY プランでは出さない
 - 再利用:
-  - `userDocStatus`・`membersStatus`（`src/stores/auth.ts`。PR #891 が足す）。新しい状態は足さない
+  - `userDocStatus`・`membersStatus`（`src/stores/auth.ts` の既存の状態）。新しい状態は足さない
   - カードと作成モーダルは今の JSX を使う。3 と 5 の両方で使うので、`page.tsx` の中で 1 つの変数にまとめる。新しいコンポーネントのファイルは作らない
 - 互換性: データの読み込みは増えない（今もソロチームで、描画の前に購読・読み込みをしている）。所属者 2 人以上のチームの表示は、読み込み中にカードが出なくなることと、読み込みの失敗でエラーになることのほかは変わらない。段階リリースは要らない
 
@@ -107,19 +107,32 @@
   - 利用者は、`tests/e2e/gantt/status-subscribe-error.spec.ts` と同じく Auth Emulator の `signUp` で作り、`onUserCreate` が作るソロチームを使う（プランは LIGHT）。シードの利用者・チームは変えない
   - 状態 1 件と締切のあるタスク 1 件を置き、`upcoming-task-item` が 1 件出るのを待ってから確かめる
   - 位置と幅は `boundingBox()` で比べる。画面の幅に収まるとは、左端が 0 以上、右端が画面の幅以下のこと
+- 既存の E2E `tests/e2e/gantt/status-subscribe-error.spec.ts` の `/dashboard` の 2 件: 本人の所属者ドキュメントを消して購読を失敗させるので、所属者の購読も失敗し、画面全体が AC-10 の表示に替わる。タスク・カテゴリのエラーは出ないため、次のように変える
+  - 「ダッシュボード: タスクの数字・締切が近いタスクを出さず、エラーを出す」は、所属者の購読の失敗の確認に変える（AC-15 の最初の段を、実際の購読で確かめる）。`upcoming-task-item` と「タスク完了率」が出るのを待ち、`denyStatuses` の代わりに `removeMember` だけを行う。`role="alert"` に「チームの情報を読み込めませんでした」が出て、「タスク完了率」・「完了タスク数」・`upcoming-task-item` が 0 件になることを見る。テスト名も内容に合わせる
+  - 「カテゴリの購読の失敗」の繰り返しから `/dashboard` を外す。ほかの画面の確認は変えない
+- ダッシュボードで、所属者は読めていて、状態かカテゴリの購読だけが失敗したときの表示（今と同じ）は、`tests/unit/taskItems/dashboardTaskItems.test.tsx` で確かめる
+  - 状態の失敗: 既存の「状態の購読に失敗したら、…」のまま
+  - カテゴリの失敗: 1 件足す。カテゴリの購読が失敗し、タスクを 1 件読めたとき、`role="alert"` に「カテゴリを読み込めませんでした」が出て、`upcoming-task-item` は 1 件出たまま。`useCategoryStore` の代役の `error` をテストごとに変えられるようにし、代役に `CATEGORY_LOAD_ERROR` を足す（無いと、エラーを出す描画で落ちる）
 
 ## 影響ファイル（想定）
 
 - `src/app/(protected)/dashboard/page.tsx`（「ソロ（チーム未所属）オンボーディング」のコメントも、表示の条件に合わせる）
 - `tests/unit/teams/dashboardSolo.test.tsx`（新規）
 - `tests/e2e/dashboard-solo.spec.ts`（新規）、`playwright.config.ts`（emulator の `testMatch` に足す）
-- `tests/e2e/gantt/status-subscribe-error.spec.ts`: 「ダッシュボードはメンバーが 1 人のチームではタスクの集計を出さないので、もう 1 人加える」のコメントを、「所属者 2 人以上のチームの表示で確かめるため、もう 1 人加える」に直す。加える処理は変えない
+- `tests/unit/taskItems/dashboardTaskItems.test.tsx`: カテゴリの購読の失敗を 1 件足す（検証方法のとおり）。既存の 6 件は変えない
+- `tests/e2e/gantt/status-subscribe-error.spec.ts`: `/dashboard` の 2 件を検証方法のとおりに変え、コメントを 2 か所直す
+  - 冒頭の「（1 で members の購読も評価し直されて拒否されるが、タスクの表示には使わない）」: 「1 で members の購読も拒否される。ダッシュボードは画面全体が「チームの情報を読み込めませんでした」に替わるので、1 だけを行ってその表示を確かめる。ほかの画面のタスク・カテゴリの表示には影響しない」に直す
+  - 「ダッシュボードはメンバーが 1 人のチームではタスクの集計を出さないので、もう 1 人加える」: 「所属者 2 人以上のチームの表示で確かめるため、もう 1 人加える」に直す。加える処理は変えない
 
-変更しない既存のテスト: `tests/unit/taskItems/dashboardTaskItems.test.tsx`、`tests/e2e/visual.spec.ts`、`tests/e2e/gantt/list.spec.ts`。どれも所属者 2 人以上のチームで確かめていて、変えずに通る。
+変えずに通る既存のテスト（`tests/` で `/dashboard` を開くものと、`DashboardPage` を描画するものの残り全部）:
+
+- `dashboardTaskItems.test.tsx` の既存の 6 件: `useAuthStore` の代役に `currentTeamId`・`userDocStatus`・`membersStatus` が無いが、`'error'` と一致せず、`members` が 2 件なので、処理の流れの 6 になる
+- `tests/e2e/visual.spec.ts`・`tests/e2e/gantt/list.spec.ts`: シードの、所属者 2 人以上のチームで開く
+- `tests/e2e/login.spec.ts`: 未認証で開き、`/login` へ移ることだけを見る
+- `tests/helpers/auth.ts` の `signInWithEmulator`: `/dashboard` を開くが、レイアウトの `main` が出るのを待つだけ
 
 ## 制約・注意
 
-- 実装の順番: PR #891 のマージ後に、最新の `develop` を取り込んでから実装する。#891 が足す `userDocStatus`・`membersStatus` が無いと、チーム未参加と読み込み中を区別できない
 - 権限: 変更なし。ソロチームの 1 人はメンバー（`member`）で、各欄のデータを読める
 - 初回ログインの直後は、`onUserCreate` が `users/{uid}` を作るまでアクティブチームが無いため、カードだけが出る（AC-9）。作られると、読み込み中を経てソロチームの表示に変わる
 
@@ -133,12 +146,12 @@
 - 告知バナーをソロチームにも出す理由: 決定の列挙には無いが、替えるのは「チームメンバー」欄だけと決まっている。PL-002 も、LIGHT プランに出す条件に所属者数を含めていない
 - チーム未参加でカードだけを出す理由: 決定は所属者 1 人のときだけを変えている。ほかの欄はどれもチームのデータで、読む先が無い。`/team` も、チーム未参加では参加・作成の案内だけを出す（TE-015）
 - 読み込み中に全面の `Spinner` を出す理由: 欄の位置だけを読み込み中にする案は、プランも分からないため PARTY プランの人に告知バナーが一瞬出る（`myMember?.plan ?? 'light'`）。PL-003 に反する
-- 仮定: 読み込みの失敗では、`Spinner` や前のチームの表示のままにせず、エラーを出す。所属者を表示した後の失敗も含む。文言は、#891 が AI 相談に出す「チームの情報を読み込めませんでした。…」の前半に揃える
+- 根拠: PR #910 のコメント（2026-12-31、持ち主の決定）。所属者を読み込めないときは、ダッシュボード全体を「チームの情報を読み込めませんでした」に替える（TE-026-5 のとおり。所属者を表示した後の失敗も含む）。文言は、AI 相談に出る「チームの情報を読み込めませんでした。…」の前半に揃える
   - 表示した後の失敗で画面全体をエラーに替える理由: 残る `members` は、前のチームか、もう読めないチームのもの。ほかの欄が読む `currentTeam` も、前のチームのままのことがある。前の表示にエラーを添える案は、どのチームの情報か分からなくなる
-  - 根拠: #891 の `src/stores/auth.ts` の `subscribeTeamData`（購読のエラーでは `membersStatus` だけを変え、`members` は残る。オフラインで 0 人と届いたときは、`members` も空にして `'error'` にする）と `leaveTeam`（退出の前に購読を解除する）。Kick は、所属者の削除と `currentTeamId` の変更を 1 つのトランザクションで行う（`functions/src/teams/removeTeamMember.ts:43`）
+  - 根拠: `src/stores/auth.ts` の `subscribeTeamData`（購読のエラーでは `membersStatus` だけを変え、`members` は残る。オフラインで 0 人と届いたときは、`members` も空にして `'error'` にする）と `leaveTeam`（退出の前に購読を解除する）。Kick は、所属者の削除と `currentTeamId` の変更を 1 つのトランザクションで行う（`functions/src/teams/removeTeamMember.ts:43`）
   - 根拠: 「脱退して参加」は、`leaveTeam` の完了後に `joinTeam` を呼ぶ（`src/components/team/TeamJoinForm.tsx` の `handleJoin`）。退出後のアクティブチームは、ほかに所属チームがあればそのどれか、無ければ新しいソロチーム（`functions/src/teams/leaveSpecificTeam.ts` の `nextActiveTeamId` と、その呼び出し元）
 - task・collab・platform・plan・ui の正本を変えない理由: 各欄の中身と条件を所属者数で分けて書いておらず、今の文のままで変更後の動きと合う
 
 ## 用語追加候補
 
-なし（「ソロチーム」「チーム未参加」は PR #902 の定義に合わせた）
+なし（「ソロチーム」は共通用語、「チーム未参加」は TE-015 の定義のとおり）
