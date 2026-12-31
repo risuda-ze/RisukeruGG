@@ -28,6 +28,8 @@ Firestore コレクション配置: `teams/{teamId}/discord/config`（サブコ�
 | `digestTime?`                             | string   | `HH:00`（JST）。未設定は `09:00` として扱う                                                                      |
 | `taskReminderDays?`                       | number[] | 締切前リマインドを送る日（締切の何日前か。`0`・`1`・`3`）。未設定は `[1]` として扱い、空配列は送らない（IN-028） |
 
+ドキュメントを新しく作るのは、Bot 招待後の通知チャンネルの保存（IN-009）だけとする。ほかの保存は、ドキュメントがあるときだけ更新する（IN-011-1）。
+
 トグルはいずれも opt-out で、明示的に `false` の場合だけ送信しない（IN-003）。
 
 スレッドの連携情報（`TaskItem.discord`）は task カテゴリの model を参照する。
