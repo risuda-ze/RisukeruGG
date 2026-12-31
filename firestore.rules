@@ -223,7 +223,7 @@ service cloud.firestore {
       }
 
       // Discord 通知設定 — メンバーのみ読み書き可
-      // Webhook URL をスタッフから隠すためサブコレクション方式を採用
+      // Discord 連携の設定は閲覧もメンバーだけのため、サブコレクションに分ける
       match /discord/{doc} {
         allow read, write: if isMemberRole(teamId);
       }
