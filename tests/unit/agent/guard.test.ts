@@ -288,6 +288,28 @@ describe.concurrent('guard.mjs の実行される本文に入れ子の置換と�
     expect(r.status).toBe(0);
   });
 
+  // 引用符の中身を隠すかは元のコマンドだけで決める。本文の行や本文の置換で、本文の外の検索語まで判定しない
+  const memo = "cat > a.md <<'EOF'\nmemo\nEOF";
+  const number = 'cat > v.txt <<EOF\nn=$((1+1))\nEOF';
+  it.each([
+    ['rg の後の本文', `rg "gh pr merge" .agents\n${plain}`],
+    ['rg の後の引用符付きの本文', `rg "gh pr merge" .agents\n${memo}`],
+    ['本文の後の grep', `${memo}\ngrep -rn 'gh pr merge' a.md .agents`],
+    ['rg の PR 作成の検索語', `rg "gh pr create" .agents\n${memo}`],
+    ['echo と置換のある本文', `echo '${MERGE}'\n${dated}`],
+    ['rg と置換のある本文', `rg "gh pr merge" .agents\n${dated}`],
+    [
+      'バッククォートの本文と echo',
+      "cat <<EOF > v.md\nnow `date`\nEOF\necho 'gh pr merge は人が実行する'",
+    ],
+    ['grep と算術式の本文', `grep -rn 'gh pr merge' .agents\n${number}`],
+    ['echo の PR 作成の文と置換のある本文', `echo 'gh pr create は人が実行する'\n${dated}`],
+  ])('%s は、本文が無害なら通す', async (_, command) => {
+    const r = await guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
   // 検索・表示のコマンドは表に無いので、同じコマンドに書いた本文をコマンドとして判定する
   it.each([
     ['書いた後の grep', (body: string) => `cat > a.md <<'EOF'\n${body}\nEOF\ngrep x a.md`],

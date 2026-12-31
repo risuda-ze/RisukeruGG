@@ -455,20 +455,20 @@ const expandedBodies = (cmd) =>
   });
 
 // 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
-// Set は反復中に足した要素も回る。置換を実行する本文は << を外した読み方も足し、引用符の中身を隠さない
+// Set は反復中に足した要素も回る。置換を実行する本文は << を外した読み方も足す。
 const readingSet = new Set([command, joinContinued(command)]);
-let expands = false;
+// 先頭の base 個が元のコマンド、後ろが本文の読み方。本文の読み方は引用符の中身を隠さない
+const base = readingSet.size;
 for (const r of readingSet) {
   for (const body of runnableBodies(r)) readingSet.add(body).add(joinContinued(body));
   for (const body of expandedBodies(r)) {
-    expands = true;
     const open = body.replace(/<</g, '  ');
     readingSet.add(open).add(joinContinued(open));
   }
 }
 const readings = [...readingSet];
 const lineSets = readings.map((r) => stripHeredocs(r));
-const lines = lineSets.flat();
+const lines = lineSets.slice(0, base).flat();
 const plain = lines.every(({ line }) => isPlain(line));
 
 // -R / --repo だけの並び（個数の上限なし）。値が同じ語にある形と、= だけの語をはさんで次の語が値になる形（値は無くてもよい）
@@ -587,10 +587,13 @@ function toSegments(lines) {
   return segments;
 }
 // 読み方ごとに分ける（パイプのつながりを読み方の間でまたがない）
-const segments = lineSets.flatMap((ls) => toSegments(ls));
+const segments = lineSets.flatMap((ls, i) =>
+  toSegments(ls).map((s) => ({ ...s, inBody: i >= base }))
+);
 
 /**
- * 引用符の中身がどこでも実行されないコマンドか（コマンド全体で 1 回求める）。次の 3 つをすべて満たすときだけ true。
+ * 引用符の中身がどこでも実行されないコマンドか（元のコマンドで 1 回求める）。次の 3 つをすべて満たすときだけ true。
+ * 本文の読み方は入れない（無害な本文の行や置換で、本文の外の検索語まで判定してしまう）。
  * 1. どのセグメントも、標準入力を実行しないコマンドかフォルダの移動で、inert を満たす
  *    （表示した文字列を実行する側 = eval・iex・$x・trap・代入・シェルの起動を、パイプの先にも前後のセグメントにも書けない）
  * 2. 単一引用符の外に、$? 以外の変数の展開が無い（$ の次が ? " 空白 | ) 行末のどれか。"merge$" と echo $? は通す）。
@@ -617,7 +620,11 @@ function quietOf(lines, segments, plain, also = []) {
     )
   );
 }
-const quiet = !expands && quietOf(lines, segments, plain);
+const quiet = quietOf(
+  lines,
+  segments.filter((s) => !s.inBody),
+  plain
+);
 
 // PR 作成の検査で通す \。次が文字・数字・_ . のもの（C:\a\b.md）。bash は \ を外し、PowerShell は \ をそのまま読むが、
 // どちらも語の数と引用符の範囲は変わらない（値の文字だけが変わる）
@@ -713,14 +720,14 @@ function createView(cmd) {
  * ponytail: 確かめたのは pwsh 7.3 以降の既定の引数の渡し方だけ。PowerShell 5.1 と $PSNativeCommandArgumentPassing = 'Legacy' では、
  * 空の値（""・空の "$name"）が引数から消えて次の語が値になる。その環境で使うことになったら、空になりうる値を拒否する
  */
-function checkCreate(command) {
+function checkCreate(command, i) {
   const flat = createView(command);
   const ls = stripHeredocs(flat);
   const segs = toSegments(ls);
   const readable = ls.every(({ line }) => isPlain(line.replace(SAFE_ESC, '')));
   // HEREDOC_VALUE を '' に読み替えたコマンドでは、引用符の中身を隠さない（値が sort の --compress-program= のようなオプションでも '' に見える）
   const calm =
-    !expands &&
+    i < base &&
     !(flat !== command && command.includes('"$(cat <<')) &&
     quietOf(
       ls,
@@ -812,9 +819,9 @@ readings.forEach(checkCreate);
 
 // pnpm verify の結果（最初の push で実行する）
 let verified;
-for (const [i, { seg, body }] of segments.entries()) {
+for (const [i, { seg, body, inBody }] of segments.entries()) {
   // 引用符の中身を隠すのは、検索・表示のコマンドのセグメントだけ
-  const hide = quiet && inert(seg, DATA_CMD);
+  const hide = quiet && !inBody && inert(seg, DATA_CMD);
   const vs = views(seg, hide);
   // 形の数（2 つの読み方の多い方）
   const count = (re) => Math.max(...vs.map((v) => (v.match(re) ?? []).length));
