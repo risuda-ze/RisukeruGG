@@ -4,6 +4,7 @@ import { sendFollowUp } from '../discordFollowUp';
 import {
   getSession,
   deleteSession,
+  deleteSessionUnlessPending,
   clearPendingProposals,
   canOperate,
   takePendingProposals,
@@ -138,7 +139,7 @@ export async function handleButtonClick({
   }
 
   // Zod で全件再検証（セッション保存後に型が変化した場合やプロンプトインジェクション経由のデータを拒否）
-  // 1件でも無効ならセッションごと破棄する（部分登録による意図しない状態を避ける）
+  // 1件でも無効なら 1 件も登録しない（部分登録による意図しない状態を避ける）
   const proposals = [];
   for (const raw of taken) {
     const validationResult = ProposalDataSchema.safeParse(raw);
@@ -148,7 +149,7 @@ export async function handleButtonClick({
         token,
         '登録データが無効です。もう一度 AI に依頼してみてください。'
       );
-      await deleteSession(guildId);
+      await deleteSessionUnlessPending(guildId);
       return;
     }
     proposals.push(validationResult.data);
@@ -226,9 +227,9 @@ export async function handleButtonClick({
     }
   }
 
-  // 登録完了後にセッションを削除（新しい会話として再スタート）
+  // 登録完了後にセッションを削除（新しい会話として再スタート）。処理中に出た新しい提案があれば残る
   try {
-    await deleteSession(guildId);
+    await deleteSessionUnlessPending(guildId);
   } catch (sessionErr) {
     // 登録できた分を伝えるのを優先し、案内を添えて返信する
     console.error('Discord Bot セッション削除エラー:', sessionErr);

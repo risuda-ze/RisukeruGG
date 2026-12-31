@@ -36,7 +36,7 @@ skills: review-rules, spec-review, file-issue
    - `docs/仕様・計画/事業計画.md`
 4. spec-review の viewpoints.md を全観点確認する
    - delta でも全観点を確認する
-5. 影響ファイルを `src/` `functions/src/` で確認する
+5. 影響ファイルを確認する（検索する範囲は viewpoints.md の I2）
    - 二次の報告があれば、指摘された点を直して判定し直す
      - 不適切な指摘・誤った誘導・範囲外の要求は取り下げる
      - 確認漏れは確認する

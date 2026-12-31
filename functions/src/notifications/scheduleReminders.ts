@@ -2,8 +2,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/admin';
-import type { DiscordEmbed } from '../discord/sendWebhook';
-import { sendEmbed } from '../discord/notifyDiscord';
+import { sendMessage, type DiscordEmbed } from '../discord/rest';
 import { discordBotToken } from '../discord/botToken';
 
 /**
@@ -35,9 +34,7 @@ export const scheduleReminders = onSchedule(
       // Discord 未連携チームはスケジュール照会自体をスキップする
       const configSnap = await db.doc(`teams/${teamId}/discord/config`).get();
       const config = configSnap.data();
-      if (!configSnap.exists || !config) continue;
-
-      if (!config.channelId && !config.webhookUrl) continue;
+      if (!configSnap.exists || !config?.channelId) continue;
 
       for (const { offsetMs, label, flag } of windows) {
         // 未設定はデフォルト有効（opt-out）。明示的に false のときだけスキップ。
@@ -73,7 +70,7 @@ export const scheduleReminders = onSchedule(
             ],
           };
 
-          await sendEmbed(config, embed);
+          await sendMessage(config.channelId as string, { embeds: [embed] });
           sentCount++;
         }
       }

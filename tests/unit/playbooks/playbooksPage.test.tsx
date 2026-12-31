@@ -36,12 +36,16 @@ vi.mock('@/hooks/useTaskItemContext', () => ({
 vi.mock('@/components/layout/TopBar', () => ({
   TopBar: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
-const repo = vi.hoisted(() => ({ createPlaybook: vi.fn(), updatePlaybook: vi.fn() }));
+const repo = vi.hoisted(() => ({
+  createPlaybook: vi.fn(),
+  updatePlaybook: vi.fn(),
+  deletePlaybook: vi.fn(),
+}));
 vi.mock('@/lib/repositories/playbooks', () => ({
   subscribePlaybooks: state.subscribe,
   createPlaybook: repo.createPlaybook,
   updatePlaybook: repo.updatePlaybook,
-  deletePlaybook: vi.fn(),
+  deletePlaybook: repo.deletePlaybook,
 }));
 
 import PlaybooksPage from '@/app/(protected)/settings/playbooks/page';
@@ -87,6 +91,7 @@ describe('PlaybooksPage', () => {
     state.subscribe.mockReset();
     repo.createPlaybook.mockReset();
     repo.updatePlaybook.mockReset();
+    repo.deletePlaybook.mockReset();
   });
 
   it('チームを切り替えると、前のチームのエラーと一覧を出さず、新しいチームの一覧を待つ', () => {
@@ -297,6 +302,99 @@ describe('PlaybooksPage', () => {
 
       expect(alertText()).toBe('新しい進め方の保存に失敗しました（書き込みに失敗）');
       expect(nameInput()?.value).toBe('進め方A');
+    });
+
+    describe('ページ側のエラーを消すタイミング', () => {
+      const DELETE_ERROR = '削除に失敗しました';
+      const clickDelete = () =>
+        act(async () =>
+          defined(container.querySelector<HTMLButtonElement>('[aria-label="削除"]')).click()
+        );
+      const fillNewForm = () => {
+        act(() => buttons('進め方を作る')[0].click());
+        act(() => typeInto(defined(nameInput()), '新しい進め方'));
+        act(() => buttons('工程を追加')[0].click());
+        act(() =>
+          typeInto(
+            defined(container.querySelector<HTMLInputElement>('input[placeholder^="工程名"]')),
+            '工程1'
+          )
+        );
+      };
+      const saves = [
+        {
+          kind: '編集の保存',
+          save: repo.updatePlaybook,
+          open: () => act(() => buttons('編集')[0].click()),
+          submit: '保存する（版を上げる）',
+        },
+        { kind: '作成', save: repo.createPlaybook, open: fillNewForm, submit: '作成する' },
+      ];
+
+      /** 削除を 1 回失敗させて、ページ側のエラーが出た状態にする */
+      beforeEach(async () => {
+        vi.stubGlobal(
+          'confirm',
+          vi.fn(() => true)
+        );
+        repo.deletePlaybook.mockRejectedValueOnce(new Error('書き込みに失敗'));
+        render();
+        await clickDelete();
+        expect(alertText()).toBe(DELETE_ERROR);
+      });
+
+      it('次の削除を始めると消え、成功すれば消えたまま', async () => {
+        const del = deferred();
+        repo.deletePlaybook.mockReturnValue(del.promise);
+        await clickDelete();
+        expect(alertText()).toBeNull();
+        await act(async () => del.resolve());
+        expect(alertText()).toBeNull();
+      });
+
+      it('次の削除が失敗したら、もう一度出る', async () => {
+        const del = deferred();
+        repo.deletePlaybook.mockReturnValue(del.promise);
+        await clickDelete();
+        expect(alertText()).toBeNull();
+        await act(async () => del.reject(new Error('書き込みに失敗')));
+        expect(alertText()).toBe(DELETE_ERROR);
+      });
+
+      it.each(saves)('$kindを始めると消え、成功すれば消えたまま', async (s) => {
+        const d = deferred();
+        s.save.mockReturnValue(d.promise);
+        s.open();
+        await act(async () => buttons(s.submit)[0].click());
+        expect(alertText()).toBeNull();
+        await act(async () => d.resolve());
+        expect(alertText()).toBeNull();
+      });
+
+      it.each(saves)('$kindがフォームを開いたまま失敗したら、フォーム内にだけ出る', async (s) => {
+        s.save.mockRejectedValue(new Error('保存の拒否'));
+        s.open();
+        await act(async () => buttons(s.submit)[0].click());
+        expect(alertText()).toBeNull();
+        expect(container.textContent).toContain('保存の拒否');
+      });
+
+      it('削除の確認のキャンセル、入力の検証で止まった保存、編集の開閉では消えない', async () => {
+        vi.mocked(confirm).mockReturnValue(false);
+        await clickDelete();
+        expect(repo.deletePlaybook).toHaveBeenCalledTimes(1);
+        expect(alertText()).toBe(DELETE_ERROR);
+
+        act(() => buttons('編集')[0].click());
+        act(() => typeInto(defined(nameInput()), ''));
+        await act(async () => buttons('保存する（版を上げる）')[0].click());
+        expect(repo.updatePlaybook).not.toHaveBeenCalled();
+        expect(alertText()).toBe(DELETE_ERROR);
+
+        act(() => buttons('キャンセル')[0].click());
+        expect(nameInput()).toBeNull();
+        expect(alertText()).toBe(DELETE_ERROR);
+      });
     });
   });
 });

@@ -30,6 +30,8 @@ skills: file-issue, final-report
      - アプリを動かした確認記録
      - 変更された関数の呼び出し元の確認
      - 正本・開発フロー文書の同期の確認結果
+     - full で差分が `UI_RE`（`scripts/agent/lib.mjs`）に当たるとき、`review-artifacts/pr-<番号>/` のスクリーンショット
+   - 実装 PR の合格に、未確認（未実施のケース・確かめられなかったこと）が残っていないか
    - 仕様 PR は、viewpoints.md の全観点（特に設計 D1〜D6）の確認結果があるか
    - 範囲外の課題が file-issue で起票されているか
 5. 「二次レビューの報告」の形で書き、投稿する

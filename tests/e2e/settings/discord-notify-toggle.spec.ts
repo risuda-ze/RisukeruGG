@@ -9,7 +9,6 @@ import { signInWithEmulator } from '../../helpers/auth';
 
 const SAVE_ERROR = '保存に失敗しました。もう一度お試しください。';
 const CONFIG = {
-  webhookUrl: '',
   guildId: 'guild1',
   channelId: 'ch_notify',
   channelName: 'お知らせ',
@@ -59,4 +58,19 @@ test('AC-9: キーボードで切り替えて保存に失敗しても、フォ�
   await expect(page.getByText(SAVE_ERROR)).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(toggle).toBeFocused();
+});
+
+test('廃止 AC-5: 未接続では Bot の追加だけが出て、Webhook の入力欄もトグルも無い', async ({
+  page,
+}) => {
+  await page.route('**/api/discord/get-config*', (route) =>
+    route.fulfill({ json: { config: null } })
+  );
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Botをサーバーに追加/ })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByText(/Webhook/)).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /Webhook/ })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'タスク作成時に通知' })).toHaveCount(0);
 });
