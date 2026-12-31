@@ -46,16 +46,6 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  async headers() {
-    return [
-      {
-        // リセットSW(public/sw.js)は常に最新を取得させ、
-        // 旧next-pwa SWを確実に置き換えるためキャッシュさせない。
-        source: '/sw.js',
-        headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
-      },
-    ];
-  },
 };
 
 // Sentry は DSN が設定されている場合のみ有効化する。

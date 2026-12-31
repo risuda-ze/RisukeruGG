@@ -27,6 +27,7 @@ export default defineConfig({
         '**/e2e/contact.spec.ts',
         '**/e2e/unavailability.spec.ts',
         '**/e2e/redirects.spec.ts',
+        '**/e2e/not-found.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
     },
