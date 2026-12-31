@@ -1606,3 +1606,92 @@ describe.concurrent('guard.mjs のエージェントごとに必要な操作', (
     expect(r.status).toBe(0);
   });
 });
+
+describe.concurrent('guard.mjs の U+0085 で区切ったコマンド', () => {
+  // PowerShell は U+0085 を空白として読むが、JavaScript の \s は含まない
+  const NEL = '\u0085';
+  it.each([
+    [`gh pr${NEL}merge 688 --admin`, 'gh pr merge は orchestrator だけ'],
+    [`gh${NEL}pr merge 688 --admin`, 'gh pr merge は orchestrator だけ'],
+    [`gh pr${NEL}create --base main --title x`, 'PR の base は develop'],
+    [`gh${NEL}pr create --base main --title x`, 'PR の base は develop'],
+    // cwd に package.json が無いので、検査に掛かった push は pnpm verify の失敗になる
+    [`git${NEL}push origin x`, 'pnpm verify が失敗'],
+  ])('%j は空白と同じに拒否する', async (command, reason) => {
+    const r = await guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain(reason);
+  });
+
+  it.each(['main', 'develop'])('%s への直接 commit を拒否する', async (branch) => {
+    const dir = mkdtempSync(join(tmpdir(), 'guard-nel-'));
+    spawnSync('git', ['init', '-q', '-b', branch], { cwd: dir });
+    const r = await start([GUARD], {
+      input: JSON.stringify({ tool_input: { command: `git${NEL}commit -m x` }, cwd: dir }),
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain(`${branch} への直接 commit は禁止`);
+  });
+
+  it.each([
+    `echo "gh pr${NEL}merge 1 --admin"`,
+    `cat > a.md <<'EOF'\ngh${NEL}pr merge 1 --admin\ngit${NEL}push origin main\nEOF`,
+    `gh issue comment 1 --body "手順${NEL}続き"`,
+    `gh pr create --base develop --title "a${NEL}b" --body-file a.md`,
+  ])('引用符や本文の中の U+0085 は通す: %j', async (command) => {
+    const r = await guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+});
+
+describe.concurrent('guard.mjs の \\ を含むファイルのパス', () => {
+  const MARK = '<!-- review: pass -->';
+  // bash は引用符の外の \ を外して gh に渡す（.\esc.md は .esc.md）
+  writeFileSync(join(cwd, '.esc.md'), `${MARK}\n`);
+  writeFileSync(join(cwd, 'sp x.md'), `${MARK}\n`);
+  writeFileSync(join(cwd, 'plain.md'), '本文\n');
+  // 書かれたままのパス（Windows では raw.md、他では名前に \ を含むファイル）
+  writeFileSync(resolve(cwd, '.\\raw.md'), `${MARK}\n`);
+  it.each([
+    'gh pr comment 1 --body-file .\\esc.md',
+    'gh pr comment 1 --body-file=.\\esc.md',
+    'gh pr comment 1 -F .\\esc.md',
+    'gh pr comment 1 -F.\\esc.md',
+    'gh pr comment 1 -F=.\\esc.md',
+    'gh api x -F body=@.\\esc.md',
+    'gh pr create --base develop --title x --body-file .\\esc.md',
+    'gh pr comment 1 --body-file sp\\ x.md',
+    'gh pr comment 1 --body-file .\\raw.md',
+    'gh pr comment 1 --body-file - < .\\esc.md',
+    'gh pr comment 1 --body-file - <.\\esc.md',
+    'cat .\\esc.md | gh pr comment 1 -F -',
+    'cat sp\\ x.md | gh pr comment 1 -F -',
+    'Get-Content .\\raw.md | gh pr comment 1 -F -',
+    'gh pr comment 1 --body "$(cat .\\esc.md)"',
+    'gh pr comment 1 --body "$(< .\\esc.md)"',
+    'gh pr comment 1 --body "$(cat sp\\ x.md)"',
+  ])('%s のマーカー入りのファイルは拒否する', async (command) => {
+    const r = await guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('review マーカー');
+  });
+
+  it.each([
+    'gh pr comment 1 --body-file .\\plain.md',
+    'gh pr comment 1 --body-file C:\\a\\b.md',
+    'gh pr comment 1 --body-file "C:\\a b\\c.md"',
+    "gh pr comment 1 --body-file '.\\plain.md'",
+    'gh pr comment 1 --body-file - < .\\plain.md',
+    'cat .\\plain.md | gh pr comment 1 -F -',
+    'gh pr comment 1 --body "$(cat .\\plain.md)"',
+    // 引用符の中の \ は残る（.esc.md は読まれない）
+    "cat '.\\esc.md' | gh pr comment 1 -F -",
+    'gh pr comment 1 -F - < ".\\esc.md"',
+    'gh pr comment 1 --body "$(cat \'.\\plain.md\')"',
+  ])('%s のマーカーの無いファイルは通す', async (command) => {
+    const r = await guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+});

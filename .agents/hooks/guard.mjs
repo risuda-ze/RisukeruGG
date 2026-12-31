@@ -123,6 +123,14 @@ function heredocTags(text) {
   return [...bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g)].map((m) => m[1]);
 }
 
+// bash は引用符の外の \ を外す（.\m.md は .m.md）。そう読んだ形を返す。空白や記号は引用符で囲み、区切りにしない
+const asBash = (text) =>
+  text.replace(new RegExp(ATOM, 'g'), (q) => {
+    if (q[0] !== '\\') return q;
+    if (/[\p{L}\p{N}_.:/-]/u.test(q[1])) return q[1];
+    return q[1] === "'" ? `"'"` : `'${q[1]}'`;
+  });
+
 // ファイルを本文として読む gh のオプション（--input は gh api）
 const FILE_OPT = /^(?:--body-file|--input|-F)(.*)$/;
 /**
@@ -147,10 +155,21 @@ function optionFiles(seg) {
 const READ_CMD = /^[({]?\\?(?:\S*[\\/])?(?:cat|get-content|gc|type)(?:\.exe)?$/i;
 /**
  * seg の中で読まれるファイルの候補。cat などの引数（最初の cat などより後ろの、- で始まらない語の全部）と、< のリダイレクト先。
- * 引用符を外した語（空白を含むパス）と、引用符・括弧・$ ・` を空白にした語（"$(cat m.md)"・`cat m.md`・$(< m.md) の中）の両方で読む
+ * 引用符を外した語（空白を含むパス）と、引用符・括弧・$ ・` を空白にした語（"$(cat m.md)"・`cat m.md`・$(< m.md) の中）の両方で読む。
+ * それぞれ、書かれたままと bash の読み方（asBash）で語に分ける
  */
 function readFiles(seg) {
-  return [wordsOf(seg), seg.replace(/["'`(){}$]/g, ' ').split(/\s+/)].flatMap((ws) => {
+  const bare = (text) => text.replace(/["'`(){}$]/g, ' ');
+  // bash の読み方で \ を外すのは、引用符の外と置換の中だけ（'.\m.md' の \ は残る）
+  const outer = seg.replace(new RegExp(ATOM, 'g'), (q) =>
+    q[0] === '\\' || /\$\(|`/.test(q) ? q : ' '
+  );
+  return [
+    wordsOf(seg),
+    wordsOf(asBash(seg)),
+    bare(seg).split(/\s+/),
+    wordsOf(asBash(bare(outer))),
+  ].flatMap((ws) => {
     // < file・<file・0<file（<< と <( は除く）
     const files = ws.flatMap((w, k) => {
       const m = w.match(/^\d*<(?![<(&])(.*)$/);
@@ -456,7 +475,10 @@ const expandedBodies = (cmd) =>
 
 // 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
 // Set は反復中に足した要素も回る。置換を実行する本文は << を外した読み方も足す。
-const readingSet = new Set([command, joinContinued(command)]);
+const readingSet = new Set(
+  // PowerShell は U+0085 も空白として読むが JavaScript の \s は含まないので、空白にした読み方も足す
+  [command, command.replace(/\u0085/g, ' ')].flatMap((c) => [c, joinContinued(c)])
+);
 // 先頭の base 個が元のコマンド、後ろが本文の読み方。本文の読み方は引用符の中身を隠さない
 const base = readingSet.size;
 for (const r of readingSet) {
@@ -927,7 +949,8 @@ for (const [i, { seg, body, inBody }] of segments.entries()) {
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
     const posted =
       'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。';
-    const given = optionFiles(seg);
+    // パスは、書かれたまま（PowerShell）と bash の読み方の両方を読む
+    const given = [seg, asBash(seg)].flatMap(optionFiles);
     // gh 自身（--body "$(cat m.md)"・--body (Get-Content m.md) の置換で読むファイルも検査する）
     let sources = [segments[i]];
     // gh が標準入力から本文を読むときは、つながるセグメントの文字列・本文と、cat などの引数・< のリダイレクト先のファイルも検査する。
