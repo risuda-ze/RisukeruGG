@@ -34,6 +34,8 @@ export const confirmCollabDate = onCall(
     }
 
     const confirmedDateObj = new Date(confirmedDate);
+    // AI 相談・Discord 経由は空白だけの相手名もあり得るので、trim して空なら「無い」とする
+    const partnerName = typeof session.partnerName === 'string' ? session.partnerName.trim() : '';
 
     await db.runTransaction(async (tx) => {
       // カレンダーにスケジュールエントリを自動作成
@@ -42,12 +44,14 @@ export const confirmCollabDate = onCall(
       endDate.setHours(endDate.getHours() + 1);
 
       tx.set(scheduleRef, {
-        title: `[コラボ] ${session.title}（${session.partnerName}さんと）`,
+        title: partnerName
+          ? `[コラボ] ${session.title}（${partnerName}さんと）`
+          : `[コラボ] ${session.title}`,
         startAt: confirmedDateObj,
         endAt: endDate,
-        description: `コラボ相手: ${session.partnerName}`,
+        description: partnerName ? `コラボ相手: ${partnerName}` : '',
         participantIds: [],
-        collabPartnerName: session.partnerName,
+        collabPartnerName: partnerName || null,
         linkedTaskIds: [],
         ...createdFields(ctx.uid),
       });

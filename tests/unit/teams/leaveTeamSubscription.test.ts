@@ -45,7 +45,11 @@ vi.mock('@/lib/repositories/teams', () => ({
 import { initAuthListener, leaveTeam, useAuthStore } from '@/stores/auth';
 
 const pushUserDoc = (currentTeamId: string, teamIds: string[]) =>
-  h.userSnapshot?.({ exists: () => true, data: () => ({ currentTeamId, teamIds }) });
+  h.userSnapshot?.({
+    exists: () => true,
+    data: () => ({ currentTeamId, teamIds }),
+    metadata: { fromCache: false },
+  });
 
 describe('leaveTeam の購読解除', () => {
   beforeEach(async () => {

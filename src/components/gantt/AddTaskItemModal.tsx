@@ -11,6 +11,7 @@ import { useTaskItemContext } from '@/hooks/useTaskItemContext';
 import { subscribePlaybooks } from '@/lib/repositories/playbooks';
 import { firestoreTaskItemsPort } from '@/lib/repositories/taskItems';
 import {
+  SAVE_ERROR,
   TaskItemOperationError,
   createTaskItem,
   generateTaskItemsFromPlaybook,
@@ -142,7 +143,7 @@ export function AddTaskItemModal({ onClose, parent }: Props) {
       if (e instanceof TaskItemOperationError) {
         setErrors(e.code === 'invalid-dates' ? { dates: e.message } : { form: e.message });
       } else {
-        setErrors({ form: '保存に失敗しました。時間をおいてもう一度お試しください' });
+        setErrors({ form: SAVE_ERROR });
       }
     } finally {
       setSaving(false);

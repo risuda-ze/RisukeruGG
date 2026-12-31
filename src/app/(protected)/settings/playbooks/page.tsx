@@ -67,6 +67,7 @@ export default function PlaybooksPage() {
   async function handleDelete(p: Playbook) {
     if (!teamId || !confirm(`進め方「${p.name}」を削除しますか？作成済みのタスクには影響しません`))
       return;
+    setError(null);
     try {
       await deletePlaybook(teamId, p.id);
     } catch {
@@ -117,6 +118,7 @@ export default function PlaybooksPage() {
                 )
               }
               onSave={async (input) => {
+                setError(null);
                 const saved = editor;
                 if (saved.mode === 'new') {
                   await createPlaybook(teamId, input);

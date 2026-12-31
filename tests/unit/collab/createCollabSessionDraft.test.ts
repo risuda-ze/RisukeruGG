@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** createCollabSessionDraft の相手名・有効期限（検証・既定値・書き込む文書） */
+/** createCollabSessionDraft の相手名・有効期限（検証・書き込む文書） */
 
 const state = vi.hoisted(() => ({ sets: [] as Record<string, unknown>[] }));
 
@@ -44,39 +44,43 @@ beforeEach(() => {
 
 describe('createCollabSessionDraft', () => {
   it.each([
-    [1, 'ゲストA', '2026-12-02T00:00:00.000Z'],
-    [7, 'ゲストA', '2026-12-08T00:00:00.000Z'],
-    [30, 'あ'.repeat(100), '2026-12-31T00:00:00.000Z'],
+    [1, ' ゲストA　', 'ゲストA', '2026-12-02T00:00:00.000Z'],
+    [30, 'あ'.repeat(100), 'あ'.repeat(100), '2026-12-31T00:00:00.000Z'],
+    [7, ` 　${'あ'.repeat(100)}　 `, 'あ'.repeat(100), '2026-12-08T00:00:00.000Z'],
   ])(
-    'AC-1: 有効期限 %i 日と相手名を渡すと、その値で書く',
-    async (expiresInDays, partnerName, expiresAt) => {
+    'AC-11: 有効期限 %i 日と相手名を渡すと、前後の空白を除いて書く',
+    async (expiresInDays, partnerName, saved, expiresAt) => {
       await run({ partnerName, expiresInDays });
       expect(state.sets).toHaveLength(1);
-      expect(state.sets[0]).toMatchObject({ partnerName, expiresAt: new Date(expiresAt) });
+      expect(state.sets[0]).toMatchObject({ partnerName: saved, expiresAt: new Date(expiresAt) });
     }
   );
 
-  it.each([
-    ['無い', {}],
-    ['null', { partnerName: null, expiresInDays: null }],
-  ])("AC-2: 相手名・日数が%sとき、'' と 30 日で書く", async (_label, over) => {
-    await run(over);
-    expect(state.sets).toHaveLength(1);
-    expect(state.sets[0]).toMatchObject({
-      partnerName: '',
-      expiresAt: new Date('2026-12-31T00:00:00.000Z'),
-    });
-  });
+  const REQUIRED =
+    'コラボ相手名を入力してください。入力欄が表示されていないときは、ページを再読み込みしてください';
+  const TOO_LONG = 'コラボ相手名は100文字以内で入力してください';
+  const BAD_DAYS = '有効期限は1〜30日で設定してください';
 
   it.each([
-    ['相手名が数値', { partnerName: 123 }],
-    ['相手名が 101 字', { partnerName: 'あ'.repeat(101) }],
-    ['日数が 0', { expiresInDays: 0 }],
-    ['日数が 31', { expiresInDays: 31 }],
-    ['日数が 1.5', { expiresInDays: 1.5 }],
-    ['日数が文字列', { expiresInDays: '7' }],
-  ])('AC-3: %sなら invalid-argument で、文書を書かない', async (_label, over) => {
-    await expect(run(over)).rejects.toMatchObject({ code: 'invalid-argument' });
+    ['AC-12: 相手名が未指定', { partnerName: undefined }, REQUIRED],
+    ['AC-12: 相手名が null', { partnerName: null }, REQUIRED],
+    ['AC-12: 相手名が空文字', { partnerName: '' }, REQUIRED],
+    ['AC-12: 相手名が空白だけ', { partnerName: ' 　' }, REQUIRED],
+    ['AC-12: 相手名が数値', { partnerName: 123 }, REQUIRED],
+    ['AC-13: 相手名が 101 字', { partnerName: 'あ'.repeat(101) }, TOO_LONG],
+    ['AC-14: 日数が未指定', { expiresInDays: undefined }, BAD_DAYS],
+    ['AC-14: 日数が null', { expiresInDays: null }, BAD_DAYS],
+    ['AC-14: 日数が 0', { expiresInDays: 0 }, BAD_DAYS],
+    ['AC-14: 日数が 31', { expiresInDays: 31 }, BAD_DAYS],
+    ['AC-14: 日数が 1.5', { expiresInDays: 1.5 }, BAD_DAYS],
+    ['AC-14: 日数が文字列', { expiresInDays: '7' }, BAD_DAYS],
+  ])('%sなら invalid-argument で、文書を書かない', async (_label, over, message) => {
+    await expect(run({ partnerName: 'ゲストA', expiresInDays: 30, ...over })).rejects.toMatchObject(
+      {
+        code: 'invalid-argument',
+        message,
+      }
+    );
     expect(state.sets).toEqual([]);
   });
 });

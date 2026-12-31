@@ -63,6 +63,14 @@ test.describe('プライバシーポリシー', () => {
     await expect(page.getByText('当方のサーバーへの送信・保存は行いません')).toBeVisible();
   });
 
+  // Discord の Webhook 方式の廃止（AC-13）
+  test('Discord 連携で取得する情報に Webhook URL が無い', async ({ page }) => {
+    await page.goto('/privacy-policy');
+    await expect(page.getByText('Discord サーバーID、チャンネルID')).toBeVisible();
+    await expect(page.getByText('Webhook URL')).toHaveCount(0);
+    await expect(page.getByText('最終改定日: 2026年12月30日', { exact: true })).toBeVisible();
+  });
+
   // ページ内に外部リンク（Google・Vercel プライバシーポリシー）があること
   test('外部プライバシーポリシーへのリンクがある', async ({ page }) => {
     await page.goto('/privacy-policy');
