@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { joinTeam } from '@/lib/repositories/teams';
 import { leaveTeam, useAuthStore } from '@/stores/auth';
 
@@ -18,6 +19,8 @@ export function TeamJoinForm({ onSuccess }: TeamJoinFormProps) {
   const [error, setError] = useState<string | null>(null);
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const teamIds = useAuthStore((s) => s.teamIds);
+
+  useCloseOnTeamChange(showConfirm, loading, () => setShowConfirm(false));
 
   const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();

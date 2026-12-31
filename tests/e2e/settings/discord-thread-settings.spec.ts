@@ -28,9 +28,11 @@ const CONFIG = {
 test('AC-97: 節の見出しが「タスクのスレッドとダイジェスト」になり、設定を従来どおり保存できる', async ({
   page,
 }) => {
-  await page.route('**/api/discord/get-config*', (route) =>
-    route.fulfill({ json: { config: CONFIG } })
-  );
+  let loads = 0;
+  await page.route('**/api/discord/get-config*', (route) => {
+    loads += 1;
+    return route.fulfill({ json: { config: CONFIG } });
+  });
   await page.route('**/api/discord/guild-channels*', (route) =>
     route.fulfill({ json: { channels: [{ id: 'ch_threads', name: '制作スレッド' }] } })
   );
@@ -68,8 +70,12 @@ test('AC-97: 節の見出しが「タスクのスレッドとダイジェスト�
   await threads.click();
   const section = page.locator('div', { hasText: 'タスクのスレッドとダイジェスト' }).last();
   await section.locator('select').first().selectOption('ch_threads');
+  const before = loads;
   await section.getByRole('button', { name: '保存する' }).click();
   await expect(section.getByText('保存しました')).toBeVisible();
+  // AC-12: 読み直さないので、フォームは作り直されず、表示と選んだ値が残る
+  await expect(section.locator('select').first()).toHaveValue('ch_threads');
+  expect(loads).toBe(before);
   expect(saved).toMatchObject({
     briefThreadsEnabled: false,
     briefChannelId: 'ch_threads',

@@ -69,6 +69,7 @@ describe('firebase/firestore は src/lib の中だけ', () => {
     ['画面', 'src/app/sample/page.tsx'],
     ['部品', 'src/components/sample/Sample.tsx'],
     ['store', 'src/stores/sample.ts'],
+    ['src/components/ui の部品', 'src/components/ui/Sample.tsx'],
   ])('%s では検出する', async (_name, filePath) => {
     expect(await messages(FIRESTORE, filePath)).toEqual([
       expect.stringContaining('firebase/firestore は src/lib/ の中だけ'),
@@ -82,6 +83,11 @@ describe('firebase/firestore は src/lib の中だけ', () => {
   it('src/lib の中でも Base UI の import は検出する', async () => {
     const code = "import { mergeProps } from '@base-ui/react';\nexport const m = mergeProps;\n";
     expect(await messages(code, 'src/lib/sample.ts')).toHaveLength(1);
+  });
+
+  it('src/components/ui の中では Base UI の import を許す', async () => {
+    const code = "import { mergeProps } from '@base-ui/react';\nexport const m = mergeProps;\n";
+    expect(await messages(code, 'src/components/ui/Sample.tsx')).toEqual([]);
   });
 
   it('画面では Base UI と Firestore の両方を検出する', async () => {
@@ -107,13 +113,28 @@ describe('firebase/firestore の動的 import は src/lib の中だけ', () => {
     expect(await messages(code, 'src/stores/sample.ts')).toHaveLength(1);
   });
 
+  it.each(['firebase/firestore', 'firebase/firestore/lite'])(
+    '式のないテンプレート文字列（%s）も検出する',
+    async (source) => {
+      const code = `export const load = () => import(\`${source}\`);\n`;
+      for (const filePath of ['src/stores/sample.ts', 'src/components/ui/Sample.tsx']) {
+        expect(await messages(code, filePath)).toEqual([
+          expect.stringContaining('動的 import（await import(…)）でも src/lib/ の中だけ'),
+        ]);
+      }
+      expect(await messages(code, 'src/lib/repositories/sample.ts')).toEqual([]);
+    }
+  );
+
   it('src/lib の中は許す', async () => {
     expect(await messages(FIRESTORE_DYNAMIC, 'src/lib/repositories/sample.ts')).toEqual([]);
   });
 
   it('ほかのモジュールの動的 import は検出しない', async () => {
-    const code = "export const load = () => import('firebase/firestorex');\n";
-    expect(await messages(code, 'src/stores/sample.ts')).toEqual([]);
+    for (const source of ["'firebase/firestorex'", '`firebase/firestorex`']) {
+      const code = `export const load = () => import(${source});\n`;
+      expect(await messages(code, 'src/stores/sample.ts')).toEqual([]);
+    }
   });
 
   it('空の catch・ui 部品のルールも同じファイルで効いたまま', async () => {
