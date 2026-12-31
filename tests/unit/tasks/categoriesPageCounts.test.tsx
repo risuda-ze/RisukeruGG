@@ -1,10 +1,11 @@
+import { defined } from '../../helpers/defined';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 
-/* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える） */
+/* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える）と、並び替え・一覧の購読の失敗 */
 
 const STATUSES: TaskStatus[] = [
   {
@@ -36,7 +37,11 @@ const state = vi.hoisted(() => ({
   members: [{ userId: 'u_me', role: 'member' }],
   categories: [],
   categoriesError: false,
+  reorder: vi.fn(),
+  toastError: vi.fn(),
 }));
+
+vi.mock('sonner', () => ({ toast: { error: state.toastError } }));
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: (selector: (s: unknown) => unknown) =>
@@ -62,7 +67,7 @@ vi.mock('@/lib/repositories/taskStatuses', () => ({
   createColumn: vi.fn(),
   updateColumn: vi.fn(),
   deleteColumn: vi.fn(),
-  reorderColumns: vi.fn(),
+  reorderColumns: state.reorder,
 }));
 vi.mock('@/lib/repositories/categories', () => ({
   createCategory: vi.fn(),
@@ -96,6 +101,9 @@ describe('状態の設定画面のタスク件数', () => {
     state.statuses = STATUSES;
     state.statusesError = false;
     state.categoriesError = false;
+    state.count.mockResolvedValue({ todo: 0, done: 0 });
+    state.reorder.mockReset().mockResolvedValue(undefined);
+    state.toastError.mockReset();
   });
 
   afterEach(() => {
@@ -150,4 +158,63 @@ describe('状態の設定画面のタスク件数', () => {
     expect(alerts).toEqual(['カテゴリを読み込めませんでした']);
     expect(container.textContent).not.toContain('カテゴリがありません');
   });
+
+  for (const [label, index] of [
+    ['上へ移動', 1],
+    ['下へ移動', 0],
+  ] as const) {
+    const move = () =>
+      act(async () =>
+        container
+          .querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`)
+          [index].click()
+      );
+    const swapped = [
+      { id: 'done', order: 0 },
+      { id: 'todo', order: 1 },
+    ];
+
+    it(`「${label}」の保存が失敗したら、エラーを表示する`, async () => {
+      state.reorder.mockRejectedValue(new Error('permission-denied'));
+      await render();
+      await move();
+
+      expect(state.reorder).toHaveBeenCalledWith('t1', swapped);
+      expect(state.toastError).toHaveBeenCalledWith('ステータスの並び替えに失敗しました');
+    });
+
+    it(`「${label}」の保存が成功したら、エラーを出さない`, async () => {
+      await render();
+      await move();
+
+      expect(state.reorder).toHaveBeenCalledWith('t1', swapped);
+      expect(state.toastError).not.toHaveBeenCalled();
+    });
+  }
+
+  // fieldset で無効にした部品は disabled プロパティが false のままなので、:disabled で見る
+  const formControls = (placeholder: string) => [
+    ...defined(
+      defined(container.querySelector(`input[placeholder="${placeholder}"]`)).closest('form')
+    ).querySelectorAll('input, button'),
+  ];
+
+  for (const { failed, placeholder, other } of [
+    { failed: 'statusesError', placeholder: 'ステータス名', other: 'カテゴリ名' },
+    { failed: 'categoriesError', placeholder: 'カテゴリ名', other: 'ステータス名' },
+  ] as const) {
+    it(`「${placeholder}」の一覧の購読の失敗中だけ、その追加フォーム全体を無効にする`, async () => {
+      await render();
+      expect(formControls(placeholder)[0].matches(':disabled')).toBe(false);
+
+      state[failed] = true;
+      await render();
+      expect(formControls(placeholder).every((el) => el.matches(':disabled'))).toBe(true);
+      expect(formControls(other)[0].matches(':disabled')).toBe(false);
+
+      state[failed] = false;
+      await render();
+      expect(formControls(placeholder)[0].matches(':disabled')).toBe(false);
+    });
+  }
 });
