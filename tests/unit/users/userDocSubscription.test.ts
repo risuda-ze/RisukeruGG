@@ -42,20 +42,24 @@ import { subscribeUserDoc } from '@/lib/repositories/users';
 
 const emitAuth = (user: { uid: string } | null) => defined(h.authCallback)(user);
 const emitUserDoc = (uid: string, data: Record<string, unknown> | null) =>
-  defined(h.listeners.get(`users/${uid}`))({ exists: () => data !== null, data: () => data });
+  defined(h.listeners.get(`users/${uid}`))({
+    exists: () => data !== null,
+    data: () => data,
+    metadata: { fromCache: false },
+  });
 
 describe('subscribeUserDoc', () => {
   beforeEach(() => {
     h.calls.length = 0;
   });
 
-  it('users/{uid} を購読し、ドキュメントがあるときだけ中身を渡す。戻り値で解除する', () => {
+  it('users/{uid} を購読し、中身を渡す。ドキュメントが無いときは null。戻り値で解除する', () => {
     const callback = vi.fn();
-    const unsubscribe = subscribeUserDoc('u9', callback);
+    const unsubscribe = subscribeUserDoc('u9', callback, vi.fn());
     emitUserDoc('u9', null);
-    expect(callback).not.toHaveBeenCalled();
+    expect(callback).toHaveBeenLastCalledWith(null, false);
     emitUserDoc('u9', { currentTeamId: 'teamA' });
-    expect(callback).toHaveBeenCalledExactlyOnceWith({ currentTeamId: 'teamA' });
+    expect(callback).toHaveBeenLastCalledWith({ currentTeamId: 'teamA' }, false);
     unsubscribe();
     expect(h.calls).toEqual(['subscribe:users/u9', 'unsubscribe:users/u9']);
   });
