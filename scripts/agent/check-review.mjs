@@ -57,14 +57,17 @@ if (problems.length) {
   process.exit(1);
 }
 // closingIssuesReferences はラベルを持たないので Issue ごとに URL で取得する。数えるのは、現在のリポジトリの同じ番号を読んで
-// 同じ Issue（url が一致）になるものだけ。別のリポジトリの番号は現在のリポジトリに無いことがあるので、その失敗は「数えない」にする
+// 同じ Issue（url が一致）になるものだけ。別のリポジトリの番号は現在のリポジトリに無いことがあるので、その失敗だけは「数えない」にする
 const closing = () =>
   pr.closingIssuesReferences.flatMap((i) => {
     const issue = ghJson(['issue', 'view', i.url, '--json', 'url,labels']);
-    const here = sh('gh', ['issue', 'view', String(i.number), '--json', 'url'], {
-      allowFail: true,
-    });
-    return here.status === 0 && JSON.parse(here.stdout).url === issue.url ? [issue] : [];
+    const args = ['issue', 'view', String(i.number), '--json', 'url'];
+    const here = sh('gh', args, { allowFail: true });
+    if (here.status === 0) return JSON.parse(here.stdout).url === issue.url ? [issue] : [];
+    // 通信エラーやレート制限まで「数えない」にすると、マージできる PR が理由なく人間に回る
+    const missing = `Could not resolve to an issue or pull request with the number of ${i.number}.`;
+    if (here.stderr.includes(missing)) return [];
+    throw new Error(`gh ${args.join(' ')} が失敗: ${here.stderr || here.stdout}`);
   });
 if (!isSpecOnly(pr.files, pr.changedFiles) && !closesBug(closing())) {
   console.log(

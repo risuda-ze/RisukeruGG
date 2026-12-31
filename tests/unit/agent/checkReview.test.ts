@@ -14,8 +14,10 @@ writeFileSync(
   stub,
   `import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-const { pr, issues } = JSON.parse(process.env.GH_STUB);
+const { pr, issues, numberError } = JSON.parse(process.env.GH_STUB);
 cp.spawnSync = (cmd, [kind, , target]) => {
+  if (numberError && kind === 'issue' && !String(target).startsWith('https:'))
+    return { status: 1, stdout: '', stderr: numberError };
   const url = String(target).startsWith('https:') ? target : 'https://github.com/o/r/issues/' + target;
   const out =
     cmd === 'gh' && kind === 'pr'
@@ -23,7 +25,11 @@ cp.spawnSync = (cmd, [kind, , target]) => {
       : cmd === 'gh' && issues[url] && { url, labels: issues[url].map((name) => ({ name })) };
   return out
     ? { status: 0, stdout: JSON.stringify(out), stderr: '' }
-    : { status: 1, stdout: '', stderr: 'stub: not found' };
+    : {
+        status: 1,
+        stdout: '',
+        stderr: 'GraphQL: Could not resolve to an issue or pull request with the number of ' + url.split('/').pop() + '. (repository.issue)',
+      };
 };
 syncBuiltinESMExports();
 `
@@ -42,7 +48,12 @@ const SAME_OWNER = 'https://github.com/o/other/issues/1';
 const SAME_NAME = 'https://github.com/other/r/issues/1';
 const NO_LOCAL_NUMBER = 'https://github.com/o/other/issues/9';
 
-function check(closing: string[], issues: Record<string, string[]>, over: object = {}) {
+function check(
+  closing: string[],
+  issues: Record<string, string[]>,
+  over: object = {},
+  numberError = ''
+) {
   const pr = {
     number: 372,
     headRefOid: sha,
@@ -56,7 +67,10 @@ function check(closing: string[], issues: Record<string, string[]>, over: object
   return spawnSync(
     process.execPath,
     ['--import', pathToFileURL(stub).href, resolve('scripts/agent/check-review.mjs'), '372'],
-    { encoding: 'utf8', env: { ...process.env, GH_STUB: JSON.stringify({ pr, issues }) } }
+    {
+      encoding: 'utf8',
+      env: { ...process.env, GH_STUB: JSON.stringify({ pr, issues, numberError }) },
+    }
   );
 }
 
@@ -99,6 +113,16 @@ describe('scripts/agent/check-review.mjs の閉じる Issue', () => {
   ])('同じリポジトリの bug でも、%s なら不合格', (_, over) => {
     expect(check([SAME], { [SAME]: ['bug'] }, over).status).toBe(1);
   });
+
+  it.each(['HTTP 502: Bad Gateway', 'GraphQL: API rate limit exceeded'])(
+    '番号の読み取りが %s で失敗したら、判定せずにエラーにする',
+    (numberError) => {
+      const r = check([SAME], { [SAME]: ['bug'] }, {}, numberError);
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain(numberError);
+      expect(r.stdout).toBe('');
+    }
+  );
 
   it('仕様 PR は閉じる Issue に関係なく合格にする', () => {
     const r = check([SAME_NAME], {}, { files: [{ path: 'docs/a.md' }] });
