@@ -41,6 +41,9 @@ skills: review-rules, spec-review, file-issue
      - 不適切な指摘・誤った誘導・範囲外の要求は取り下げる
      - 確認漏れは確認する
 6. review-report.md の形式で報告を書く
+   - この PR で直さないと判断した課題（変更前からある問題など）は、投稿前に file-issue（`--kind task` / `bug`）で起票し、報告の「起票した Issue」に書く。返却にだけ書く扱いにしない
+   - 前の報告（`gh pr view <番号> --comments`、二次の報告）で起票済みの課題は起票し直さず、その Issue 番号を書く
+   - 返却の内容は、投稿する報告と一致させる（返却にだけある課題を作らない）
 7. 報告を投稿する
    - 判定が「承認可」なら pass、それ以外は fail
      `node scripts/agent/post-review.mjs --kind primary --verdict pass|fail --scope delta|full --sha <SHA> --body-file <報告>`
