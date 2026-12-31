@@ -34,6 +34,9 @@ export default function DashboardPage() {
   const currentTeam = useAuthStore((s) => s.currentTeam);
   const members = useAuthStore((s) => s.members);
   const loading = useAuthStore((s) => s.loading);
+  const currentTeamId = useAuthStore((s) => s.currentTeamId);
+  const userDocStatus = useAuthStore((s) => s.userDocStatus);
+  const membersStatus = useAuthStore((s) => s.membersStatus);
   const statuses = useTaskStatusesStore((s) => s.statuses);
   const statusesLoading = useTaskStatusesStore((s) => s.loading);
   const statusesError = useTaskStatusesStore((s) => s.error);
@@ -54,7 +57,6 @@ export default function DashboardPage() {
 
   const teamId = currentTeam?.id;
   const myMember = members.find((m) => m.userId === currentUser?.uid);
-  const isSoloTeam = members.length <= 1;
   /** チームメンバー欄の並び（TE-026） */
   const sortedMembers = useMemo(() => sortMembersForDashboard(members), [members]);
 
@@ -145,68 +147,85 @@ export default function DashboardPage() {
     }
   };
 
-  if (loading) {
+  const spinner = (
+    <div className="flex flex-1 items-center justify-center bg-canvas">
+      <Spinner size="lg" />
+    </div>
+  );
+  if (loading) return spinner;
+
+  // 失敗しても前のチームの members が残ることがあるので、件数より先に見る（TE-026-5）
+  if (currentTeamId ? membersStatus === 'error' : userDocStatus === 'error') {
     return (
-      <div className="flex flex-1 items-center justify-center bg-canvas">
-        <Spinner size="lg" />
+      <div className="flex flex-col flex-1 overflow-hidden">
+        <TopBar title="ダッシュボード" />
+        <p role="alert" className="px-4 py-4 text-sm text-danger md:px-7">
+          チームの情報を読み込めませんでした
+        </p>
       </div>
     );
   }
 
-  /* ── ソロ（チーム未所属）オンボーディング ─────────────── */
-  if (isSoloTeam) {
+  /** チーム参加・作成のカード。チーム未参加と、ソロチームの「チームメンバー」欄の位置に出す */
+  const joinCard = (
+    <>
+      <Card>
+        <h3 className="text-sm font-semibold text-text mb-1">チームに参加または作成する</h3>
+        <p className="text-[12px] text-text-muted mb-5">
+          チームメンバーとスケジュールを共有できます
+        </p>
+        <div className="mb-5">
+          <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
+            チームコードで参加
+          </p>
+          <TeamJoinForm />
+        </div>
+        <div className="border-t border-border pt-4">
+          <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
+            新しいチームを作成
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => setShowCreateTeam(true)}>
+            チームを作成する
+          </Button>
+        </div>
+      </Card>
+
+      <Modal
+        open={showCreateTeam}
+        onClose={() => setShowCreateTeam(false)}
+        title="チームを作成する"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowCreateTeam(false)}>
+              キャンセル
+            </Button>
+            <Button loading={creating} onClick={handleCreateTeam}>
+              作成する
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleCreateTeam}>
+          <Input
+            label="チーム名"
+            value={teamName}
+            onChange={(e) => setTeamName(e.target.value)}
+            placeholder="例: 配信チーム"
+            maxLength={50}
+            error={createError ?? undefined}
+          />
+        </form>
+      </Modal>
+    </>
+  );
+
+  if (members.length === 0) {
+    if (userDocStatus !== 'ready' || currentTeamId) return spinner;
+    /* ── チーム未参加 ─────────────────────────────────────── */
     return (
       <div className="flex flex-col flex-1 overflow-hidden">
         <TopBar title="ダッシュボード" />
-        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-7 max-w-lg">
-          <Card>
-            <h3 className="text-sm font-semibold text-text mb-1">チームに参加または作成する</h3>
-            <p className="text-[12px] text-text-muted mb-5">
-              チームメンバーとスケジュールを共有できます
-            </p>
-            <div className="mb-5">
-              <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
-                チームコードで参加
-              </p>
-              <TeamJoinForm />
-            </div>
-            <div className="border-t border-border pt-4">
-              <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
-                新しいチームを作成
-              </p>
-              <Button variant="secondary" size="sm" onClick={() => setShowCreateTeam(true)}>
-                チームを作成する
-              </Button>
-            </div>
-          </Card>
-
-          <Modal
-            open={showCreateTeam}
-            onClose={() => setShowCreateTeam(false)}
-            title="チームを作成する"
-            footer={
-              <>
-                <Button variant="secondary" onClick={() => setShowCreateTeam(false)}>
-                  キャンセル
-                </Button>
-                <Button loading={creating} onClick={handleCreateTeam}>
-                  作成する
-                </Button>
-              </>
-            }
-          >
-            <form onSubmit={handleCreateTeam}>
-              <Input
-                label="チーム名"
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                placeholder="例: 配信チーム"
-                maxLength={50}
-                error={createError ?? undefined}
-              />
-            </form>
-          </Modal>
-        </div>
+        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-7 max-w-lg">{joinCard}</div>
       </div>
     );
   }
@@ -314,37 +333,46 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            {/* チームメンバー */}
-            <Card noPadding>
-              <CardHeader
-                title="チームメンバー"
-                action={
-                  <Link href="/team" className="text-brand-2 hover:text-primary transition-colors">
-                    管理 →
-                  </Link>
-                }
-              />
-              <div className="px-[18px] py-[14px]" data-testid="dashboard-members">
-                <ul className="space-y-2">
-                  {sortedMembers.slice(0, 5).map((m) => (
-                    <li key={m.userId} className="flex items-center gap-2.5">
-                      <Avatar
-                        initials={m.displayName.slice(0, 2)}
-                        src={m.avatarUrl}
-                        bgClass="bg-primary/10"
-                        textClass="text-brand-2"
-                        size="sm"
-                      />
-                      <span className="text-[12px] text-text truncate flex-1">{m.displayName}</span>
-                      <Badge variant={ROLE_BADGE[m.role]}>{ROLE_LABELS[m.role]}</Badge>
-                    </li>
-                  ))}
-                </ul>
-                {members.length > 5 && (
-                  <p className="mt-2 text-[12px] text-text-muted">他 {members.length - 5} 人</p>
-                )}
-              </div>
-            </Card>
+            {/* チームメンバー。ソロチームは参加・作成のカードに替える（TE-026-3） */}
+            {members.length === 1 ? (
+              joinCard
+            ) : (
+              <Card noPadding>
+                <CardHeader
+                  title="チームメンバー"
+                  action={
+                    <Link
+                      href="/team"
+                      className="text-brand-2 hover:text-primary transition-colors"
+                    >
+                      管理 →
+                    </Link>
+                  }
+                />
+                <div className="px-[18px] py-[14px]" data-testid="dashboard-members">
+                  <ul className="space-y-2">
+                    {sortedMembers.slice(0, 5).map((m) => (
+                      <li key={m.userId} className="flex items-center gap-2.5">
+                        <Avatar
+                          initials={m.displayName.slice(0, 2)}
+                          src={m.avatarUrl}
+                          bgClass="bg-primary/10"
+                          textClass="text-brand-2"
+                          size="sm"
+                        />
+                        <span className="text-[12px] text-text truncate flex-1">
+                          {m.displayName}
+                        </span>
+                        <Badge variant={ROLE_BADGE[m.role]}>{ROLE_LABELS[m.role]}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                  {members.length > 5 && (
+                    <p className="mt-2 text-[12px] text-text-muted">他 {members.length - 5} 人</p>
+                  )}
+                </div>
+              </Card>
+            )}
           </div>
         </div>
 
