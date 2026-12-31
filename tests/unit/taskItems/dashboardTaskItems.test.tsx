@@ -9,7 +9,12 @@ import type { TaskItem } from '@/types/taskItems';
 
 // vi.mock のファクトリから使うので、まとめて巻き上げる
 const { mocks, select, noop, member } = vi.hoisted(() => ({
-  mocks: { fetchAllTaskItems: vi.fn(), statuses: [] as TaskStatus[], statusesError: false },
+  mocks: {
+    fetchAllTaskItems: vi.fn(),
+    statuses: [] as TaskStatus[],
+    statusesError: false,
+    categoriesError: false,
+  },
   select: (state: unknown) => (selector: (s: unknown) => unknown) => selector(state),
   noop: () => () => {},
   member: (userId: string, displayName: string) => ({
@@ -35,7 +40,9 @@ vi.mock('@/stores/schedule', () => ({
   useScheduleStore: select({ schedules: [], subscribe: noop }),
 }));
 vi.mock('@/stores/categories', () => ({
-  useCategoryStore: select({ categories: [], subscribe: noop }),
+  useCategoryStore: (selector: (s: unknown) => unknown) =>
+    selector({ categories: [], error: mocks.categoriesError, subscribe: noop }),
+  CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
 }));
 vi.mock('@/stores/taskStatuses', () => ({
   useTaskStatusesStore: (selector: (s: unknown) => unknown) =>
@@ -121,6 +128,7 @@ describe('ダッシュボードのタスクの集計', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     mocks.statuses = [status('todo', null, 0), status('done', 'done', 1)];
     mocks.statusesError = false;
+    mocks.categoriesError = false;
     container = document.body.appendChild(document.createElement('div'));
     root = createRoot(container);
   });
@@ -213,5 +221,16 @@ describe('ダッシュボードのタスクの集計', () => {
     }
     expect(cards()).toHaveLength(0);
     expect(container.textContent).not.toContain('タスクはありません');
+  });
+
+  it('カテゴリの購読に失敗したら、エラーを出し、タスクは出したままにする', async () => {
+    mocks.categoriesError = true;
+    mocks.fetchAllTaskItems.mockResolvedValue([item({ id: 'a' })]);
+    await renderPage();
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'カテゴリを読み込めませんでした'
+    );
+    expect(cards()).toHaveLength(1);
   });
 });

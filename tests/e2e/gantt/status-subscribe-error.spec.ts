@@ -16,7 +16,8 @@ import { signInWithEmulator } from '../../helpers/auth';
  * 2 で評価し直されるのは状態の購読だけで、拒否される読み取りは taskStatuses だけになる。
  * タスク（taskItems）の購読・読み込みは 1 の前に済んでいて、変更が無いので拒否されない。
  * よってエラーの表示は、状態の購読の権限拒否からだけ出る。
- * （1 で members の購読も評価し直されて拒否されるが、タスクの表示には使わない）
+ * （1 で members の購読も拒否される。ダッシュボードは画面全体が「チームの情報を読み込めませんでした」に
+ * 替わるので、1 だけを行ってその表示を確かめる。ほかの画面のタスク・カテゴリの表示には影響しない）
  *
  * カテゴリ（categories）の購読の失敗も、同じ利用者・チームと同じやり方（2 でカテゴリを書き換える）で確かめる。
  *
@@ -101,7 +102,7 @@ test.beforeAll(async ({ request }) => {
 
   const team = `teams/${teamId}`;
   const now = { timestampValue: new Date().toISOString() };
-  // ダッシュボードはメンバーが 1 人のチームではタスクの集計を出さないので、もう 1 人加える
+  // 所属者 2 人以上のチームの表示で確かめるため、もう 1 人加える
   await writeDoc(request, `${team}/members/status-error-other`, {
     ...user.member,
     displayName: str('other'),
@@ -188,12 +189,14 @@ const denyCategories = (page: Page) => deny(page, 'categories/cat', categoryFiel
 const loadError = (page: Page) =>
   page.getByRole('alert').filter({ hasText: 'タスクを読み込めませんでした' });
 
-test('ダッシュボード: タスクの数字・締切が近いタスクを出さず、エラーを出す', async ({ page }) => {
+test('ダッシュボード: 所属者の購読に失敗したら、画面全体をエラーに替える', async ({ page }) => {
   await openAsMember(page, '/dashboard');
   await expect(page.getByTestId('upcoming-task-item')).toBeVisible({ timeout: 30000 });
   await expect(page.getByText('タスク完了率')).toBeVisible();
-  await denyStatuses(page);
-  await expect(loadError(page)).toBeVisible();
+  await removeMember(page);
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'チームの情報を読み込めませんでした' })
+  ).toBeVisible();
   await expect(page.getByText('タスク完了率')).toHaveCount(0);
   await expect(page.getByText('完了タスク数')).toHaveCount(0);
   await expect(page.getByTestId('upcoming-task-item')).toHaveCount(0);
@@ -231,7 +234,6 @@ test.describe('カテゴリの購読の失敗', () => {
 
   // 画面ごとに、読み込みが済んだことが分かる表示を待ってから失敗させる。タスクの表示は残る
   for (const { path, ready } of [
-    { path: '/dashboard', ready: (page: Page) => page.getByTestId('upcoming-task-item') },
     { path: '/gantt', ready: (page: Page) => page.getByTestId('gantt-row') },
     { path: '/gantt/list', ready: (page: Page) => page.getByTestId('task-item-row') },
     { path: '/schedule', ready: (page: Page) => page.getByRole('button', { name: '予定を追加' }) },
