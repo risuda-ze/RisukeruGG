@@ -7,13 +7,42 @@ description: 実装・レビュー中に自分でアプリを起動し、ブラ�
 
 ## 起動
 
-1. `node scripts/agent/dev-up.mjs` を実行する。
+`.env.local` は作らない・読まない。`.env.local.example` の値を、プロセスの環境変数に読み込んで起動する。
 
-- Emulator が落ちていれば起動方法が表示されて失敗するので、その手順で起動してから再実行する
+1. ポート 3000 の持ち主を確かめる（下の「ポートの持ち主」）。条件に合う行で起動する
 
-2. ログインが必要な画面は Auth Emulator のユーザーで入る。
+| 状況                                                                   | 起動方法                                                                                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Emulator が起動していて、3000 が空いているか自分の worktree のサーバー | `node --env-file=.env.local.example scripts/agent/dev-up.mjs`                                                                                  |
+| 3000 を別の worktree のサーバーが使っている                            | Bash ツールの `run_in_background` で `set -a && . ./.env.local.example && set +a && pnpm dev -p <空きポート>`。以降の URL のポートを読み替える |
+| Emulator が停止している                                                | 未認証の画面は、上の行のコマンドで起動して確認する                                                                                             |
 
-- 手順は `tests/helpers/auth.ts`（`signInWithEmulator`）と同じ方法を Playwright MCP の `browser_evaluate` 等で行う。テストデータは `scripts/seed.mjs`
+- `dev-up.mjs` は、3000 を使うのが別の worktree のサーバーでも「準備完了」と出す
+- Emulator は全 worktree の共有。自分で起動・再起動・seed しない（`dev-up.mjs` が起動方法を表示しても）
+  - ログイン後の画面は、呼び出し元に起動を頼む。確認できなかった操作も返す
+- 別の担当のサーバーは止めない。自分が起動したサーバーは、終わりに止める
+
+### ポートの持ち主
+
+PowerShell ツールで実行する。`\node_modules` の前のフォルダが自分の worktree（`git rev-parse --show-toplevel`）なら、自分の画面。エラーになれば空き。
+
+```powershell
+$id = (Get-NetTCPConnection -LocalPort 3000 -State Listen | Select-Object -First 1).OwningProcess
+(Get-CimInstance Win32_Process -Filter "ProcessId=$id").CommandLine
+```
+
+自分のサーバーを止めるときは、親（`next dev`）ごと止める。`<ポート>` は起動したポート。
+
+```powershell
+$id = (Get-NetTCPConnection -LocalPort <ポート> -State Listen | Select-Object -First 1).OwningProcess
+taskkill /PID (Get-CimInstance Win32_Process -Filter "ProcessId=$id").ParentProcessId /T /F
+```
+
+## ログイン
+
+ログインが必要な画面は Auth Emulator のユーザーで入る。
+
+- 手順は `tests/helpers/auth.ts`（`signInWithEmulator`）と同じ方法を Playwright MCP の `browser_evaluate` 等で行う。テストデータの中身は `scripts/seed.mjs`
 
 ## 確認
 
