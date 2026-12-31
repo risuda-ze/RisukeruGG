@@ -50,14 +50,17 @@ let askReason = null;
  * 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
  * ponytail: 行単位の引用符判定。複数行にまたがる引用符の中の << や算術式 $(( a << b )) はヒアドキュメントと誤認し、
  * 後続行を判定から外す。エージェントが書く形では起きない前提。必要になったら字句解析にする
+ * exact は終端行を bash と同じく完全一致で比べる（<<- は先頭のタブを外す。行末の CR は除く）。本文を長く取る読み方で、expandedBodies が使う
  */
-function stripHeredocs(cmd) {
+function stripHeredocs(cmd, exact = false) {
   const out = [];
   const pending = [];
   let ps = null;
   for (const line of cmd.split('\n')) {
     if (pending.length) {
-      if (line.trim() === pending[0].tag) pending.shift();
+      const { tag, dash } = pending[0];
+      const end = exact ? line.replace(dash ? /^\t*|\r$/g : /\r$/g, '') : line.trim();
+      if (end === tag) pending.shift();
       else out.at(-1).bodies[pending[0].i] += `${line}\n`;
       continue;
     }
@@ -72,7 +75,10 @@ function stripHeredocs(cmd) {
       if (m) ps = { end: `${m[1]}@`, body: '' };
     }
     out.push(entry);
-    for (const tag of heredocTags(line)) pending.push({ tag, i: entry.bodies.push('') - 1 });
+    for (const tag of heredocTags(line)) {
+      const dash = new RegExp(`<<-\\s*['"]?${tag}(?!\\w)`).test(line);
+      pending.push({ tag, dash, i: entry.bodies.push('') - 1 });
+    }
   }
   return out;
 }
@@ -353,17 +359,11 @@ const FILTER_CMD = startsWith(
   `${DATA}|head|tail|wc|sort|uniq|cut|cat|tee|select-object|measure-object|out-string|out-host`
 );
 const MOVE_CMD = startsWith(MOVE);
-/**
- * 表のコマンドのうち、オプションで引数・標準入力を実行するもの。printf -v は変数名の添字の $( ) を実行し、
- * sort --compress-program（GNU の長いオプションは先頭部分で指定できるので --c で始まるもの全部）は標準入力を別のプログラムに渡す。
- * rg の --pre / --hostname-bin は指定したプログラムを起動する
- */
+// 表のコマンドのうち、オプションで引数・標準入力を実行するもの。printf -v は変数名の添字の $( ) を実行し、
+// sort --compress-program（GNU の長いオプションは先頭部分で指定できるので --c で始まるもの全部）は標準入力を別のプログラムに渡す
 const SELF_EXEC = [
   [startsWith('printf'), /\s-v/],
   [startsWith('sort'), /\s--c/i],
-  // --receive-pack / --exec / --upload-pack と ext:: の URL。長いオプションは一意な先頭部分で指定できる（push の --e は --exec）
-  [/^git(?:\s+-C\s+\S+)?\s+(?:push|fetch)\b/i, /\s--(?:rece|e|upl)|::/i],
-  [startsWith('rg'), /\s--(?:pre(?![\w-])|hostname-bin)/],
 ];
 // コマンド名の表 cmd のコマンドで始まり、引数の中でも別のコマンドを起動しないセグメントか。
 // 括弧・波括弧（$( )・<( )・>( )・スクリプトブロック）と &（リダイレクトの 2>&1・&> 以外）が無いこと
@@ -385,15 +385,15 @@ function views(seg, hide = false) {
 
 /**
  * ヒアドキュメントの本文を外せる（本文がコマンドにならないと分かる）コマンド。標準入力も、書いたファイルも実行しない。
- * git push / fetch はオプションと URL で別のコマンドを起動するので、SELF_EXEC の条件を付ける。gh は alias・extension が本文を実行できるので、サブコマンドを限る。
+ * 検索・表示のコマンドと git push / fetch は、オプションで別のコマンドを起動できるので入れない。gh は alias・extension が本文を実行できるので、サブコマンドを限る。
  * コマンド名の後ろは空白か行末だけ（PowerShell は cat<<EOF・x=<<EOF を 1 つのコマンド名と読み、構文エラーにせず次の行を実行する）。
  * 環境変数の代入が前にある形は含めない（後段が実行するコマンドを差し替えられる）。
  * ponytail: 表で決める。表に無いコマンドと並べると本文も判定する（本文が無害なら通る）。誤拒否が問題になったら、実行しないと確かめたコマンドを足す
  */
 const KEEPS_DATA = new RegExp(
-  `^(?:(?:${DATA}|head|tail|wc|sort|uniq|cut|cat|tee|select-object|measure-object|out-string|out-host|${MOVE}|ls|mkdir|rm` +
+  `^(?:(?:cat|echo|${MOVE}|ls|mkdir|rm` +
     '|gh\\s+(?:pr|issue|release|api)' +
-    "|git(?:\\s+-C\\s+(?:''|[^\\s']+))?\\s+(?:add|commit|status|log|diff|show|switch|checkout|push|fetch)" +
+    "|git(?:\\s+-C\\s+(?:''|[^\\s']+))?\\s+(?:add|commit|status|log|diff|show|switch|checkout)" +
     '|node\\s+scripts/agent/(?:file-issue|post-review|publish-report)\\.mjs' +
     ')(?=\\s|$))',
   'i'
@@ -406,16 +406,6 @@ const SUBSTITUTION = /\$\(|`|\$\{[\s|]/;
 // エスケープした文字と直後の #、引用符の塊、語の先頭の # 以降のコメント。左から順に読むので、コメント内の引用符は次の行と対にならない。
 // 語の区切りに \s は使わない（NBSP などは bash の語の区切りではないので、後ろの # はコメントにならない）
 const ATOM_OR_COMMENT = new RegExp(`\\\\[^]#*|${ATOM}|(?<![^ \\t\\n;&|()])#[^\\n]*`, 'g');
-
-// seg が SELF_EXEC のコマンドで、そのオプションがある（fromValue なら、値が何かを読めないのであるとみなす）。
-// コマンド名は空白を含む値（git -C 'a b'）を 1 語に読み、オプションはシェルが外す \（\--exec・\-v）を除いて読む
-function selfExec(seg, fromValue = false) {
-  const [open, blank] = views(seg);
-  const plainOpen = open.replace(/\\/g, '');
-  return SELF_EXEC.some(
-    ([cmd, option]) => cmd.test(blank) && (fromValue || option.test(plainOpen))
-  );
-}
 
 /**
  * 本文を除いたコマンド code の全部が、本文を実行しないと分かる形か。1 つでも分からなければ false。
@@ -434,13 +424,14 @@ function keepsData(code) {
   return splitOutside(text, '&&|\\|\\||[;|&\\n]').every((part, k) => {
     const seg = part.trim();
     if (k % 2 || !seg) return true;
-    return (
-      KEEPS_DATA.test(views(seg)[1]) &&
-      // 引数を実行するオプションがあるコマンドは、本文が引数になる形（'<cat>'）も含めない
-      !selfExec(seg, seg.includes("'<cat>'"))
-    );
+    return KEEPS_DATA.test(views(seg)[1]);
   });
 }
+
+// line で始まる tag の本文が、終端語が引用符なしで置換を持つか。bash はその置換を実行する（行末の \ は次の行とつないで読む）
+const substitutes = (line, tag, body) =>
+  new RegExp(`(?<!<)<<-?\\s*${tag}(?!\\w)`).test(line) &&
+  SUBSTITUTION.test(body.replace(/\\\n/g, ''));
 
 // cmd のヒアドキュメントの本文のうち、コマンドとして判定するもの
 function runnableBodies(cmd) {
@@ -449,34 +440,31 @@ function runnableBodies(cmd) {
   const safe = keepsData(ls.map((l) => l.line).join('\n'));
   return ls.flatMap(({ line, bodies }) => {
     const tags = heredocTags(line);
-    return bodies.filter(
-      (body, i) =>
-        !safe ||
-        // 終端語が引用符なしなら、bash は本文の置換を実行する（行末の \ は次の行とつないで読む）
-        (new RegExp(`(?<!<)<<-?\\s*${tags[i]}(?!\\w)`).test(line) &&
-          SUBSTITUTION.test(body.replace(/\\\n/g, '')))
-    );
+    return bodies.filter((body, i) => !safe || substitutes(line, tags[i], body));
   });
 }
 
 /**
- * 引用符なしの終端語の本文は、中の引用符や << が字面のままで置換が実行されるので、本文だけを読み直すと置換を見落とす。
- * そのときは << を外した全体も読み、引用符の中身を隠さない。
- * 終端語は本文を除いた行で探す（引用符付きの本文で <<EOF に触れただけの文書を対象にしない）
+ * cmd の本文のうち、置換を bash が実行するもの。中の引用符や << は字面のままなので、本文をそのままコマンドとして読むと置換を見落とす。
+ * 終端行は bash と同じに読む（字下げした終端語で本文を早く終えると、続きを引用符付きの本文と読んで見落とす）
  */
-const expands =
-  stripHeredocs(command).some(({ line }) => /(?<!<)<<-?[ \t]*[A-Za-z_]/.test(line)) &&
-  SUBSTITUTION.test(command.replace(/\\\n/g, ''));
+const expandedBodies = (cmd) =>
+  stripHeredocs(cmd, true).flatMap(({ line, bodies }) => {
+    const tags = heredocTags(line);
+    return bodies.filter((body, i) => substitutes(line, tags[i], body));
+  });
 
 // 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
-// Set は反復中に足した要素も回る
+// Set は反復中に足した要素も回る。置換を実行する本文は << を外した読み方も足し、引用符の中身を隠さない
 const readingSet = new Set([command, joinContinued(command)]);
-if (expands) {
-  const open = command.replace(/<</g, '  ');
-  readingSet.add(open).add(joinContinued(open));
-}
+let expands = false;
 for (const r of readingSet) {
   for (const body of runnableBodies(r)) readingSet.add(body).add(joinContinued(body));
+  for (const body of expandedBodies(r)) {
+    expands = true;
+    const open = body.replace(/<</g, '  ');
+    readingSet.add(open).add(joinContinued(open));
+  }
 }
 const readings = [...readingSet];
 const lineSets = readings.map((r) => stripHeredocs(r));
@@ -624,7 +612,9 @@ function quietOf(lines, segments, plain, also = []) {
           line.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? '' : q))
         )
     ) &&
-    !segments.some((s) => selfExec(s.seg))
+    !segments.some((s) =>
+      SELF_EXEC.some(([cmd, option]) => cmd.test(s.seg) && option.test(views(s.seg)[0]))
+    )
   );
 }
 const quiet = !expands && quietOf(lines, segments, plain);

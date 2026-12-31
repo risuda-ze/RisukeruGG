@@ -129,7 +129,7 @@ describe.concurrent('guard.mjs の実行されうるヒアドキュメント本�
     ['\\ # の後ろの bash', wrap("cat <<'EOF' > a.sh; echo \\ #; bash a.sh")],
     ['\\;# の後ろの bash', wrap("cat <<'EOF' > a.sh; echo \\;#; bash a.sh")],
     ['NBSP# の後ろの bash', wrap("cat <<'EOF' > a.sh; echo a\u00a0#; bash a.sh")],
-    // 別のプログラムを起動するオプション
+    // 別のプログラムを起動するオプションを持つコマンド（安全な受け手の表に無い）
     [
       "git -C 'a b' fetch",
       wrap("cat <<'EOF' > a.sh; git -C 'a b' fetch --upload-pack='sh a.sh' o"),
@@ -234,6 +234,70 @@ describe.concurrent('guard.mjs の実行されうるヒアドキュメント本�
     const r = await guard(command);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+});
+
+describe.concurrent('guard.mjs の実行される本文に入れ子の置換と、無害な本文の並び', () => {
+  const MERGE = 'gh pr merge 1 --admin';
+
+  // 引用符付きの本文を bash が実行し、その中の引用符なしの本文の置換が実行される
+  const heads = [
+    ["bash <<'X'", "bash <<'X'", 'X'],
+    ['cat | bash', "cat <<'X' | bash", 'X'],
+    ['bash -c "$(cat)"', "bash -c \"$(cat <<'X'", 'X\n)"'],
+  ];
+  const inners = [
+    ["内側の <<'Y'", `cat <<EOF\ncat <<'Y'\n$(${MERGE})\nY\nEOF`],
+    ['字下げした終端語', `cat <<EOF\n EOF\ncat <<'EOF'\n$(${MERGE})\nEOF`],
+  ];
+  it.each(
+    heads.flatMap(([head, open, close]) =>
+      inners.map(([inner, body]) => [head, inner, `${open}\n${body}\n${close}`])
+    )
+  )('%s の本文の中の%sの置換を拒否する', async (_, __, command) => {
+    const r = await guard(command);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+  });
+
+  // 終端語が引用符付きの <<- は、タブで字下げした終端行で閉じる。閉じ損ねると、後ろの引用符なしの本文を見落とす
+  it("<<-'A' の後ろの <<EOF の置換を拒否する", async () => {
+    const r = await guard(`cat <<-'A'\n\tx\n\tA\ncat <<EOF\necho '$(${MERGE})'\nEOF`);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
+  });
+
+  const doc = `memo: \`x\` は人が実行\n${MERGE}`;
+  const write = `cat > a.md <<'X'\n${doc}\nX`;
+  const post = `gh pr comment 1 --body-file - <<'X'\n${doc}\nX`;
+  const plain = 'cat > v.txt <<EOF\nv=1\nEOF';
+  const dated = 'cat > v.txt <<EOF\nd=$(date)\nEOF';
+  it.each([
+    ['置換の無い <<EOF の前の文書', `${write}\n${plain}`],
+    ['置換の無い <<EOF の後の投稿', `${plain}\n${post}`],
+    [
+      '置換の無い <<EOF の "$(cat)"',
+      `git commit -m "$(cat <<EOF\n${MERGE} は人が実行する\nEOF\n)"`,
+    ],
+    ['コメントの <<EOF と文書', `# <<EOF の形\n${write}`],
+    ['置換のある <<EOF と文書', `${dated}\n${write}`],
+    ['置換のある <<EOF と投稿', `${dated}\n${post}`],
+  ])('%s は通す', async (_, command) => {
+    const r = await guard(command);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+  });
+
+  // 検索・表示のコマンドは表に無いので、同じコマンドに書いた本文をコマンドとして判定する
+  it.each([
+    ['書いた後の grep', (body: string) => `cat > a.md <<'EOF'\n${body}\nEOF\ngrep x a.md`],
+    ['tee で書く', (body: string) => `tee a.md <<'EOF'\n${body}\nEOF`],
+  ])('%s は、本文が禁止のコマンドなら拒否し、無害なら通す', async (_, form) => {
+    const [bad, ok] = await Promise.all([guard(form(MERGE)), guard(form('手順を書く'))]);
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain('gh pr merge は orchestrator だけ');
+    expect(ok.stderr).toBe('');
+    expect(ok.status).toBe(0);
   });
 });
 
@@ -1437,6 +1501,19 @@ describe.concurrent('guard.mjs の git のサブコマンドの前のオプシ�
       expect(r.stderr).toContain('gh pr merge は orchestrator だけ');
     }
   );
+
+  it('git commit -F - の後に git push を並べると、本文もコマンドとして判定する', async () => {
+    const form = (body: string) =>
+      `git commit -F - <<'EOF'\n${body}\nEOF\ngit push origin feature/x`;
+    const [bad, ok] = await Promise.all([
+      git(form('gh pr merge 1 --admin'), dirs.ok),
+      git(form('手順を書く'), dirs.ok),
+    ]);
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain('gh pr merge は orchestrator だけ');
+    expect(ok.stderr).toBe('');
+    expect(ok.status).toBe(0);
+  });
 
   it('行継続で分けた force push は確認に回す', async () => {
     const r = await git('git push origin x \\\n--force', dirs.ok);
