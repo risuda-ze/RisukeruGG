@@ -50,7 +50,7 @@ importers:
         version: 10.78.2(@opentelemetry/core@2.9.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.9.0(@opentelemetry/api@1.9.1))(next@16.5.3(@babel/core@8.0.1)(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(webpack@5.108.4(lightningcss@1.33.0)(postcss@8.5.26))
       '@vercel/functions':
         specifier: ^3.13.0
-        version: 3.13.0(ws@8.23.0)
+        version: 3.13.0(ws@8.23.4)
       ai:
         specifier: ^6.0.353
         version: 6.0.353(zod@4.6.7)
@@ -6679,8 +6679,8 @@ packages:
   write-file-atomic@3.0.3:
     resolution: {integrity: sha512-AvHcyZ5JnSfq3ioSyjrBkH9yW4m7Ayk8/9My/DD9onKeu/94fwrMocemO2QAJFAlnnDN+ZDS+ZjAR5ua1/PV/Q==}
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -9039,11 +9039,11 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@3.13.0(ws@8.23.0)':
+  '@vercel/functions@3.13.0(ws@8.23.4)':
     dependencies:
       '@vercel/oidc': 5.1.0
     optionalDependencies:
-      ws: 8.23.0
+      ws: 8.23.4
 
   '@vercel/oidc@3.2.0': {}
 
@@ -10752,7 +10752,7 @@ snapshots:
       update-notifier-cjs: 5.1.7
       winston: 3.19.0
       winston-transport: 4.9.0
-      ws: 8.23.0
+      ws: 8.23.4
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -14271,7 +14271,7 @@ snapshots:
       signal-exit: 3.0.7
       typedarray-to-buffer: 3.1.5
 
-  ws@8.23.0: {}
+  ws@8.23.4: {}
 
   wsl-utils@1.0.1:
     dependencies:
