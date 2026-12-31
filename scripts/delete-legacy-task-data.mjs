@@ -1,5 +1,4 @@
-// 旧タスク構造のデータ（teams/*/tasks・briefs とその配下、teams/*/migrations）を消す一回性のスクリプト。
-// 引数なしは dry-run、適用は --apply。
+// 旧タスク構造のデータ（teams/*/tasks・briefs・migrations と配下）を消す一回性のスクリプト。引数なしは dry-run、適用は --apply。
 // 適用が済んだら、テストと runbook（migration-runbook.md、実行手順もここ）の節と一緒に削除する。
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
