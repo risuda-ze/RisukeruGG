@@ -4,7 +4,6 @@ import { db, getAuthContext, requireMemberRole } from '../lib/validateAuth';
 
 interface UpdateDiscordSettingsData {
   teamId: string;
-  webhookUrl?: string;
   notifyOnTaskCreate?: boolean;
   notifyOnTaskUpdate?: boolean;
   notifyOnCollabCreate?: boolean;
@@ -23,7 +22,6 @@ export const updateDiscordSettings = onCall(
   async (request: CallableRequest<UpdateDiscordSettingsData>) => {
     const {
       teamId,
-      webhookUrl,
       notifyOnTaskCreate,
       notifyOnTaskUpdate,
       notifyOnCollabCreate,
@@ -39,19 +37,10 @@ export const updateDiscordSettings = onCall(
     const ctx = await getAuthContext(request, teamId);
     requireMemberRole(ctx);
 
-    // Webhook URL のバリデーション（空文字は許可 — 設定解除のユースケース）
-    if (webhookUrl && !webhookUrl.startsWith('https://discord.com/api/webhooks/')) {
-      throw new HttpsError(
-        'invalid-argument',
-        'Webhook URL は https://discord.com/api/webhooks/ で始まる必要があります'
-      );
-    }
-
     // teams/{teamId}/discord/config（ドキュメント ID は固定）。merge なしだと通知設定の更新だけで
     // 既存の guildId / channelId（Bot 連携情報）が消え、Bot が「未連携」になる
     await db.doc(`teams/${teamId}/discord/config`).set(
       {
-        webhookUrl: webhookUrl ?? '',
         notifyOnTaskCreate: notifyOnTaskCreate ?? true,
         notifyOnTaskUpdate: notifyOnTaskUpdate ?? true,
         notifyOnCollabCreate: notifyOnCollabCreate ?? true,

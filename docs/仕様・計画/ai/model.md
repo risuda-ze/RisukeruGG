@@ -16,34 +16,39 @@ AIチャットのデータは**セッションメモリのみ**で保持し、Fi
 
 ## Proposal（解析済み提案）
 
-AI 応答の `%%PROPOSAL%%`〜`%%/PROPOSAL%%` ブロック（JSON）を解析して得る。
+AI 応答の `%%PROPOSAL%%`〜`%%/PROPOSAL%%` ブロック（JSON）を解析し、次の検査に通ったものだけを使う（`/chat` と Discord で共通。通らないときの `/chat` の動きは AI-011-1〜AI-011-4）。
 
-| フィールド            | 型 / 例                                           | 意味                                                                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`                | `schedule` \| `task` \| `collab` \| `task_update` | 登録対象の種別                                                                                                                                                                                                                |
-| `title?`              | string                                            | タイトル。`schedule`・`task`・`collab` で必須（`task` は 100 文字以内）。`task_update` は持たない                                                                                                                             |
-| `startAt?` / `endAt?` | string（`YYYY-MM-DDTHH:mm` の形式）               | スケジュール用の開始・終了日時。`schedule` で必須。形式と、時刻帯の指定が無いときの解釈（JST）は AI-014-2                                                                                                                     |
-| `allDay?`             | boolean                                           | 終日予定かどうか。`schedule` が持てる。未設定は `false` として扱う。`true` のとき `startAt` は初日の 00:00:00、`endAt` は最終日の翌日の 00:00:00（その時刻を含まない）                                                        |
-| `description?`        | string                                            | 説明。`schedule`・`task` が持てる                                                                                                                                                                                             |
-| `participantNames?`   | string[]                                          | スケジュール参加者の表示名。`schedule` が持てる。登録時に UID へ解決                                                                                                                                                          |
-| `dueDate?`            | string（YYYY-MM-DD）                              | タスク用の締切の日。`task` が持てる。登録時はその日の終日にする                                                                                                                                                               |
-| `assigneeName?`       | string                                            | タスク担当者の表示名。`task` が持てる。登録時に UID へ解決                                                                                                                                                                    |
-| `columnName?`         | string                                            | タスクの状態名。`task` が持てる。登録時に状態 ID へ解決（見つからなければ先頭の状態）                                                                                                                                         |
-| `partnerName?`        | string                                            | コラボ相手名。`collab` で必須                                                                                                                                                                                                 |
-| `proposedDates?`      | string[]（`YYYY-MM-DDTHH:mm` の形式）             | コラボ候補日程。`collab` で必須（1 件以上）。形式と、時刻帯の指定が無いときの解釈（JST）は AI-014-2                                                                                                                           |
-| `taskId?`             | string                                            | 更新対象の既存タスク ID。`task_update` で必須                                                                                                                                                                                 |
-| `changes?`            | object                                            | 部分更新フィールド。`task_update` で必須。title（100 文字以内） / description / dueDate / assigneeName / columnName / categoryName のうち最低 1 つ。description・dueDate・assigneeName・categoryName は `null` で「値を外す」 |
+- 値の型・文字数・件数・形式が、下の表のとおりであること。`type` ごとに必須の項目があること
+- 省略できる項目に `null` は使えない（`changes` の `null` で「値を外す」4 項目を除く）
+- 表に無い項目と、その `type` が持たない項目は、無視して取り除く
+
+| フィールド            | 型 / 例                                           | 意味                                                                                                                                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                | `schedule` \| `task` \| `collab` \| `task_update` | 登録対象の種別                                                                                                                                                                                                                                                                                                  |
+| `title?`              | string                                            | タイトル。`schedule`・`task`・`collab` で必須。1 文字以上で、`task` は 100 文字以内、`schedule`・`collab` は 500 文字以内。`task_update` は持たない                                                                                                                                                             |
+| `startAt?` / `endAt?` | string（`YYYY-MM-DDTHH:mm` の形式）               | スケジュール用の開始・終了日時。`schedule` で必須。形式と、時刻帯の指定が無いときの解釈（JST）は AI-014-2                                                                                                                                                                                                       |
+| `allDay?`             | boolean                                           | 終日予定かどうか。`schedule` が持てる。未設定は `false` として扱う。`true` のとき `startAt` は初日の 00:00:00、`endAt` は最終日の翌日の 00:00:00（その時刻を含まない）                                                                                                                                          |
+| `description?`        | string                                            | 説明。`schedule`・`task` が持てる。2,000 文字以内                                                                                                                                                                                                                                                               |
+| `participantNames?`   | string[]                                          | スケジュール参加者の表示名。`schedule` が持てる。10 件以内、1 件 100 文字以内。登録時に UID へ解決                                                                                                                                                                                                              |
+| `dueDate?`            | string（YYYY-MM-DD）                              | タスク用の締切の日。`task` が持てる。実在する日付に限り、空文字は使えない。登録時はその日の終日にする                                                                                                                                                                                                           |
+| `assigneeName?`       | string                                            | タスク担当者の表示名。`task` が持てる。100 文字以内。登録時に UID へ解決                                                                                                                                                                                                                                        |
+| `columnName?`         | string                                            | タスクの状態名。`task` が持てる。100 文字以内。登録時に状態 ID へ解決（見つからなければ先頭の状態）                                                                                                                                                                                                             |
+| `partnerName?`        | string                                            | コラボ相手名。`collab` で必須。1〜100 文字                                                                                                                                                                                                                                                                      |
+| `proposedDates?`      | string[]（`YYYY-MM-DDTHH:mm` の形式）             | コラボ候補日程。`collab` で必須。検査に通るのは 1〜10 件で、登録できる件数は CO-001 に従う。形式と、時刻帯の指定が無いときの解釈（JST）は AI-014-2                                                                                                                                                              |
+| `taskId?`             | string                                            | 更新対象の既存タスク ID。`task_update` で必須。1〜100 文字                                                                                                                                                                                                                                                      |
+| `changes?`            | object                                            | 部分更新フィールド。`task_update` で必須。title / description / dueDate / assigneeName / columnName / categoryName のうち最低 1 つ。title は 1〜100 文字、categoryName は 100 文字以内、ほかの文字数・形式は `task` の同じ項目と同じ。description・dueDate・assigneeName・categoryName は `null` で「値を外す」 |
 
 ## ストア状態（`useAIChatStore`）
 
-| フィールド          | 型                                          | 意味                                                                 |
-| ------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
-| `messages`          | ChatMessage[]                               | 会話履歴                                                             |
-| `isLoading`         | boolean                                     | AI 応答待ちかどうか                                                  |
-| `pendingProposals`  | Proposal[]                                  | 確認待ちの提案（複数可）。登録できた提案は除く                       |
-| `proposalStatus`    | `pending` \| `loading` \| `done` \| `error` | 提案カードの UI 状態。`error` は登録の途中で失敗し、残った提案がある |
-| `proposalMessageId` | string \| null                              | 提案を含むメッセージの ID                                            |
-| `pinnedTaskId`      | string \| null                              | タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID  |
+| フィールド          | 型                                          | 意味                                                                                                               |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `messages`          | ChatMessage[]                               | 会話履歴                                                                                                           |
+| `isLoading`         | boolean                                     | AI 応答待ちかどうか                                                                                                |
+| `pendingProposals`  | Proposal[]                                  | 確認待ちの提案（複数可）。登録できた提案は除く                                                                     |
+| `proposalStatus`    | `pending` \| `loading` \| `done` \| `error` | 提案カードの UI 状態。`error` は登録の途中で失敗し、残った提案がある                                               |
+| `proposalMessageId` | string \| null                              | 確認待ちの提案を最後に入れ替えた応答の ID（AI-011-4）。提案カードはこの応答に出す。「修正する」・リセットで `null` |
+| `pinnedTaskId`      | string \| null                              | タスクの詳細ドロワーから「AIに相談」で遷移した際のピン留めタスク ID                                                |
+| `taskReloadKey`     | number                                      | 提案を 1 件以上登録できたら増やす。`/chat` はタスクを読み直す                                                      |
 
 ## TeamAiSettings（AI 設定。AI-022 / AI-023）
 

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 /* Discord 連携の設定の取得（/api/discord/get-config）が HTTP エラーを返したときの表示 */
 
 const LOAD_ERROR = '設定の読み込みに失敗しました';
-const CONNECTED = { webhookUrl: '', guildId: 'g1', channelId: 'c1', channelName: 'お知らせ' };
+const CONNECTED = { guildId: 'g1', channelId: 'c1', channelName: 'お知らせ' };
 
 const mocks = vi.hoisted(() => ({
   // 描画ごとに作り直すと、searchParams に依存する effect が回り続ける

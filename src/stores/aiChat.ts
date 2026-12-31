@@ -54,6 +54,8 @@ interface AIChatStore {
   proposalMessageId: string | null;
   /** タスク詳細画面から「AIに相談」で遷移した際のピン留めタスクID */
   pinnedTaskId: string | null;
+  /** 増えると /chat がタスクを読み直す。登録中に画面を離れて戻っても届くよう、ストアに持つ */
+  taskReloadKey: number;
 
   // アクション
   addMessage: (msg: ChatMessage) => void;
@@ -63,6 +65,7 @@ interface AIChatStore {
   setProposalStatus: (s: ProposalStatus) => void;
   setProposalMessageId: (id: string | null) => void;
   setPinnedTaskId: (id: string | null) => void;
+  requestTaskReload: () => void;
   clearMessages: () => void;
 }
 
@@ -73,6 +76,7 @@ export const useAIChatStore = create<AIChatStore>((set) => ({
   proposalStatus: 'pending',
   proposalMessageId: null,
   pinnedTaskId: null,
+  taskReloadKey: 0,
 
   addMessage: (msg) => set((s) => ({ messages: [...s.messages, msg] })),
 
@@ -87,6 +91,7 @@ export const useAIChatStore = create<AIChatStore>((set) => ({
   setProposalStatus: (s) => set({ proposalStatus: s }),
   setProposalMessageId: (id) => set({ proposalMessageId: id }),
   setPinnedTaskId: (id) => set({ pinnedTaskId: id }),
+  requestTaskReload: () => set((s) => ({ taskReloadKey: s.taskReloadKey + 1 })),
 
   // 「会話をリセット」ボタン用: 全状態を初期化
   clearMessages: () =>

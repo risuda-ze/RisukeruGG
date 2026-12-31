@@ -209,7 +209,7 @@ describe('コラボ調整の作成通知', () => {
         title: '週末コラボ',
         participants: [member('a')],
         proposedDates: ['2026-12-31T12:00:00.000Z'],
-        partnerName: '',
+        partnerName: 'ゲストA',
         expiresInDays: 30,
       },
     } as never);
