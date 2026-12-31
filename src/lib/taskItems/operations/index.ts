@@ -46,6 +46,8 @@ import {
 export const MAX_DESCENDANTS = 200;
 /** 兄弟の order の間隔。最初の子は 1000 */
 export const ORDER_STEP = 1000;
+/** 操作層のエラー（TaskItemOperationError）でない保存の失敗に、画面が出す文言 */
+export const SAVE_ERROR = '保存に失敗しました。時間をおいてもう一度お試しください';
 
 /** 祖先を広げる前の確認。直近の親の変更前後を渡し、false なら何も保存しない */
 export type ConfirmWiden = (change: {

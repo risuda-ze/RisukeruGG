@@ -11,13 +11,12 @@ import { firestoreTaskItemsPort } from '@/lib/repositories/taskItems';
 import { bulkDeleteTargetIds } from '@/lib/taskItems/gantt';
 import {
   deleteTaskItems,
+  SAVE_ERROR,
   TaskItemOperationError,
   type TaskItemContext,
 } from '@/lib/taskItems/operations';
 import { useAuthStore } from '@/stores/auth';
 import type { TaskItem } from '@/types/taskItems';
-
-const SAVE_ERROR = '保存に失敗しました。時間をおいてもう一度お試しください';
 
 /** 削除の確認 */
 interface Confirm {
