@@ -219,6 +219,11 @@ describe('依頼のタイトルの上限', () => {
   });
 });
 
+const padded = {
+  projectManagementUrl: `  ${input.projectManagementUrl}\n`,
+  titleIdea: `\u3000${input.titleIdea}  `,
+};
+
 describe('依頼の作成', () => {
   it('AC-62: 動画とサムネの単発タスクを taskItems に作り、旧 tasks には書かない', async () => {
     const { videoRequestId, taskId, thumbnailTaskId } = await create();
@@ -269,6 +274,14 @@ describe('依頼の作成', () => {
     expect(created[0][0].opId).not.toBe(created[1][0].opId);
   });
 
+  it('プロマネのリンクとタイトル案は、前後の空白を除いて保存する', async () => {
+    const { videoRequestId } = await create(padded);
+    expect(request(videoRequestId)).toMatchObject({
+      projectManagementUrl: input.projectManagementUrl,
+      titleIdea: input.titleIdea,
+    });
+  });
+
   it('AC-63: 編集開始日が無ければ、開始は完パケ納期の日になる', async () => {
     const { taskId } = await create({ startAt: null as never });
     expect(item(taskId)).toMatchObject({ startAt: jst(20), dueAt: jst(21), allDay: true });
@@ -310,6 +323,14 @@ describe('Discord への送信の完了', () => {
 });
 
 describe('依頼の編集', () => {
+  it('空白付きで作った依頼は、同じ内容の保存で変更の通知を作らない', async () => {
+    const { videoRequestId } = await create(padded);
+    await send(videoRequestId);
+    await updateVideoRequest.run(call({ ...input, ...padded, videoRequestId }));
+
+    expect(docsIn(`${requests}/${videoRequestId}/discordEvents`)).toEqual([]);
+  });
+
   it('AC-65: 2 つのタスクのタイトルと締切が変わり、項目ごとの記録が同じ opId で付く', async () => {
     const { videoRequestId, taskId, thumbnailTaskId } = await create();
     await updateVideoRequest.run(

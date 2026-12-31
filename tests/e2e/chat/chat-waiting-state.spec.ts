@@ -36,8 +36,6 @@ test('応答待ちの間は登録できず、「修正する」の後も新し�
   );
   await signInWithEmulator(page, 'taro@example.com', 'password123');
   await page.goto('/chat');
-  // チームが決まる前は送信ボタンが一瞬押せるので、先にチームの表示を待つ
-  await expect(page.getByRole('button', { name: '配信チームα' })).toBeVisible({ timeout: 15000 });
 
   const textarea = page.locator('textarea');
   const send = page.locator('button[type="submit"]');
@@ -106,8 +104,6 @@ test('登録の実行中は会話をリセットできず、失敗で終われ�
   );
   await signInWithEmulator(page, 'taro@example.com', 'password123');
   await page.goto('/chat');
-  // チームが決まる前は送信ボタンが一瞬押せるので、先にチームの表示を待つ
-  await expect(page.getByRole('button', { name: '配信チームα' })).toBeVisible({ timeout: 15000 });
 
   await page.locator('textarea').fill('予定を入れて');
   await expect(page.locator('button[type="submit"]')).toBeEnabled({ timeout: 15000 });
