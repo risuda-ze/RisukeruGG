@@ -51,7 +51,10 @@ export default function ProfileSettingsPage() {
   const isParty = isPartyPlan(myMember?.plan);
 
   /* ── プロフィール ──────────────────────────────────────────── */
-  const [discordDialogOpen, setDiscordDialogOpen] = useState(false);
+  // チームの変更で閉じる処理はダイアログの中にあるので、開いた時点の値を持ち、切替先を読めない間も外さない
+  const [discordDialog, setDiscordDialog] = useState<{ teamId: string; member: TeamMember } | null>(
+    null
+  );
   const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -351,18 +354,18 @@ export default function ProfileSettingsPage() {
                     <Icon name="discord" size={16} className="text-text-muted" />
                     {myMember.discordUsername ? `@${myMember.discordUsername}` : '未設定'}
                   </span>
-                  <Button size="sm" variant="secondary" onClick={() => setDiscordDialogOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setDiscordDialog({ teamId: currentTeam.id, member: myMember })}
+                  >
                     {myMember.discordUsername ? '変更する' : '登録する'}
                   </Button>
                 </div>
-                {discordDialogOpen && (
-                  <DiscordUsernameDialog
-                    teamId={currentTeam.id}
-                    member={myMember}
-                    onClose={() => setDiscordDialogOpen(false)}
-                  />
-                )}
               </Card>
+            )}
+            {discordDialog && (
+              <DiscordUsernameDialog {...discordDialog} onClose={() => setDiscordDialog(null)} />
             )}
           </div>
         )}

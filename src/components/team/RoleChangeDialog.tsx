@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { updateMemberRole } from '@/lib/repositories/teams';
 import { ROLE_LABELS } from '@/lib/utils/teamRoles';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import type { TeamMember, TeamRole } from '@/types/entities';
 
 interface RoleChangeDialogProps {
@@ -24,6 +26,12 @@ export function RoleChangeDialog({
 }: RoleChangeDialogProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useCloseOnTeamChange(true, saving, () => {
+    // 閉じると失敗の表示が消えるので、表示済みの失敗も含めて toast に出す
+    if (error) toast.error(error);
+    onClose();
+  });
 
   async function handleConfirm() {
     setSaving(true);
