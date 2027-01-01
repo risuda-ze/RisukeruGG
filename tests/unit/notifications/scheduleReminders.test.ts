@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -39,7 +40,9 @@ const fake = vi.hoisted(() => {
         },
         get: async () => {
           if (path.endsWith('/schedules')) readSchedules(path);
-          return { docs: docsOf(path).filter((doc) => filters.every((f) => f(doc.data()!))) };
+          return {
+            docs: docsOf(path).filter((doc) => filters.every((f) => f(defined(doc.data())))),
+          };
         },
       };
       return query;
