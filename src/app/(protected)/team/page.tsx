@@ -3,7 +3,9 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { TopBar } from '@/components/layout/TopBar';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -27,10 +29,10 @@ import { MEMBER_DUTIES, MEMBER_DUTY_LABELS } from '@/types/entities';
 import type { MemberDuty, TeamMember, TeamRole } from '@/types/entities';
 
 type DialogState =
-  | { type: 'roleChange'; member: TeamMember; newRole: TeamRole }
-  | { type: 'remove'; member: TeamMember }
+  | { type: 'roleChange'; teamId: string; member: TeamMember; newRole: TeamRole }
+  | { type: 'remove'; teamId: string; member: TeamMember }
   | { type: 'leave' }
-  | { type: 'discord'; member: TeamMember }
+  | { type: 'discord'; teamId: string; member: TeamMember }
   | null;
 
 type Tab = 'members' | 'team';
@@ -90,6 +92,12 @@ function TeamPageInner() {
   const [editNameValue, setEditNameValue] = useState('');
   const [savingName, setSavingName] = useState(false);
   const [editNameError, setEditNameError] = useState<string | null>(null);
+  useCloseOnTeamChange(showEditName, savingName, () => {
+    // 閉じると失敗の表示が消えるので toast に出す。state も消し、次に開いたときに残さない
+    if (editNameError) toast.error(editNameError);
+    setEditNameError(null);
+    setShowEditName(false);
+  });
 
   const teamId = currentTeam?.id;
   const myMember = members.find((m) => m.userId === currentUser?.uid);
@@ -120,8 +128,8 @@ function TeamPageInner() {
   }
 
   function handleRoleChange(member: TeamMember, value: string) {
-    if (value === 'member' || value === 'staff') {
-      setDialog({ type: 'roleChange', member, newRole: value });
+    if (teamId && (value === 'member' || value === 'staff')) {
+      setDialog({ type: 'roleChange', teamId, member, newRole: value });
     }
   }
 
@@ -161,328 +169,337 @@ function TeamPageInner() {
     }
   }
 
-  /* ── チーム未参加 ─────────────────────────────────────────── */
-  if (isSolo) {
-    return (
-      <div className="flex flex-col flex-1 overflow-hidden">
-        <TopBar title="チームメンバー" />
-        <div className="flex-1 overflow-y-auto px-4 py-6 md:px-7 max-w-lg">
-          <Card>
-            <h3 className="text-sm font-semibold text-text mb-1">チームに参加または作成する</h3>
-            <p className="text-[12px] text-text-muted mb-5">
-              チームメンバーとスケジュールを共有できます
-            </p>
-            <div className="mb-5">
-              <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
-                チームコードで参加
-              </p>
-              <TeamJoinForm />
-            </div>
-            <div className="border-t border-border pt-4">
-              <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
-                新しいチームを作成
-              </p>
-              <Button variant="secondary" size="sm" onClick={() => setShowCreateTeam(true)}>
-                チームを作成する
-              </Button>
-            </div>
-          </Card>
-          <Modal
-            open={showCreateTeam}
-            onClose={() => setShowCreateTeam(false)}
-            title="チームを作成する"
-            footer={
-              <>
-                <Button variant="secondary" onClick={() => setShowCreateTeam(false)}>
-                  キャンセル
-                </Button>
-                <Button loading={creating} onClick={handleCreateTeam}>
-                  作成する
-                </Button>
-              </>
-            }
-          >
-            <form onSubmit={handleCreateTeam}>
-              <Input
-                label="チーム名"
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                placeholder="例: 配信チーム"
-                maxLength={50}
-                error={createError ?? undefined}
-              />
-            </form>
-          </Modal>
-        </div>
-      </div>
-    );
-  }
-
+  // ダイアログは isSolo の出し分けの外に置く。部品が外れると、チームの変更で閉じる処理が動かない
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <TopBar title="メンバー・スタッフ" subtitle={`${members.length}名`} />
-
-      {/* タブ。対応不可時間と同じく、カードを使わず全幅の帯で区切る */}
-      <div role="tablist" className="flex shrink-0 gap-1 border-b border-border px-4 md:px-7">
-        {(
-          [
-            ['members', 'メンバー・スタッフ'],
-            ['team', 'チーム'],
-          ] as const
-        ).map(([key, label]) => (
-          <Pressable
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              '-mb-px flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold transition-colors duration-(--duration-fast)',
-              tab === key
-                ? 'border-brand text-text'
-                : 'border-transparent text-text-2 hover:text-text'
-            )}
-          >
-            {label}
-          </Pressable>
-        ))}
-      </div>
-
-      {tab === 'members' && (
+      {isSolo ? (
+        /* ── チーム未参加 ───────────────────────────────────── */
         <>
-          {/* 絞り込み */}
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-3 md:px-7">
-            <div className="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size={16}
-                className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-text-muted"
-              />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="名前・Discord 名で絞り込み"
-                aria-label="メンバー・スタッフを絞り込み"
-                className="pl-9"
-              />
-            </div>
-            <div
-              role="group"
-              aria-label="担当分野で絞り込み"
-              className="-mx-4 flex w-[calc(100%+2rem)] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0"
-            >
-              {MEMBER_DUTIES.map((d) => (
-                <Pressable
-                  key={d}
-                  type="button"
-                  aria-pressed={dutyFilter.has(d)}
-                  onClick={() => {
-                    const next = new Set(dutyFilter);
-                    if (!next.delete(d)) next.add(d);
-                    setDutyFilter(next);
-                  }}
-                  className={cn(
-                    badgeVariants({ variant: dutyFilter.has(d) ? 'primary' : 'neutral' }),
-                    'shrink-0'
-                  )}
-                >
-                  {MEMBER_DUTY_LABELS[d]}
-                </Pressable>
-              ))}
-            </div>
-          </div>
-
-          {/* 所属者の一覧（DESIGN.md Table / List）。行は交互に canvas / surface、hover で surface-2。
-              コンテナ幅に余裕があるときは列をそろえた表、狭いときは項目名つきの縦積みにする */}
-          <div className="@container flex-1 overflow-y-auto">
-            {filteredMembers.length === 0 ? (
-              <p className="px-4 py-10 text-center text-sm text-text-2 md:px-7">
-                該当のメンバー・スタッフはありません
+          <TopBar title="チームメンバー" />
+          <div className="flex-1 overflow-y-auto px-4 py-6 md:px-7 max-w-lg">
+            <Card>
+              <h3 className="text-sm font-semibold text-text mb-1">チームに参加または作成する</h3>
+              <p className="text-[12px] text-text-muted mb-5">
+                チームメンバーとスケジュールを共有できます
               </p>
-            ) : (
-              <>
-                <div
-                  aria-hidden
-                  className={cn(
-                    MEMBER_GRID,
-                    'hidden border-b border-border bg-surface-2 py-2.5 @4xl:grid'
-                  )}
-                >
-                  {['名前', 'ロール', '担当分野', 'Discord', '操作'].map((label) => (
-                    <span key={label} className="eyebrow text-text-2">
-                      {label}
-                    </span>
-                  ))}
-                </div>
-                <ul>
-                  {filteredMembers.map((member) => {
-                    const isMe = member.userId === currentUser?.uid;
-                    const canEditDiscord = isMember || isMe;
-                    const canManage = isMember && !isMe;
-                    return (
-                      <li
-                        key={member.userId}
-                        className={cn(
-                          MEMBER_GRID,
-                          'relative grid gap-y-3 py-5 transition-colors duration-(--duration-instant) odd:bg-canvas even:bg-surface hover:bg-surface-2 @4xl:py-4'
-                        )}
-                      >
-                        {/* 名前。行全体を詳細へのリンクにする（操作は z-10 で上に出す） */}
-                        <div className="flex min-w-0 items-center gap-3">
-                          <Avatar initials={member.displayName} src={member.avatarUrl} size="lg" />
-                          <div className="min-w-0">
-                            <Link
-                              href={`/team/${member.userId}`}
-                              className="block truncate text-base font-semibold text-text no-underline after:absolute after:inset-0 hover:underline"
-                            >
-                              {member.displayName}
-                            </Link>
-                            {isMe && <span className="text-caption text-text-2">あなた</span>}
-                          </div>
-                        </div>
-
-                        <MemberField label="ロール">
-                          {canManage ? (
-                            <div className="relative z-10">
-                              <Dropdown
-                                value={member.role}
-                                options={[
-                                  { value: 'member', label: 'メンバー' },
-                                  { value: 'staff', label: 'スタッフ' },
-                                ]}
-                                onChange={(v) => handleRoleChange(member, v)}
-                                size="sm"
-                              />
-                            </div>
-                          ) : (
-                            <Badge variant={ROLE_BADGE[member.role]}>
-                              {ROLE_LABELS[member.role]}
-                            </Badge>
-                          )}
-                        </MemberField>
-
-                        <MemberField label="担当分野">
-                          {member.duties.length > 0 ? (
-                            <ul aria-label="担当分野" className="flex flex-wrap gap-1">
-                              {member.duties.map((d) => (
-                                <li key={d}>
-                                  <Badge variant="info">{MEMBER_DUTY_LABELS[d]}</Badge>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <span className="text-sm text-text-muted">未設定</span>
-                          )}
-                        </MemberField>
-
-                        {/* Discord ユーザー名（TE-012）。本人とメンバーが編集できる */}
-                        <MemberField label="Discord">
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                            <span
-                              className={cn(
-                                'truncate text-sm',
-                                member.discordUsername ? 'text-text' : 'text-text-muted'
-                              )}
-                            >
-                              {member.discordUsername ? `@${member.discordUsername}` : '未設定'}
-                            </span>
-                            {canEditDiscord && (
-                              <Button
-                                variant="subtle"
-                                size="sm"
-                                className="relative z-10"
-                                onClick={() => setDialog({ type: 'discord', member })}
-                                aria-label={`${member.displayName} の Discord ユーザー名を編集`}
-                              >
-                                <Icon name="edit" size={14} />
-                                編集
-                              </Button>
-                            )}
-                          </div>
-                        </MemberField>
-
-                        <MemberField label="操作" hideEmpty={!canManage}>
-                          {canManage && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="relative z-10 text-danger hover:bg-danger-tint"
-                              onClick={() => setDialog({ type: 'remove', member })}
-                              aria-label={`${member.displayName} をチームから削除`}
-                            >
-                              <Icon name="person_off" size={14} />
-                              削除
-                            </Button>
-                          )}
-                        </MemberField>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
+              <div className="mb-5">
+                <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
+                  チームコードで参加
+                </p>
+                <TeamJoinForm />
+              </div>
+              <div className="border-t border-border pt-4">
+                <p className="text-[11px] font-medium text-text-muted mb-2 uppercase tracking-wide">
+                  新しいチームを作成
+                </p>
+                <Button variant="secondary" size="sm" onClick={() => setShowCreateTeam(true)}>
+                  チームを作成する
+                </Button>
+              </div>
+            </Card>
+            <Modal
+              open={showCreateTeam}
+              onClose={() => setShowCreateTeam(false)}
+              title="チームを作成する"
+              footer={
+                <>
+                  <Button variant="secondary" onClick={() => setShowCreateTeam(false)}>
+                    キャンセル
+                  </Button>
+                  <Button loading={creating} onClick={handleCreateTeam}>
+                    作成する
+                  </Button>
+                </>
+              }
+            >
+              <form onSubmit={handleCreateTeam}>
+                <Input
+                  label="チーム名"
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                  placeholder="例: 配信チーム"
+                  maxLength={50}
+                  error={createError ?? undefined}
+                />
+              </form>
+            </Modal>
           </div>
         </>
-      )}
+      ) : (
+        <>
+          <TopBar title="メンバー・スタッフ" subtitle={`${members.length}名`} />
 
-      {tab === 'team' && (
-        <div className="flex-1 overflow-y-auto">
-          {/* チームの基本情報 */}
-          {currentTeam && (
-            <section className="border-b border-border px-4 py-6 md:px-7">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <h2 className={fieldLabelClass}>チームの基本情報</h2>
-                {isMember && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditNameValue(currentTeam.name);
-                      setShowEditName(true);
-                    }}
-                  >
-                    チーム名を編集
-                  </Button>
+          {/* タブ。対応不可時間と同じく、カードを使わず全幅の帯で区切る */}
+          <div role="tablist" className="flex shrink-0 gap-1 border-b border-border px-4 md:px-7">
+            {(
+              [
+                ['members', 'メンバー・スタッフ'],
+                ['team', 'チーム'],
+              ] as const
+            ).map(([key, label]) => (
+              <Pressable
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={cn(
+                  '-mb-px flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold transition-colors duration-(--duration-fast)',
+                  tab === key
+                    ? 'border-brand text-text'
+                    : 'border-transparent text-text-2 hover:text-text'
+                )}
+              >
+                {label}
+              </Pressable>
+            ))}
+          </div>
+
+          {tab === 'members' && (
+            <>
+              {/* 絞り込み */}
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface px-4 py-3 md:px-7">
+                <div className="relative w-full sm:w-64">
+                  <Icon
+                    name="search"
+                    size={16}
+                    className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-text-muted"
+                  />
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="名前・Discord 名で絞り込み"
+                    aria-label="メンバー・スタッフを絞り込み"
+                    className="pl-9"
+                  />
+                </div>
+                <div
+                  role="group"
+                  aria-label="担当分野で絞り込み"
+                  className="-mx-4 flex w-[calc(100%+2rem)] gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:flex-wrap sm:px-0"
+                >
+                  {MEMBER_DUTIES.map((d) => (
+                    <Pressable
+                      key={d}
+                      type="button"
+                      aria-pressed={dutyFilter.has(d)}
+                      onClick={() => {
+                        const next = new Set(dutyFilter);
+                        if (!next.delete(d)) next.add(d);
+                        setDutyFilter(next);
+                      }}
+                      className={cn(
+                        badgeVariants({ variant: dutyFilter.has(d) ? 'primary' : 'neutral' }),
+                        'shrink-0'
+                      )}
+                    >
+                      {MEMBER_DUTY_LABELS[d]}
+                    </Pressable>
+                  ))}
+                </div>
+              </div>
+
+              {/* 所属者の一覧（DESIGN.md Table / List）。行は交互に canvas / surface、hover で surface-2。
+              コンテナ幅に余裕があるときは列をそろえた表、狭いときは項目名つきの縦積みにする */}
+              <div className="@container flex-1 overflow-y-auto">
+                {filteredMembers.length === 0 ? (
+                  <p className="px-4 py-10 text-center text-sm text-text-2 md:px-7">
+                    該当のメンバー・スタッフはありません
+                  </p>
+                ) : (
+                  <>
+                    <div
+                      aria-hidden
+                      className={cn(
+                        MEMBER_GRID,
+                        'hidden border-b border-border bg-surface-2 py-2.5 @4xl:grid'
+                      )}
+                    >
+                      {['名前', 'ロール', '担当分野', 'Discord', '操作'].map((label) => (
+                        <span key={label} className="eyebrow text-text-2">
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                    <ul>
+                      {filteredMembers.map((member) => {
+                        const isMe = member.userId === currentUser?.uid;
+                        const canEditDiscord = isMember || isMe;
+                        const canManage = isMember && !isMe;
+                        return (
+                          <li
+                            key={member.userId}
+                            className={cn(
+                              MEMBER_GRID,
+                              'relative grid gap-y-3 py-5 transition-colors duration-(--duration-instant) odd:bg-canvas even:bg-surface hover:bg-surface-2 @4xl:py-4'
+                            )}
+                          >
+                            {/* 名前。行全体を詳細へのリンクにする（操作は z-10 で上に出す） */}
+                            <div className="flex min-w-0 items-center gap-3">
+                              <Avatar
+                                initials={member.displayName}
+                                src={member.avatarUrl}
+                                size="lg"
+                              />
+                              <div className="min-w-0">
+                                <Link
+                                  href={`/team/${member.userId}`}
+                                  className="block truncate text-base font-semibold text-text no-underline after:absolute after:inset-0 hover:underline"
+                                >
+                                  {member.displayName}
+                                </Link>
+                                {isMe && <span className="text-caption text-text-2">あなた</span>}
+                              </div>
+                            </div>
+
+                            <MemberField label="ロール">
+                              {canManage ? (
+                                <div className="relative z-10">
+                                  <Dropdown
+                                    value={member.role}
+                                    options={[
+                                      { value: 'member', label: 'メンバー' },
+                                      { value: 'staff', label: 'スタッフ' },
+                                    ]}
+                                    onChange={(v) => handleRoleChange(member, v)}
+                                    size="sm"
+                                  />
+                                </div>
+                              ) : (
+                                <Badge variant={ROLE_BADGE[member.role]}>
+                                  {ROLE_LABELS[member.role]}
+                                </Badge>
+                              )}
+                            </MemberField>
+
+                            <MemberField label="担当分野">
+                              {member.duties.length > 0 ? (
+                                <ul aria-label="担当分野" className="flex flex-wrap gap-1">
+                                  {member.duties.map((d) => (
+                                    <li key={d}>
+                                      <Badge variant="info">{MEMBER_DUTY_LABELS[d]}</Badge>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <span className="text-sm text-text-muted">未設定</span>
+                              )}
+                            </MemberField>
+
+                            {/* Discord ユーザー名（TE-012）。本人とメンバーが編集できる */}
+                            <MemberField label="Discord">
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                                <span
+                                  className={cn(
+                                    'truncate text-sm',
+                                    member.discordUsername ? 'text-text' : 'text-text-muted'
+                                  )}
+                                >
+                                  {member.discordUsername ? `@${member.discordUsername}` : '未設定'}
+                                </span>
+                                {canEditDiscord && (
+                                  <Button
+                                    variant="subtle"
+                                    size="sm"
+                                    className="relative z-10"
+                                    onClick={() =>
+                                      teamId && setDialog({ type: 'discord', teamId, member })
+                                    }
+                                    aria-label={`${member.displayName} の Discord ユーザー名を編集`}
+                                  >
+                                    <Icon name="edit" size={14} />
+                                    編集
+                                  </Button>
+                                )}
+                              </div>
+                            </MemberField>
+
+                            <MemberField label="操作" hideEmpty={!canManage}>
+                              {canManage && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="relative z-10 text-danger hover:bg-danger-tint"
+                                  onClick={() =>
+                                    teamId && setDialog({ type: 'remove', teamId, member })
+                                  }
+                                  aria-label={`${member.displayName} をチームから削除`}
+                                >
+                                  <Icon name="person_off" size={14} />
+                                  削除
+                                </Button>
+                              )}
+                            </MemberField>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
               </div>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className={fieldLabelClass}>チーム名</dt>
-                  <dd className="mt-1 text-base text-text">{currentTeam.name}</dd>
-                </div>
-                <div>
-                  <dt className={fieldLabelClass}>チームコード</dt>
-                  <dd className="font-num mt-1 text-h3 tracking-widest text-text">
-                    {currentTeam.teamCode}
-                  </dd>
-                </div>
-              </dl>
-            </section>
+            </>
           )}
 
-          {/* 別のチームに所属する */}
-          <section className="border-b border-border px-4 py-6 md:px-7">
-            <h2 className={cn(fieldLabelClass, 'mb-1')}>別のチームに所属する</h2>
-            <p className="mb-4 text-sm text-text-2">
-              チームコードを入力して、追加のチームに所属できます。現在のチームから脱退して参加することもできます。
-            </p>
-            <div className="max-w-md">
-              <TeamJoinForm />
-            </div>
-          </section>
+          {tab === 'team' && (
+            <div className="flex-1 overflow-y-auto">
+              {/* チームの基本情報 */}
+              {currentTeam && (
+                <section className="border-b border-border px-4 py-6 md:px-7">
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <h2 className={fieldLabelClass}>チームの基本情報</h2>
+                    {isMember && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditNameValue(currentTeam.name);
+                          setShowEditName(true);
+                        }}
+                      >
+                        チーム名を編集
+                      </Button>
+                    )}
+                  </div>
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <dt className={fieldLabelClass}>チーム名</dt>
+                      <dd className="mt-1 text-base text-text">{currentTeam.name}</dd>
+                    </div>
+                    <div>
+                      <dt className={fieldLabelClass}>チームコード</dt>
+                      <dd className="font-num mt-1 text-h3 tracking-widest text-text">
+                        {currentTeam.teamCode}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              )}
 
-          {/* 退出（全ロール） */}
-          <section className="border-b border-border px-4 py-6 md:px-7">
-            <h2 className={cn(fieldLabelClass, 'mb-1')}>チームから退出</h2>
-            <p className="mb-4 text-sm text-text-2">
-              退出すると、このチームの予定やタスクは見られなくなります。
-            </p>
-            <Button variant="ghost" size="sm" onClick={() => setDialog({ type: 'leave' })}>
-              現在のチームから退出する
-            </Button>
-          </section>
-        </div>
+              {/* 別のチームに所属する */}
+              <section className="border-b border-border px-4 py-6 md:px-7">
+                <h2 className={cn(fieldLabelClass, 'mb-1')}>別のチームに所属する</h2>
+                <p className="mb-4 text-sm text-text-2">
+                  チームコードを入力して、追加のチームに所属できます。現在のチームから脱退して参加することもできます。
+                </p>
+                <div className="max-w-md">
+                  <TeamJoinForm />
+                </div>
+              </section>
+
+              {/* 退出（全ロール） */}
+              <section className="border-b border-border px-4 py-6 md:px-7">
+                <h2 className={cn(fieldLabelClass, 'mb-1')}>チームから退出</h2>
+                <p className="mb-4 text-sm text-text-2">
+                  退出すると、このチームの予定やタスクは見られなくなります。
+                </p>
+                <Button variant="ghost" size="sm" onClick={() => setDialog({ type: 'leave' })}>
+                  現在のチームから退出する
+                </Button>
+              </section>
+            </div>
+          )}
+        </>
       )}
 
       {/* ── チーム名編集モーダル ──────────────────────────────── */}
@@ -514,25 +531,25 @@ function TeamPageInner() {
       </Modal>
 
       {/* ── ダイアログ ─────────────────────────────────────── */}
-      {dialog?.type === 'roleChange' && teamId && (
+      {dialog?.type === 'roleChange' && (
         <RoleChangeDialog
-          teamId={teamId}
+          teamId={dialog.teamId}
           member={dialog.member}
           newRole={dialog.newRole}
           onClose={() => setDialog(null)}
           onSuccess={() => setDialog(null)}
         />
       )}
-      {dialog?.type === 'discord' && teamId && (
+      {dialog?.type === 'discord' && (
         <DiscordUsernameDialog
-          teamId={teamId}
+          teamId={dialog.teamId}
           member={dialog.member}
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog?.type === 'remove' && teamId && (
+      {dialog?.type === 'remove' && (
         <RemoveMemberDialog
-          teamId={teamId}
+          teamId={dialog.teamId}
           member={dialog.member}
           pendingTaskCount={0}
           onClose={() => setDialog(null)}
