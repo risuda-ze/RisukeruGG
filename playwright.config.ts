@@ -71,6 +71,7 @@ export default defineConfig({
         '**/e2e/team/member-filter.spec.ts',
         '**/e2e/team/account-menu-team-switch.spec.ts',
         '**/e2e/team/team-tab.spec.ts',
+        '**/e2e/team/edit-dialog-team-switch.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['emulator-setup'],

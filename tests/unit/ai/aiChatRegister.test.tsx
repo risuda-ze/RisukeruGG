@@ -31,9 +31,6 @@ vi.mock('@/stores/auth', () => ({
     members: [{ userId: 'me', displayName: '自分', role: 'member' }],
   }),
 }));
-vi.mock('@/stores/schedule', () => ({
-  useScheduleStore: (selector: (s: unknown) => unknown) => selector({ schedules: mocks.schedules }),
-}));
 vi.mock('@/stores/categories', () => ({
   useCategoryStore: select({ categories: [], subscribe: noop }),
 }));
@@ -45,8 +42,23 @@ vi.mock('@/lib/repositories/aiSettings', () => ({
   subscribeTeamAiSettings: noop,
   EMPTY_AI_SETTINGS: { teamInstructions: '', presets: [] },
 }));
-vi.mock('@/lib/repositories/schedules', () => ({ createSchedule: mocks.createSchedule }));
-vi.mock('@/lib/repositories/collabs', () => ({ createCollabSession: mocks.createCollabSession }));
+vi.mock('@/lib/repositories/schedules', () => ({
+  createSchedule: mocks.createSchedule,
+  subscribeSchedules: (_teamId: string, cb: (items: unknown[], fromCache: boolean) => void) => {
+    cb(mocks.schedules, false);
+    return () => {};
+  },
+}));
+vi.mock('@/lib/repositories/collabs', () => ({
+  createCollabSession: mocks.createCollabSession,
+  subscribeCollabSessions: (
+    _teamId: string,
+    cb: (items: unknown[], fromCache: boolean) => void
+  ) => {
+    cb([], false);
+    return () => {};
+  },
+}));
 vi.mock('@/lib/repositories/taskItems', () => ({
   fetchTaskItemsInStatuses: mocks.fetchTaskItemsInStatuses,
   firestoreTaskItemsPort: {
@@ -342,6 +354,28 @@ describe('AI 相談の提案の登録', () => {
     expect(lastMessage()).toBe([UNKNOWN, rest(1)].join('\n'));
     expect(consoleError).toHaveBeenCalledWith(expect.any(String), expect.any(RangeError));
     expect(store().pendingProposals).toEqual([K]);
+  });
+
+  it.each([
+    ['1 日の終日', '2026-05-21', '2026-05-22', true, true],
+    ['複数日の終日', '2026-05-21', '2026-05-24', true, true],
+    ['false', '2026-05-21', '2026-05-22', false, false],
+    ['指定なし', '2026-05-21', '2026-05-22', undefined, false],
+    ['文字列', '2026-05-21', '2026-05-22', 'true', false],
+    ['数値', '2026-05-21', '2026-05-22', 1, false],
+    ['null', '2026-05-21', '2026-05-22', null, false],
+  ])('#638: schedule の allDay（%s）', async (_name, from, to, allDay, expected) => {
+    const startAt = `${from}T00:00:00`;
+    const endAt = `${to}T00:00:00`;
+    // 型を検査していない応答を再現するため、真偽値以外も渡す
+    await propose([{ ...A, startAt, endAt, allDay: allDay as boolean | undefined }]);
+    await click('登録する');
+
+    expect(mocks.createSchedule.mock.calls[0][1]).toMatchObject({
+      allDay: expected,
+      startAt: new Date(`${startAt}+09:00`),
+      endAt: new Date(`${endAt}+09:00`),
+    });
   });
 
   /** 応答（fetch）を、テストが終わらせるまで返さないようにする */

@@ -2,6 +2,7 @@
 
 CI（`pnpm verify`）で機械的に弾いている項目と、その理由の一覧。設定の正本は `eslint.config.mjs`。
 ルール・`no-restricted-syntax` などの項目を追加・削除・変更したら、同じ PR でこの表を更新する（lint-from-findings スキル）。
+テスト（`tests/unit/eslint-rules/lintRuleDoc.test.ts`）が検出するのは、ルール名の食い違いと、`no-restricted-syntax`・`no-restricted-imports` の項目数の違いだけ。表の中身や、項目を 1 つ足して 1 つ消した場合は人が確かめる。
 
 ## プロジェクト独自ルール
 
