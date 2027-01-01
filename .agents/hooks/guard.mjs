@@ -160,10 +160,11 @@ const READ_CMD = /^[({]?\\?(?:\S*[\\/])?(?:cat|get-content|gc|type)(?:\.exe)?$/i
  */
 function readFiles(seg) {
   const bare = (text) => text.replace(/["'`(){}$]/g, ' ');
-  // bash の読み方で \ を外すのは、引用符の外と置換の中だけ（'.\m.md' の \ は残る）
-  const outer = seg.replace(new RegExp(ATOM, 'g'), (q) =>
-    q[0] === '\\' || /\$\(|`/.test(q) ? q : ' '
-  );
+  // bash は引用符の中の \ を残すので、引用符の塊を消してから外す。置換があると塊の区切りが bash とずれる（"$(cat "x" .\m.md)"）ので、
+  // そのセグメントは何も消さない（'.\m.md' の \ も外して読み、多めに拒否する）
+  const outer = SUBSTITUTION.test(seg)
+    ? seg
+    : seg.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === '\\' ? q : ' '));
   return [
     wordsOf(seg),
     wordsOf(asBash(seg)),

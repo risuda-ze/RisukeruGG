@@ -1650,6 +1650,7 @@ describe.concurrent('guard.mjs の \\ を含むファイルのパス', () => {
   // bash は引用符の外の \ を外して gh に渡す（.\esc.md は .esc.md）
   writeFileSync(join(cwd, '.esc.md'), `${MARK}\n`);
   writeFileSync(join(cwd, 'sp x.md'), `${MARK}\n`);
+  writeFileSync(join(cwd, '.sub.md'), `${MARK}\n`);
   writeFileSync(join(cwd, 'plain.md'), '本文\n');
   // 書かれたままのパス（Windows では raw.md、他では名前に \ を含むファイル）
   writeFileSync(resolve(cwd, '.\\raw.md'), `${MARK}\n`);
@@ -1671,6 +1672,10 @@ describe.concurrent('guard.mjs の \\ を含むファイルのパス', () => {
     'gh pr comment 1 --body "$(cat .\\esc.md)"',
     'gh pr comment 1 --body "$(< .\\esc.md)"',
     'gh pr comment 1 --body "$(cat sp\\ x.md)"',
+    // 置換の中の別の引用符より後ろの引数
+    'gh pr comment 1 --body "$(cat "x.md" .\\sub.md)"',
+    'gh pr comment 1 --body "$(echo "a"; cat .\\sub.md)"',
+    'gh pr comment 1 --body "$(cat "x.md" sp\\ x.md)"',
   ])('%s のマーカー入りのファイルは拒否する', async (command) => {
     const r = await guard(command);
     expect(r.status).toBe(2);
