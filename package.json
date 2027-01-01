@@ -31,9 +31,9 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.150",
     "@base-ui/react": "^1.10.0",
-    "@sentry/nextjs": "^10.78.2",
+    "@sentry/nextjs": "^10.78.3",
     "@vercel/functions": "^3.13.0",
-    "ai": "^6.0.353",
+    "ai": "^6.0.355",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
