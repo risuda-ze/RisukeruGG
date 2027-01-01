@@ -169,17 +169,19 @@ function KanbanStatusSettings() {
     if (!editingColumn || !teamId) return;
     setEditSaving(true);
     try {
-      if (editIsDone && editingColumn.role !== 'done') {
-        const prevDone = columns.find((c) => c.role === 'done');
-        if (prevDone) await updateColumn(teamId, prevDone.id, { role: null });
-      }
-      await updateColumn(teamId, editingColumn.id, {
-        name: editName,
-        color: editColor,
-        icon: editIcon,
-        role: editIsDone ? 'done' : null,
-      });
+      const prevDone =
+        editIsDone && editingColumn.role !== 'done'
+          ? columns.find((c) => c.role === 'done')
+          : undefined;
+      await updateColumn(
+        teamId,
+        editingColumn.id,
+        { name: editName, color: editColor, icon: editIcon, role: editIsDone ? 'done' : null },
+        prevDone?.id
+      );
       setEditingColumn(null);
+    } catch {
+      toast.error('ステータスの保存に失敗しました');
     } finally {
       setEditSaving(false);
     }
@@ -654,6 +656,8 @@ function CategorySettings() {
         icon: editIcon,
       });
       setEditingCat(null);
+    } catch {
+      toast.error('カテゴリの保存に失敗しました');
     } finally {
       setEditSaving(false);
     }
