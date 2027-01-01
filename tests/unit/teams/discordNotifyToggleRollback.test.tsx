@@ -222,8 +222,9 @@ it('廃止 AC-11: 登録を解除すると、Bot の追加だけの未接続の�
 
 it('IN-011-1: 接続の解除で失敗すると、トグルを戻して理由を出し、読み直さない', async () => {
   const message = 'Discord Bot が接続されていません';
+  // SDK は文言の末尾に HTTP ステータスを付ける
   mocks.save.mockRejectedValueOnce(
-    Object.assign(new Error(message), { code: 'functions/failed-precondition' })
+    Object.assign(new Error(`${message} [400]`), { code: 'functions/failed-precondition' })
   );
   await render(CONNECTED);
   await toggle(TASK_CREATE);

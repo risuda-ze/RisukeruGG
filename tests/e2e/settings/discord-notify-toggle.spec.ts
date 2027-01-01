@@ -60,7 +60,8 @@ test('IN-011-1: 接続の解除で保存が失敗すると、トグルの表示�
   const toggle = page.getByRole('switch', { name: 'タスク作成時に通知' });
   await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 15000 });
   await toggle.click();
-  await expect(page.getByText(message)).toBeVisible();
+  // SDK が付ける末尾の番号が出ないことも確かめるので、完全一致にする
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Discord Bot 接続済み')).toBeVisible();
 });
