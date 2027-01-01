@@ -1,6 +1,4 @@
-/**
- * シードユーザーのアクティブチームを Firestore Emulator に直接置くヘルパー
- */
+// シードユーザーのアクティブチームを Firestore Emulator に直接置くヘルパー
 import { expect } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
 

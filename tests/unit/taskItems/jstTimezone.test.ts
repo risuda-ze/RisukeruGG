@@ -20,10 +20,8 @@ import {
 import { dueDayOf, formatDue } from '@/lib/taskItems/list';
 import { getUrgencyLevel } from '@/lib/urgency';
 
-/**
- * 実行環境の時刻帯が JST 以外でも、タスクの日付の入力と表示が JST の日・時刻になること。
- * Node は process.env.TZ の代入で時刻帯を切り替える（Vitest はファイルごとに別プロセス）
- */
+// 実行環境の時刻帯が JST 以外でも、タスクの日付の入力と表示が JST の日・時刻になること
+// Node は process.env.TZ の代入で時刻帯を切り替える（Vitest はファイルごとに別プロセス）
 
 /** JST の日時。月は 1 始まり */
 const jst = (m: number, day: number, h = 0, min = 0) =>

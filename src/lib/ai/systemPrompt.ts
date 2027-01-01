@@ -1,7 +1,4 @@
-/**
- * AI システムプロンプト生成ユーティリティ。
- * Web の chat/route.ts と Discord ボットの handleRisukerugg.ts の両方で共有する。
- */
+// AI システムプロンプトの生成。Web の chat/route.ts と Discord ボットの handleRisukerugg.ts で共有する
 import { ROLE_LABELS, toTeamRole } from '@/lib/utils/teamRoles';
 
 export interface AiChatContext {
