@@ -17,7 +17,7 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
 - PR 番号
 - HEAD SHA
 - 範囲: full / delta / 軽い変更
-  - delta は、前回レビューした SHA も渡る
+  - delta は、前回レビューした SHA も渡る。full・軽い変更でも渡ることがある
 - やり直し（二次レビューが fail）のときは、二次の報告も渡る
 - 「撮影だけ」: スクリーンショットの取り直し
 - 判定を保留した後のやり直しは、保留への回答も渡る
@@ -31,7 +31,8 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
    - 満たさなければ、投稿せずに「軽い変更ではない」と理由を返して終了する
 3. 範囲を決める
    - full: `git diff origin/develop...HEAD`
-   - delta: `git diff <前回レビューした SHA>..HEAD`。前回の指摘がすべて解消されているかもレビューする
+   - delta: `git diff <前回レビューした SHA>..HEAD`
+   - 前回レビューした SHA が渡ったら（full でも）、前回の指摘がすべて解消されたかもレビューする。差分の範囲は上のまま
 4. 範囲の差分をレビューし、負債ゼロ基準で判定する。先に `.agents/skills/review-rules/reference/fix-criteria.md` を読む
    - 標準は Codex で実行する。Claude で実行するのは、そう指示されたときと、制限や環境の不整合で Codex のレビューが出来てなかったとき
    - 以下を Codex で実行する
