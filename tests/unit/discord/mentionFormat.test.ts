@@ -5,10 +5,8 @@ import {
   pickExactUsernameMatch,
 } from '../../../functions/src/discord/mentionFormat';
 
-/**
- * Discord メンション解決の純粋関数（functions/src/discord/mentionFormat.ts）のテスト。
- * 検索 API は前方一致で複数返すため、完全一致で 1 件に絞れることを保証する。
- */
+// Discord メンション解決の純粋関数（functions/src/discord/mentionFormat.ts）のテスト
+// 検索 API は前方一致で複数返すため、完全一致で 1 件に絞れることを保証する
 describe('pickExactUsernameMatch', () => {
   const results = [
     { user: { id: '100', username: 'risu' } },

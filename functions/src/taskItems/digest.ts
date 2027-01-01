@@ -2,9 +2,7 @@ import { diffCalendarDaysJst, formatDateJst, formatMonthDayJst } from '../discor
 import type { DiscordActionRow } from '../discord/rest';
 import { dueDayOf, type SummaryItem } from './summary';
 
-/**
- * タスクの朝ダイジェストと締切前リマインドの本文（純粋関数。I/O なし・ユニットテスト対象。IN-027 / IN-028）。
- */
+// タスクの朝ダイジェストと締切前リマインドの本文（純粋関数。I/O なし・ユニットテスト対象。IN-027 / IN-028）
 
 /** ダイジェスト・リマインドに使う未完了のタスク */
 export interface DigestItem extends SummaryItem {

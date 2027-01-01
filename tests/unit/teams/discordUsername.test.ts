@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { discordUsernameSchema, normalizeDiscordUsername } from '@/lib/validations/team';
 
-/**
- * Discord ユーザー名の正規化と形式チェック（TE-012）。
- */
+// Discord ユーザー名の正規化と形式チェック（TE-012）
 describe('normalizeDiscordUsername', () => {
   it('先頭の @ と前後空白を除き小文字にする', () => {
     expect(normalizeDiscordUsername(' @Risu_GG ')).toBe('risu_gg');

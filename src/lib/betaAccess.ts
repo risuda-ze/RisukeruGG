@@ -1,14 +1,8 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 
-/**
- * クローズドベータ入場制限（T11）のクライアント側判定ロジック。
- *
- * - ゲートの正は Firestore `app_config/beta { enabled }` と `beta_allowlist/{email}`
- *   （実際のアクセス拒否は firestore.rules が担保する）。
- * - このモジュールは待機画面の表示切替（クライアント判定）のみを担う。
- * - 判定は環境変数 `NEXT_PUBLIC_CLOSED_BETA === 'true'` のときだけ行う。
- */
+// クローズドベータ入場制限（T11）の待機画面の表示切替（クライアント判定）だけを担う。NEXT_PUBLIC_CLOSED_BETA === 'true' のときだけ判定する
+// 正は Firestore `app_config/beta { enabled }` と `beta_allowlist/{email}`（実際のアクセス拒否は firestore.rules が担保）
 
 /**
  * メールアドレスを allowlist ドキュメント ID 用に正規化する。

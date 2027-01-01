@@ -1,12 +1,7 @@
 'use client';
 
-/**
- * Dialog（PC 向けモーダル）。docs/DESIGN.md「Dialog / Drawer」。
- *
- * Animate UI（Base UI 版）の primitives/base/dialog を元にしたコピー所有の部品。
- * 退場アニメーションのために motion を使い、出入りは DESIGN.md の slide-up + fade-in に合わせている。
- * モバイルは Drawer を使う。両方を出し分けたいときは Modal を使う。
- */
+// PC 向けモーダル（docs/DESIGN.md「Dialog / Drawer」）。Animate UI（Base UI 版）の primitives/base/dialog のコピー所有。モバイルは Drawer、出し分けは Modal
+// 退場アニメーションのために motion を使い、出入りは DESIGN.md の slide-up + fade-in に合わせる
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import {

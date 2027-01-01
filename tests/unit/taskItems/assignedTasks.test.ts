@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-/**
- * 退出・Kick・アカウント削除で担当者を空にする対象（AC-24、AC-44）。
- * removeTeamMember / leaveTeam / leaveSpecificTeam / deleteAccount はこの関数で対象を読む。
- */
+// 退出・Kick・アカウント削除で担当者を空にする対象（AC-24、AC-44）
+// removeTeamMember / leaveTeam / leaveSpecificTeam / deleteAccount はこの関数で対象を読む
 
 vi.mock('../../../functions/src/lib/validateAuth', () => ({
   db: {
