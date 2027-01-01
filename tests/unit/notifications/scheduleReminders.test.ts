@@ -241,11 +241,11 @@ describe('1 件の失敗（IN-003-3）', () => {
     schedule('s3', undefined, {}, 't2');
   });
   const titles = () => sent().map((s) => s[2]);
-  const warnedS1 = () =>
+  const warnedS1 = (cause: string) =>
     expect(fake.warn.mock.calls).toEqual([
       [
         '開始前リマインダーの送信に失敗しました',
-        { teamId: 't1', scheduleId: 's1', err: expect.any(Error) },
+        { teamId: 't1', scheduleId: 's1', err: expect.stringContaining(cause) },
       ],
     ]);
 
@@ -265,14 +265,14 @@ describe('1 件の失敗（IN-003-3）', () => {
     await expect(run()).resolves.toBeUndefined();
     docSpy.mockRestore();
     expect(titles()).toEqual(['s2', 's3']);
-    warnedS1();
+    warnedS1('UNAVAILABLE');
   });
 
   it('AC-10: 送信が例外を投げても残りは送り、2 回目は送り直さない', async () => {
     fake.send.mockRejectedValueOnce(new Error('boom'));
     await expect(run()).resolves.toBeUndefined();
     expect(titles()).toEqual(['s1', 's2', 's3']);
-    warnedS1();
+    warnedS1('boom');
     await run();
     expect(fake.send).toHaveBeenCalledTimes(3);
   });

@@ -82,7 +82,12 @@ export const scheduleReminders = onSchedule(
             await sendMessage(config.channelId as string, { embeds: [embed] });
             sentCount++;
           } catch (err) {
-            logger.warn('開始前リマインダーの送信に失敗しました', { teamId, scheduleId, err });
+            logger.warn('開始前リマインダーの送信に失敗しました', {
+              teamId,
+              scheduleId,
+              // logger は Error を独自プロパティだけの JSON にして原因を落とすので、文字列で渡す
+              err: err instanceof Error ? err.stack : String(err),
+            });
           }
         }
       }
