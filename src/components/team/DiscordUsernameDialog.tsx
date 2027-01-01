@@ -1,16 +1,11 @@
 'use client';
 
-/**
- * メンバーの Discord ユーザー名を登録・変更・解除するダイアログ（TE-012）。
- *
- * 本人（個人設定）とメンバー（チーム管理）の両方から使う。
- * ログイン連携は行わず、ユーザー名だけを保持して送信時に Bot が ID に解決する。
- */
-
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { updateMemberDiscordUsername } from '@/lib/repositories/teams';
 import { discordUsernameSchema, normalizeDiscordUsername } from '@/lib/validations/team';
 import type { TeamMember } from '@/types/entities';
@@ -21,10 +16,24 @@ interface DiscordUsernameDialogProps {
   onClose: () => void;
 }
 
+const SAVE_ERROR = '保存に失敗しました。時間をおいて再度お試しください';
+
+/**
+ * メンバーの Discord ユーザー名を登録・変更・解除するダイアログ（TE-012）。
+ *
+ * 本人（個人設定）とメンバー（チーム管理）の両方から使う。
+ * ログイン連携は行わず、ユーザー名だけを保持して送信時に Bot が ID に解決する。
+ */
 export function DiscordUsernameDialog({ teamId, member, onClose }: DiscordUsernameDialogProps) {
   const [value, setValue] = useState(member.discordUsername ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useCloseOnTeamChange(true, saving, () => {
+    // 閉じると消える保存の失敗だけを toast に出す。形式の誤りは保存していないので出さない
+    if (error === SAVE_ERROR) toast.error(error);
+    onClose();
+  });
 
   async function save(next: string | null) {
     setSaving(true);
@@ -33,7 +42,7 @@ export function DiscordUsernameDialog({ teamId, member, onClose }: DiscordUserna
       await updateMemberDiscordUsername(teamId, member.userId, next);
       onClose();
     } catch {
-      setError('保存に失敗しました。時間をおいて再度お試しください');
+      setError(SAVE_ERROR);
     } finally {
       setSaving(false);
     }

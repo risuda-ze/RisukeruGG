@@ -29,6 +29,7 @@ export interface Proposal {
   startAt?: string;
   endAt?: string;
   description?: string;
+  allDay?: boolean;
   /** スケジュール参加者: メンバーの displayName リスト（登録時に userId に解決する） */
   participantNames?: string[];
   // タスク用

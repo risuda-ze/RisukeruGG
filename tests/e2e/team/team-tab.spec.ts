@@ -1,10 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * /team?tab=team にチームの解散の入口を出さない（TE-015-2）。
- * Emulator + シード（scripts/seed.mjs）が必要。データは読むだけで書き込まない。
- */
+// /team?tab=team にチームの解散の入口を出さない（TE-015-2）
+// Emulator + シード（scripts/seed.mjs）が必要。データは読むだけで書き込まない
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

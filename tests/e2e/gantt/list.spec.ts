@@ -4,11 +4,8 @@ import { signInWithEmulator } from '../../helpers/auth';
 import { selectDropdownOption } from '../../helpers/dropdown';
 import { deleteE2ETaskItems } from '../../helpers/e2eTasks';
 
-/**
- * タスクの一覧（/gantt/list）・所属者詳細の「担当中のタスク」・ダッシュボードの「締切が近いタスク」
- * （emulator プロジェクト専用）。Emulator + シード（scripts/seed.mjs）が必要。
- * 各テストは、自分で作ったタスクを最後に削除する。
- */
+// タスクの一覧（/gantt/list）・所属者詳細の「担当中のタスク」・ダッシュボードの「締切が近いタスク」（emulator 専用）
+// Emulator + シード（scripts/seed.mjs）が必要。各テストは、自分で作ったタスクを最後に削除する
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

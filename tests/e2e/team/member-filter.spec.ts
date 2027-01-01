@@ -1,10 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * /team のメンバー・スタッフタブで絞り込んで 0 件のときの文言（UI-043・TE-016）。
- * Emulator + シード（scripts/seed.mjs）が必要。データは読むだけで書き込まない。
- */
+// /team のメンバー・スタッフタブで絞り込んで 0 件のときの文言（UI-043・TE-016）
+// Emulator + シード（scripts/seed.mjs）が必要。データは読むだけで書き込まない
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

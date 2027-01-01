@@ -303,6 +303,15 @@ it('AC-11: 通知チャンネルの変更の失敗は文言を出し、名前を
   expect(calls('get-config')).toHaveLength(1);
 });
 
+it('IN-011-1: スレッドとダイジェストの保存の失敗は文言を出し、「保存しました」を出さない', async () => {
+  api['update-brief-settings'] = () =>
+    Response.json({ error: 'Discord Bot が接続されていません' }, { status: 400 });
+  await render();
+  await click('保存する');
+  expect(text()).toContain('Discord Bot が接続されていません');
+  expect(text()).not.toContain('保存しました');
+});
+
 it('AC-12: スレッドとダイジェストの保存の後も「保存しました」と選んだ値が残る', async () => {
   await render();
   await choose(0, 'c2');
@@ -387,9 +396,9 @@ it('AC-17: 解除の後に ID トークンが更新されても、未接続の�
   expect(calls('get-config')).toHaveLength(1);
 });
 
-it('AC-18: 最初の読み込みに失敗した後の Bot 接続は、読み直した値をトグルに反映する', async () => {
+it('AC-18: 未接続からの Bot 接続は、読み直した値をトグルに反映する', async () => {
   mocks.search = new URLSearchParams('discord=channel-select&nonce=n1');
-  api['get-config'] = httpError;
+  api['get-config'] = configIs(null);
   await render();
   api['get-config'] = configIs({ ...CONNECTED, notifyOnTaskCreate: false });
   await click('保存する');
@@ -407,7 +416,18 @@ it('AC-20: getIdToken の失敗は、読み込みの失敗として表示する'
   await render();
   expect(text()).toContain(LOAD_ERROR);
   expect(text()).not.toContain('読み込み中...');
+  expect(findButton('再読み込み')).toBeTruthy();
+  expect(findButton('🎮Botをサーバーに追加')).toBeUndefined();
   expect(calls('get-config')).toHaveLength(0);
+});
+
+it('IN-031 AC-12: 読み込みに失敗した後は、ID トークンが更新されても読み直さない', async () => {
+  api['get-config'] = httpError;
+  await render();
+  await refresh();
+  expect(text()).toContain(LOAD_ERROR);
+  expect(findButton('再読み込み')).toBeTruthy();
+  expect(calls('get-config')).toHaveLength(1);
 });
 
 it('AC-21: チャンネル一覧の取得の getIdToken の失敗は、一覧の失敗として表示する', async () => {

@@ -7,11 +7,8 @@ import {
   type StripeWebhookPort,
 } from '../../../functions/src/stripe/webhookLogic';
 
-/**
- * Stripe Webhook のプラン遷移ロジック（functions/src/stripe/webhookLogic.ts）のテスト。
- * Stripe SDK / Firestore は StripeWebhookPort をモックして排除し、
- * イベント種別 → plan 遷移と冪等性（同一イベント再送）を検証する。
- */
+// Stripe Webhook のプラン遷移ロジック（functions/src/stripe/webhookLogic.ts）のテスト。SDK / Firestore は StripeWebhookPort のモックで排除する
+// イベント種別 → plan 遷移と冪等性（同一イベント再送）を検証する
 
 /** applyPlan / 冪等性ストアをインメモリで再現するモックポート。 */
 function createMockPort(customerToUid: Record<string, string> = {}) {
