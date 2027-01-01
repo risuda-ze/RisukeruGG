@@ -41,6 +41,7 @@ export default defineConfig({
       name: 'emulator',
       testMatch: [
         '**/e2e/visual.spec.ts',
+        '**/e2e/dashboard-solo.spec.ts',
         '**/e2e/video-requests.spec.ts',
         '**/e2e/collabs/collab-ui-redesign.spec.ts',
         '**/e2e/collabs/collab-delete-permission.spec.ts',
