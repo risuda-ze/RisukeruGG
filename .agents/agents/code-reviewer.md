@@ -75,6 +75,16 @@ skills: review-rules, pt-test-design, run-and-debug, file-issue
 - 変更仕様・関連する仕様書・手順書と照合する
 - 仕様書に Issue 番号・経緯が無いことを確かめる
 
+### 手順書（`.agents/` の文書・`AGENTS.md`）
+
+- `.agents/README.md` の「手順を書く」「事実を確かめる」「ほかとの食い違いを防ぐ」の各項目を観点にして、1 つずつ確かめる
+
+### リリースノート（`src/lib/releaseNotes.ts` の先頭の原稿を変える PR）
+
+- 前回リリースのタグは、`node scripts/agent/release-prep.mjs` の出力の `previousTag` で分かる
+- 「修正」の行ごとに、その行から読み取れる操作のうち修正の対象でないものを挙げ、`previousTag` のコード（`git show <previousTag>:<パス>`）で正しく動いていたかを確かめる
+- 正しく動いていたなら、行が広すぎるとして要修正にする
+
 ### 方式・設定
 
 - PR が定める方式・設定に依存する仕様書の記述が合わなくなるなら、差分に仕様書が無くても「仕様書仕様の未同期」として要修正にする
