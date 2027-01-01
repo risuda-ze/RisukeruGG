@@ -63,7 +63,7 @@ test.describe('プライバシーポリシー', () => {
     await page.goto('/privacy-policy');
     await expect(page.getByText('Discord サーバーID、チャンネルID')).toBeVisible();
     await expect(page.getByText('Webhook URL')).toHaveCount(0);
-    await expect(page.getByText('最終改定日: 2026年12月30日', { exact: true })).toBeVisible();
+    await expect(page.getByText('最終改定日: 2027年1月1日', { exact: true })).toBeVisible();
   });
 
   // ページ内に外部リンク（Google・Vercel プライバシーポリシー）があること
