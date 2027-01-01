@@ -1,12 +1,7 @@
 import type { PlanType } from '../lib/plan';
 
-/**
- * Stripe Webhook のプラン遷移ロジック（副作用なしの純粋部分 + 依存注入ポート）。
- *
- * Firestore / Stripe SDK に直接依存させず、ポート（StripeWebhookPort）越しに副作用を行うことで
- * ユニットテスト可能にしている。署名検証・実 Firestore アクセスは呼び出し側
- * （functions/src/stripe/stripeWebhook.ts）が担う。
- */
+// Stripe Webhook のプラン遷移ロジック（純粋部分 + 依存注入ポート）。テストできるよう副作用はポート（StripeWebhookPort）越しに行い、SDK に直接依存しない
+// 署名検証・実 Firestore アクセスは呼び出し側（functions/src/stripe/stripeWebhook.ts）が担う
 
 /** テストしやすいよう Stripe.Event の必要部分だけを抽象化した型。 */
 export interface StripeEventLike {

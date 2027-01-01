@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamRole } from '@/types/entities';
 
-/**
- * アカウント削除で新しいメンバーの指名が必要なチーム（TE-010-3）。
- * - teamsNeedingNewMember: 最後のメンバーで、ほかに所属者がいるチームをすべて返す
- * - getTeamsWithMembers: permission-denied のチームは所属していないものとして除き、それ以外の失敗は例外にする
- */
+// アカウント削除で新メンバーの指名が必要なチーム（TE-010-3）。teamsNeedingNewMember は、最後のメンバーでほかに所属者がいるチームを全部返す
+// getTeamsWithMembers は permission-denied のチームを所属していないものとして除き、それ以外の失敗は例外にする
 
 // teams/{id} と teams/{id}/members を、チーム ID ごとの結果でモックする
 const teamDocs: Record<string, { name: string } | null | Error | undefined> = {};

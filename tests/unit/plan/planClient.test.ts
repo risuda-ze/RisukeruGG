@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getEffectivePlan, isFreePartyMode, isPartyPlan } from '@/lib/plan';
 
-/**
- * クライアント側プラン判定（src/lib/plan.ts）のテスト。
- * 試用モードフラグ NEXT_PUBLIC_FREE_PARTY_MODE の ON/OFF × plan 値の組み合わせを網羅する。
- */
+// クライアント側プラン判定（src/lib/plan.ts）のテスト
+// 試用モードフラグ NEXT_PUBLIC_FREE_PARTY_MODE の ON/OFF × plan 値の組み合わせを網羅する
 describe('src/lib/plan（クライアント側プラン判定）', () => {
   afterEach(() => {
     delete process.env.NEXT_PUBLIC_FREE_PARTY_MODE;

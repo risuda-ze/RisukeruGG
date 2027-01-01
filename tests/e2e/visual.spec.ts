@@ -1,16 +1,5 @@
-/**
- * 各ページ表示確認テスト
- *
- * シードデータ（複数チーム・複数メンバー）が投入された状態で各ページが
- * 正しく表示されることを確認する。
- *
- * 実行前提:
- *   - Firebase Emulator (pnpm emulators) と開発サーバー (pnpm dev) が起動済み
- *   - node scripts/seed.mjs でシードデータ投入済み
- *
- * 実行方法:
- *   pnpm test:e2e --project=emulator tests/e2e/visual.spec.ts
- */
+// シード（複数チーム・複数メンバー）を入れた状態で、各ページが正しく表示されることを確認する
+// 前提: pnpm emulators・pnpm dev・node scripts/seed.mjs。実行: pnpm test:e2e --project=emulator tests/e2e/visual.spec.ts
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { signInWithEmulator } from '../helpers/auth';
