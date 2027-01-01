@@ -2,10 +2,8 @@ import { defined } from '../../helpers/defined';
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * ガントチャートの主要経路（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。メンバーのテストは自分で作ったタスクを最後に削除する。
- */
+// ガントチャートの主要経路（emulator 専用）
+// Emulator + シード（scripts/seed.mjs）が必要。メンバーのテストは自分で作ったタスクを最後に削除する
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -240,7 +238,18 @@ test('メンバー: 詳細の「AIに相談」で、タスクをピン留めし�
 
 test('スタッフ: 自分が担当者で子を持たないタスクは、状態だけ変えられる（briefs-to-task-items AC-1・AC-3）', async ({
   page,
+  request,
 }) => {
+  // 前の実行が途中で止まると「進行中」のまま残るので、シードの状態（未着手 = col001）に揃える
+  const reset = await request.patch(
+    'http://localhost:8080/v1/projects/demo-risukeru/databases/(default)/documents/teams/teamAlpha/taskItems/item002?updateMask.fieldPaths=columnId',
+    {
+      headers: { Authorization: 'Bearer owner' },
+      data: { fields: { columnId: { stringValue: 'col001' } } },
+    }
+  );
+  expect(reset.ok()).toBe(true);
+
   await openGanttAs(page, 'kenta@example.com');
   const drawer = page.getByTestId('task-item-drawer');
 

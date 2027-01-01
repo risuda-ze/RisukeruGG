@@ -301,6 +301,13 @@ describe('カテゴリの購読の失敗', () => {
       expect(alerts()).toEqual([]);
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it('保存に失敗すれば、閉じずにエラーを出す', async () => {
+      state.generate.mockRejectedValue(new Error('x'));
+      await generate();
+      expect(alerts()).toEqual(['保存に失敗しました。時間をおいてもう一度お試しください']);
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   describe('Google カレンダー書き出し', () => {

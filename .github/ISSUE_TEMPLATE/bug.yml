@@ -34,9 +34,9 @@ body:
     id: unverified
     attributes:
       label: 確認していないこと
-      description: 試していない条件・推測で書いた部分。無ければ「なし」
+      description: 推測した部分・試していない条件があるときは必ず書く。無ければ空欄のまま
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: priority
     attributes:

@@ -1,22 +1,7 @@
 #!/usr/bin/env node
 
-/**
- * クローズドベータ許可リスト（beta_allowlist）管理スクリプト（T11）
- *
- * Firestore ルートコレクション `beta_allowlist/{email}`（ドキュメント ID = 小文字正規化メール）
- * を Admin SDK 経由で操作する。メールアドレスはソースに一切記録せず、実行時引数で渡す。
- *
- * 前提:
- * - FIREBASE_SERVICE_ACCOUNT_KEY にサービスアカウント JSON を文字列で設定する
- *
- * 使い方:
- *   node scripts/beta-allowlist.mjs add    user@example.com [別のメール...]
- *   node scripts/beta-allowlist.mjs remove user@example.com [別のメール...]
- *   node scripts/beta-allowlist.mjs list
- *
- * 補足:
- * - ゲート自体の有効/無効は app_config/beta { enabled } で管理する（本スクリプト対象外）。
- */
+// クローズドベータ許可リスト beta_allowlist/{email}（ID は小文字の正規化メール）を Admin SDK で操作する（T11）。ゲートの有効/無効 app_config/beta は対象外
+// 使い方: node scripts/beta-allowlist.mjs add|remove <メール...> / list。要 FIREBASE_SERVICE_ACCOUNT_KEY（JSON 文字列）。メールはソースに書かず引数で渡す
 
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';

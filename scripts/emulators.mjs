@@ -1,12 +1,6 @@
 #!/usr/bin/env node
-/**
- * Firebase Emulator をホストで起動する
- *
- * 使い方: pnpm emulators（Functions のビルド後にこのスクリプトが呼ばれる）
- *
- * データは .emulator-data/ に終了時 export し、次回起動時に import する。
- * Ctrl+C で終了すること。強制終了すると export されずデータが残らない。
- */
+// Firebase Emulator をホストで起動する（pnpm emulators。Functions のビルド後に呼ばれる）。データは .emulator-data/ に終了時 export し、次回 import する
+// Ctrl+C で終了すること。強制終了すると export されずデータが残らない
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';

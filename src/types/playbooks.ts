@@ -1,9 +1,5 @@
-/**
- * 進め方（親タスクと子タスクを一括生成する型）のエンティティ定義。
- *
- * 正本: docs/仕様・計画/task/model.md
- * Firestore 配置: teams/{teamId}/playbooks/{playbookId}
- */
+// 進め方（親タスクと子タスクを一括生成する型）のエンティティ定義。Firestore 配置: teams/{teamId}/playbooks/{playbookId}
+// 正本: docs/仕様・計画/task/model.md
 
 /** 進め方の中の工程（生成する子タスク 1 件分）の型 */
 export interface StepDef {

@@ -1,5 +1,5 @@
 // 使い方: node scripts/agent/check-review.mjs [PR番号]。guard hook が gh pr merge の前に呼ぶ。exit 0 の条件は、base が develop で、
-// HEAD への最終レビューセット（一次・二次とも scope=full で pass）とレポートが揃い、仕様 PR（docs/ 配下だけの変更）か bug ラベル付き Issue を閉じる PR であること
+// HEAD への最終レビューセット（一次・二次とも scope=full で pass）とレポートが揃い、仕様 PR（docs/ 配下だけの変更）か同じリポジトリの bug ラベル付き Issue を閉じる PR であること
 import { sh, ghJson, args, patchId, closesBug, isSpecOnly, MARKER_RE, REPORT_RE } from './lib.mjs';
 
 const { positionals } = args({});
@@ -56,13 +56,22 @@ if (problems.length) {
   );
   process.exit(1);
 }
-// closingIssuesReferences はラベルを持たないので Issue ごとに取得する。
-// 番号だけでは、別のリポジトリの Issue を現在のリポジトリの同じ番号の Issue として読むので、URL で指定する
+// closingIssuesReferences はラベルを持たないので Issue ごとに URL で取得する。数えるのは、現在のリポジトリの同じ番号を読んで
+// 同じ Issue（url が一致）になるものだけ。別のリポジトリの番号は現在のリポジトリに無いことがあるので、その失敗だけは「数えない」にする
 const closing = () =>
-  pr.closingIssuesReferences.map((i) => ghJson(['issue', 'view', i.url, '--json', 'labels']));
+  pr.closingIssuesReferences.flatMap((i) => {
+    const issue = ghJson(['issue', 'view', i.url, '--json', 'url,labels']);
+    const args = ['issue', 'view', String(i.number), '--json', 'url'];
+    const here = sh('gh', args, { allowFail: true });
+    if (here.status === 0) return JSON.parse(here.stdout).url === issue.url ? [issue] : [];
+    // 通信エラーやレート制限まで「数えない」にすると、マージできる PR が理由なく人間に回る
+    const missing = `Could not resolve to an issue or pull request with the number of ${i.number}.`;
+    if (here.stderr.includes(missing)) return [];
+    throw new Error(`gh ${args.join(' ')} が失敗: ${here.stderr || here.stdout}`);
+  });
 if (!isSpecOnly(pr.files, pr.changedFiles) && !closesBug(closing())) {
   console.log(
-    `PR #${pr.number} は仕様 PR でも、bug ラベル付き Issue を閉じる PR でもない。エージェントがマージできるのは仕様 PR と Bug 対応の PR だけ。人間にマージを依頼して終了する。`
+    `PR #${pr.number} は仕様 PR でも、bug ラベル付き Issue を閉じる PR でもない（別のリポジトリの Issue は数えない）。エージェントがマージできるのは仕様 PR と Bug 対応の PR だけ。人間にマージを依頼して終了する。`
   );
   process.exit(1);
 }

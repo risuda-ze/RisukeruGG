@@ -16,6 +16,7 @@ import {
 } from '@/lib/repositories/taskStatuses';
 import { createCategory, updateCategory, deleteCategory } from '@/lib/repositories/categories';
 import { countTaskItemsByStatus } from '@/lib/repositories/taskItems';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -128,9 +129,11 @@ function KanbanStatusSettings() {
   const [editIcon, setEditIcon] = useState<string | null>(null);
   const [editIsDone, setEditIsDone] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
+  useCloseOnTeamChange(editingColumn !== null, editSaving, () => setEditingColumn(null));
 
   const [deleteConfirmColumn, setDeleteConfirmColumn] = useState<TaskStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
+  useCloseOnTeamChange(deleteConfirmColumn !== null, deleting, () => setDeleteConfirmColumn(null));
 
   if (!teamId) {
     return (
@@ -167,17 +170,19 @@ function KanbanStatusSettings() {
     if (!editingColumn || !teamId) return;
     setEditSaving(true);
     try {
-      if (editIsDone && editingColumn.role !== 'done') {
-        const prevDone = columns.find((c) => c.role === 'done');
-        if (prevDone) await updateColumn(teamId, prevDone.id, { role: null });
-      }
-      await updateColumn(teamId, editingColumn.id, {
-        name: editName,
-        color: editColor,
-        icon: editIcon,
-        role: editIsDone ? 'done' : null,
-      });
+      const prevDone =
+        editIsDone && editingColumn.role !== 'done'
+          ? columns.find((c) => c.role === 'done')
+          : undefined;
+      await updateColumn(
+        teamId,
+        editingColumn.id,
+        { name: editName, color: editColor, icon: editIcon, role: editIsDone ? 'done' : null },
+        prevDone?.id
+      );
       setEditingColumn(null);
+    } catch {
+      toast.error('ステータスの保存に失敗しました');
     } finally {
       setEditSaving(false);
     }
@@ -608,9 +613,11 @@ function CategorySettings() {
   const [editColor, setEditColor] = useState('');
   const [editIcon, setEditIcon] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
+  useCloseOnTeamChange(editingCat !== null, editSaving, () => setEditingCat(null));
 
   const [deleteConfirm, setDeleteConfirm] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
+  useCloseOnTeamChange(deleteConfirm !== null, deleting, () => setDeleteConfirm(null));
 
   if (!teamId) {
     return (
@@ -651,6 +658,8 @@ function CategorySettings() {
         icon: editIcon,
       });
       setEditingCat(null);
+    } catch {
+      toast.error('カテゴリの保存に失敗しました');
     } finally {
       setEditSaving(false);
     }

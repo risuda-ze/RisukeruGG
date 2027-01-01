@@ -1,4 +1,4 @@
-import type { Unsubscribe, Timestamp } from 'firebase/firestore';
+import type { Unsubscribe, Timestamp, FirestoreError } from 'firebase/firestore';
 import { doc, collection, getDoc, updateDoc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase/client';
@@ -66,16 +66,23 @@ export async function getCollabSession(
   return toCollabSession(snap.id, snap.data());
 }
 
+/** onError を渡すと、キャッシュの結果がサーバーの値と同じでも、確定した時点（fromCache が false）でもう一度呼ぶ */
 export function subscribeCollabSessions(
   teamId: string,
-  callback: (sessions: CollabSession[]) => void
+  callback: (sessions: CollabSession[], fromCache: boolean) => void,
+  onError?: (err: FirestoreError) => void
 ): Unsubscribe {
-  return onSnapshot(collection(db, 'teams', teamId, 'collabSessions'), (snap) => {
-    const sessions = snap.docs
-      .map((d) => toCollabSession(d.id, d.data() as Record<string, unknown>))
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    callback(sessions);
-  });
+  return onSnapshot(
+    collection(db, 'teams', teamId, 'collabSessions'),
+    { includeMetadataChanges: !!onError },
+    (snap) => {
+      const sessions = snap.docs
+        .map((d) => toCollabSession(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      callback(sessions, snap.metadata.fromCache);
+    },
+    onError
+  );
 }
 
 /** セッションを更新。updatedBy/updatedAt は自動セット（updatedByUid を省略するとログイン中のユーザー） */
