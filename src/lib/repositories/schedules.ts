@@ -1,4 +1,4 @@
-import type { Unsubscribe, Timestamp } from 'firebase/firestore';
+import type { Unsubscribe, Timestamp, FirestoreError } from 'firebase/firestore';
 import { collection, doc, deleteDoc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/lib/firebase/client';
@@ -87,19 +87,27 @@ export async function deleteSchedule(teamId: string, scheduleId: string): Promis
 
 /**
  * スケジュールを購読する。この端末の書き込みがサーバーに届いてから確定値が届くまでは、updatedAt が直前の値のままなので、
- * その値を updateSchedule に渡すと CONFLICT になる（確定すると更新が届き、確定値に置き換わる）
+ * その値を updateSchedule に渡すと CONFLICT になる（確定すると更新が届き、確定値に置き換わる）。
+ * onError を渡すと、キャッシュの結果がサーバーの値と同じでも、確定した時点（fromCache が false）でもう一度呼ぶ
  */
 export function subscribeSchedules(
   teamId: string,
-  callback: (schedules: ScheduleEntry[]) => void
+  callback: (schedules: ScheduleEntry[], fromCache: boolean) => void,
+  onError?: (err: FirestoreError) => void
 ): Unsubscribe {
   /* この端末の書き込み直後は updatedAt（serverTimestamp）が未確定で null になるため、確定するまでは直前の確定値で読む。推定値（estimate）では
      updateSchedule の楽観的ロックが確定まで必ず不一致になる。createdAt は Cloud Functions（createSchedule）が書くため未確定にならない */
-  return onSnapshot(collection(db, 'teams', teamId, 'schedules'), (snap) => {
-    callback(
-      snap.docs.map((d) =>
-        toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>)
-      )
-    );
-  });
+  return onSnapshot(
+    collection(db, 'teams', teamId, 'schedules'),
+    { includeMetadataChanges: !!onError },
+    (snap) => {
+      callback(
+        snap.docs.map((d) =>
+          toSchedule(d.id, d.data({ serverTimestamps: 'previous' }) as Record<string, unknown>)
+        ),
+        snap.metadata.fromCache
+      );
+    },
+    onError
+  );
 }
