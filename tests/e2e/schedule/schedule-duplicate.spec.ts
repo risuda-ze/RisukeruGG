@@ -1,18 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * スケジュールの複製新規作成 E2E（emulator プロジェクト専用。SC-015〜SC-018）
- *
- * 実行前提:
- *   - Firebase Emulator が起動済み（pnpm emulators）
- *   - node scripts/seed.mjs でシードデータ投入済み
- *
- * 実行方法:
- *   pnpm test:e2e:emulator tests/e2e/schedule/schedule-duplicate.spec.ts
- *
- * 作った予定は最後に消す（シードの状態に戻す）。
- */
+// スケジュールの複製新規作成（emulator 専用。SC-015〜SC-018）。作った予定は最後に消す（シードの状態に戻す）
+// 前提: pnpm emulators と node scripts/seed.mjs。実行: pnpm test:e2e:emulator tests/e2e/schedule/schedule-duplicate.spec.ts
 
 test.use({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Tokyo' });
 // ログイン・ページ遷移と Firestore Emulator への書き込みを複数回行うため、既定の 30 秒では足りないことがある（#304）

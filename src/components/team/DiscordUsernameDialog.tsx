@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * メンバーの Discord ユーザー名を登録・変更・解除するダイアログ（TE-012）。
- *
- * 本人（個人設定）とメンバー（チーム管理）の両方から使う。
- * ログイン連携は行わず、ユーザー名だけを保持して送信時に Bot が ID に解決する。
- */
-
 import { useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +14,12 @@ interface DiscordUsernameDialogProps {
   onClose: () => void;
 }
 
+/**
+ * メンバーの Discord ユーザー名を登録・変更・解除するダイアログ（TE-012）。
+ *
+ * 本人（個人設定）とメンバー（チーム管理）の両方から使う。
+ * ログイン連携は行わず、ユーザー名だけを保持して送信時に Bot が ID に解決する。
+ */
 export function DiscordUsernameDialog({ teamId, member, onClose }: DiscordUsernameDialogProps) {
   const [value, setValue] = useState(member.discordUsername ?? '');
   const [error, setError] = useState<string | null>(null);

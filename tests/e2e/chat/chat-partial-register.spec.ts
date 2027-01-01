@@ -1,12 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * AI 相談の提案の登録が途中で失敗したときの表示（emulator プロジェクト専用。ai-chat-partial-register AC-1・AC-2）
- *
- * Emulator + シード（scripts/seed.mjs）が必要。AI は呼ばず、固定の応答を返す。
- * スケジュールを 1 件足す。ほかの spec の画面に出ないよう、過去の日時にする。
- */
+// AI 相談の提案の登録が途中で失敗したときの表示（emulator 専用。ai-chat-partial-register AC-1・AC-2）。AI は呼ばず固定の応答を返す
+// Emulator + シード（scripts/seed.mjs）が必要。スケジュールを 1 件足すため、ほかの spec の画面に出ないよう過去の日時にする
 
 test.use({ viewport: { width: 1440, height: 900 } });
 // ログインと Functions（createSchedule）の初回呼び出しを待つため、既定の 30 秒では足りないことがある

@@ -2,11 +2,8 @@ import { test, expect } from '@playwright/test';
 import type { Route } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * AI 相談はチームが決まるまで送信しない（emulator プロジェクト専用。AI-009）
- *
- * Emulator + シード（scripts/seed.mjs）が必要。AI は呼ばず、固定の応答を返す。何も登録しない。
- */
+// AI 相談はチームが決まるまで送信しない（emulator 専用。AI-009）
+// Emulator + シード（scripts/seed.mjs）が必要。AI は呼ばず固定の応答を返す。何も登録しない
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ timeout: 90_000 });
