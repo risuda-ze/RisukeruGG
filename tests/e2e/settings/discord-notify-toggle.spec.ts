@@ -48,6 +48,23 @@ test('AC-8: 保存の通信に失敗すると、トグルの表示が戻り、�
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
 });
 
+test('IN-011-1: 接続の解除で保存が失敗すると、トグルの表示が戻り、理由が出る', async ({ page }) => {
+  const message = 'Discord Bot が接続されていません';
+  await page.route('**/updateDiscordSettings', (route) =>
+    route.fulfill({
+      status: 400,
+      headers: { 'access-control-allow-origin': '*' },
+      json: { error: { status: 'FAILED_PRECONDITION', message } },
+    })
+  );
+  const toggle = page.getByRole('switch', { name: 'タスク作成時に通知' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 15000 });
+  await toggle.click();
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Discord Bot 接続済み')).toBeVisible();
+});
+
 test('AC-9: キーボードで切り替えて保存に失敗しても、フォーカスがそのトグルに残る', async ({
   page,
 }) => {
