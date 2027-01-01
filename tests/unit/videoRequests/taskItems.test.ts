@@ -2,10 +2,8 @@
 import { defined } from '../../helpers/defined';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * 動画依頼の Functions がタスク（taskItems）に書くことを実コードで確かめる（変更仕様 briefs-to-task-items の PR G）。
- * Firestore は functions/src/lib/admin の db をインメモリの代替に、Discord への送信は成功を返す代替に差し替える。
- */
+// 動画依頼の Functions がタスク（taskItems）に書くことを実コードで確かめる（変更仕様 briefs-to-task-items の PR G）
+// Firestore は functions/src/lib/admin の db をインメモリの代替に、Discord への送信は成功を返す代替に差し替える
 
 // firebase-functions の logger は、読み込んだ時点の console.error を持ち続ける。import より前に差し替えて出力を受け取る
 const consoleError = vi.hoisted(() => vi.spyOn(console, 'error').mockImplementation(() => {}));

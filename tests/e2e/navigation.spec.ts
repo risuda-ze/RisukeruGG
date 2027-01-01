@@ -1,10 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../helpers/auth';
 
-/**
- * ナビゲーションに旧タスク画面・旧ブリーフ画面が無く、モバイルの「タスク」がガントチャートへ移る（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。
- */
+// ナビゲーションに旧タスク画面・旧ブリーフ画面が無く、モバイルの「タスク」がガントチャートへ移る（emulator 専用）
+// Emulator + シード（scripts/seed.mjs）が必要
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');

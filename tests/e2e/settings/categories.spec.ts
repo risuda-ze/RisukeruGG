@@ -1,8 +1,9 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
+import { defined } from '../../helpers/defined';
 
 /**
- * 状態の設定画面（/settings/categories）の、状態ごとのタスクの件数と削除（emulator プロジェクト専用）。
+ * 状態の設定画面（/settings/categories）の、状態ごとのタスクの件数と削除、編集の保存の失敗（emulator プロジェクト専用）。
  * Emulator + シード（scripts/seed.mjs）が必要。テスト用の状態とタスク 3 件を Firestore に直接置き、最後に消す。
  */
 
@@ -152,4 +153,153 @@ test('AC-5/AC-6: 状態が 30 件なら「追加する」が無効で上限の�
   } finally {
     for (const id of ids) await remove(request, `teams/${TEAM}/taskStatuses/${id}`);
   }
+});
+
+// 編集の保存の失敗。専用の利用者とチーム（onUserCreate が作るソロチーム）を使う。
+// 失敗は、ダイアログを開いた後に Emulator の owner 権限で起こす（メンバーから外す・対象を消す）
+test.describe('編集の保存の失敗', () => {
+  // Functions Emulator の onUserCreate を待つ
+  test.describe.configure({ timeout: 120000 });
+
+  let user = { email: '', uid: '', teamId: '' };
+
+  async function readFields(request: APIRequestContext, path: string) {
+    const res = await request.get(`${FIRESTORE}/${path}`, { headers: OWNER });
+    if (!res.ok()) return null;
+    return ((await res.json()) as { fields?: Partial<Record<string, { stringValue?: string }>> })
+      .fields;
+  }
+
+  test.beforeAll(async ({ request }) => {
+    const email = `edit-error-${Date.now().toString(36)}@example.com`;
+    const signUp = await request.post(
+      'http://localhost:9098/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key',
+      { data: { email, password: 'password123', returnSecureToken: true } }
+    );
+    expect(signUp.ok()).toBe(true);
+    const uid = ((await signUp.json()) as { localId: string }).localId;
+    // この後で失敗しても afterAll が利用者を消せるように、先に入れる
+    user = { email, uid, teamId: '' };
+    await expect
+      .poll(
+        async () =>
+          (user.teamId =
+            (await readFields(request, `users/${uid}`))?.currentTeamId?.stringValue ?? ''),
+        { timeout: 60000 }
+      )
+      .not.toBe('');
+  });
+
+  test.afterAll(async ({ request }) => {
+    if (!user.uid) return;
+    // beforeAll が時間切れでも、できていたチームは消す
+    const teamId =
+      user.teamId || (await readFields(request, `users/${user.uid}`))?.currentTeamId?.stringValue;
+    if (teamId) {
+      const team = `teams/${teamId}`;
+      for (const sub of ['members', 'taskStatuses', 'categories']) {
+        const res = await request.get(`${FIRESTORE}/${team}/${sub}`, { headers: OWNER });
+        const { documents = [] } = (await res.json()) as { documents?: { name: string }[] };
+        for (const { name } of documents) {
+          await request.delete(`http://localhost:8080/v1/${name}`, { headers: OWNER });
+        }
+      }
+      const code = (await readFields(request, team))?.teamCode?.stringValue;
+      if (code) await remove(request, `teamCodes/${code}`);
+      await remove(request, team);
+    }
+    await remove(request, `users/${user.uid}`);
+    await request.post(
+      'http://localhost:9098/identitytoolkit.googleapis.com/v1/projects/demo-risukeru/accounts:delete',
+      { headers: OWNER, data: { localId: user.uid } }
+    );
+  });
+
+  /** 状態 2 件（片方が完了列）とカテゴリ 1 件を置き直して、name の行の編集のダイアログを開く */
+  async function openEdit(page: Page, name: string) {
+    const team = `teams/${user.teamId}`;
+    const base = { color: str('#3b82f6'), icon: nul, createdAt: time };
+    const order = (n: number) => ({ integerValue: String(n) });
+    await put(page.request, `${team}/taskStatuses/done`, {
+      ...base,
+      name: str('元の完了列'),
+      order: order(0),
+      role: str('done'),
+    });
+    await put(page.request, `${team}/taskStatuses/doing`, {
+      ...base,
+      name: str('作業中の状態'),
+      order: order(1),
+      role: nul,
+    });
+    await put(page.request, `${team}/categories/cat`, {
+      ...base,
+      name: str('確認用の分類'),
+      order: order(0),
+    });
+    await page.goto('/');
+    await page.waitForFunction(
+      () =>
+        (window as Window & { __firebaseEmulatorsConnected?: boolean })
+          .__firebaseEmulatorsConnected === true,
+      { timeout: 10000 }
+    );
+    await signInWithEmulator(page, user.email, 'password123');
+    await page.goto('/settings/categories');
+    const row = page.locator('div.flex.items-center').filter({ hasText: name }).last();
+    await row.getByRole('button', { name: '編集' }).click({ timeout: 30000 });
+    return page.getByRole('dialog');
+  }
+
+  for (const { kind, name, path } of [
+    { kind: 'ステータス', name: '作業中の状態', path: 'taskStatuses/doing' },
+    { kind: 'カテゴリ', name: '確認用の分類', path: 'categories/cat' },
+  ]) {
+    test(`${kind}: エラーを出し、ダイアログと入力を残して、もう一度保存できる`, async ({
+      page,
+    }) => {
+      const dialog = await openEdit(page, name);
+      const input = dialog.getByLabel(`${kind}名`);
+      await input.fill('直した名前');
+      const memberPath = `teams/${user.teamId}/members/${user.uid}`;
+      const member = defined(await readFields(page.request, memberPath));
+      await remove(page.request, memberPath);
+      try {
+        await dialog.getByRole('button', { name: '保存する' }).click();
+        await expect(page.getByText(`${kind}の保存に失敗しました`)).toBeVisible();
+        await expect(input).toHaveValue('直した名前');
+      } finally {
+        await put(page.request, memberPath, member);
+      }
+
+      await dialog.getByRole('button', { name: '保存する' }).click();
+      await expect(dialog).toHaveCount(0);
+      const saved = await readFields(page.request, `teams/${user.teamId}/${path}`);
+      expect(saved?.name).toEqual(str('直した名前'));
+    });
+  }
+
+  test('完了列を付け替えると、前の完了列が解除される', async ({ page }) => {
+    const dialog = await openEdit(page, '作業中の状態');
+    await dialog.getByText('完了列に設定').click();
+    await dialog.getByRole('button', { name: '保存する' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const statuses = `teams/${user.teamId}/taskStatuses`;
+    expect((await readFields(page.request, `${statuses}/done`))?.role).toEqual(nul);
+    expect((await readFields(page.request, `${statuses}/doing`))?.role).toEqual(str('done'));
+  });
+
+  test('完了列の付け替えに失敗しても、前の完了列は完了列のまま残る', async ({ page }) => {
+    const dialog = await openEdit(page, '作業中の状態');
+    await dialog.getByText('完了列に設定').click();
+    // ほかのメンバーが対象を削除した状態にする。前の完了列の解除だけなら書き込める
+    await remove(page.request, `teams/${user.teamId}/taskStatuses/doing`);
+    await dialog.getByRole('button', { name: '保存する' }).click();
+
+    await expect(page.getByText('ステータスの保存に失敗しました')).toBeVisible();
+    await expect(dialog).toBeVisible();
+    const done = await readFields(page.request, `teams/${user.teamId}/taskStatuses/done`);
+    expect(done?.role).toEqual(str('done'));
+  });
 });

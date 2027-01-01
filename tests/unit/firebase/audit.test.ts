@@ -44,7 +44,7 @@ vi.mock('firebase/firestore', () => {
 import { createdFields, updatedFields } from '@/lib/firebase/audit';
 import * as adminAudit from '@/lib/firebase/auditAdmin';
 import * as functionsAudit from '../../../functions/src/lib/audit';
-import { deleteColumn, reorderColumns } from '@/lib/repositories/taskStatuses';
+import { deleteColumn, reorderColumns, updateColumn } from '@/lib/repositories/taskStatuses';
 import { deleteCategory } from '@/lib/repositories/categories';
 import type { TaskStatus } from '@/types/entities';
 
@@ -102,6 +102,15 @@ describe('付随する更新にも最終更新者を付ける', () => {
       { path: 'teams/t1/taskStatuses/c1', data: { order: 1, ...UPDATED } },
       { path: 'teams/t1/taskStatuses/c2', data: { order: 0, ...UPDATED } },
     ]);
+  });
+
+  it('updateColumn: 前の完了列の解除を、対象の更新と 1 回のまとめ書きにする', async () => {
+    await updateColumn('t1', 'c2', { role: 'done' }, 'c1');
+    expect(fs.updates).toEqual([
+      { path: 'teams/t1/taskStatuses/c1', data: { role: null, ...UPDATED } },
+      { path: 'teams/t1/taskStatuses/c2', data: { role: 'done', ...UPDATED } },
+    ]);
+    expect(fs.commits).toBe(1);
   });
 
   it('deleteColumn: 移行したタスクに updatedBy / updatedAt が入る', async () => {

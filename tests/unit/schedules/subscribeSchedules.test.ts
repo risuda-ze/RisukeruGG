@@ -14,7 +14,7 @@ vi.mock('firebase/functions', () => ({ httpsCallable: () => () => {} }));
 vi.mock('firebase/firestore', () => ({
   collection: () => ({}),
   doc: () => ({}),
-  onSnapshot: (_ref: unknown, listener: (snap: unknown) => void) => {
+  onSnapshot: (_ref: unknown, _options: unknown, listener: (snap: unknown) => void) => {
     fs.listener = listener;
     return () => {};
   },
@@ -53,7 +53,7 @@ describe('subscribeSchedules', () => {
     const received: unknown[][] = [];
     subscribeSchedules('t1', (items) => received.push(items));
 
-    defined(fs.listener)({ docs: [pendingDoc('s1')] });
+    defined(fs.listener)({ docs: [pendingDoc('s1')], metadata: { fromCache: false } });
     expect(received[0]).toEqual([
       expect.objectContaining({
         id: 's1',
@@ -69,6 +69,6 @@ describe('subscribeSchedules', () => {
     const broken = { id: 's2', data: () => ({ ...base, createdAt: null, updatedAt: null }) };
 
     const listener = defined(fs.listener);
-    expect(() => listener({ docs: [broken] })).toThrow();
+    expect(() => listener({ docs: [broken], metadata: { fromCache: false } })).toThrow();
   });
 });

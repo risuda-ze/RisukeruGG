@@ -1,15 +1,7 @@
 import type { PlanType } from '@/types/entities';
 
-/**
- * プラン判定の一元化モジュール（クライアント側）。
- *
- * サーバー側の同等実装は `functions/src/lib/plan.ts`。
- * Functions は src/ を import できないため二重定義になっている。
- * ロジックを変更する際は必ず両方を更新すること。
- *
- * 「試用モード」（FREE_PARTY_MODE）については
- * `docs/仕様・計画/plan/requirements.md` PL-011 を参照。
- */
+// プラン判定の一元化（クライアント側）。Functions は src/ を import できず functions/src/lib/plan.ts と二重定義のため、変更時は必ず両方を更新する
+// 「試用モード」（FREE_PARTY_MODE）は `docs/仕様・計画/plan/requirements.md` PL-011 を参照
 
 /**
  * 試用モードが有効かどうか。
