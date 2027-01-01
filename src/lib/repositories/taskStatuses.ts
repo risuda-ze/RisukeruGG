@@ -3,7 +3,6 @@ import {
   doc,
   collection,
   addDoc,
-  updateDoc,
   onSnapshot,
   writeBatch,
   query,
@@ -64,15 +63,21 @@ export async function createColumn(
   return ref.id;
 }
 
+/**
+ * 状態を更新する。prevDoneId を渡すと、その状態の完了の解除も同じまとめ書きにする
+ * （解除だけが保存されて、完了の状態が無くならないように）
+ */
 export async function updateColumn(
   teamId: string,
   columnId: string,
-  data: Partial<TaskStatus>
+  data: Partial<TaskStatus>,
+  prevDoneId?: string
 ): Promise<void> {
-  await updateDoc(doc(db, 'teams', teamId, 'taskStatuses', columnId), {
-    ...data,
-    ...updatedFields(),
-  });
+  const ref = (id: string) => doc(db, 'teams', teamId, 'taskStatuses', id);
+  const batch = writeBatch(db);
+  if (prevDoneId) batch.update(ref(prevDoneId), { role: null, ...updatedFields() });
+  batch.update(ref(columnId), { ...data, ...updatedFields() });
+  await batch.commit();
 }
 
 /** 状態を削除して、その状態のタスクを先頭の状態へ移す（最低1つの状態が必要） */

@@ -7,9 +7,9 @@
 3. ユーザーが Discord 認証画面でサーバーを選択・許可する
 4. `GET /api/discord/bot-invite-callback` が `state`（nonce）を検証して teamId を解決し、guildId の重複（他チーム使用中）をチェックする。使用中なら `?discord=error&reason=already-linked` で設定画面へ戻す
 5. Bot トークンでチャンネル一覧を取得して `discord_bot_invite_pending/{nonce}` に一時保存し、`?discord=channel-select&nonce=...` で設定画面へリダイレクトする
-6. 設定画面がチャンネル選択ドロップダウンを表示し、メンバーが通知チャンネルを選んで保存する
+6. 設定画面がチャンネル選択ドロップダウンを表示し、メンバーが通知チャンネルを選んで保存する。設定の読み込みに失敗したときは、ドロップダウンを出さない（IN-031）
 7. `POST /api/discord/save-guild-config`（メンバー認証）が `guildId` / `channelId` / `channelName` を `teams/{teamId}/discord/config` へ保存し、`/risukerugg` をギルドコマンドとして登録する
-8. 設定画面は設定を読み込み直し（IN-001-1）、「接続済み」表示（通知チャンネル名。旧データはチャンネル ID）に切り替わる
+8. 設定画面は設定を読み込み直し（IN-001-1）、「接続済み」表示（通知チャンネル名。旧データはチャンネル ID）に切り替わる。読み込みに失敗したときは IN-031 の表示にする
 
 ## 通知チャンネル変更フロー（接続済み）
 
