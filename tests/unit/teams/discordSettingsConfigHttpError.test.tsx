@@ -41,7 +41,7 @@ let root: Root;
 // get-config の応答。テストの途中で差し替える
 let getConfig: () => Response | Promise<Response>;
 // pending-channels の応答
-let pendingChannels: () => Response;
+let pendingChannels: () => Response | Promise<Response>;
 
 const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
   if (url.startsWith('/api/discord/get-config')) return getConfig();
