@@ -1,7 +1,4 @@
-'use client';
-
 import Link from 'next/link';
-import { useEffect } from 'react';
 
 /**
  * アプリ全体の 404 フォールバック。
@@ -9,29 +6,8 @@ import { useEffect } from 'react';
  * ルート改称（カテゴリ統合 #77 等）や古い PWA キャッシュ・ブックマークから
  * 存在しない URL に到達したユーザーが、Next.js 既定の行き止まり 404 ではなく
  * アプリ内に復帰できるようにする安全網。
- *
- * 併せて、古い Service Worker が残っていると存在するルートでも 404 に
- * 落ちる場合があるため、この画面が表示された時点で SW の更新を促し、
- * 古いプリキャッシュを掃除する。
  */
 export default function NotFound() {
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-    // 登録済み SW に更新チェックを走らせ、待機中の新 SW を前倒しで反映させる。
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((regs) => {
-        for (const reg of regs) {
-          reg
-            .update()
-            .catch((err: unknown) =>
-              console.warn('Service Worker の更新チェックに失敗しました', err)
-            );
-        }
-      })
-      .catch((err: unknown) => console.warn('Service Worker の一覧取得に失敗しました', err));
-  }, []);
-
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-canvas overflow-hidden px-4">
       <div
