@@ -74,3 +74,57 @@ test('廃止 AC-5: 未接続では Bot の追加だけが出て、Webhook の入
   await expect(page.getByRole('textbox', { name: /Webhook/ })).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'タスク作成時に通知' })).toHaveCount(0);
 });
+
+test('AC-9: 通知チャンネルを変更すると、設定を読み直さずに表示へ反映する', async ({ page }) => {
+  let loads = 0;
+  await page.route('**/api/discord/get-config*', (route) => {
+    loads += 1;
+    return route.fulfill({ json: { config: CONFIG } });
+  });
+  await page.route('**/api/discord/guild-channels*', (route) =>
+    route.fulfill({
+      json: {
+        channels: [
+          { id: 'ch_notify', name: 'お知らせ' },
+          { id: 'ch_chat', name: '雑談' },
+        ],
+      },
+    })
+  );
+  await page.route('**/api/discord/update-channel', (route) => route.fulfill({ json: {} }));
+  await page.reload();
+
+  const open = page.getByRole('button', { name: '通知チャンネルを変更する' });
+  await expect(open).toBeVisible({ timeout: 15000 });
+  const before = loads;
+  await open.click();
+  // 変更のフォームは、スレッドとダイジェストの節より前にある。
+  // フォームが出る前は先頭の select が別の欄になるので、描画を待ってから操作する
+  const cancel = page.getByRole('button', { name: 'キャンセル' });
+  await expect(cancel).toBeVisible();
+  const channel = page.locator('main select').first();
+  await channel.selectOption('ch_chat');
+  await page.getByRole('button', { name: '保存する' }).first().click();
+  await expect(page.getByText('通知チャンネル: #雑談')).toBeVisible();
+  await open.click();
+  await expect(cancel).toBeVisible();
+  await expect(channel).toHaveValue('ch_chat');
+  expect(loads).toBe(before);
+});
+
+test('AC-14: トグルの保存の応答を待つ間は、登録を解除できない', async ({ page }) => {
+  let respond!: () => void;
+  const held = new Promise<void>((resolve) => (respond = resolve));
+  await page.route('**/updateDiscordSettings', async (route) => {
+    await held;
+    await route.abort();
+  });
+
+  const disconnect = page.getByRole('button', { name: '登録を解除する' });
+  await expect(disconnect).toBeEnabled({ timeout: 15000 });
+  await page.getByRole('switch', { name: 'タスク作成時に通知' }).click();
+  await expect(disconnect).toBeDisabled();
+  respond();
+  await expect(page.getByText(SAVE_ERROR)).toBeVisible();
+  await expect(disconnect).toBeEnabled();
+});
