@@ -1,10 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * AI 相談の設定画面（/settings/ai）の定型指示は、同じラベルの入力欄が件数分並ぶ（emulator プロジェクト専用）。
- * 追加した行は保存しないので、シードのデータは変わらない。
- */
+// AI 相談の設定画面（/settings/ai）の定型指示は、同じラベルの入力欄が件数分並ぶ（emulator 専用）
+// 追加した行は保存しないので、シードのデータは変わらない
 test('定型指示の「名前」「本文」は、ラベルが行ごとの入力欄に結び付く', async ({ page }) => {
   await page.goto('/login');
   await signInWithEmulator(page, 'taro@example.com', 'password123');

@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * Discord 連携の設定の取得が HTTP エラーを返したときの表示（emulator プロジェクト専用）。
- * Emulator + シード（scripts/seed.mjs）が必要。設定の取得の API を横取りして 500 を返す。
- * シードのデータは書き換えない。
- */
+// Discord 連携の設定の取得が HTTP エラーを返したときの表示（emulator 専用）。取得の API を横取りして 500 を返す
+// Emulator + シード（scripts/seed.mjs）が必要。シードのデータは書き換えない
 
 test.use({ viewport: { width: 1440, height: 900 } });
 

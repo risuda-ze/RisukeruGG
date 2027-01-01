@@ -1,15 +1,5 @@
 'use client';
 
-/**
- * LIGHT プランユーザー向け自社告知枠（PL-002）。
- *
- * 外部広告ネットワークは当面見送り、自社コンテンツの告知枠として運用する。
- * 第一弾は PARTY プランへのアップグレード訴求（広告なし・無制限）。
- * PARTY プラン相当（試用モード中を含む）は非表示。
- *
- * 枠の高さは固定し CLS を発生させない。デザインは docs/DESIGN.md のトークンに準拠する。
- */
-
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -23,6 +13,15 @@ interface BannerAdProps {
   plan: PlanType;
 }
 
+/**
+ * LIGHT プランユーザー向け自社告知枠（PL-002）。
+ *
+ * 外部広告ネットワークは当面見送り、自社コンテンツの告知枠として運用する。
+ * 第一弾は PARTY プランへのアップグレード訴求（広告なし・無制限）。
+ * PARTY プラン相当（試用モード中を含む）は非表示。
+ *
+ * 枠の高さは固定し CLS を発生させない。デザインは docs/DESIGN.md のトークンに準拠する。
+ */
 export function BannerAd({ plan }: BannerAdProps) {
   // PARTY プラン相当（試用モード中を含む）は告知枠を表示しない
   if (isPartyPlan(plan)) return null;

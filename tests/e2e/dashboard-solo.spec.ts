@@ -2,13 +2,8 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { defined } from '../helpers/defined';
 import { signInWithEmulator } from '../helpers/auth';
 
-/**
- * ソロチームのダッシュボード: ほかの欄を出し、「チームメンバー」欄の位置に参加・作成のカードを出す
- * （emulator プロジェクト専用）。
- *
- * この spec 専用の利用者と、onUserCreate が作るソロチーム（LIGHT プラン）を使う。
- * ほかの spec・シードデータには触れない。
- */
+// ソロチームのダッシュボード: ほかの欄を出し、「チームメンバー」欄の位置に参加・作成のカードを出す（emulator 専用）
+// 専用の利用者と、onUserCreate が作るソロチーム（LIGHT プラン）を使い、ほかの spec・シードには触れない
 
 // Functions Emulator の onUserCreate を待つ
 test.setTimeout(120000);

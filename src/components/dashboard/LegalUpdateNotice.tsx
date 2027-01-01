@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * 利用規約・プライバシーポリシー改定の告知（ダッシュボード）。
- *
- * 利用規約第 10 条・プライバシーポリシー第 13 条の「重要な変更はサービス上で告知する」を
- * 満たすための軽量な告知枠。閉じた状態は改定日をキーに localStorage へ保存し、
- * 次の改定（LEGAL_REVISION_DATE の更新）で再び表示される。
- */
-
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
@@ -54,6 +46,13 @@ function dismiss() {
   listeners.forEach((l) => l());
 }
 
+/**
+ * 利用規約・プライバシーポリシー改定の告知（ダッシュボード）。
+ *
+ * 利用規約第 10 条・プライバシーポリシー第 13 条の「重要な変更はサービス上で告知する」を
+ * 満たすための軽量な告知枠。閉じた状態は改定日をキーに localStorage へ保存し、
+ * 次の改定（LEGAL_REVISION_DATE の更新）で再び表示される。
+ */
 export function LegalUpdateNotice() {
   const visible = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   if (!visible) return null;
