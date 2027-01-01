@@ -6,17 +6,23 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const fake = vi.hoisted(() => {
   const store = new Map<string, Record<string, unknown>>();
+  const update = vi.fn(async (path: string, data: Record<string, unknown>) => {
+    // 実物と同じく、無いドキュメントの update はコード 5（NOT_FOUND）で失敗する
+    if (!store.has(path)) throw Object.assign(new Error('NOT_FOUND'), { code: 5 });
+    store.set(path, { ...store.get(path), ...data });
+  });
   const db = {
     doc: (path: string) => ({
       get: async () => ({ exists: store.has(path), data: () => store.get(path) }),
-      // このテストの書き込みはすべて merge
+      // このテストの set はすべて merge
+      update: (data: Record<string, unknown>) => update(path, data),
       set: async (data: Record<string, unknown>) => {
         store.set(path, { ...store.get(path), ...data });
       },
       delete: async () => void store.delete(path),
     }),
   };
-  return { store, db };
+  return { store, update, db };
 });
 
 vi.mock('../../../functions/src/lib/admin', () => ({ db: fake.db }));
@@ -56,6 +62,7 @@ beforeEach(() => {
 it.each([URL_VALUE, 'not-a-url'])(
   'AC-7: webhookUrl（%s）を付けて呼んでも成功し、6 トグルだけを保存する',
   async (webhookUrl) => {
+    fake.store.set(CONFIG, {});
     await expect(save('u_member', { ...TOGGLES, webhookUrl })).resolves.toEqual({ success: true });
     expect(fake.store.get(CONFIG)).toEqual(TOGGLES);
 
@@ -98,4 +105,18 @@ it('AC-10: オフの Webhook だけのチームがチャンネルを保存する
     notifyOnTaskCreate: false,
   });
   expect(await getConfig()).toMatchObject({ channelId: 'c1', notifyOnTaskCreate: false });
+});
+
+it('変更仕様 AC-14: 設定が無いチームのスタッフの保存は拒否し、設定を作らない', async () => {
+  await expect(save('u_staff', TOGGLES)).rejects.toMatchObject({ code: 'permission-denied' });
+  expect(fake.store.has(CONFIG)).toBe(false);
+});
+
+it.each([
+  ['コード 14（UNAVAILABLE）の例外', Object.assign(new Error('UNAVAILABLE'), { code: 14 })],
+  ['コードの無い例外', new Error('write failed')],
+])('変更仕様 AC-17: 書き込みが%sで失敗すると、そのまま失敗する', async (_, error) => {
+  fake.store.set(CONFIG, {});
+  fake.update.mockRejectedValueOnce(error);
+  await expect(save('u_member', TOGGLES)).rejects.toBe(error);
 });

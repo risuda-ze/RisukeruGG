@@ -303,6 +303,15 @@ it('AC-11: 通知チャンネルの変更の失敗は文言を出し、名前を
   expect(calls('get-config')).toHaveLength(1);
 });
 
+it('IN-011-1: スレッドとダイジェストの保存の失敗は文言を出し、「保存しました」を出さない', async () => {
+  api['update-brief-settings'] = () =>
+    Response.json({ error: 'Discord Bot が接続されていません' }, { status: 400 });
+  await render();
+  await click('保存する');
+  expect(text()).toContain('Discord Bot が接続されていません');
+  expect(text()).not.toContain('保存しました');
+});
+
 it('AC-12: スレッドとダイジェストの保存の後も「保存しました」と選んだ値が残る', async () => {
   await render();
   await choose(0, 'c2');
