@@ -51,4 +51,25 @@ describe('firebaseFunctionsErrorMessage', () => {
     const result = firebaseFunctionsErrorMessage({ message: 'internal' }, '作成に失敗しました');
     expect(result).toBe('作成に失敗しました');
   });
+
+  it.each(['functions/failed-precondition', 'functions/invalid-argument'])(
+    '%s の末尾に SDK が付けた番号は出さない',
+    (code) => {
+      const msg = 'LIGHTプランのコラボ作成上限（月3件）に達しました';
+      expect(firebaseFunctionsErrorMessage(fnError(code, `${msg} [400]`))).toBe(msg);
+    }
+  );
+
+  it.each([
+    ['functions/failed-precondition', 'internal [400]', '入力内容を確認してください'],
+    ['functions/failed-precondition', ' [400]', '入力内容を確認してください'],
+    ['functions/some-new-code', 'internal [500]', 'fallbackです'],
+  ])('%s の "%s" は、番号を除くと使える文言が無いので定型文にする', (code, message, expected) => {
+    expect(firebaseFunctionsErrorMessage(fnError(code, message), 'fallbackです')).toBe(expected);
+  });
+
+  it('末尾でない番号と、SDK の形でない番号は残す', () => {
+    const msg = 'エラー [400] の詳細は手順[401]';
+    expect(firebaseFunctionsErrorMessage(new Error(msg))).toBe(msg);
+  });
 });

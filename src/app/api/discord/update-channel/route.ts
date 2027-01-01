@@ -66,7 +66,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // channelId と表示用のチャンネル名を保存
-  await configRef.set({ channelId, channelName: channel.name }, { merge: true });
+  try {
+    await configRef.update({ channelId, channelName: channel.name });
+  } catch (err) {
+    // 5 = NOT_FOUND。問い合わせの間に接続が解除された（IN-011-1）
+    if ((err as { code?: unknown }).code !== 5) throw err;
+    return Response.json({ error: 'Discord Bot が接続されていません' }, { status: 400 });
+  }
 
   try {
     await registerGuildCommands(guildId);

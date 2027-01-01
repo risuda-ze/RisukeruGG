@@ -75,8 +75,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const { FieldValue } = await import('firebase-admin/firestore');
-  await configRef.set(
-    {
+  try {
+    await configRef.update({
       briefThreadsEnabled,
       briefChannelId: briefChannel ? briefChannel.id : FieldValue.delete(),
       briefChannelName: briefChannel ? briefChannel.name : FieldValue.delete(),
@@ -85,9 +85,12 @@ export async function POST(req: NextRequest): Promise<Response> {
       digestChannelName: digestChannel ? digestChannel.name : FieldValue.delete(),
       digestTime,
       taskReminderDays,
-    },
-    { merge: true }
-  );
+    });
+  } catch (err) {
+    // 5 = NOT_FOUND。問い合わせの間に接続が解除された（IN-011-1）
+    if ((err as { code?: unknown }).code !== 5) throw err;
+    return Response.json({ error: 'Discord Bot が接続されていません' }, { status: 400 });
+  }
 
   return Response.json({ success: true });
 }
