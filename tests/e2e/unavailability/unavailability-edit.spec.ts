@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-import { signInWithEmulator } from '../../helpers/auth';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { fetchEmulatorUser, signInWithEmulator } from '../../helpers/auth';
 import { selectDropdownOption } from '../../helpers/dropdown';
 
 /**
@@ -12,10 +12,12 @@ import { selectDropdownOption } from '../../helpers/dropdown';
  * 実行方法:
  *   pnpm test:e2e:emulator tests/e2e/unavailability/unavailability-edit.spec.ts
  *
- * どのテストも、書いた内容を最後に消して保存し直す（シードの状態に戻す）。
+ * どのテストも、書いた内容を最後に消して保存し直す（シードの状態に戻す）。途中で止まった残りは先頭で消す。
  */
 
 const PASSWORD = 'password123';
+const FIRESTORE = 'http://localhost:8080/v1/projects/demo-risukeru/databases/(default)/documents';
+const OWNER = { Authorization: 'Bearer owner' };
 
 /** JST の当日から offset 日後（`yyyy-mm-dd`）。シードと画面が同じ基準で使う */
 function day(offset: number): string {
@@ -25,6 +27,22 @@ function day(offset: number): string {
   )
     .toISOString()
     .slice(0, 10);
+}
+
+/**
+ * 前の実行が途中で止まって残した書き込みを消し、シードの状態（その日の対応不可なし）に揃える。
+ * 対象の月ドキュメントの URL を返す。
+ */
+async function resetUnavailability(request: APIRequestContext, email: string, date: string) {
+  const { localId } = await fetchEmulatorUser(request, email, PASSWORD);
+  const monthDoc = `${FIRESTORE}/teams/teamAlpha/unavailability/${localId}_${date.slice(0, 7)}`;
+  const res = await request.patch(
+    `${monthDoc}?currentDocument.exists=true&updateMask.fieldPaths=broken&updateMask.fieldPaths=days.%60${date}%60`,
+    { headers: OWNER, data: { fields: {} } }
+  );
+  // 404 は月ドキュメントが無く、残りも無い。条件なしで書くと、シードに無い空のドキュメントができる
+  expect(res.ok() || res.status() === 404).toBe(true);
+  return monthDoc;
 }
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -79,10 +97,12 @@ async function dragHours(page: Page, date: string, from: number, to: number) {
 
 test('③ 自分の詳細で塗って保存すると、一覧の × と最終更新が更新される（UN-070, UN-071）', async ({
   page,
+  request,
 }) => {
   // マネージャー健太: シードでは最終更新が 10 日前で、3 日後には対応不可が無い
-  await openAs(page, 'kenta@example.com');
   const date = day(3);
+  await resetUnavailability(request, 'kenta@example.com', date);
+  await openAs(page, 'kenta@example.com');
   await expect(myCell(page, date)).toHaveText('');
   await myCell(page, date).click();
 
@@ -187,10 +207,12 @@ test('④ メモを追加・削除して保存できる。他人の詳細では�
 
 test('⑤ 定期入力をプレビューして保存すると、一覧に反映される（UN-085, UN-086）', async ({
   page,
+  request,
 }) => {
   // サポート里奈: シードでは 2 日後に対応不可が無い
-  await openAs(page, 'rina@example.com');
   const date = day(2);
+  await resetUnavailability(request, 'rina@example.com', date);
+  await openAs(page, 'rina@example.com');
   const weekday = '日月火水木金土'[new Date(`${date}T00:00:00Z`).getUTCDay()];
   const detail = page.getByTestId('un-detail');
 
@@ -246,11 +268,13 @@ test('⑤ 定期入力をプレビューして保存すると、一覧に反映�
 test('書き込みが完了しない間は案内を出し、確認のうえで閉じられる（UN-071, UN-074）', async ({
   page,
   context,
+  request,
 }) => {
   // 通信の案内が出るまでの 10 秒と、通信が戻ってからの再接続を待つので、既定の 30 秒では足りない
   test.setTimeout(120_000);
-  await openAs(page, 'kenta@example.com');
   const date = day(4);
+  await resetUnavailability(request, 'kenta@example.com', date);
+  await openAs(page, 'kenta@example.com');
   await myCell(page, date).click();
 
   const detail = page.getByTestId('un-detail');
@@ -327,23 +351,16 @@ test('保存に失敗したら知らせて、入力した内容を未保存の�
   request,
 }) => {
   // ROM美香: 他のテストが使わない。シードでは入力済みで対応不可なし
-  await openAs(page, 'mika@example.com');
   const date = day(6);
+  const monthDoc = await resetUnavailability(request, 'mika@example.com', date);
+  await openAs(page, 'mika@example.com');
 
   // ルールに拒否させるため、月ドキュメントに定義外のフィールドを置く（Emulator は Bearer owner でルールを迂回できる）
-  const firestore = 'http://localhost:8080/v1/projects/demo-risukeru/databases/(default)/documents';
-  const headers = { Authorization: 'Bearer owner' };
-  const members: {
-    documents: { name: string; fields: { displayName: { stringValue: string } } }[];
-  } = await (await request.get(`${firestore}/teams/teamAlpha/members`, { headers })).json();
-  const uid = members.documents
-    .find((doc) => doc.fields.displayName.stringValue === 'ROM美香')
-    ?.name.split('/')
-    .pop();
-  expect(uid).toBeTruthy();
-  const brokenField = `${firestore}/teams/teamAlpha/unavailability/${uid}_${date.slice(0, 7)}?updateMask.fieldPaths=broken`;
+  const brokenField = `${monthDoc}?updateMask.fieldPaths=broken`;
   const setBroken = async (fields: Record<string, unknown>) =>
-    expect((await request.patch(brokenField, { headers, data: { fields } })).ok()).toBe(true);
+    expect((await request.patch(brokenField, { headers: OWNER, data: { fields } })).ok()).toBe(
+      true
+    );
 
   await myCell(page, date).click();
   const detail = page.getByTestId('un-detail');

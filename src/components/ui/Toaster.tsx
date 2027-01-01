@@ -1,12 +1,12 @@
 'use client';
 
+import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import { Icon } from '@/components/ui/Icon';
+
 /**
  * Toast（sonner）。docs/DESIGN.md「Toast」: card 面 + 左 3px のステータス色レール + radius-lg。
  * 表示は `import { toast } from 'sonner'` の toast.success() / toast.error() などで行う。
  */
-import { Toaster as Sonner, type ToasterProps } from 'sonner';
-import { Icon } from '@/components/ui/Icon';
-
 export function Toaster(props: ToasterProps) {
   return (
     <Sonner

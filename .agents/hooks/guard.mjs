@@ -41,7 +41,7 @@ function currentBranch() {
 let askReason = null;
 
 /**
- * ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。本文はデータでコマンドではない。
+ * ヒアドキュメントの本文（<<EOF / <<'EOF' / <<"EOF" / <<-EOF 〜 終端行）を取り除く。コマンドになりうる本文は runnableBodies が別に判定する。
  * 戻り値は行ごとの { line, bodies, lead }。bodies はその行で始まったヒアドキュメントの本文（<< の出現順）、
  * lead はその行で閉じた PowerShell の here-string（@' 〜 '@ / @" 〜 "@）の本文（gh へ標準入力で渡す本文の検査に使う）。
  * here-string の本文の行はコマンドとしても判定する（@"..."@ の中の $(...) は実行されるため。従来どおり拒否側に倒す）。
@@ -50,14 +50,17 @@ let askReason = null;
  * 終端語は英字か _ で始まる語だけ認める。それ以外の形は取り除かず判定する（拒否側に倒す）。
  * ponytail: 行単位の引用符判定。複数行にまたがる引用符の中の << や算術式 $(( a << b )) はヒアドキュメントと誤認し、
  * 後続行を判定から外す。エージェントが書く形では起きない前提。必要になったら字句解析にする
+ * exact は終端行を bash と同じく完全一致で比べる（<<- は先頭のタブを外す。行末の CR は除く）。本文を長く取る読み方で、expandedBodies が使う
  */
-function stripHeredocs(cmd) {
+function stripHeredocs(cmd, exact = false) {
   const out = [];
   const pending = [];
   let ps = null;
   for (const line of cmd.split('\n')) {
     if (pending.length) {
-      if (line.trim() === pending[0].tag) pending.shift();
+      const { tag, dash } = pending[0];
+      const end = exact ? line.replace(dash ? /^\t*|\r$/g : /\r$/g, '') : line.trim();
+      if (end === tag) pending.shift();
       else out.at(-1).bodies[pending[0].i] += `${line}\n`;
       continue;
     }
@@ -72,7 +75,10 @@ function stripHeredocs(cmd) {
       if (m) ps = { end: `${m[1]}@`, body: '' };
     }
     out.push(entry);
-    for (const tag of heredocTags(line)) pending.push({ tag, i: entry.bodies.push('') - 1 });
+    for (const tag of heredocTags(line)) {
+      const dash = new RegExp(`<<-\\s*['"]?${tag}(?!\\w)`).test(line);
+      pending.push({ tag, dash, i: entry.bodies.push('') - 1 });
+    }
   }
   return out;
 }
@@ -322,11 +328,6 @@ function joinContinued(cmd) {
   }
   return out.join('\n');
 }
-const joined = joinContinued(command);
-// 判定する読み方。行継続が無ければ 1 つ
-const readings = joined === command ? [command] : [command, joined];
-const lineSets = readings.map((r) => stripHeredocs(r));
-const lines = lineSets.flat();
 /**
  * 引用符の範囲を、bash と PowerShell のどちらでも同じに読めるコマンドか。次のどれかがあると読み方が食い違いうる。
  * - 単一引用符の外の \ と `（片方のシェルだけでエスケープになる）・$(（中で引用符が入れ子になる）・<#（PowerShell のコメント）
@@ -346,8 +347,6 @@ function isPlain(line) {
     !/["']/.test(line.replace(new RegExp(ATOM, 'g'), ''))
   );
 }
-const plain = lines.every(({ line }) => isPlain(line));
-
 // コマンド名 names のどれかで始まるセグメント（前の環境変数の代入は読み飛ばす）
 const startsWith = (names) =>
   new RegExp(`^(?:\\w+=\\S*\\s+)*(?:${names})(?:\\.exe)?(?=\\s|$)`, 'i');
@@ -384,21 +383,99 @@ function views(seg, hide = false) {
   return [view(!hide), view(false)];
 }
 
+/**
+ * ヒアドキュメントの本文を外せる（本文がコマンドにならないと分かる）コマンド。標準入力も、書いたファイルも実行しない。
+ * 検索・表示のコマンドと git push / fetch は、オプションで別のコマンドを起動できるので入れない。gh は alias・extension が本文を実行できるので、サブコマンドを限る。
+ * コマンド名の後ろは空白か行末だけ（PowerShell は cat<<EOF・x=<<EOF を 1 つのコマンド名と読み、構文エラーにせず次の行を実行する）。
+ * 環境変数の代入が前にある形は含めない（後段が実行するコマンドを差し替えられる）。
+ * ponytail: 表で決める。表に無いコマンドと並べると本文も判定する（本文が無害なら通る）。誤拒否が問題になったら、実行しないと確かめたコマンドを足す
+ */
+const KEEPS_DATA = new RegExp(
+  `^(?:(?:cat|echo|${MOVE}|ls|mkdir|rm` +
+    '|gh\\s+(?:pr|issue|release|api)' +
+    "|git(?:\\s+-C\\s+(?:''|[^\\s']+))?\\s+(?:add|commit|status|log|diff|show|switch|checkout)" +
+    '|node\\s+scripts/agent/(?:file-issue|post-review|publish-report)\\.mjs' +
+    ')(?=\\s|$))',
+  'i'
+);
+// --body "$(cat <<'EOF' 〜 )" の形（本文を外した後）。値になるだけで実行されない
+const CAT_VALUE = /"\$\(cat <<-?[ \t]*(['"]?)\w+\1[ \t]*\n[ \t]*\)"/g;
+// 引用符なしの終端語の本文で、bash が実行するコマンド置換（$( )・` `・${ cmd; }）
+const SUBSTITUTION = /\$\(|`|\$\{[\s|]/;
+
+// エスケープした文字と直後の #、引用符の塊、語の先頭の # 以降のコメント。左から順に読むので、コメント内の引用符は次の行と対にならない。
+// 語の区切りに \s は使わない（NBSP などは bash の語の区切りではないので、後ろの # はコメントにならない）
+const ATOM_OR_COMMENT = new RegExp(`\\\\[^]#*|${ATOM}|(?<![^ \\t\\n;&|()])#[^\\n]*`, 'g');
+
+/**
+ * 本文を除いたコマンド code の全部が、本文を実行しないと分かる形か。1 つでも分からなければ false。
+ * --% とコメントを消した後も残る # は分からない形（PowerShell は <# #>・{}# の後ろの << を演算子と読まず、次の行を実行する）
+ */
+function keepsData(code) {
+  const text = code
+    .replace(ATOM_OR_COMMENT, (q) => (q[0] === '#' ? '' : q))
+    .replace(CAT_VALUE, "'<cat>'")
+    .replace(/\d*>&\d|&>/g, ' ');
+  const exposed = text.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === "'" ? "''" : q));
+  const bare = text.replace(new RegExp(ATOM, 'g'), '');
+  // 二重引用符の中も含む置換と bash の $'...'、引用符の外の括弧（サブシェル・関数定義・プロセス置換）、閉じない引用符、
+  // 語に続く <<（PowerShell はコマンド名や引数の一部と読む）、--% と残った #
+  if (/\$\(|`|\$''/.test(exposed) || /["'()#]|--%|[^\s<]<</.test(bare)) return false;
+  return splitOutside(text, '&&|\\|\\||[;|&\\n]').every((part, k) => {
+    const seg = part.trim();
+    if (k % 2 || !seg) return true;
+    return KEEPS_DATA.test(views(seg)[1]);
+  });
+}
+
+// line で始まる tag の本文が、終端語が引用符なしで置換を持つか。bash はその置換を実行する（行末の \ は次の行とつないで読む）
+const substitutes = (line, tag, body) =>
+  new RegExp(`(?<!<)<<-?\\s*${tag}(?!\\w)`).test(line) &&
+  SUBSTITUTION.test(body.replace(/\\\n/g, ''));
+
+// cmd のヒアドキュメントの本文のうち、コマンドとして判定するもの
+function runnableBodies(cmd) {
+  const ls = stripHeredocs(cmd);
+  if (!ls.some(({ bodies }) => bodies.length)) return [];
+  const safe = keepsData(ls.map((l) => l.line).join('\n'));
+  return ls.flatMap(({ line, bodies }) => {
+    const tags = heredocTags(line);
+    return bodies.filter((body, i) => !safe || substitutes(line, tags[i], body));
+  });
+}
+
+/**
+ * cmd の本文のうち、置換を bash が実行するもの。中の引用符や << は字面のままなので、本文をそのままコマンドとして読むと置換を見落とす。
+ * 終端行は bash と同じに読む（字下げした終端語で本文を早く終えると、続きを引用符付きの本文と読んで見落とす）
+ */
+const expandedBodies = (cmd) =>
+  stripHeredocs(cmd, true).flatMap(({ line, bodies }) => {
+    const tags = heredocTags(line);
+    return bodies.filter((body, i) => substitutes(line, tags[i], body));
+  });
+
+// 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
+// Set は反復中に足した要素も回る。置換を実行する本文は << を外した読み方も足す。
+const readingSet = new Set([command, joinContinued(command)]);
+// 先頭の base 個が元のコマンド、後ろが本文の読み方。本文の読み方は引用符の中身を隠さない
+const base = readingSet.size;
+for (const r of readingSet) {
+  for (const body of runnableBodies(r)) readingSet.add(body).add(joinContinued(body));
+  for (const body of expandedBodies(r)) {
+    const open = body.replace(/<</g, '  ');
+    readingSet.add(open).add(joinContinued(open));
+  }
+}
+const readings = [...readingSet];
+const lineSets = readings.map((r) => stripHeredocs(r));
+const lines = lineSets.slice(0, base).flat();
+const plain = lines.every(({ line }) => isPlain(line));
+
 // -R / --repo だけの並び（個数の上限なし）。値が同じ語にある形と、= だけの語をはさんで次の語が値になる形（値は無くてもよい）
 // どの語も 1 通りにしか読めない形に分け、繰り返しても後戻りが増えないようにする
 const REPO_OPTS =
   '(?:\\s+(?:-R|--repo)(?:=*[^\\s=]\\S*|=*(?:\\s+=+)*(?!\\S)(?:\\s+(?!-R|--repo|=+(?!\\S))\\S+)?))+';
 
-/**
- * gh pr <sub> の引数。targets は位置引数（オプションとその値を除いた語）、opts は値を取らないオプションの一覧（値の中の文字列は含まない）、
- * values は値を取るオプションの [名前, 値] の一覧（書いた順。重複もそのまま入る）、bare は引数からリダイレクトと引用符の塊を除いた文字列。
- * 知らないオプションなど確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
- * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
- * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
- * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
- * 片方のシェルでだけリダイレクトになる形（&>x・7>x・>'x'y）は拒否する。
- * gh に新しいオプションが増えたら拒否される（その時に表へ足す）。誤拒否が問題になったら字句解析にする
- */
 /**
  * 引用符の塊（そのまま残す）か、語の先頭から始まるリダイレクト。外すのは、bash と PowerShell が同じ範囲をリダイレクトと読む形
  * （PowerShell が構文エラーにして何も実行しない形を含む）だけ。残りは外さず、ghArgs の「リダイレクトを判定できない」で拒否する。
@@ -413,6 +490,17 @@ const REDIRECT = new RegExp(
   `(${QUOTED.source})|(?<!\\S)(?:(?:\\d*<[<>]*&?|[1-6]?>>?)\\s*${REDIRECT_TO}|[1-6]?>&[\\d-](?!\\S))`,
   'g'
 );
+
+/**
+ * gh pr <sub> の引数。targets は位置引数（オプションとその値を除いた語）、opts は値を取らないオプションの一覧（値の中の文字列は含まない）、
+ * values は値を取るオプションの [名前, 値] の一覧（書いた順。重複もそのまま入る）、bare は引数からリダイレクトと引用符の塊を除いた文字列。
+ * 知らないオプションなど確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
+ * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
+ * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
+ * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
+ * 片方のシェルでだけリダイレクトになる形（&>x・7>x・>'x'y）は拒否する。
+ * gh に新しいオプションが増えたら拒否される（その時に表へ足す）。誤拒否が問題になったら字句解析にする
+ */
 function ghArgs(seg, sub, valueOpts, boolOpts, form, loose = false) {
   // 引用符が残る = 引用符が行をまたいでいる。\ と ` が残る = エスケープか、次の行へ続く引数がある。引用符の中の ; | && || も今までどおり拒否する。
   // loose（PR 作成）では、呼び出し側が確かめた \（SAFE_ESC）と、引用符の中の ; | && || を通す
@@ -500,10 +588,13 @@ function toSegments(lines) {
   return segments;
 }
 // 読み方ごとに分ける（パイプのつながりを読み方の間でまたがない）
-const segments = lineSets.flatMap((ls) => toSegments(ls));
+const segments = lineSets.flatMap((ls, i) =>
+  toSegments(ls).map((s) => ({ ...s, inBody: i >= base }))
+);
 
 /**
- * 引用符の中身がどこでも実行されないコマンドか（コマンド全体で 1 回求める）。次の 3 つをすべて満たすときだけ true。
+ * 引用符の中身がどこでも実行されないコマンドか（元のコマンドで 1 回求める）。次の 3 つをすべて満たすときだけ true。
+ * 本文の読み方は入れない（無害な本文の行や置換で、本文の外の検索語まで判定してしまう）。
  * 1. どのセグメントも、標準入力を実行しないコマンドかフォルダの移動で、inert を満たす
  *    （表示した文字列を実行する側 = eval・iex・$x・trap・代入・シェルの起動を、パイプの先にも前後のセグメントにも書けない）
  * 2. 単一引用符の外に、$? 以外の変数の展開が無い（$ の次が ? " 空白 | ) 行末のどれか。"merge$" と echo $? は通す）。
@@ -530,7 +621,11 @@ function quietOf(lines, segments, plain, also = []) {
     )
   );
 }
-const quiet = quietOf(lines, segments, plain);
+const quiet = quietOf(
+  lines,
+  segments.filter((s) => !s.inBody),
+  plain
+);
 
 // PR 作成の検査で通す \。次が文字・数字・_ . のもの（C:\a\b.md）。bash は \ を外し、PowerShell は \ をそのまま読むが、
 // どちらも語の数と引用符の範囲は変わらない（値の文字だけが変わる）
@@ -626,13 +721,14 @@ function createView(cmd) {
  * ponytail: 確かめたのは pwsh 7.3 以降の既定の引数の渡し方だけ。PowerShell 5.1 と $PSNativeCommandArgumentPassing = 'Legacy' では、
  * 空の値（""・空の "$name"）が引数から消えて次の語が値になる。その環境で使うことになったら、空になりうる値を拒否する
  */
-function checkCreate(command) {
+function checkCreate(command, i) {
   const flat = createView(command);
   const ls = stripHeredocs(flat);
   const segs = toSegments(ls);
   const readable = ls.every(({ line }) => isPlain(line.replace(SAFE_ESC, '')));
   // HEREDOC_VALUE を '' に読み替えたコマンドでは、引用符の中身を隠さない（値が sort の --compress-program= のようなオプションでも '' に見える）
   const calm =
+    i < base &&
     !(flat !== command && command.includes('"$(cat <<')) &&
     quietOf(
       ls,
@@ -724,9 +820,9 @@ readings.forEach(checkCreate);
 
 // pnpm verify の結果（最初の push で実行する）
 let verified;
-for (const [i, { seg, body }] of segments.entries()) {
+for (const [i, { seg, body, inBody }] of segments.entries()) {
   // 引用符の中身を隠すのは、検索・表示のコマンドのセグメントだけ
-  const hide = quiet && inert(seg, DATA_CMD);
+  const hide = quiet && !inBody && inert(seg, DATA_CMD);
   const vs = views(seg, hide);
   // 形の数（2 つの読み方の多い方）
   const count = (re) => Math.max(...vs.map((v) => (v.match(re) ?? []).length));

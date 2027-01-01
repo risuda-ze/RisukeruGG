@@ -1,12 +1,7 @@
 #!/usr/bin/env node
 
-/**
- * タスク・変更の記録・動画依頼の日時の欠損を検査する（読み取りだけ）
- *
- * 前提: FIREBASE_SERVICE_ACCOUNT_KEY にサービスアカウント JSON を文字列で設定する
- * 使い方: node scripts/check-missing-timestamps.mjs
- * 終了コード: 欠損が 0 件なら 0、1 件以上なら 1
- */
+// タスク・変更の記録・動画依頼の日時の欠損を検査する（読み取りだけ）。要 FIREBASE_SERVICE_ACCOUNT_KEY（サービスアカウント JSON の文字列）
+// 使い方: node scripts/check-missing-timestamps.mjs（終了コードは欠損 0 件なら 0、1 件以上なら 1）
 
 import { pathToFileURL } from 'node:url';
 import { cert, initializeApp } from 'firebase-admin/app';

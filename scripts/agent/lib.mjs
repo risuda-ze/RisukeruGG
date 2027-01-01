@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 export function sh(cmd, args, { allowFail = false, env } = {}) {
@@ -77,37 +77,24 @@ export function assertNoSensitive(text, what) {
 /**
  * srcDir の中身を、ブランチ branch の destName/ に置いて origin へ push する。
  * branch がリモートに無ければ、履歴を共有しない orphan ブランチとして作る。repo は作業するリポジトリ。
- * include（ファイル名 → 真偽）を渡すと、srcDir 直下の該当するファイルだけを置く
- * @param {{ repo?: string, branch: string, srcDir: string, destName: string, message: string, include?: (name: string) => boolean }} opts
+ * include（ファイル名 → 真偽）を渡すと、srcDir 直下の該当するファイルだけを置く。
+ * 同じリポジトリで同時に実行できるよう、ローカルの branch は使わず、detached の一時ワークツリーから push する。
+ * push が拒否されたら（ほかの実行に先を越されたときなど）、最新のリモートの上に作り直す（retries 回まで）
+ * @param {{ repo?: string, branch: string, srcDir: string, destName: string, message: string, include?: (name: string) => boolean, retries?: number }} opts
  */
-export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message, include }) {
-  const git = (a, opts) => sh('git', ['-C', repo, ...a], opts);
+export function pushDirToBranch(opts) {
+  const { repo = '.', branch, srcDir, destName, message, include, retries = 3 } = opts;
+  const git = (a, o) => sh('git', ['-C', repo, ...a], o);
   const wt = mkdtempSync(join(tmpdir(), `${branch}-`));
+  // orphan の作成には、ローカルのブランチ名が要る。実行ごとに違う名前にする
+  const orphan = basename(wt);
   try {
-    // 前回の後始末に失敗すると、branch を使う一時ワークツリーが残る（ディレクトリだけ消えた prunable なものを含む）。
-    // 残っていると worktree add -B も branch -D も失敗するので先に外す。外すのはこの関数が作ったもの（tmpdir 直下の `${branch}-*`）だけ
-    const ours = (p) =>
-      dirname(resolve(p)) === resolve(tmpdir()) && basename(p).startsWith(`${branch}-`);
-    for (const block of git(['worktree', 'list', '--porcelain']).stdout.split(/\n\n/)) {
-      const path = block.match(/^worktree (.+)$/m)?.[1];
-      if (path && block.split('\n').includes(`branch refs/heads/${branch}`) && ours(path)) {
-        git(['worktree', 'remove', '--force', path]);
-      }
-    }
     if (git(['ls-remote', '--heads', 'origin', branch]).stdout.trim()) {
       git(['fetch', 'origin', branch]);
-      git(['worktree', 'add', '--force', '-B', branch, wt, `origin/${branch}`]);
+      git(['worktree', 'add', '--detach', wt, `origin/${branch}`]);
     } else {
-      git(['worktree', 'add', '--force', '--detach', wt]);
-      // 前回 push だけ失敗すると未公開のローカルブランチが残り、switch --orphan が失敗するので作り直す（中身は srcDir からコピーし直す）
-      if (
-        git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { allowFail: true })
-          .status === 0
-      ) {
-        // ほかのワークツリーが使っているブランチなら、ここで失敗して知らせる
-        git(['branch', '-D', branch]);
-      }
-      sh('git', ['-C', wt, 'switch', '--orphan', branch]);
+      git(['worktree', 'add', '--detach', wt]);
+      sh('git', ['-C', wt, 'switch', '--orphan', orphan]);
     }
     const dest = join(wt, destName);
     rmSync(dest, { recursive: true, force: true });
@@ -120,10 +107,18 @@ export function pushDirToBranch({ repo = '.', branch, srcDir, destName, message,
     if (sh('git', ['-C', wt, 'status', '--porcelain']).stdout.trim()) {
       sh('git', ['-C', wt, 'commit', '-m', message]);
     }
-    sh('git', ['-C', wt, 'push', 'origin', branch]);
+    const push = ['-C', wt, 'push', 'origin', `HEAD:refs/heads/${branch}`];
+    const r = sh('git', push, { allowFail: true });
+    if (r.status === 0) return;
+    // 先を越された拒否は、取得前なら `[rejected]`、同時の push なら `[remote rejected]`。拒否でない失敗は作り直しても通らない
+    if (!retries || !r.stderr.includes('rejected]')) {
+      throw new Error(`git ${push.join(' ')} が失敗: ${r.stderr || r.stdout}`);
+    }
+    pushDirToBranch({ ...opts, retries: retries - 1 });
   } finally {
-    // 一時ワークツリーの後始末。失敗しても push の成否は変わらず、次回は残ったワークツリーを外して作り直せる
+    // 一時ワークツリーと orphan 用のブランチの後始末。失敗しても push の成否は変わらず、残っても次回の実行は使わない
     git(['worktree', 'remove', '--force', wt], { allowFail: true });
+    git(['branch', '-D', orphan], { allowFail: true });
   }
 }
 
@@ -132,9 +127,9 @@ export function ghJson(args) {
 }
 
 // 画面に影響する変更（最終レポートに「画面の変更」節とスクリーンショットを求める）。
-// src/app/api/ は Route Handler で画面を持たないので除く
+// src/app/api/ と、src/app/ の route.ts・robots.ts・sitemap.ts は画面を持たないので除く
 export const UI_RE =
-  /^(src\/(app\/(?!api\/)|components\/|hooks\/|stores\/)|src\/.*\.css$|public\/)/;
+  /^(src\/(app\/(?!api\/|(.*\/)?(route|robots|sitemap)\.ts$)|components\/|hooks\/|stores\/)|src\/.*\.css$|public\/)/;
 
 /**
  * ラベル label の open Issue から、タイトルが一致するもの（前後の空白と大文字小文字は無視）を返す。無ければ undefined。

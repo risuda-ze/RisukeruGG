@@ -1,14 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * クローズドベータ入場制限（T11）のクライアント側判定ロジックのテスト。
- *
- * - メール正規化（前後空白除去＋小文字化）
- * - フラグ判定（NEXT_PUBLIC_CLOSED_BETA）
- * - evaluateBetaAccess: フラグ OFF 素通り / メール無し待機 / allowlist 在籍判定
- *
- * Firestore への getDoc はモックし、allowlist の在籍/非在籍を制御する。
- */
+// クローズドベータ入場制限（T11）の判定（メール正規化・NEXT_PUBLIC_CLOSED_BETA・evaluateBetaAccess の素通り / 待機 / allowlist 在籍）
+// Firestore への getDoc はモックし、allowlist の在籍/非在籍を制御する
 
 // firebase/firestore の getDoc をモック（doc は識別のためそのまま返す）
 const getDocMock = vi.fn();

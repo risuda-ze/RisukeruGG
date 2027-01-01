@@ -1,11 +1,35 @@
 // 3 行以上のコメントを検出する。長い説明は読まれず、コードとずれたまま残るため
 const MAX_LINES = 2;
 
+// この直前の /** だけを JSDoc として対象外にする（宣言・プロパティ・型のメンバー）
+const DOCUMENTABLE = [
+  'VariableDeclaration',
+  'VariableDeclarator',
+  'FunctionDeclaration',
+  'ClassDeclaration',
+  'TSDeclareFunction',
+  'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration',
+  'TSEnumDeclaration',
+  'TSModuleDeclaration',
+  'ExportNamedDeclaration[declaration]',
+  // Declar は TSDeclareFunction（export default のオーバーロード）も含む。値の export default は含まない
+  'ExportDefaultDeclaration[declaration.type=/Declar/]',
+  'ObjectExpression > Property',
+  'TSParameterProperty',
+  // クラスのメンバーと型のシグネチャは、ノード名の末尾で拾う
+  '[type=/(Definition|AccessorProperty|Signature|SignatureDeclaration)$/]',
+  'TSEnumMember',
+].join(', ');
+
 /** @type {import('eslint').Rule.RuleModule} */
 const rule = {
   meta: {
     type: 'suggestion',
-    docs: { description: 'コメントを 2 行までにする（JSDoc は対象外）' },
+    docs: {
+      description:
+        'コメントを 2 行までにする（宣言・プロパティ・型のメンバーの直前の JSDoc は対象外）',
+    },
     schema: [],
     messages: {
       tooLong:
@@ -33,8 +57,17 @@ const rule = {
       return (before === '' && after === '') || (before === '{' && after === '}');
     };
 
+    const documented = new Set();
+
     return {
-      Program() {
+      [DOCUMENTABLE](node) {
+        // TypeScript と同じく、間に // や空行があっても直前の /** を宣言の JSDoc とする。/*** の見出しは含めない
+        const jsdoc = sourceCode
+          .getCommentsBefore(node)
+          .findLast((c) => c.type === 'Block' && /^\*(?!\*)/.test(c.value));
+        if (jsdoc) documented.add(jsdoc);
+      },
+      'Program:exit'() {
         // 行を空けずに続くコメント（// と /* */ の混在も含む）を 1 つのまとまりとして数える
         let run = null;
         const closeRun = () => {
@@ -43,9 +76,8 @@ const rule = {
         };
         for (const comment of sourceCode.getAllComments()) {
           const { start, end } = comment.loc;
-          // 数えないのは 1 行目の #! と JSDoc。JSDoc は /** だけで、/*** 以上で始まる見出しは対象にする
-          if (comment.type === 'Shebang') continue;
-          if (comment.type === 'Block' && /^\*(?!\*)/.test(comment.value)) continue;
+          // 数えないのは 1 行目の #! と、上で集めた JSDoc
+          if (comment.type === 'Shebang' || documented.has(comment)) continue;
           if (isOwnLine(comment)) {
             if (run?.end.line !== start.line - 1) closeRun();
             run = { start: run?.start ?? start, end };

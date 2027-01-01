@@ -4,10 +4,8 @@ import type { TaskItem } from '@/types/taskItems';
 import { deadlineDayOf, rangeOf, toJstWallClock } from './dates';
 import { matchesGanttSearch, type GanttSearch } from './gantt';
 
-/**
- * 一覧（/gantt/list）・所属者詳細・ダッシュボードが共用する、並び・絞り込み・集計の純関数。
- * 日付は実行環境の時刻帯に依らず JST で数える（締切の日は deadlineDayOf）。
- */
+// 一覧（/gantt/list）・所属者詳細・ダッシュボードが共用する、並び・絞り込み・集計の純関数
+// 日付は実行環境の時刻帯に依らず JST で数える（締切の日は deadlineDayOf）
 
 /**
  * 締切の早い順。比べるのは dueAt の値で、締切の日ではない

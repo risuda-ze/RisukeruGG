@@ -9,7 +9,6 @@ interface DiscordBriefSettingsProps {
   teamId: string;
   idToken: string;
   config: DiscordTeamConfig;
-  onSaved: () => void;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
@@ -24,12 +23,7 @@ const REMINDER_DAY_LABELS: Record<TaskReminderDay, string> = {
  * タスクのスレッドとダイジェストの Discord 連携設定（IN-023 / IN-027 / IN-028）。
  * 進め方から作った親タスクのスレッドの親チャンネル、朝ダイジェストの送信先と時刻、締切前リマインドを送る日を設定する。
  */
-export function DiscordBriefSettings({
-  teamId,
-  idToken,
-  config,
-  onSaved,
-}: DiscordBriefSettingsProps) {
+export function DiscordBriefSettings({ teamId, idToken, config }: DiscordBriefSettingsProps) {
   const [channels, setChannels] = useState<Array<{ id: string; name: string }>>([]);
   // マウント時に一覧を取得するため初期値は true（effect 内で同期的に setState しない）
   const [loadingChannels, setLoadingChannels] = useState(true);
@@ -84,7 +78,6 @@ export function DiscordBriefSettings({
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? '保存に失敗しました');
       setMessage({ type: 'success', text: '保存しました' });
-      onSaved();
     } catch (err) {
       setMessage({
         type: 'error',

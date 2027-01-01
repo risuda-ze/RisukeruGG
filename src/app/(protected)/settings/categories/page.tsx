@@ -16,6 +16,7 @@ import {
 } from '@/lib/repositories/taskStatuses';
 import { createCategory, updateCategory, deleteCategory } from '@/lib/repositories/categories';
 import { countTaskItemsByStatus } from '@/lib/repositories/taskItems';
+import { useCloseOnTeamChange } from '@/hooks/useCloseOnTeamChange';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
@@ -131,6 +132,7 @@ function KanbanStatusSettings() {
 
   const [deleteConfirmColumn, setDeleteConfirmColumn] = useState<TaskStatus | null>(null);
   const [deleting, setDeleting] = useState(false);
+  useCloseOnTeamChange(deleteConfirmColumn !== null, deleting, () => setDeleteConfirmColumn(null));
 
   if (!teamId) {
     return (
@@ -611,6 +613,7 @@ function CategorySettings() {
 
   const [deleteConfirm, setDeleteConfirm] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
+  useCloseOnTeamChange(deleteConfirm !== null, deleting, () => setDeleteConfirm(null));
 
   if (!teamId) {
     return (

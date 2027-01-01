@@ -1,11 +1,7 @@
 'use client';
 
-/**
- * Drawer（モバイル向けボトムシート・サイドシート）。docs/DESIGN.md「Dialog / Drawer」。
- *
- * shadcn（Base UI 版）の drawer をコピー所有したもの。vaul は使わない。
- * 配色・角丸・重なり順だけ DESIGN.md のトークンに合わせている。
- */
+// Drawer（モバイル向けボトムシート・サイドシート。docs/DESIGN.md「Dialog / Drawer」）。shadcn（Base UI 版）のコピー所有で vaul は使わない
+// 配色・角丸・重なり順だけ DESIGN.md のトークンに合わせる
 import * as React from 'react';
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import { cn } from '@/lib/utils/cn';

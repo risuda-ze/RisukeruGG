@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-/**
- * 公開回答フォームは、768px 未満でも送信の失敗の理由を Step3 に表示し、入力内容を残す（CO-035）。
- * Emulator + シード（scripts/seed.mjs）が必要。応答を差し替えるため、データは変更しない。
- */
+// 公開回答フォームは、768px 未満でも送信の失敗の理由を Step3 に表示し、入力内容を残す（CO-035）
+// Emulator + シード（scripts/seed.mjs）が必要。応答を差し替えるため、データは変更しない
 
 test.use({ viewport: { width: 390, height: 844 } });
 

@@ -69,14 +69,17 @@ const firestoreImport = {
   message:
     'firebase/firestore は src/lib/ の中だけで使う（src/lib/repositories/* など）。画面・store からはその関数を呼ぶ。',
 };
-// 動的 import は no-restricted-imports の対象外なので、構文で止める
+// 動的 import は no-restricted-imports の対象外なので、構文で止める。
+// テンプレート文字列は Literal に一致しないので別に指定する（式を含むものは読み込み先が決まらないので対象外）
+const firestoreModule = String.raw`/^firebase\/firestore(\/|$)/`;
 const firestoreDynamicImportRules = [
-  {
-    selector: String.raw`ImportExpression[source.value=/^firebase\/firestore(\/|$)/]`,
-    message:
-      'firebase/firestore は動的 import（await import(…)）でも src/lib/ の中だけで使う。Firestore の読み書きを 1 か所に集めるため。画面・store からは src/lib/repositories/* の関数を呼ぶ。',
-  },
-];
+  `ImportExpression[source.value=${firestoreModule}]`,
+  `ImportExpression > TemplateLiteral.source[expressions.length=0][quasis.0.value.raw=${firestoreModule}]`,
+].map((selector) => ({
+  selector,
+  message:
+    'firebase/firestore は動的 import（await import(…)）でも src/lib/ の中だけで使う。Firestore の読み書きを 1 か所に集めるため。画面・store からは src/lib/repositories/* の関数を呼ぶ。',
+}));
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -166,13 +169,17 @@ const eslintConfig = defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/components/ui/**'],
     rules: {
-      // no-restricted-imports も別の設定で足すと上書きになる。src/lib は下のブロックで Firestore だけ外す
+      // no-restricted-imports も別の設定で足すと上書きになる。src/lib と ui 部品の分は下のブロックで指定する
       'no-restricted-imports': ['error', { patterns: [baseUiImport, firestoreImport] }],
     },
   },
   {
     files: ['src/lib/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', { patterns: [baseUiImport] }] },
+  },
+  {
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [firestoreImport] }] },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

@@ -1,9 +1,5 @@
-/**
- * コラボ下書き作成 CF（createCollabSessionDraft）の入力検証・正規化ロジック。
- *
- * フレームワーク非依存（firebase-admin / firebase-functions に依存しない）の純粋関数として
- * 切り出し、単体テスト可能にしている。CF 側はこれらの結果を見て HttpsError を投げる。
- */
+// コラボ下書き作成 CF（createCollabSessionDraft）の入力検証・正規化。CF 側は結果を見て HttpsError を投げる
+// 単体テストできるよう、firebase-admin / firebase-functions に依存しない純粋関数にする
 
 /** クライアント CollabParticipant と同一形状 */
 export interface ParticipantInput {

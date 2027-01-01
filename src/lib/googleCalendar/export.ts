@@ -1,10 +1,7 @@
 import type { ScheduleEntry } from '@/types/entities';
 
-/**
- * Google カレンダー書き出し（SC-008 系）のロジック。
- * チームの予定を、利用者の Google カレンダー上の専用副カレンダーへ一方向に流し込む。
- * Google API の呼び出しは CalendarApi として受け取り、ここでは副作用を持たない判定と手順だけを書く。
- */
+// Google カレンダー書き出し（SC-008 系）。チームの予定を利用者の専用副カレンダーへ一方向に流し込む
+// Google API の呼び出しは CalendarApi として受け取り、ここには副作用を持たない判定と手順だけを書く
 
 /** Google イベントに scheduleId を持たせるキー（extendedProperties.private） */
 export const SCHEDULE_ID_KEY = 'risukeruScheduleId';
