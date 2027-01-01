@@ -31,12 +31,13 @@ describe('法務文書の改定', () => {
   it.each([
     ['プライバシーポリシー', PrivacyPolicyPage],
     ['利用規約', TermsPage],
-  ])('%s の最終改定日（冒頭・末尾）がお知らせの改定日と一致する', (_, Page) => {
+  ])('%s は最終改定日（冒頭・末尾）が改定日と一致し、「ブリーフ」を含まない', (_, Page) => {
     const [y, m, d] = LEGAL_REVISION_DATE.split('-').map(Number);
     const page = document.createElement('div');
     page.innerHTML = renderToStaticMarkup(<Page />);
     const dates = page.textContent.match(/最終改定日: \d+年\d+月\d+日/g);
     expect(dates).toEqual(Array(2).fill(`最終改定日: ${y}年${m}月${d}日`));
+    expect(page.textContent).not.toContain('ブリーフ');
   });
 
   it('前回のお知らせを閉じていても出て、閉じると再表示しない', () => {
@@ -44,6 +45,8 @@ describe('法務文書の改定', () => {
     mount();
     const close = container.querySelector<HTMLButtonElement>('[aria-label="この告知を閉じる"]');
     expect(close).not.toBeNull();
+    // 前回の改定の説明が残っていないこと
+    expect(container.textContent).not.toContain('機密情報の入力禁止');
     act(() => close?.click());
     expect(container.innerHTML).toBe('');
     unmount();

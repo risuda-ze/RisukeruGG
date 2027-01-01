@@ -66,7 +66,7 @@ export function LegalUpdateNotice() {
         <p className="font-semibold text-text">利用規約・プライバシーポリシーを改定しました</p>
         <p className="mt-1 text-[12px] leading-relaxed text-text-muted">
           記載を今の機能に合わせて改め、廃止した「ブリーフ」と Discord の Webhook URL
-          を削除しました。
+          の記載を削除しました。
           <Link href="/terms" className="ml-1 text-brand-2 hover:underline">
             利用規約
           </Link>
