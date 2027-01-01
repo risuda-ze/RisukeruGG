@@ -9,13 +9,13 @@ import { useAIChatStore } from '@/stores/aiChat';
 import type { ChatMessage, Proposal, ProposalStatus } from '@/stores/aiChat';
 import { useAuthStore } from '@/stores/auth';
 import { CATEGORY_LOAD_ERROR, useCategoryStore } from '@/stores/categories';
-import { useScheduleStore } from '@/stores/schedule';
 import { useTaskStatusesStore } from '@/stores/taskStatuses';
 import { useTaskItemRootTitles } from '@/hooks/useTaskItemRootTitles';
+import { useTeamList } from '@/hooks/useTeamList';
 import { subscribeTeamAiSettings, EMPTY_AI_SETTINGS } from '@/lib/repositories/aiSettings';
-import { createSchedule } from '@/lib/repositories/schedules';
+import { createSchedule, subscribeSchedules } from '@/lib/repositories/schedules';
 import { fetchTaskItemsInStatuses, firestoreTaskItemsPort } from '@/lib/repositories/taskItems';
-import { createCollabSession } from '@/lib/repositories/collabs';
+import { createCollabSession, subscribeCollabSessions } from '@/lib/repositories/collabs';
 import { canRegisterProposals } from '@/lib/ai/proposalPermission';
 import { parseProposalDateTime } from '@/lib/ai/parseProposal';
 import { toAiScheduleContext } from '@/lib/ai/scheduleContext';
@@ -352,7 +352,6 @@ export function AIChatPage() {
   const categories = useCategoryStore((s) => s.categories);
   const categoriesError = useCategoryStore((s) => s.error);
   const subscribeCategories = useCategoryStore((s) => s.subscribe);
-  const schedules = useScheduleStore((s) => s.schedules);
   const lookups: AiTaskLookups = useMemo(
     () => ({ statuses, members, categories }),
     [statuses, members, categories]
@@ -386,7 +385,9 @@ export function AIChatPage() {
   const tasksReady = !currentTeamId || loadedKey === loadKey || taskLoadError;
   // currentTeamId が null の間は、未所属と未着を区別できない
   const teamReady = userDocStatus !== 'loading' && (!currentTeamId || membersStatus !== 'loading');
-  const canSend = teamReady && tasksReady;
+  const schedules = useTeamList(subscribeSchedules, currentUser?.uid, currentTeamId);
+  const collabs = useTeamList(subscribeCollabSessions, currentUser?.uid, currentTeamId);
+  const canSend = teamReady && tasksReady && schedules.ready && collabs.ready;
   const teamLoadError = currentTeamId ? membersStatus === 'error' : userDocStatus === 'error';
 
   useEffect(() => {
@@ -487,12 +488,15 @@ export function AIChatPage() {
 
     return {
       tasks: buildAiTaskContext(taskItems, lookups, rootTitles),
-      schedules: schedules
+      schedules: schedules.items
         .filter((s) => s.startAt >= sevenDaysAgo)
         .sort((a, b) => a.startAt.getTime() - b.startAt.getTime())
         .slice(0, 60)
         .map((s) => toAiScheduleContext(s)),
-      collabs: [],
+      // Discord の /risukerugg と同じ項目だけを渡す。件数は formatCollabs の上限
+      collabs: collabs.items
+        .slice(0, 10)
+        .map(({ title, partnerName, status }) => ({ title, partnerName, status })),
       // 読めなかったときの members は、切り替え前のチームのもののことがある
       members: teamLoadError
         ? []
@@ -512,7 +516,8 @@ export function AIChatPage() {
     rootTitles,
     statuses,
     categories,
-    schedules,
+    schedules.items,
+    collabs.items,
     members,
     teamLoadError,
     pinnedTask,
@@ -611,7 +616,8 @@ export function AIChatPage() {
           collabPartnerName: null,
           linkedTaskIds: [],
           createdBy: taskCtx.actorId,
-          allDay: false,
+          // /chat は提案の型を検査していないので、true 以外はすべて false にする
+          allDay: p.allDay === true,
         });
       } else if (p.type === 'task') {
         await registerTaskProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
@@ -773,25 +779,22 @@ export function AIChatPage() {
     </div>
   ) : null;
 
-  // タスクを読めないときは、タスクの無いコンテキストで相談していることを隠さない
-  const taskErrorLine =
-    taskLoadError || rootTitleError ? (
-      <p role="alert" className="text-[12px] text-live">
-        タスクを読み込めませんでした。AI にタスクの情報を渡せていません
+  // 読めなかった情報は、それが無いコンテキストで相談していることを隠さない
+  const loadErrorLines = [
+    teamLoadError && 'チームの情報を読み込めませんでした。AI にチームの情報を渡せていません',
+    (taskLoadError || rootTitleError) &&
+      'タスクを読み込めませんでした。AI にタスクの情報を渡せていません',
+    schedules.error &&
+      'スケジュールを読み込めませんでした。AI にスケジュールの情報を渡せていません',
+    collabs.error && 'コラボ調整を読み込めませんでした。AI にコラボ調整の情報を渡せていません',
+    categoriesError && `${CATEGORY_LOAD_ERROR}。AI にカテゴリの情報を渡せていません`,
+  ]
+    .filter((message): message is string => !!message)
+    .map((message) => (
+      <p key={message} role="alert" className="text-[12px] text-live">
+        {message}
       </p>
-    ) : null;
-  // チームの情報を読めないときも、それが無いコンテキストで相談していることを隠さない
-  const teamErrorLine = teamLoadError ? (
-    <p role="alert" className="text-[12px] text-live">
-      チームの情報を読み込めませんでした。AI にチームの情報を渡せていません
-    </p>
-  ) : null;
-  // カテゴリを読めないときも、カテゴリの無いコンテキストで相談していることを隠さない
-  const categoryErrorLine = categoriesError ? (
-    <p role="alert" className="text-[12px] text-live">
-      {CATEGORY_LOAD_ERROR}。AI にカテゴリの情報を渡せていません
-    </p>
-  ) : null;
+    ));
 
   // ── レンダリング ──────────────────────────────────────────────
   return (
@@ -880,9 +883,7 @@ export function AIChatPage() {
           {/* 下部固定入力欄 */}
           <div className="shrink-0 border-t border-border bg-surface px-4 py-3 flex flex-col gap-2">
             {pinnedChip}
-            {teamErrorLine}
-            {taskErrorLine}
-            {categoryErrorLine}
+            {loadErrorLines}
             {/* 定型指示（会話中はコンパクトに表示。AI-023） */}
             {aiSettings.presets.length > 0 && (
               <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -947,9 +948,7 @@ export function AIChatPage() {
           {/* 入力エリア */}
           <div className="w-full max-w-[600px] flex flex-col gap-3">
             {pinnedChip}
-            {teamErrorLine}
-            {taskErrorLine}
-            {categoryErrorLine}
+            {loadErrorLines}
             <form onSubmit={handleSubmit} className="flex items-end gap-2">
               <textarea
                 ref={textareaRef}
