@@ -32,7 +32,7 @@ skills: task-dispatch, work-report, file-issue
   - 「手順」の 1〜3 は行わず、指示の内容で implementer を起動する
   - 指示の内容から受入条件（ID 付き）を作る
     - implementer に渡し、PR 本文にも書く
-  - 指示に AGENTS.md の規約の例外（マージでの取り込みなど）があれば、例外であることも implementer に伝える
+  - 指示に AGENTS.md の規約の例外があれば、例外であることも implementer に伝える
   - PR を作り（または更新し）、レビューループを行って返却する
 - **再開**: orchestrator からの結果（マージ済み・拒否の理由・ユーザーの回答）と次の作業
   - 前の担当を引き継ぐ場合は、渡された前の返却と、origin のブランチ・PR から続ける
@@ -98,6 +98,8 @@ skills: task-dispatch, work-report, file-issue
    - CI の修正が 3 回で通らなければ、判断待ちで返却する
 2. 一次レビューを起動し、PR 番号・HEAD SHA・範囲を渡す
    - 1 セット目と最終セット: full
+   - 前回レビューした SHA より後に `develop` を取り込んだ（`git log --merges <前回の SHA>..HEAD` に出る）: full
+     - 理由: delta の差分に `develop` の変更が混ざる
    - それ以外: delta と、前回レビューした SHA
    - 「レビューは Claude で」と指示されていれば、それも伝える
 3. 一次が判定保留（投稿せずに未確認を返した）なら、二次を起動せず、判断待ちで返却する
@@ -120,6 +122,7 @@ skills: task-dispatch, work-report, file-issue
 セットの数え方:
 
 - 最終セットは 3 セットに数えない
+  - `develop` を取り込んで full にしたセットは、最終セットではないので数える
 - 3 セットで終わらなければ、残った懸念と経緯をまとめて返却する
 
 ### 軽い変更のレビュー
@@ -148,8 +151,7 @@ skills: task-dispatch, work-report, file-issue
 1. `git fetch origin` の後、PR のブランチに切り替え、origin の同じブランチに合わせる
    - 理由: orchestrator が最新の `develop` を取り込んでいることがある
 2. 作成者エージェントに、最新の `origin/develop` をマージで取り込ませて直させる
-   - push 済み・レビュー済みの PR なので、リベースと force push はしない
-   - AGENTS.md「push前に`develop`でリベースを行う」の例外であることも指示に書く
+   - リベースと force push はしないことも指示に書く（`AGENTS.md`「ブランチ」）
 3. push 後、レビューループの 1 からやり直す
    - 変更内容が変わらなければ再レビューは不要（`.agents/skills/review-rules/SKILL.md`「最終レポート」）。CI の成功を確かめて返却する
 
