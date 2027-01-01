@@ -4,14 +4,17 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/admin';
 import { sendMessage, type DiscordEmbed } from '../discord/rest';
 import { discordBotToken } from '../discord/botToken';
+import { claimOnce } from '../discord/claimOnce';
+import { reminderRecordId, type ReminderFlag } from '../discord/dates';
 
 /**
  * スケジュール開始前の Discord リマインダー（1時間前・15分前）。
  *
  * アプリ内通知は廃止済みのため、この cron は Discord 送信のみを担う。
- * 実行時刻の揺らぎで取りこぼし・二重送信が起きないよう、実際の実行時刻ではなく
+ * 実行時刻の揺らぎで取りこぼしが起きないよう、実際の実行時刻ではなく
  * cron が予定していた発火時刻（event.scheduleTime）を分単位に切り捨てた値を基準に、
  * [基準+オフセット, 基準+オフセット+1分) の決定的ウィンドウで対象スケジュールを判定する。
+ * 同じ起動が 2 回届くことがあるので、送る前に処理済みの記録を作る（IN-003-3）。
  */
 export const scheduleReminders = onSchedule(
   { schedule: '* * * * *', region: 'asia-northeast1', secrets: [discordBotToken] },
@@ -20,7 +23,7 @@ export const scheduleReminders = onSchedule(
     const base = new Date(event.scheduleTime);
     base.setSeconds(0, 0);
 
-    const windows: Array<{ offsetMs: number; label: string; flag: string }> = [
+    const windows: Array<{ offsetMs: number; label: string; flag: ReminderFlag }> = [
       { offsetMs: 60 * 60 * 1000, label: '1時間後', flag: 'notifyBefore1h' },
       { offsetMs: 15 * 60 * 1000, label: '15分後', flag: 'notifyBefore15min' },
     ];
@@ -54,24 +57,33 @@ export const scheduleReminders = onSchedule(
           // 終日予定は開始時刻の概念が薄いため時刻前リマインダーの対象外
           if (schedule.allDay === true) continue;
 
-          const startTime = (schedule.startAt as Timestamp).toDate();
-          const timeStr = startTime.toLocaleTimeString('ja-JP', {
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone: 'Asia/Tokyo',
-          });
+          const scheduleId = scheduleDoc.id;
+          // 1 件の失敗で、残りのスケジュールとチームの送信を止めない
+          try {
+            const recordId = reminderRecordId(scheduleId, windowStart, flag);
+            if (!(await claimOnce(`teams/${teamId}/discordReminderEvents/${recordId}`))) continue;
 
-          const embed: DiscordEmbed = {
-            title: `⏰ ${label}にスケジュールが始まります`,
-            color: 0xef9f27,
-            fields: [
-              { name: 'タイトル', value: (schedule.title as string) || '(無題)', inline: true },
-              { name: '開始時刻', value: timeStr, inline: true },
-            ],
-          };
+            const startTime = (schedule.startAt as Timestamp).toDate();
+            const timeStr = startTime.toLocaleTimeString('ja-JP', {
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'Asia/Tokyo',
+            });
 
-          await sendMessage(config.channelId as string, { embeds: [embed] });
-          sentCount++;
+            const embed: DiscordEmbed = {
+              title: `⏰ ${label}にスケジュールが始まります`,
+              color: 0xef9f27,
+              fields: [
+                { name: 'タイトル', value: (schedule.title as string) || '(無題)', inline: true },
+                { name: '開始時刻', value: timeStr, inline: true },
+              ],
+            };
+
+            await sendMessage(config.channelId as string, { embeds: [embed] });
+            sentCount++;
+          } catch (err) {
+            logger.warn('開始前リマインダーの送信に失敗しました', { teamId, scheduleId, err });
+          }
         }
       }
     }

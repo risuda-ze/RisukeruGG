@@ -48,6 +48,15 @@ export function digestRunId(d: Date): string {
   return new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 13);
 }
 
+/** 開始前リマインダーの種類。通知設定のトグル名と同じ */
+export type ReminderFlag = 'notifyBefore1h' | 'notifyBefore15min';
+
+/** 開始前リマインダーの処理済みの記録の ID。開始日時は JST の yyyy-MM-ddTHH:mm にする（IN-003-3） */
+export function reminderRecordId(scheduleId: string, startAt: Date, flag: ReminderFlag): string {
+  const jst = new Date(startAt.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 16);
+  return `${scheduleId}_${jst}_${flag}`;
+}
+
 /** JST の暦日で日数差（b − a） */
 export function diffCalendarDaysJst(a: Date, b: Date): number {
   const toJstDay = (d: Date) => Math.floor((d.getTime() + 9 * 60 * 60 * 1000) / 86_400_000);
