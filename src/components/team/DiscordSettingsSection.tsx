@@ -18,8 +18,6 @@ interface DiscordSettingsSectionProps {
   teamId: string;
 }
 
-const LOAD_ERROR_MESSAGE = '設定の読み込みに失敗しました';
-
 // Bot 招待後、保存前のサーバーのチャンネル一覧を取る
 async function fetchPendingChannels(nonce: string, user: User) {
   const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
@@ -40,6 +38,8 @@ async function fetchPendingChannels(nonce: string, user: User) {
  * - 未招待: 「Botをサーバーに追加」ボタンを表示
  * - channel-select: Bot招待完了後、通知チャンネルを選択
  * - 招待済み: 接続済み状態を表示（チャンネル名 + 解除ボタン）
+ *
+ * 設定を読み込めなかったときは、上のどれも出さず、再読み込みだけを出す（IN-031）。
  */
 export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) {
   const idToken = useAuthStore((s) => s.idToken);
@@ -51,6 +51,8 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
   const [config, setConfig] = useState<DiscordTeamConfig | null>(null);
   const [loadedTeamId, setLoadedTeamId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // error と分ける。同じ state だと、後から失敗したチャンネル一覧の文言で上書きされる
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // チャンネル選択モード用の state
   const [dismissedNonce, setDismissedNonce] = useState<string | null>(null);
@@ -120,7 +122,7 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
       })
       .catch(() => {
         if (!cancelled) {
-          setError(LOAD_ERROR_MESSAGE);
+          setLoadFailed(true);
         }
       })
       .finally(() => {
@@ -225,7 +227,7 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
       // 保存は成功している。再読み込みの失敗を保存の失敗として表示しない
       await fetchConfig()
         .then(applyConfig)
-        .catch(() => setError(LOAD_ERROR_MESSAGE));
+        .catch(() => setLoadFailed(true));
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
     } finally {
@@ -369,6 +371,23 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
         <CardHeader title="Discord 連携" />
         <div className="p-[18px]">
           <p className="text-[13px] text-text-muted">読み込み中...</p>
+        </div>
+      </Card>
+    );
+  }
+
+  // 接続済みかが分からないまま保存すると、保存済みの接続先を上書きする
+  if (loadFailed) {
+    return (
+      <Card noPadding>
+        <CardHeader title="Discord 連携" />
+        <div className="p-[18px] space-y-3">
+          <p className="text-[12px] text-live bg-live/10 border border-live/30 rounded-[8px] px-3 py-2">
+            設定の読み込みに失敗しました
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>
+            再読み込み
+          </Button>
         </div>
       </Card>
     );
