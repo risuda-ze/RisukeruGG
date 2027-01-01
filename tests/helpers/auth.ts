@@ -1,10 +1,5 @@
-/**
- * Firebase Auth Emulator ヘルパー
- *
- * Playwright テスト内でエミュレーターのユーザーとしてサインインする。
- * Firebase Auth SDK が管理する IndexedDB にトークンを直接注入することで
- * Google サインインポップアップなしに認証状態を確立する。
- */
+// Firebase Auth Emulator ヘルパー。Playwright テスト内でエミュレーターのユーザーとしてサインインする
+// Google サインインのポップアップなしで認証するため、Firebase Auth SDK が管理する IndexedDB にトークンを直接注入する
 import type { APIRequestContext, Page } from '@playwright/test';
 
 const FIREBASE_API_KEY = 'demo-api-key';

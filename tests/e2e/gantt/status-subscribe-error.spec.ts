@@ -2,30 +2,8 @@ import { defined } from '../../helpers/defined';
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * 状態（taskStatuses）の購読が失敗したとき、各画面が読み込み中のまま止まらず
- * 「タスクを読み込めませんでした」を出す（emulator プロジェクト専用）。
- *
- * Security Rules は変えない。この spec 専用の利用者とチーム（onUserCreate が作るソロチームに、
- * 状態 1 件・担当タスク 1 件・メンバー 1 人を足したもの）を作り、ほかの spec・シードデータには触れない。
- *
- * 失敗のさせ方: 画面の読み込みが終わってから、Emulator の owner 権限で
- * 1. teams/{teamId}/members/{uid} を消す（isTeamMember が偽になる）
- * 2. 状態のドキュメントを書き換える
- * Emulator は開いている購読のルールを、購読先のドキュメントが変わったときにだけ評価し直す。
- * 2 で評価し直されるのは状態の購読だけで、拒否される読み取りは taskStatuses だけになる。
- * タスク（taskItems）の購読・読み込みは 1 の前に済んでいて、変更が無いので拒否されない。
- * よってエラーの表示は、状態の購読の権限拒否からだけ出る。
- * （1 で members の購読も拒否される。ダッシュボードは画面全体が「チームの情報を読み込めませんでした」に
- * 替わるので、1 だけを行ってその表示を確かめる。ほかの画面のタスク・カテゴリの表示には影響しない）
- *
- * カテゴリ（categories）の購読の失敗も、同じ利用者・チームと同じやり方（2 でカテゴリを書き換える）で確かめる。
- *
- * 設定画面（/settings/categories）の追加フォームの無効と、並び替えの保存の失敗もここで確かめる。
- * 並び替えは 1 だけを行う。状態の購読は評価し直されず一覧が残り、書き込みだけが拒否される。
- *
- * 日時の欠けたドキュメントによる変換の失敗は、ルールではなくデータで起こし、直したら開き直さずに戻ることも確かめる。
- */
+// 状態・カテゴリの購読の失敗でエラーを出し読み込み中で止まらないこと、設定画面の追加フォームの無効と並び替えの失敗、日時の欠損は直せば開き直さず戻ること（emulator 専用）
+// Security Rules は変えない。専用の利用者とソロチーム（onUserCreate）に状態・カテゴリ・担当タスク・メンバーを足し、ほかの spec・シードには触れない
 
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -171,6 +149,11 @@ async function openAsMember(page: Page, path: string) {
   await page.goto(path);
 }
 
+/**
+ * メンバーから外す（isTeamMember が偽になる）。画面の読み込みが終わってから呼ぶ。
+ * これだけなら状態の購読は評価し直されず一覧が残り、書き込みは拒否される（並び替えの保存の失敗で使う）。
+ * members の購読も拒否され、ダッシュボードは画面全体が「チームの情報を読み込めませんでした」に替わるので、ダッシュボードはこれだけで確かめる。
+ */
 async function removeMember(page: Page) {
   const res = await page.request.delete(`${FIRESTORE}/teams/${user.teamId}/members/${user.uid}`, {
     headers: OWNER,
@@ -178,7 +161,11 @@ async function removeMember(page: Page) {
   expect(res.ok()).toBe(true);
 }
 
-/** メンバーから外し、指定のドキュメントを書き換えて、その購読だけをルールで拒否させる */
+/**
+ * メンバーから外し、指定のドキュメントを書き換えて、その購読だけをルールで拒否させる。画面の読み込みが終わってから呼ぶ。
+ * Emulator は開いている購読のルールを、購読先のドキュメントが変わったときにだけ評価し直すため、拒否される読み取りは書き換えた先の購読だけになる。
+ * タスク（taskItems）は読み込みが済んでいて変更が無いので拒否されない。members の購読も拒否されるが、ダッシュボード以外のタスク・カテゴリの表示には影響しない。
+ */
 async function deny(page: Page, path: string, fields: Fields) {
   await removeMember(page);
   await writeDoc(page.request, `teams/${user.teamId}/${path}`, fields);

@@ -1,11 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInWithEmulator } from '../../helpers/auth';
 
-/**
- * アカウントメニューの「チーム変更」は所属チームが 2 つ以上のときだけ出す（UI-042）。
- * Emulator + シード（scripts/seed.mjs）が必要。データは読むだけで書き込まない。
- * シード: kenta は所属 1 チーム、taro は 2 チーム。
- */
+// アカウントメニューの「チーム変更」は所属チームが 2 つ以上のときだけ出す（UI-042）。Emulator + シード（scripts/seed.mjs）が必要。
+// データは読むだけ。シード: kenta は所属 1 チーム、taro は 2 チーム
 
 // users/{uid} の購読（teamIds）とチームの購読が届いたことを、チームの所属者の表示で確かめる
 const SEED_MEMBER = '運営花子';

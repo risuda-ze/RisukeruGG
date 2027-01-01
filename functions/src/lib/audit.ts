@@ -1,11 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 
-/**
- * 共通フィールド（TE-018）の付与。Functions 用。
- * スケジュール・タスク・コラボへの書き込みは必ずこれを通す。
- * 例外: Discord 連携の ID の記録（タスクの `discord` だけを書く taskItems/discordSync.ts）は
- * 内容の更新ではなく最終更新に数えないため、通さない（updatedBy / updatedAt を書かない）。
- */
+// 共通フィールド（TE-018）の付与。Functions 用。スケジュール・タスク・コラボへの書き込みは必ずこれを通す。例外は内容の更新でない Discord 連携の ID の記録
+// （タスクの `discord` だけを書く taskItems/discordSync.ts）。最終更新に数えないため通さない（updatedBy / updatedAt を書かない）
 
 /** 操作者がいない更新（トリガー・定期実行・未認証の外部参加者）の主体 */
 export const SYSTEM_ACTOR = 'system';

@@ -1,10 +1,7 @@
 import { db } from '../lib/admin';
 import type { MentionableMember } from './resolveMention';
 
-/**
- * Discord への投稿に使う、チームの連携設定・所属者・アプリの URL の読み込み。
- * スレッド・要約・ダイジェストが共有する。
- */
+// Discord への投稿に使う、チームの連携設定・所属者・アプリの URL の読み込み。スレッド・要約・ダイジェストが共有する
 
 /** Web アプリの URL（stripeConfig と同じく Functions 環境変数 NEXT_PUBLIC_APP_URL を参照） */
 export function appBaseUrl(): string {

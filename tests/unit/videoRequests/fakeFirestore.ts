@@ -1,7 +1,5 @@
-/**
- * 動画依頼の Functions のテスト用の、インメモリの Firestore（Admin SDK の使っている範囲だけ）。
- * トランザクションは書き込みをためて最後にまとめて反映し、書き込みの後の読み込みは実物と同じく失敗させる。
- */
+// 動画依頼の Functions のテスト用の、インメモリの Firestore（Admin SDK の使っている範囲だけ）
+// トランザクションは書き込みをためて最後にまとめて反映し、書き込みの後の読み込みは実物と同じく失敗させる
 import { defined } from '../../helpers/defined';
 
 type Data = Record<string, unknown>;
