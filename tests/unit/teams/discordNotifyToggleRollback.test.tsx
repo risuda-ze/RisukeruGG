@@ -219,3 +219,28 @@ it('廃止 AC-11: 登録を解除すると、Bot の追加だけの未接続の�
   expect(switches()).toEqual([]);
   expect(container.querySelector('input')).toBeNull();
 });
+
+it('IN-011-1: 接続の解除で失敗すると、トグルを戻して理由を出し、読み直さない', async () => {
+  const message = 'Discord Bot が接続されていません';
+  // SDK は文言の末尾に HTTP ステータスを付ける
+  mocks.save.mockRejectedValueOnce(
+    Object.assign(new Error(`${message} [400]`), { code: 'functions/failed-precondition' })
+  );
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  expect(checked(TASK_CREATE)).toBe('true');
+  expect(mocks.toast.error).toHaveBeenCalledExactlyOnceWith(message);
+  expect(container.textContent).toContain('Discord Bot 接続済み');
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it.each(['functions/internal', 'functions/permission-denied'])(
+  '%s の失敗は、今の文言を出して戻す',
+  async (code) => {
+    mocks.save.mockRejectedValueOnce(Object.assign(new Error('internal'), { code }));
+    await render(CONNECTED);
+    await toggle(TASK_CREATE);
+    expect(checked(TASK_CREATE)).toBe('true');
+    expect(mocks.toast.error).toHaveBeenCalledExactlyOnceWith(SAVE_ERROR);
+  }
+);

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Switch } from '@/components/ui/Switch';
 import { updateDiscordSettings } from '@/lib/repositories/teams';
+import { firebaseFunctionsErrorMessage } from '@/lib/firebase/errors';
 import { DiscordBriefSettings } from '@/components/team/DiscordBriefSettings';
 import type { User } from 'firebase/auth';
 import type { DiscordTeamConfig } from '@/types/entities';
@@ -348,9 +349,15 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
     setSavingNotify(true);
     try {
       await updateDiscordSettings({ teamId, ...next });
-    } catch {
+    } catch (err) {
       setValue(!value);
-      showToast('error', '保存に失敗しました。もう一度お試しください。');
+      // 接続の解除は何度試しても失敗するので、再試行を促さず理由を出す（IN-011-1）
+      showToast(
+        'error',
+        (err as { code?: unknown }).code === 'functions/failed-precondition'
+          ? firebaseFunctionsErrorMessage(err)
+          : '保存に失敗しました。もう一度お試しください。'
+      );
     } finally {
       setSavingNotify(false);
     }
