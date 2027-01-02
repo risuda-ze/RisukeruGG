@@ -176,7 +176,12 @@ ng(await patch('teams/t1', { name: str('y') }, t.st), 'スタッフはチーム�
 ok(await patch('teams/t1', { name: str('y') }, t.mem), 'メンバーはチーム設定を変更可');
 
 // ── Discord の処理済みの記録: 規則を持たないので、クライアントからは読み書きとも不可（Admin SDK のみ） ──
-for (const col of ['discordSyncedEvents', 'discordNotifiedEvents', 'discordDigestRuns']) {
+for (const col of [
+  'discordSyncedEvents',
+  'discordNotifiedEvents',
+  'discordReminderEvents',
+  'discordDigestRuns',
+]) {
   const path = `teams/t1/${col}/x1`;
   assert.equal(await put(path, { createdAt: str('x') }, OWNER), 200);
   for (const [who, auth] of [
