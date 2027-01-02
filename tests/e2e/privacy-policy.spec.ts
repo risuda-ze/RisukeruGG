@@ -1,12 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-/**
- * プライバシーポリシーページのスモークテスト
- * AC-1〜AC-3・AC-6 を検証する（認証不要）
- *
- * AC-4（アプリ情報タブ）・AC-5（タブ内リンク）は認証が必要なため
- * emulator プロジェクトで別途テスト予定
- */
+// プライバシーポリシーページのスモークテスト（AC-1〜AC-3・AC-6。認証不要）
+// AC-4（アプリ情報タブ）・AC-5（タブ内リンク）は認証が必要なため emulator プロジェクトで別途テスト予定
 test.describe('プライバシーポリシー', () => {
   // AC-1: /privacy-policy に認証なしでアクセスできる
   test('未認証でプライバシーポリシーページにアクセスできる', async ({ page }) => {
@@ -68,7 +63,7 @@ test.describe('プライバシーポリシー', () => {
     await page.goto('/privacy-policy');
     await expect(page.getByText('Discord サーバーID、チャンネルID')).toBeVisible();
     await expect(page.getByText('Webhook URL')).toHaveCount(0);
-    await expect(page.getByText('最終改定日: 2026年12月30日', { exact: true })).toBeVisible();
+    await expect(page.getByText('最終改定日: 2027年1月1日', { exact: true })).toBeVisible();
   });
 
   // ページ内に外部リンク（Google・Vercel プライバシーポリシー）があること

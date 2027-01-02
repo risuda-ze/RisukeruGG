@@ -33,7 +33,6 @@ vi.mock('@/stores/auth', () => ({
     members: [{ userId: 'me', displayName: '自分', role: 'member' }],
   }),
 }));
-vi.mock('@/stores/schedule', () => ({ useScheduleStore: select({ schedules: [] }) }));
 vi.mock('@/stores/categories', () => ({
   CATEGORY_LOAD_ERROR: 'カテゴリを読み込めませんでした',
   useCategoryStore: select({
@@ -57,8 +56,23 @@ vi.mock('@/lib/repositories/aiSettings', () => ({
   subscribeTeamAiSettings: noop,
   EMPTY_AI_SETTINGS: { teamInstructions: '', presets: [] },
 }));
-vi.mock('@/lib/repositories/schedules', () => ({ createSchedule: vi.fn() }));
-vi.mock('@/lib/repositories/collabs', () => ({ createCollabSession: vi.fn() }));
+vi.mock('@/lib/repositories/schedules', () => ({
+  createSchedule: vi.fn(),
+  subscribeSchedules: (_teamId: string, cb: (items: unknown[], fromCache: boolean) => void) => {
+    cb([], false);
+    return () => {};
+  },
+}));
+vi.mock('@/lib/repositories/collabs', () => ({
+  createCollabSession: vi.fn(),
+  subscribeCollabSessions: (
+    _teamId: string,
+    cb: (items: unknown[], fromCache: boolean) => void
+  ) => {
+    cb([], false);
+    return () => {};
+  },
+}));
 vi.mock('@/lib/repositories/taskItems', () => ({
   fetchTaskItemsInStatuses: mocks.fetchTaskItemsInStatuses,
   firestoreTaskItemsPort: { getItem: mocks.getItem, getItems: mocks.getItems },

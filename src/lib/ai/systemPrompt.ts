@@ -1,7 +1,4 @@
-/**
- * AI システムプロンプト生成ユーティリティ。
- * Web の chat/route.ts と Discord ボットの handleRisukerugg.ts の両方で共有する。
- */
+// AI システムプロンプトの生成。Web の chat/route.ts と Discord ボットの handleRisukerugg.ts で共有する
 import { ROLE_LABELS, toTeamRole } from '@/lib/utils/teamRoles';
 
 export interface AiChatContext {
@@ -99,7 +96,7 @@ export function generateSystemPrompt(
 不足情報があっても以下のルールで補完して、すぐ提案する:
 - スケジュール終了時刻なし → 開始+2時間で補完
 - タイトルが曖昧 → 内容から推測（「マイクラ配信」「コラボ配信」「歌ってみた収録」など）
-- タスク締切なし → 省略（dueDateを空欄）
+- タスク締切なし → dueDate のキーごと省略する
 
 **最低限あれば提案できる情報:**
 - スケジュール → 開始日時（タイトルは推測OK）

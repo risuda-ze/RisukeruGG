@@ -37,19 +37,22 @@ export const updateDiscordSettings = onCall(
     const ctx = await getAuthContext(request, teamId);
     requireMemberRole(ctx);
 
-    // teams/{teamId}/discord/config（ドキュメント ID は固定）。merge なしだと通知設定の更新だけで
-    // 既存の guildId / channelId（Bot 連携情報）が消え、Bot が「未連携」になる
-    await db.doc(`teams/${teamId}/discord/config`).set(
-      {
+    // teams/{teamId}/discord/config（ドキュメント ID は固定）。set ではなく update にするのは、
+    // 接続の解除で消えたドキュメントを作り直さないため（IN-011-1）
+    try {
+      await db.doc(`teams/${teamId}/discord/config`).update({
         notifyOnTaskCreate: notifyOnTaskCreate ?? true,
         notifyOnTaskUpdate: notifyOnTaskUpdate ?? true,
         notifyOnCollabCreate: notifyOnCollabCreate ?? true,
         notifyOnCollabResponse: notifyOnCollabResponse ?? true,
         notifyBefore1h: notifyBefore1h ?? true,
         notifyBefore15min: notifyBefore15min ?? true,
-      },
-      { merge: true }
-    );
+      });
+    } catch (err) {
+      // 5 = NOT_FOUND
+      if ((err as { code?: unknown }).code !== 5) throw err;
+      throw new HttpsError('failed-precondition', 'Discord Bot が接続されていません');
+    }
 
     return { success: true };
   }

@@ -90,12 +90,13 @@ afterEach(async () => {
 afterAll(() => db.recursiveDelete(db.doc(`teams/${ID}`)));
 
 describe('「登録する」の提案の取り出し', () => {
+  // Emulator はトランザクションが衝突すると 1 回約 3 秒待たせ、2 回続くと既定の 5 秒を超える（Issue #942）
   it('AC-1: 同時に 2 回押しても、スケジュールは 1 件で、完了メッセージは 1 通', async () => {
     await seed([SCHEDULE]);
     await Promise.all([confirm(), confirm()]);
     expect(await schedules()).toBe(1);
     expect(replies().filter((r) => r.startsWith('✅'))).toHaveLength(1);
-  });
+  }, 30_000);
 
   it('AC-3: 発行者でない利用者が押しても、セッションは変わらない', async () => {
     await seed([SCHEDULE]);

@@ -27,6 +27,7 @@ export default defineConfig({
         '**/e2e/contact.spec.ts',
         '**/e2e/unavailability.spec.ts',
         '**/e2e/redirects.spec.ts',
+        '**/e2e/not-found.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
     },
@@ -41,6 +42,7 @@ export default defineConfig({
       name: 'emulator',
       testMatch: [
         '**/e2e/visual.spec.ts',
+        '**/e2e/dashboard-solo.spec.ts',
         '**/e2e/video-requests.spec.ts',
         '**/e2e/collabs/collab-ui-redesign.spec.ts',
         '**/e2e/collabs/collab-delete-permission.spec.ts',
@@ -70,6 +72,7 @@ export default defineConfig({
         '**/e2e/team/member-filter.spec.ts',
         '**/e2e/team/account-menu-team-switch.spec.ts',
         '**/e2e/team/team-tab.spec.ts',
+        '**/e2e/team/edit-dialog-team-switch.spec.ts',
       ],
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['emulator-setup'],

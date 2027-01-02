@@ -1,7 +1,7 @@
 'use client';
 
 import { toast } from 'sonner';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -9,24 +9,19 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Switch } from '@/components/ui/Switch';
 import { updateDiscordSettings } from '@/lib/repositories/teams';
+import { firebaseFunctionsErrorMessage } from '@/lib/firebase/errors';
 import { DiscordBriefSettings } from '@/components/team/DiscordBriefSettings';
+import type { User } from 'firebase/auth';
 import type { DiscordTeamConfig } from '@/types/entities';
 
 interface DiscordSettingsSectionProps {
   teamId: string;
-  isMember: boolean;
 }
 
-// 設定の読み込みの失敗の文言。読み込みが成功したとき、この文言の表示だけを消す
-const LOAD_ERROR_MESSAGE = '設定の読み込みに失敗しました';
-
-// 読み込みの失敗の表示だけを消す（error は他の操作の失敗も入るので、他の文言は残す）
-const clearLoadError = (prev: string | null) => (prev === LOAD_ERROR_MESSAGE ? null : prev);
-
 // Bot 招待後、保存前のサーバーのチャンネル一覧を取る
-async function fetchPendingChannels(nonce: string, idToken: string) {
+async function fetchPendingChannels(nonce: string, user: User) {
   const res = await fetch(`/api/discord/pending-channels?nonce=${nonce}`, {
-    headers: { Authorization: `Bearer ${idToken}` },
+    headers: { Authorization: `Bearer ${await user.getIdToken()}` },
   });
   if (!res.ok) throw new Error(`pending-channels: ${res.status}`);
   return (await res.json()) as {
@@ -37,15 +32,18 @@ async function fetchPendingChannels(nonce: string, idToken: string) {
 
 /**
  * チーム設定画面の Discord 連携セクション。
- * メンバーのみ設定変更可（スタッフには非表示）。
+ * メンバーのみ設定変更可。呼び出し元はメンバーにだけ描画し、ユーザーかチームが替われば key で作り直す。
  *
  * 3つの状態を管理する:
  * - 未招待: 「Botをサーバーに追加」ボタンを表示
  * - channel-select: Bot招待完了後、通知チャンネルを選択
  * - 招待済み: 接続済み状態を表示（チャンネル名 + 解除ボタン）
+ *
+ * 設定を読み込めなかったときは、上のどれも出さず、再読み込みだけを出す（IN-031）。
  */
-export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSectionProps) {
+export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) {
   const idToken = useAuthStore((s) => s.idToken);
+  const currentUser = useAuthStore((s) => s.currentUser);
   const searchParams = useSearchParams();
   const discordParam = searchParams.get('discord');
   const nonce = searchParams.get('nonce');
@@ -53,6 +51,8 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [config, setConfig] = useState<DiscordTeamConfig | null>(null);
   const [loadedTeamId, setLoadedTeamId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // error と分ける。同じ state だと、後から失敗したチャンネル一覧の文言で上書きされる
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // チャンネル選択モード用の state
   const [dismissedNonce, setDismissedNonce] = useState<string | null>(null);
@@ -78,54 +78,51 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   const [notifyBefore1h, setNotifyBefore1h] = useState(true);
   const [notifyBefore15min, setNotifyBefore15min] = useState(true);
   const [savingNotify, setSavingNotify] = useState(false);
-  // 登録解除でトグルを初期値に戻した回数。解除をまたいだ保存の失敗で、初期値を書き換えないために見る
-  const notifyResetCount = useRef(0);
+  // 解除の応答待ち。解除と保存が重なると、解除した設定が表示や保存に戻る
+  const [disconnecting, setDisconnecting] = useState(false);
 
-  const loading = isMember && loadedTeamId !== teamId;
+  const notifyDisabled = savingNotify || disconnecting;
+  const loading = loadedTeamId !== teamId;
   const pendingNonce =
     discordParam === 'channel-select' && nonce && nonce !== dismissedNonce ? nonce : null;
 
+  // 取得した設定を画面に反映する。設定が無いときのトグルは、接続済みになるまで表示しない
+  const applyConfig = useCallback((cfg: DiscordTeamConfig | null) => {
+    setConfig(cfg);
+    if (!cfg) return;
+    setNotifyOnTaskCreate(cfg.notifyOnTaskCreate);
+    setNotifyOnTaskUpdate(cfg.notifyOnTaskUpdate);
+    setNotifyOnCollabCreate(cfg.notifyOnCollabCreate);
+    setNotifyOnCollabResponse(cfg.notifyOnCollabResponse);
+    setNotifyBefore1h(cfg.notifyBefore1h);
+    setNotifyBefore15min(cfg.notifyBefore15min);
+  }, []);
+
   // Admin SDK 経由で設定を取得（クライアントSDKのセキュリティルール問題を回避）
+  // ストアの idToken に依存させない。更新のたびに読み直すと、保存・解除と重なって表示が食い違う（#784 #785 #787）
   const fetchConfig = useCallback(async (): Promise<DiscordTeamConfig | null> => {
-    if (!idToken) return null;
+    if (!currentUser) return null;
     const res = await fetch(`/api/discord/get-config?teamId=${teamId}`, {
-      headers: { Authorization: `Bearer ${idToken}` },
+      headers: { Authorization: `Bearer ${await currentUser.getIdToken()}` },
     });
     // HTTP エラーを「設定が無い」（null）と同じ扱いにしない
     if (!res.ok) throw new Error(`get-config: ${res.status}`);
     const data = (await res.json()) as { config: DiscordTeamConfig | null };
     return data.config;
-  }, [idToken, teamId]);
+  }, [currentUser, teamId]);
 
   // 設定を読み込む
   useEffect(() => {
-    if (!isMember || !idToken) return;
+    if (!currentUser) return;
     let cancelled = false;
 
     fetchConfig()
       .then((cfg) => {
-        if (cancelled) return;
-        setError(clearLoadError);
-        setConfig(cfg);
-        if (cfg) {
-          setNotifyOnTaskCreate(cfg.notifyOnTaskCreate);
-          setNotifyOnTaskUpdate(cfg.notifyOnTaskUpdate);
-          setNotifyOnCollabCreate(cfg.notifyOnCollabCreate);
-          setNotifyOnCollabResponse(cfg.notifyOnCollabResponse);
-          setNotifyBefore1h(cfg.notifyBefore1h);
-          setNotifyBefore15min(cfg.notifyBefore15min);
-        } else {
-          setNotifyOnTaskCreate(true);
-          setNotifyOnTaskUpdate(true);
-          setNotifyOnCollabCreate(true);
-          setNotifyOnCollabResponse(true);
-          setNotifyBefore1h(true);
-          setNotifyBefore15min(true);
-        }
+        if (!cancelled) applyConfig(cfg);
       })
       .catch(() => {
         if (!cancelled) {
-          setError(LOAD_ERROR_MESSAGE);
+          setLoadFailed(true);
         }
       })
       .finally(() => {
@@ -137,14 +134,13 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
     return () => {
       cancelled = true;
     };
-  }, [teamId, isMember, idToken, fetchConfig]);
+  }, [teamId, currentUser, fetchConfig, applyConfig]);
 
   // URL クエリパラメータから Bot 招待フローの状態を読み取る
   useEffect(() => {
     if (pendingNonce) {
-      // idToken の取得前は待つ（取得後に fetchConfig が変わってこの effect が再実行される）
-      if (!idToken) return;
-      fetchPendingChannels(pendingNonce, idToken)
+      if (!currentUser) return;
+      fetchPendingChannels(pendingNonce, currentUser)
         .then((data) => {
           setPendingGuildId(data.guildId);
           setAvailableChannels(data.channels);
@@ -156,12 +152,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       return;
     }
 
-    if (discordParam === 'connected') {
-      showToast('success', 'Discord Botを接続しました！');
-      fetchConfig()
-        .then(setConfig)
-        .catch(() => setError(LOAD_ERROR_MESSAGE));
-    } else if (discordParam === 'cancelled') {
+    if (discordParam === 'cancelled') {
       showToast('error', 'Bot招待がキャンセルされました');
     } else if (discordParam === 'error') {
       const reason = searchParams.get('reason');
@@ -175,7 +166,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       };
       showToast('error', messages[reason ?? ''] ?? 'エラーが発生しました');
     }
-  }, [discordParam, pendingNonce, searchParams, teamId, idToken, fetchConfig]);
+  }, [discordParam, pendingNonce, searchParams, currentUser]);
 
   function showToast(type: 'success' | 'error', message: string) {
     toast[type](message);
@@ -235,8 +226,8 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       showToast('success', 'Discord Botを接続しました！');
       // 保存は成功している。再読み込みの失敗を保存の失敗として表示しない
       await fetchConfig()
-        .then(setConfig)
-        .catch(() => setError(LOAD_ERROR_MESSAGE));
+        .then(applyConfig)
+        .catch(() => setLoadFailed(true));
     } catch (err) {
       setError(err instanceof Error ? err.message : '設定の保存に失敗しました');
     } finally {
@@ -295,10 +286,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       }
       setChannelEditOpen(false);
       showToast('success', '通知チャンネルを変更しました');
-      // 変更は成功している。再読み込みの失敗を変更の失敗として表示しない
-      await fetchConfig()
-        .then(setConfig)
-        .catch(() => setError(LOAD_ERROR_MESSAGE));
+      // 読み直さない。読み直すと、応答待ちのトグルの表示を保存前の値で上書きする
+      const channelName = guildChannels.find((c) => c.id === editChannelId)?.name;
+      setConfig((prev) => prev && { ...prev, channelId: editChannelId, channelName });
     } catch (err) {
       setError(err instanceof Error ? err.message : '通知チャンネルの変更に失敗しました');
     } finally {
@@ -317,6 +307,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       return;
     }
     setError(null);
+    setDisconnecting(true);
     try {
       // Discord 側（コマンド・Bot 参加・セッション）と Firestore 側（連携情報・通知設定）を
       // まとめて削除する Admin SDK 経由の API を呼ぶ
@@ -330,19 +321,14 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
       });
       if (!res.ok) throw new Error('登録解除に失敗しました');
 
-      // config ドキュメントごと削除されるため、UI 状態も未連携・初期値へ戻す
+      // config ドキュメントごと削除されるため、UI 状態も未連携へ戻す
       setConfig(null);
       setChannelEditOpen(false);
-      notifyResetCount.current += 1;
-      setNotifyOnTaskCreate(true);
-      setNotifyOnTaskUpdate(true);
-      setNotifyOnCollabCreate(true);
-      setNotifyOnCollabResponse(true);
-      setNotifyBefore1h(true);
-      setNotifyBefore15min(true);
       showToast('success', 'Discord の登録を解除しました');
     } catch {
       setError('解除に失敗しました');
+    } finally {
+      setDisconnecting(false);
     }
   }
 
@@ -361,21 +347,23 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
   ) {
     // 1 回の保存が 6 値をまとめて書くので、保存を重ねると、片方だけ失敗したときに表示と保存済みの値が食い違う
     if (savingNotify) return;
-    const resetCount = notifyResetCount.current;
     setValue(value);
     setSavingNotify(true);
     try {
       await updateDiscordSettings({ teamId, ...next });
-    } catch {
-      if (notifyResetCount.current === resetCount) setValue(!value);
-      showToast('error', '保存に失敗しました。もう一度お試しください。');
+    } catch (err) {
+      setValue(!value);
+      // 接続の解除は何度試しても失敗するので、再試行を促さず理由を出す（IN-011-1）
+      showToast(
+        'error',
+        (err as { code?: unknown }).code === 'functions/failed-precondition'
+          ? firebaseFunctionsErrorMessage(err)
+          : '保存に失敗しました。もう一度お試しください。'
+      );
     } finally {
       setSavingNotify(false);
     }
   }
-
-  // メンバー以外には表示しない
-  if (!isMember) return null;
 
   if (loading) {
     return (
@@ -383,6 +371,23 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
         <CardHeader title="Discord 連携" />
         <div className="p-[18px]">
           <p className="text-[13px] text-text-muted">読み込み中...</p>
+        </div>
+      </Card>
+    );
+  }
+
+  // 接続済みかが分からないまま保存すると、保存済みの接続先を上書きする
+  if (loadFailed) {
+    return (
+      <Card noPadding>
+        <CardHeader title="Discord 連携" />
+        <div className="p-[18px] space-y-3">
+          <p className="text-[12px] text-live bg-live/10 border border-live/30 rounded-[8px] px-3 py-2">
+            設定の読み込みに失敗しました
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>
+            再読み込み
+          </Button>
         </div>
       </Card>
     );
@@ -461,7 +466,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   variant="ghost"
                   size="sm"
                   onClick={handleOpenChannelEdit}
-                  disabled={loadingGuildChannels}
+                  disabled={loadingGuildChannels || disconnecting}
                 >
                   {loadingGuildChannels ? 'チャンネル取得中...' : '通知チャンネルを変更する'}
                 </Button>
@@ -470,6 +475,9 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
                   size="sm"
                   className="hover:bg-danger-tint hover:text-danger"
                   onClick={handleDisconnect}
+                  disabled={
+                    savingNotify || loadingGuildChannels || savingChannelChange || disconnecting
+                  }
                 >
                   登録を解除する
                 </Button>
@@ -533,20 +541,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
 
         {/* ── タスクのスレッドとダイジェスト（IN-023 / IN-027） ── */}
         {isConnected && idToken && (
-          <DiscordBriefSettings
-            key={`${config.briefChannelId ?? ''}:${config.digestChannelId ?? ''}:${config.digestTime ?? ''}`}
-            teamId={teamId}
-            idToken={idToken}
-            config={config}
-            onSaved={() => {
-              void fetchConfig()
-                .then((cfg) => {
-                  setError(clearLoadError);
-                  if (cfg) setConfig(cfg);
-                })
-                .catch(() => setError(LOAD_ERROR_MESSAGE));
-            }}
-          />
+          <DiscordBriefSettings teamId={teamId} idToken={idToken} config={config} />
         )}
 
         {/* ── 接続済みの場合の通知設定トグル ── */}
@@ -556,7 +551,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="タスク作成時に通知"
               checked={notifyOnTaskCreate}
-              disabled={savingNotify}
+              disabled={notifyDisabled}
               onChange={(v) => {
                 void persistNotify(setNotifyOnTaskCreate, v, {
                   notifyOnTaskCreate: v,
@@ -571,7 +566,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="タスク変更時に通知"
               checked={notifyOnTaskUpdate}
-              disabled={savingNotify}
+              disabled={notifyDisabled}
               onChange={(v) => {
                 void persistNotify(setNotifyOnTaskUpdate, v, {
                   notifyOnTaskCreate,
@@ -586,7 +581,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="コラボ調整の作成時に通知"
               checked={notifyOnCollabCreate}
-              disabled={savingNotify}
+              disabled={notifyDisabled}
               onChange={(v) => {
                 void persistNotify(setNotifyOnCollabCreate, v, {
                   notifyOnTaskCreate,
@@ -601,7 +596,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="コラボ調整への回答時に通知"
               checked={notifyOnCollabResponse}
-              disabled={savingNotify}
+              disabled={notifyDisabled}
               onChange={(v) => {
                 void persistNotify(setNotifyOnCollabResponse, v, {
                   notifyOnTaskCreate,
@@ -616,7 +611,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="スケジュール開始1時間前に通知"
               checked={notifyBefore1h}
-              disabled={savingNotify}
+              disabled={notifyDisabled}
               onChange={(v) => {
                 void persistNotify(setNotifyBefore1h, v, {
                   notifyOnTaskCreate,
@@ -631,7 +626,7 @@ export function DiscordSettingsSection({ teamId, isMember }: DiscordSettingsSect
             <ToggleRow
               label="スケジュール開始15分前に通知"
               checked={notifyBefore15min}
-              disabled={savingNotify}
+              disabled={notifyDisabled}
               onChange={(v) => {
                 void persistNotify(setNotifyBefore15min, v, {
                   notifyOnTaskCreate,

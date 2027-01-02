@@ -16,10 +16,13 @@ function isFunctionsError(err: unknown): err is FunctionsLikeError {
   return typeof err === 'object' && err !== null && 'code' in err;
 }
 
-/** CF が返した利用者向け message を採用してよいか（"internal" や空は除外） */
+/**
+ * CF が返した利用者向け message を採用してよいか（"internal" や空は除外）。
+ * Firebase の SDK が末尾に付ける " [HTTP ステータス]" は、利用者に出さないので落とす（#991）。
+ */
 function usableMessage(message: unknown): string | null {
   if (typeof message !== 'string') return null;
-  const trimmed = message.trim();
+  const trimmed = message.replace(/ \[\d{3}\]$/, '').trim();
   if (!trimmed || trimmed === 'internal') return null;
   return trimmed;
 }

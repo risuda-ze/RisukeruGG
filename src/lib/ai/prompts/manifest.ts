@@ -25,8 +25,13 @@ export const PROMPT_TEMPLATES: PromptTemplateInfo[] = [
     id: 'assistant',
     name: 'AI アシスタント（登録・照会・タスク編集）',
     usedBy: ['POST /api/ai/chat', 'Discord /risukerugg'],
-    version: '2026.12.13-1',
+    version: '2026.12.31-1',
     changelog: [
+      {
+        version: '2026.12.31-1',
+        date: '2026-12-31',
+        summary: '締切の無いタスクは、dueDate のキーごと省略する指示にする',
+      },
       {
         version: '2026.12.13-1',
         date: '2026-12-13',

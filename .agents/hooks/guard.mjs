@@ -123,6 +123,14 @@ function heredocTags(text) {
   return [...bare.matchAll(/(?<!<)<<-?\s*([A-Za-z_]\w*)(?=[\s;&|<>]|$)/g)].map((m) => m[1]);
 }
 
+// bash は引用符の外の \ を外す（.\m.md は .m.md）。そう読んだ形を返す。空白や記号は引用符で囲み、区切りにしない
+const asBash = (text) =>
+  text.replace(new RegExp(ATOM, 'g'), (q) => {
+    if (q[0] !== '\\') return q;
+    if (/[\p{L}\p{N}_.:/-]/u.test(q[1])) return q[1];
+    return q[1] === "'" ? `"'"` : `'${q[1]}'`;
+  });
+
 // ファイルを本文として読む gh のオプション（--input は gh api）
 const FILE_OPT = /^(?:--body-file|--input|-F)(.*)$/;
 /**
@@ -147,10 +155,22 @@ function optionFiles(seg) {
 const READ_CMD = /^[({]?\\?(?:\S*[\\/])?(?:cat|get-content|gc|type)(?:\.exe)?$/i;
 /**
  * seg の中で読まれるファイルの候補。cat などの引数（最初の cat などより後ろの、- で始まらない語の全部）と、< のリダイレクト先。
- * 引用符を外した語（空白を含むパス）と、引用符・括弧・$ ・` を空白にした語（"$(cat m.md)"・`cat m.md`・$(< m.md) の中）の両方で読む
+ * 引用符を外した語（空白を含むパス）と、引用符・括弧・$ ・` を空白にした語（"$(cat m.md)"・`cat m.md`・$(< m.md) の中）の両方で読む。
+ * それぞれ、書かれたままと bash の読み方（asBash）で語に分ける
  */
 function readFiles(seg) {
-  return [wordsOf(seg), seg.replace(/["'`(){}$]/g, ' ').split(/\s+/)].flatMap((ws) => {
+  const bare = (text) => text.replace(/["'`(){}$]/g, ' ');
+  // bash は引用符の中の \ を残すので、引用符の塊を消してから外す。置換があると塊の区切りが bash とずれる（"$(cat "x" .\m.md)"）ので、
+  // そのセグメントは何も消さない（'.\m.md' の \ も外して読み、多めに拒否する）
+  const outer = SUBSTITUTION.test(seg)
+    ? seg
+    : seg.replace(new RegExp(ATOM, 'g'), (q) => (q[0] === '\\' ? q : ' '));
+  return [
+    wordsOf(seg),
+    wordsOf(asBash(seg)),
+    bare(seg).split(/\s+/),
+    wordsOf(asBash(bare(outer))),
+  ].flatMap((ws) => {
     // < file・<file・0<file（<< と <( は除く）
     const files = ws.flatMap((w, k) => {
       const m = w.match(/^\d*<(?![<(&])(.*)$/);
@@ -456,7 +476,10 @@ const expandedBodies = (cmd) =>
 
 // 判定する読み方。コマンド全体と、その中でコマンドになりうるヒアドキュメントの本文（入れ子も）。それぞれ行継続を連結した読み方を足す。
 // Set は反復中に足した要素も回る。置換を実行する本文は << を外した読み方も足す。
-const readingSet = new Set([command, joinContinued(command)]);
+const readingSet = new Set(
+  // PowerShell は U+0085 も空白として読むが JavaScript の \s は含まないので、空白にした読み方も足す
+  [command, command.replace(/\u0085/g, ' ')].flatMap((c) => [c, joinContinued(c)])
+);
 // 先頭の base 個が元のコマンド、後ろが本文の読み方。本文の読み方は引用符の中身を隠さない
 const base = readingSet.size;
 for (const r of readingSet) {
@@ -477,16 +500,6 @@ const REPO_OPTS =
   '(?:\\s+(?:-R|--repo)(?:=*[^\\s=]\\S*|=*(?:\\s+=+)*(?!\\S)(?:\\s+(?!-R|--repo|=+(?!\\S))\\S+)?))+';
 
 /**
- * gh pr <sub> の引数。targets は位置引数（オプションとその値を除いた語）、opts は値を取らないオプションの一覧（値の中の文字列は含まない）、
- * values は値を取るオプションの [名前, 値] の一覧（書いた順。重複もそのまま入る）、bare は引数からリダイレクトと引用符の塊を除いた文字列。
- * 知らないオプションなど確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
- * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
- * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
- * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
- * 片方のシェルでだけリダイレクトになる形（&>x・7>x・>'x'y）は拒否する。
- * gh に新しいオプションが増えたら拒否される（その時に表へ足す）。誤拒否が問題になったら字句解析にする
- */
-/**
  * 引用符の塊（そのまま残す）か、語の先頭から始まるリダイレクト。外すのは、bash と PowerShell が同じ範囲をリダイレクトと読む形
  * （PowerShell が構文エラーにして何も実行しない形を含む）だけ。残りは外さず、ghArgs の「リダイレクトを判定できない」で拒否する。
  * - 入力（[n]< << <<- <<< <> <&）: PowerShell は構文エラー
@@ -500,6 +513,17 @@ const REDIRECT = new RegExp(
   `(${QUOTED.source})|(?<!\\S)(?:(?:\\d*<[<>]*&?|[1-6]?>>?)\\s*${REDIRECT_TO}|[1-6]?>&[\\d-](?!\\S))`,
   'g'
 );
+
+/**
+ * gh pr <sub> の引数。targets は位置引数（オプションとその値を除いた語）、opts は値を取らないオプションの一覧（値の中の文字列は含まない）、
+ * values は値を取るオプションの [名前, 値] の一覧（書いた順。重複もそのまま入る）、bare は引数からリダイレクトと引用符の塊を除いた文字列。
+ * 知らないオプションなど確実に判定できない形は、別の PR を検査したりオプションを見落としたりしないよう拒否する。
+ * リダイレクト・ヒアドキュメント（2>&1・<<EOF・<file・< file・>"a b"）は、演算子が引用符の外にあり語の先頭から始まるものだけ、先の語ごと引数から外す。
+ * 引用符の中の < >（"<"・"<x"・'2>x'）は gh の引数として読む。
+ * ponytail: 引用符だけ扱う簡易な語分割。変数展開は解釈しない。語の途中から始まるリダイレクト（a>b・"2">x・<a>b）と先の無いリダイレクト、
+ * 片方のシェルでだけリダイレクトになる形（&>x・7>x・>'x'y）は拒否する。
+ * gh に新しいオプションが増えたら拒否される（その時に表へ足す）。誤拒否が問題になったら字句解析にする
+ */
 function ghArgs(seg, sub, valueOpts, boolOpts, form, loose = false) {
   // 引用符が残る = 引用符が行をまたいでいる。\ と ` が残る = エスケープか、次の行へ続く引数がある。引用符の中の ; | && || も今までどおり拒否する。
   // loose（PR 作成）では、呼び出し側が確かめた \（SAFE_ESC）と、引用符の中の ; | && || を通す
@@ -927,7 +951,8 @@ for (const [i, { seg, body, inBody }] of segments.entries()) {
       deny('review マーカーを直接書くことは禁止。レビュー結果は post-review.mjs で投稿する。');
     const posted =
       'review マーカーを含む本文の投稿は禁止。レビュー結果は post-review.mjs で投稿する。';
-    const given = optionFiles(seg);
+    // パスは、書かれたまま（PowerShell）と bash の読み方の両方を読む
+    const given = [seg, asBash(seg)].flatMap(optionFiles);
     // gh 自身（--body "$(cat m.md)"・--body (Get-Content m.md) の置換で読むファイルも検査する）
     let sources = [segments[i]];
     // gh が標準入力から本文を読むときは、つながるセグメントの文字列・本文と、cat などの引数・< のリダイレクト先のファイルも検査する。

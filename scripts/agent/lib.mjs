@@ -127,9 +127,9 @@ export function ghJson(args) {
 }
 
 // 画面に影響する変更（最終レポートに「画面の変更」節とスクリーンショットを求める）。
-// src/app/api/ は Route Handler で画面を持たないので除く
+// src/app/api/ と、src/app/ の route.ts・robots.ts・sitemap.ts は画面を持たないので除く
 export const UI_RE =
-  /^(src\/(app\/(?!api\/)|components\/|hooks\/|stores\/)|src\/.*\.css$|public\/)/;
+  /^(src\/(app\/(?!api\/|(.*\/)?(route|robots|sitemap)\.ts$)|components\/|hooks\/|stores\/)|src\/.*\.css$|public\/)/;
 
 /**
  * ラベル label の open Issue から、タイトルが一致するもの（前後の空白と大文字小文字は無視）を返す。無ければ undefined。
@@ -206,7 +206,7 @@ export function priorityLine(priority, reason) {
 }
 
 // Bug Issue の本文に必須の見出し。人間用の .github/ISSUE_TEMPLATE/bug.yml の項目名と揃える
-export const BUG_SECTIONS = ['根拠', '期待する挙動の出典', '確認していないこと'];
+export const BUG_SECTIONS = ['根拠', '期待する挙動の出典'];
 // 本文に無い、または中身が空の必須見出しを返す。見出しのレベル（## / ###）は問わない。
 // 中身は次の見出しまで。空白と HTML コメントだけなら空とみなす
 export function missingBugSections(body) {

@@ -26,9 +26,11 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 
-vi.mock('@/stores/auth', () => ({
-  useAuthStore: (selector: (state: unknown) => unknown) => selector({ idToken: 'token' }),
-}));
+vi.mock('@/stores/auth', () => {
+  // 描画ごとに作り直すと、currentUser に依存する effect が回り続ける
+  const state = { idToken: 'token', currentUser: { getIdToken: async () => 'token' } };
+  return { useAuthStore: (selector: (s: unknown) => unknown) => selector(state) };
+});
 vi.mock('next/navigation', () => ({ useSearchParams: () => mocks.search }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/repositories/teams', () => ({ updateDiscordSettings: mocks.save }));
@@ -44,7 +46,7 @@ const render = async (config: object | null) => {
     'fetch',
     vi.fn(async () => Response.json({ config }))
   );
-  await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+  await act(async () => root.render(<DiscordSettingsSection teamId="t1" />));
 };
 const switches = () => [...container.querySelectorAll('[role="switch"]')];
 const getSwitch = (label: string) =>
@@ -194,11 +196,10 @@ async function renderChannelSelect(config: object) {
       }
       // 接続は merge で書く（残っているトグルは変わらず、無い項目は get-config が既定のオンで返す）
       if (url === '/api/discord/save-guild-config') saved = { ...CONNECTED, ...saved };
-      if (url === '/api/discord/disconnect-guild') saved = null;
       return Response.json({ config: saved });
     })
   );
-  await act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+  await act(async () => root.render(<DiscordSettingsSection teamId="t1" />));
 }
 
 it('廃止 AC-10: オフのまま Bot を接続すると、接続済みの画面でもオフと出る', async () => {
@@ -207,40 +208,6 @@ it('廃止 AC-10: オフのまま Bot を接続すると、接続済みの画面
   expect(container.textContent).toContain('Discord Bot 接続済み');
   expect(checked(TASK_CREATE)).toBe('false');
 });
-
-it.each(['解除の前', '解除の応答待ちの間'])(
-  '廃止 AC-12: %sに始めた保存が解除の後に失敗しても、接続し直すと 6 トグルがすべてオン',
-  async (timing) => {
-    vi.stubGlobal('confirm', () => true);
-    const save = holdSave();
-    await renderChannelSelect({ ...CONNECTED, notifyOnTaskCreate: false });
-    // 解除の応答を保留し、応答の前後どちらで保存を始めても確かめる
-    const respond = window.fetch;
-    let finishDisconnect!: () => void;
-    const held = new Promise<void>((resolve) => (finishDisconnect = resolve));
-    vi.stubGlobal('fetch', async (url: string) => {
-      if (url === '/api/discord/disconnect-guild') await held;
-      return respond(url);
-    });
-    const disconnect = () => act(async () => button('登録を解除する').click());
-
-    if (timing === '解除の前') {
-      await toggle(TASK_CREATE);
-      await disconnect();
-    } else {
-      await disconnect();
-      await toggle(TASK_CREATE);
-    }
-    await act(async () => finishDisconnect());
-    expect(container.textContent).not.toContain('Discord Bot 接続済み');
-    await save.fail();
-    expect(mocks.toast.error).toHaveBeenCalledWith(SAVE_ERROR);
-
-    await act(async () => button('保存する').click());
-    expect(container.textContent).toContain('Discord Bot 接続済み');
-    expect(TOGGLES.map(([l]) => checked(l))).toEqual(TOGGLES.map(() => 'true'));
-  }
-);
 
 it('廃止 AC-11: 登録を解除すると、Bot の追加だけの未接続の表示になる', async () => {
   vi.stubGlobal('confirm', () => true);
@@ -252,3 +219,28 @@ it('廃止 AC-11: 登録を解除すると、Bot の追加だけの未接続の�
   expect(switches()).toEqual([]);
   expect(container.querySelector('input')).toBeNull();
 });
+
+it('IN-011-1: 接続の解除で失敗すると、トグルを戻して理由を出し、読み直さない', async () => {
+  const message = 'Discord Bot が接続されていません';
+  // SDK は文言の末尾に HTTP ステータスを付ける
+  mocks.save.mockRejectedValueOnce(
+    Object.assign(new Error(`${message} [400]`), { code: 'functions/failed-precondition' })
+  );
+  await render(CONNECTED);
+  await toggle(TASK_CREATE);
+  expect(checked(TASK_CREATE)).toBe('true');
+  expect(mocks.toast.error).toHaveBeenCalledExactlyOnceWith(message);
+  expect(container.textContent).toContain('Discord Bot 接続済み');
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it.each(['functions/internal', 'functions/permission-denied'])(
+  '%s の失敗は、今の文言を出して戻す',
+  async (code) => {
+    mocks.save.mockRejectedValueOnce(Object.assign(new Error('internal'), { code }));
+    await render(CONNECTED);
+    await toggle(TASK_CREATE);
+    expect(checked(TASK_CREATE)).toBe('true');
+    expect(mocks.toast.error).toHaveBeenCalledExactlyOnceWith(SAVE_ERROR);
+  }
+);

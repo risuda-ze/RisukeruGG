@@ -4,11 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 import { MemoryTaskItemsPort } from '../taskItems/memoryPort';
 
-/**
- * `/risukerugg` の提案の「登録する」（handlers/handleButtonClick.ts の confirm）。
- * タスクの登録・更新は実物の操作層をメモリのポートで通し、照合・セッション・スケジュールの登録は代役に差し替える。
- * Firestore の代役は所属者の読み込みだけに答え、旧 `tasks` を含め、ポート以外から書き込まないことを確かめる。
- */
+// `/risukerugg` の提案の「登録する」（handlers/handleButtonClick.ts の confirm）。タスクは実物の操作層をメモリのポートで通し、照合・セッション・スケジュールの登録は代役
+// Firestore の代役は所属者の読み込みだけに答え、旧 `tasks` を含め、ポート以外から書き込まないことを確かめる
 
 /** 2026 年 12 月 day 日の JST の 00:00（実行環境の時刻帯に依らない） */
 const jst = (day: number) => new Date(Date.UTC(2026, 11, day, -9));

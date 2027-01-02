@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   // ページが読む認証ストアの状態。チームの切り替えのテストで currentTeam を差し替える
   auth: {
     idToken: 'token',
-    currentUser: { uid: 'u1' },
+    currentUser: { uid: 'u1', getIdToken: async () => 'token' },
     currentTeam: { id: 't1' },
     members: [{ userId: 'u1', role: 'member' }],
   },
@@ -31,11 +31,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/repositories/teams', () => ({ updateDiscordSettings: vi.fn() }));
-vi.mock('@/components/team/DiscordBriefSettings', () => ({
-  DiscordBriefSettings: ({ onSaved }: { onSaved: () => void }) => (
-    <button onClick={onSaved}>brief-saved</button>
-  ),
-}));
+vi.mock('@/components/team/DiscordBriefSettings', () => ({ DiscordBriefSettings: () => null }));
 
 import { DiscordSettingsSection } from '@/components/team/DiscordSettingsSection';
 import DiscordIntegrationPage from '@/app/(protected)/integrations/discord/page';
@@ -45,7 +41,7 @@ let root: Root;
 // get-config の応答。テストの途中で差し替える
 let getConfig: () => Response | Promise<Response>;
 // pending-channels の応答
-let pendingChannels: () => Response;
+let pendingChannels: () => Response | Promise<Response>;
 
 const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
   if (url.startsWith('/api/discord/get-config')) return getConfig();
@@ -57,8 +53,12 @@ const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
 });
 
 const httpError = () => Response.json({ error: 'internal' }, { status: 500 });
-const render = () =>
-  act(async () => root.render(<DiscordSettingsSection teamId="t1" isMember={true} />));
+/** 失敗の表示（IN-031）。見出し・文言・「再読み込み」のほかに何も出ない */
+const expectLoadFailure = () => {
+  expect(container.textContent).toBe(`Discord 連携${LOAD_ERROR}再読み込み`);
+  expect(container.querySelector('select, [role="switch"]')).toBeNull();
+};
+const render = () => act(async () => root.render(<DiscordSettingsSection teamId="t1" />));
 const click = (text: string) =>
   act(async () =>
     defined([...container.querySelectorAll('button')].find((b) => b.textContent === text)).click()
@@ -87,13 +87,64 @@ afterEach(() => {
 it('AC-1: get-config が 500 を返すと「設定の読み込みに失敗しました」を表示する', async () => {
   getConfig = httpError;
   await render();
-  expect(container.textContent).toContain(LOAD_ERROR);
+  expectLoadFailure();
 });
 
 it('AC-1: get-config が 404 を返しても同じ表示になる', async () => {
   getConfig = () => Response.json({ error: 'not found' }, { status: 404 });
   await render();
+  expectLoadFailure();
+});
+
+it.each([
+  ['通信に失敗する', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['JSON でない本文を 200 で返す', () => new Response('<html></html>')],
+])('IN-031 AC-1: get-config が%sと、失敗の表示になる', async (_, response) => {
+  getConfig = response;
+  await render();
+  expectLoadFailure();
+});
+
+it('IN-031 AC-2: Bot 招待後は、チャンネル一覧が取れても設定が取れなければ失敗の表示になる', async () => {
+  mocks.search = new URLSearchParams('discord=channel-select&nonce=n1');
+  getConfig = httpError;
+  await render();
+  expect(fetchMock.mock.calls.some(([url]) => url.includes('pending-channels'))).toBe(true);
+  expectLoadFailure();
+});
+
+it.each(['設定', 'チャンネル一覧'])(
+  'IN-031 AC-3: 両方が失敗すると、%sが後に失敗しても設定の読み込みの失敗だけを表示する',
+  async (later) => {
+    mocks.search = new URLSearchParams('discord=channel-select&nonce=n1');
+    let resolveLater: (res: Response) => void = () => {};
+    const held = () => new Promise<Response>((resolve) => (resolveLater = resolve));
+    getConfig = later === '設定' ? held : httpError;
+    pendingChannels = later === '設定' ? httpError : held;
+    await render();
+    await act(async () => resolveLater(httpError()));
+    expectLoadFailure();
+  }
+);
+
+it('IN-031 AC-11: 招待のキャンセルの toast を 1 回出して、失敗の表示になる', async () => {
+  mocks.search = new URLSearchParams('discord=cancelled');
+  getConfig = httpError;
+  await render();
+  expect(mocks.toast.error).toHaveBeenCalledExactlyOnceWith('Bot招待がキャンセルされました');
+  expectLoadFailure();
+});
+
+it('IN-031 AC-13: 失敗の後に別のチームに切り替わると、そのチームの設定を表示する', async () => {
+  getConfig = httpError;
+  await act(async () => root.render(<DiscordIntegrationPage />));
   expect(container.textContent).toContain(LOAD_ERROR);
+
+  mocks.auth.currentTeam = { id: 't2' };
+  getConfig = () => Response.json({ config: CONNECTED });
+  await act(async () => root.render(<DiscordIntegrationPage />));
+  expect(container.textContent).toContain('Discord Bot 接続済み');
+  expect(container.textContent).not.toContain(LOAD_ERROR);
 });
 
 it('AC-3: get-config が 200 で config: null を返すと、エラーなしで未接続の表示になる', async () => {
@@ -101,13 +152,7 @@ it('AC-3: get-config が 200 で config: null を返すと、エラーなしで�
   await render();
   expect(container.textContent).not.toContain(LOAD_ERROR);
   expect(container.textContent).toContain('Botをサーバーに追加');
-});
-
-it('AC-2: 接続完了（discord=connected）後の再読み込みが 500 なら、読み込みの失敗を表示する', async () => {
-  mocks.search = new URLSearchParams('discord=connected');
-  getConfig = httpError;
-  await render();
-  expect(container.textContent).toContain(LOAD_ERROR);
+  expect(container.textContent).not.toContain('再読み込み');
 });
 
 it('AC-2: チャンネルの保存が成功し、再読み込みだけ 500 なら、保存の失敗ではなく読み込みの失敗を表示する', async () => {
@@ -118,29 +163,8 @@ it('AC-2: チャンネルの保存が成功し、再読み込みだけ 500 な�
   await click('保存する');
   expect(fetchMock.mock.calls.some(([url]) => url === '/api/discord/save-guild-config')).toBe(true);
   expect(mocks.toast.success).toHaveBeenCalledWith('Discord Botを接続しました！');
-  expect(container.textContent).toContain(LOAD_ERROR);
+  expectLoadFailure();
   expect(container.textContent).not.toContain('設定の保存に失敗しました');
-});
-
-it('AC-2: 通知チャンネルの変更が成功し、再読み込みだけ 500 なら、変更の失敗ではなく読み込みの失敗を表示する', async () => {
-  getConfig = () => Response.json({ config: CONNECTED });
-  await render();
-  await click('通知チャンネルを変更する');
-  getConfig = httpError;
-  await click('保存する');
-  expect(fetchMock.mock.calls.some(([url]) => url === '/api/discord/update-channel')).toBe(true);
-  expect(mocks.toast.success).toHaveBeenCalledWith('通知チャンネルを変更しました');
-  expect(container.textContent).toContain(LOAD_ERROR);
-  expect(container.textContent).not.toContain('通知チャンネルの変更に失敗しました');
-});
-
-it('AC-2: スレッドとダイジェストの保存後の再読み込みが 500 なら、読み込みの失敗を表示し、接続済みの表示を保つ', async () => {
-  getConfig = () => Response.json({ config: CONNECTED });
-  await render();
-  getConfig = httpError;
-  await click('brief-saved');
-  expect(container.textContent).toContain(LOAD_ERROR);
-  expect(container.textContent).toContain('Discord Bot 接続済み');
 });
 
 it('回帰: チームが切り替わった後の読み込みが 500 なら、前のチームの接続済み表示を残さない', async () => {
@@ -156,31 +180,10 @@ it('回帰: チームが切り替わった後の読み込みが 500 なら、前
   expect(container.textContent).toContain(LOAD_ERROR);
   expect(container.textContent).not.toContain('Discord Bot 接続済み');
   expect(container.textContent).not.toContain('通知チャンネルを変更する');
-});
-
-it('回帰: スレッドとダイジェストの保存後の再読み込みが 500 の後、もう一度保存して 200 なら、読み込みの失敗の表示が消える', async () => {
-  getConfig = () => Response.json({ config: CONNECTED });
-  await render();
-  getConfig = httpError;
-  await click('brief-saved');
-  expect(container.textContent).toContain(LOAD_ERROR);
-
-  getConfig = () => Response.json({ config: CONNECTED });
-  await click('brief-saved');
-  expect(container.textContent).not.toContain(LOAD_ERROR);
-  expect(container.textContent).toContain('Discord Bot 接続済み');
-});
-
-it('回帰: 初回読み込みが 401 の後、idToken の更新後の再読み込みが 200 なら、読み込みの失敗の表示が消える', async () => {
-  getConfig = () => Response.json({ error: 'unauthorized' }, { status: 401 });
-  await render();
-  expect(container.textContent).toContain(LOAD_ERROR);
-
-  mocks.auth.idToken = 'token2';
-  getConfig = () => Response.json({ config: CONNECTED });
-  await render();
-  expect(container.textContent).not.toContain(LOAD_ERROR);
-  expect(container.textContent).toContain('Discord Bot 接続済み');
+  // ページには手順の説明にも同じ文言があるので、ボタンだけを見る
+  expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+    '再読み込み',
+  ]);
 });
 
 it('回帰: チャンネル一覧の取得の失敗は、後から成功した読み込みで消えない', async () => {
@@ -195,9 +198,11 @@ it('回帰: チャンネル一覧の取得の失敗は、後から成功した�
   await act(async () => resolveConfig(Response.json({ config: null })));
   expect(container.textContent).not.toContain('読み込み中...');
   expect(container.textContent).toContain('チャンネル一覧の取得に失敗しました');
+  expect(container.textContent).toContain('Botをサーバーに追加');
+  expect(container.textContent).not.toContain('再読み込み');
 });
 
-it('回帰: 登録解除の失敗は、idToken の更新後に成功した読み込みで消えない', async () => {
+it('回帰: 登録解除の失敗は、idToken の更新で読み直さないので消えない', async () => {
   vi.stubGlobal('confirm', () => true);
   getConfig = () => Response.json({ config: CONNECTED });
   await render();
@@ -209,6 +214,6 @@ it('回帰: 登録解除の失敗は、idToken の更新後に成功した読み
   await render();
   expect(
     fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/discord/get-config'))
-  ).toHaveLength(2);
+  ).toHaveLength(1);
   expect(container.textContent).toContain('解除に失敗しました');
 });

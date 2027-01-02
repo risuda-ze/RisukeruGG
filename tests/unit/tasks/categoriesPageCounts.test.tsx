@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskStatus } from '@/types/entities';
 
-/* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える）と、並び替え・一覧の購読の失敗 */
+/* 状態の設定画面（/settings/categories）の、状態ごとのタスク件数（taskItems を集計クエリで数える）と、並び替え・編集の保存・一覧の購読の失敗 */
 
 const STATUSES: TaskStatus[] = [
   {
@@ -35,9 +35,11 @@ const state = vi.hoisted(() => ({
   subscribe: () => () => {},
   count: vi.fn(),
   members: [{ userId: 'u_me', role: 'member' }],
-  categories: [],
+  categories: [] as unknown[],
   categoriesError: false,
   reorder: vi.fn(),
+  updateColumn: vi.fn(),
+  updateCategory: vi.fn(),
   toastError: vi.fn(),
 }));
 
@@ -65,13 +67,13 @@ vi.mock('@/lib/repositories/taskStatuses', () => ({
   TASK_STATUS_LIMIT: 30,
   TaskStatusLimitError: class extends Error {},
   createColumn: vi.fn(),
-  updateColumn: vi.fn(),
+  updateColumn: state.updateColumn,
   deleteColumn: vi.fn(),
   reorderColumns: state.reorder,
 }));
 vi.mock('@/lib/repositories/categories', () => ({
   createCategory: vi.fn(),
-  updateCategory: vi.fn(),
+  updateCategory: state.updateCategory,
   deleteCategory: vi.fn(),
 }));
 vi.mock('@/components/team/VideoRequestSettings', () => ({ VideoRequestSettings: () => null }));
@@ -101,6 +103,9 @@ describe('状態の設定画面のタスク件数', () => {
     state.statuses = STATUSES;
     state.statusesError = false;
     state.categoriesError = false;
+    state.categories = [];
+    state.updateColumn.mockReset().mockResolvedValue(undefined);
+    state.updateCategory.mockReset().mockResolvedValue(undefined);
     state.count.mockResolvedValue({ todo: 0, done: 0 });
     state.reorder.mockReset().mockResolvedValue(undefined);
     state.toastError.mockReset();
@@ -191,6 +196,96 @@ describe('状態の設定画面のタスク件数', () => {
       expect(state.toastError).not.toHaveBeenCalled();
     });
   }
+
+  const dialog = () => document.querySelector('[role="dialog"]');
+  const dialogInput = () => defined(dialog()?.querySelector('input'));
+  const click = (el: Element) => act(async () => (el as HTMLElement).click());
+  const save = () =>
+    click(
+      defined(
+        [...defined(dialog()).querySelectorAll('button')].find((b) => b.textContent === '保存する')
+      )
+    );
+  // React の入力は、value の setter を直接呼んでから input イベントを出さないと反映されない
+  const type = (value: string) =>
+    act(async () => {
+      const setter = defined(
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+      ).set;
+      defined(setter).call(dialogInput(), value);
+      dialogInput().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  const openEdit = async (index: number) => {
+    await render();
+    await click(container.querySelectorAll('button[aria-label="編集"]')[index]);
+  };
+
+  for (const { kind, update, args } of [
+    {
+      kind: 'ステータス',
+      update: state.updateColumn,
+      args: (name: string) => [
+        't1',
+        'todo',
+        { name, color: '#000', icon: null, role: null },
+        undefined,
+      ],
+    },
+    {
+      kind: 'カテゴリ',
+      update: state.updateCategory,
+      args: (name: string) => ['t1', 'cat', { name, color: '#000', icon: null }],
+    },
+  ]) {
+    const setUp = () => {
+      if (kind === 'カテゴリ')
+        state.categories = [{ id: 'cat', name: '雑談', color: '#000', icon: null }];
+    };
+
+    it(`${kind}の編集の保存が失敗したら、エラーを出し、入力を残してもう一度保存できる`, async () => {
+      setUp();
+      update.mockRejectedValueOnce(new Error('permission-denied'));
+      await openEdit(0);
+      await type('直した名前');
+      await save();
+
+      expect(state.toastError).toHaveBeenCalledWith(`${kind}の保存に失敗しました`);
+      expect(dialogInput().value).toBe('直した名前');
+
+      await save();
+      expect(update).toHaveBeenCalledTimes(2);
+      expect(update).toHaveBeenLastCalledWith(...args('直した名前'));
+      expect(dialog()).toBeNull();
+    });
+
+    it(`${kind}の編集の保存が成功したら、ダイアログを閉じ、エラーを出さない`, async () => {
+      setUp();
+      await openEdit(0);
+      await save();
+
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(dialog()).toBeNull();
+      expect(state.toastError).not.toHaveBeenCalled();
+    });
+  }
+
+  it('完了列にする保存は、前の完了列の解除を同じ呼び出しに含める', async () => {
+    await openEdit(0);
+    await click(
+      defined(
+        [...defined(dialog()).querySelectorAll('p')].find((p) => p.textContent === '完了列に設定')
+      )
+    );
+    await save();
+
+    expect(state.updateColumn).toHaveBeenCalledTimes(1);
+    expect(state.updateColumn).toHaveBeenCalledWith(
+      't1',
+      'todo',
+      expect.objectContaining({ role: 'done' }),
+      'done'
+    );
+  });
 
   // fieldset で無効にした部品は disabled プロパティが false のままなので、:disabled で見る
   const formControls = (placeholder: string) => [
