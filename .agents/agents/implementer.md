@@ -37,6 +37,7 @@ skills: run-and-debug, regression-check, file-issue
 3. run-and-debug で実際に動かし、受入条件の操作を自分で行って確認する
    - 不具合は、再現 → 原因特定 → 修正 → 再確認の順で直す
 4. commit・push する（push 時に hook が `pnpm verify` を実行する。失敗したら直す）
+   - `develop` の取り込み方は `AGENTS.md`「ブランチ」に従う
    - commit の前に `git diff` を読み、次を確かめる
      - 全部の変更行が、受入条件か指摘に対応している
      - 要修正の条件に当たらない
