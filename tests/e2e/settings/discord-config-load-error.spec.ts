@@ -181,6 +181,30 @@ test.describe('再読み込み（IN-031）', () => {
     await reload(page).click();
     await expect(page.getByText('Discord Bot 接続済み')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('通知チャンネル: #雑談')).toBeVisible();
+    await expect(page.getByText('チャンネル一覧の取得に失敗しました')).toHaveCount(0);
+  });
+
+  test('チャンネルの保存の後にページを再読み込みしても、一覧の取得の失敗を出さない', async ({
+    page,
+  }) => {
+    config = () => ({ json: { config: null } });
+    await page.route('**/api/discord/save-guild-config', (route) => {
+      config = () => ({ json: { config: CONFIG } });
+      pending = {
+        status: 404,
+        json: { error: 'チャンネル情報が見つかりません。やり直してください。' },
+      };
+      return route.fulfill({ json: { success: true } });
+    });
+    await open(page, CHANNEL_SELECT);
+    await select(page).selectOption('ch_chat', { timeout: 15000 });
+    await page.getByRole('button', { name: '保存する' }).click();
+    await expect(page.getByText('Discord Bot 接続済み')).toBeVisible();
+    await expect(page).toHaveURL(/\/integrations\/discord$/);
+
+    await page.reload();
+    await expect(page.getByText('Discord Bot 接続済み')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('チャンネル一覧の取得に失敗しました')).toHaveCount(0);
   });
 
   test('招待の一時データが無い URL の再読み込みでも、Bot の追加をやり直せる', async ({ page }) => {

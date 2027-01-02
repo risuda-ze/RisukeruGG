@@ -167,6 +167,27 @@ it('AC-2: チャンネルの保存が成功し、再読み込みだけ 500 な�
   expect(container.textContent).not.toContain('設定の保存に失敗しました');
 });
 
+it.each([
+  ['成功すると、招待のクエリだけを URL から消す', () => Response.json({}), '?keep=1'],
+  [
+    '失敗すると、選び直せるように URL を変えない',
+    httpError,
+    '?discord=channel-select&nonce=n1&keep=1',
+  ],
+])('#729: チャンネルの保存に%s', async (_, saveResponse, expected) => {
+  const query = '?discord=channel-select&nonce=n1&keep=1';
+  window.history.replaceState(null, '', `/integrations/discord${query}`);
+  mocks.search = new URLSearchParams(query);
+  getConfig = () => Response.json({ config: null });
+  await render();
+  getConfig = () => Response.json({ config: CONNECTED });
+  fetchMock.mockImplementationOnce(async () => saveResponse());
+  await click('保存する');
+  expect(window.location.pathname + window.location.search).toBe(
+    `/integrations/discord${expected}`
+  );
+});
+
 it('回帰: チームが切り替わった後の読み込みが 500 なら、前のチームの接続済み表示を残さない', async () => {
   getConfig = () => Response.json({ config: CONNECTED });
   await act(async () => root.render(<DiscordIntegrationPage />));
