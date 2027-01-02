@@ -123,11 +123,25 @@ for (const [id, createdBy] of [
   );
 }
 
-// ── コラボ: 更新・削除はメンバーのみ ──
+// ── コラボ: 1 件の取得は誰でも（回答ページ）、一覧は所属者だけ、更新・削除はメンバーのみ ──
 assert.equal(
   await put('teams/t1/collabSessions/c1', { title: str('x'), createdBy: str('st') }, OWNER),
   200
 );
+for (const [who, auth] of [
+  ['未認証', undefined],
+  ['チーム外のユーザー', t.out],
+]) {
+  ok(await get('teams/t1/collabSessions/c1', auth), `collabSessions: ${who}は 1 件を読める`);
+  ng(await get('teams/t1/collabSessions', auth), `collabSessions: ${who}は一覧を読めない`);
+}
+for (const [who, auth] of [
+  ['メンバー', t.mem],
+  ['スタッフ', t.st],
+]) {
+  ok(await get('teams/t1/collabSessions/c1', auth), `collabSessions: ${who}は 1 件を読める`);
+  ok(await get('teams/t1/collabSessions', auth), `collabSessions: ${who}は一覧を読める`);
+}
 ng(
   await patch('teams/t1/collabSessions/c1', { title: str('y') }, t.st),
   'collabSessions: スタッフは作成者でも編集不可'
