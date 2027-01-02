@@ -15,7 +15,7 @@ description: orchestrator が「リリースの準備」の指示を受けたと
    - `currentVersion` > `tagVersion`（準備済み）: 必要な値 = 指定の値、無ければ `tagVersion` を上げ幅で上げた値。必要な値が `currentVersion` より大きいときだけその値へ上げ直し、そうでなければ `currentVersion` のまま（二重に上げない）
 4. `version` か準備済みの原稿を変えるときだけ、lane-owner を起動してリリース準備 PR を作る（または更新する）。起動指示に、決めた `version`・手順 3 で分けた載せる変更の一覧（PR 番号・タイトル・区分）・`previousTag`・下の変更範囲と原稿の書き方・ブランチとタイトルを渡す。変えるのは `package.json`・`functions/package.json` の `version` と `src/lib/releaseNotes.ts` の先頭 1 件（PF-009 の見出し、PR 番号を書かない、`date` は作業した当日の JST）だけ
    - `openPrepPull` が無い: `origin/develop` から `feature/release-v{version}` を切る（origin に同名があれば `-2`・`-3` を足す）。準備済み（`currentVersion` > `tagVersion`）なら原稿を足さず、先頭の 1 件の `version`・`date`・本文を書き換える。push 後に `gh pr create --base develop --title "v{version}"` で作る
-   - `openPrepPull` がある: 新しいブランチ・PR を作らない。そのブランチに `origin/develop` をマージで取り込んでコミットを足し（先頭の 1 件を書き換える）、`gh pr edit <番号> --title "v{version}"` でタイトルを合わせる。リベースと force push はしない。push 済みの PR なので、AGENTS.md「push前に`develop`でリベースを行う」の例外であることも起動指示に書く
+   - `openPrepPull` がある: 新しいブランチ・PR を作らない。そのブランチに `origin/develop` をマージで取り込んでコミットを足し（先頭の 1 件を書き換える）、`gh pr edit <番号> --title "v{version}"` でタイトルを合わせる。リベースと force push はしないことも起動指示に書く（`AGENTS.md`「ブランチ」）
    - どちらも lane-owner がレビューループを行い、返却する。マージはせず、ユーザーに依頼する
    - 原稿の書き方: 「修正」の行は、PR のタイトル・要約から書かない。修正の差分と `previousTag` のコードから不具合の起きる条件を読み取り、その条件を利用者の操作の言葉で書く（内部の名称・コードの詳細は書かない。PF-009）
 5. パッチノート（下の書式）をスクラッチのファイルに書き、`openReleasePull` が無ければ `gh pr create --base main --head develop --title <タイトル> --body-file <ファイル>`、あれば `gh pr edit <番号> --title <タイトル> --body-file <ファイル>`。タイトルは `v{version}`、バージョンを上げないときは `release: {developHead の短い SHA}`。リリース PR はレビューループにかけず、マージもしない

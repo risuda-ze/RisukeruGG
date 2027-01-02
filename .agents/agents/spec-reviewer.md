@@ -15,7 +15,7 @@ skills: review-rules, spec-review, file-issue
 - PR 番号
 - HEAD SHA
 - 範囲: full / delta
-  - delta は、前回レビューした SHA も渡る
+  - delta は、前回レビューした SHA も渡る。full でも渡ることがある
 - やり直し（二次レビューが fail）のときは、二次の報告も渡る
 
 ## 手順
@@ -24,7 +24,7 @@ skills: review-rules, spec-review, file-issue
 2. 範囲を決める
    - full: `git diff origin/develop...HEAD`
    - delta: `git diff <前回レビューした SHA>..HEAD`
-     - 前回の指摘がすべて解消されているかも確認する
+   - 前回レビューした SHA が渡ったら（full でも）、前回の指摘がすべて解消されたかも確認する。差分の範囲は上のまま
 3. 次を読む
    - 要修正の条件: `.agents/skills/review-rules/reference/fix-criteria.md`
    - PR 本文（`gh pr view <番号>`）

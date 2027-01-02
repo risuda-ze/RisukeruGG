@@ -206,7 +206,7 @@ export function priorityLine(priority, reason) {
 }
 
 // Bug Issue の本文に必須の見出し。人間用の .github/ISSUE_TEMPLATE/bug.yml の項目名と揃える
-export const BUG_SECTIONS = ['根拠', '期待する挙動の出典', '確認していないこと'];
+export const BUG_SECTIONS = ['根拠', '期待する挙動の出典'];
 // 本文に無い、または中身が空の必須見出しを返す。見出しのレベル（## / ###）は問わない。
 // 中身は次の見出しまで。空白と HTML コメントだけなら空とみなす
 export function missingBugSections(body) {
