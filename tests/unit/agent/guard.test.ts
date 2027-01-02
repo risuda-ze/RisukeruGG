@@ -1700,3 +1700,108 @@ describe.concurrent('guard.mjs の \\ を含むファイルのパス', () => {
     expect(r.status).toBe(0);
   });
 });
+
+describe.concurrent(
+  'guard.mjs の複数行の値・変数・区切り・連結オプションの本文の review マーカー',
+  () => {
+    const MARK = '<!-- review: pass -->';
+    writeFileSync(join(cwd, 'k.md'), `${MARK}\n`);
+    writeFileSync(join(cwd, 'k k.md'), `${MARK}\n`);
+    writeFileSync(join(cwd, 'n.txt'), '本文\n');
+
+    it.each([
+      // 複数行の引用符の値の 2 行目以降（#700）
+      ['pr comment の複数行の値', `gh pr comment 1 --body "a\n${MARK}\nb"`],
+      ['issue comment の単一引用符', `gh issue comment 1 -b 'a\n${MARK}'`],
+      ['--body= の複数行の値', `gh pr comment 1 --body="a\n${MARK}"`],
+      ['番号が後ろの複数行の値', `gh pr comment --body "a\n${MARK}" 1`],
+      ['gh api の -f body=', `gh api x -f body="a\n${MARK}"`],
+      ['gh api の --raw-field', `gh api x --raw-field 'body=a\n${MARK}'`],
+      ['gh pr close の -c', `gh pr close 1 -c "a\n${MARK}"`],
+      ['-R を前に書いた形', `gh -R o/r pr review 1 -c -b "a\n${MARK}"`],
+      ['値の中の ; と |', `gh pr comment 1 --body "a; b |\n${MARK}"`],
+      ["コメントの ' の後ろ", `# don't\ngh pr comment 1 --body "a\n${MARK}"`],
+      ['PowerShell の `" を含む値', `gh pr comment 1 --body "a \`"q\n${MARK}"`],
+      ['PowerShell の \\ で終わる値の後ろ', `echo "C:\\"\ngh pr comment 1 --body "a\n${MARK}"`],
+      // 変数に入れた本文（#700）
+      ['変数の --body', `b='${MARK}'; gh pr comment 1 --body "$b"`],
+      ['改行で分けた変数', `b="a\n${MARK}"\ngh issue comment 1 -b "$b"`],
+      ['PR 作成の変数', `b='${MARK}'; gh pr create --base develop --body "$b"`],
+      ['--body="${b}"', `b='${MARK}'; gh pr comment 1 --body="\${b}"`],
+      ['PowerShell の変数', `$b = '${MARK}'; gh pr comment 1 --body $b`],
+      ['gh api の body="$b"', `b='${MARK}'; gh api x -f body="$b"`],
+      ['変数のパイプ', `b='${MARK}'; echo "$b" | gh pr comment 1 --body-file -`],
+      ['PowerShell の変数のパイプ', `$b = '${MARK}'; $b | gh pr comment 1 -F -`],
+      ['変数の <<<', `b='${MARK}'; gh pr comment 1 -F - <<< "$b"`],
+      // 複数行の値の後ろのファイル指定（#700 のコメント）
+      [
+        '複数行の値の後ろの --body-file',
+        'gh pr create --base develop --title "a\nb" --body-file k.md',
+      ],
+      ['複数行の値の後ろの -F', "gh pr create --base develop --title 'a\nb' -F k.md"],
+      ['comment の複数行の値の後ろ', 'gh issue create --title "a\nb" --body-file="k k.md"'],
+      ['複数行の値の後ろの <', 'gh pr comment 1 --title "a\nb" -F - < k.md'],
+      // ファイル名の直後の & と >（#703）
+      ['--body-file k.md&', 'gh pr comment 1 --body-file k.md&'],
+      ['--body-file k.md>out.txt', 'gh pr comment 1 --body-file k.md>out.txt'],
+      ['-F k.md&', 'gh issue comment 1 -F k.md&'],
+      ['-F k.md>>out.txt', 'gh pr comment 1 -F k.md>>out.txt'],
+      ['-Fk.md>out.txt', 'gh pr comment 1 -Fk.md>out.txt'],
+      ['--body-file=k.md&', 'gh pr comment 1 --body-file=k.md&'],
+      ['--body-file "k k.md">out.txt', 'gh pr comment 1 --body-file "k k.md">out.txt'],
+      ['-F body=@k.md&', 'gh api x -F body=@k.md&'],
+      ['< k.md>out.txt', 'gh pr comment 1 -F - < k.md>out.txt'],
+      ['-F ->out.txt の cat', 'cat k.md | gh pr comment 1 -F ->out.txt'],
+      // 連結した短いオプションと --field（#736）
+      ['-cF k.md', 'gh pr review 1 -cF k.md'],
+      ['-cFk.md', 'gh pr review 1 -cFk.md'],
+      ['-cF=k.md', 'gh pr review 1 -cF=k.md'],
+      ['-cF- と cat', 'cat k.md | gh pr review 1 -cF-'],
+      ['-cF - と <', 'gh pr review 1 -cF - < k.md'],
+      ['--field body=@k.md', 'gh api x --field body=@k.md'],
+      ['--field=body=@k.md', 'gh api x --field=body=@k.md'],
+      ['--field body=@- と cat', 'cat k.md | gh api x --field body=@-'],
+      ['値の中の --field の後ろの -F', 'gh issue create --title "--field -F k.md"'],
+      ['ファイルから入れた変数', 'b=$(cat k.md); gh pr comment 1 --body "$b"'],
+      [
+        'PowerShell のファイルから入れた変数',
+        '$b = Get-Content k.md -Raw; gh pr comment 1 --body $b',
+      ],
+      ['引用符なしの <<EOF の中の変数', `b='${MARK}'; gh pr comment 1 -F - <<EOF\n$b\nEOF`],
+      ['` で行を続けた PowerShell の形', 'gh pr comment 1 `\n-F k.md'],
+    ])('%s は拒否する', async (_, command) => {
+      const r = await guard(command);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('review マーカー');
+    });
+
+    it.each([
+      ['複数行の値', 'gh pr comment 1 --body "a\nb"'],
+      ['gh api の複数行の値', 'gh api x -f body="a\nb"'],
+      ['変数の本文', 'b=本文; gh pr comment 1 --body "$b"'],
+      ['PR 作成の変数', 'b=\'本文\'; gh pr create --base develop --body "$b"'],
+      ['複数行の値の後ろの --body-file', 'gh pr create --base develop --title "a\nb" -F n.txt'],
+      ['--body-file n.txt>out.txt', 'gh pr comment 1 --body-file n.txt>out.txt'],
+      ['-cF n.txt', 'gh pr review 1 -cF n.txt'],
+      ['--field body=@n.txt', 'gh api x --field body=@n.txt'],
+      ['検索と複数行の投稿', `rg '${MARK}' docs\ngh pr comment 1 --body "a\nb"`],
+      ['検索と番号の変数', `rg '${MARK}' docs; gh pr comment $n --body 本文`],
+      ['検索と番号の変数と標準入力', `rg '${MARK}' docs; gh pr comment $n -F - <<'EOF'\n本文\nEOF`],
+      ['表示と投稿', `echo '${MARK}'; gh pr comment 1 --body 本文`],
+      [
+        '読むだけの gh の複数行の --jq',
+        `gh pr view 1 --json comments --jq '.comments[]\n| select(.body | test("${MARK}"))'`,
+      ],
+      [
+        '読むだけの gh api の複数行の --jq',
+        `gh api x --jq '.[]\n| select(.body | test("${MARK}"))'`,
+      ],
+      ['変数を使う読むだけの gh', `rg '${MARK}' docs; gh pr list --base "$b"`],
+      ['メッセージの中の gh の文', `git commit -m "gh pr comment の説明\n${MARK} は拒否する"`],
+    ])('%s でマーカーを投稿しないものは通す', async (_, command) => {
+      const r = await guard(command);
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    });
+  }
+);
