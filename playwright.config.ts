@@ -55,6 +55,7 @@ export default defineConfig({
         '**/e2e/chat/chat-partial-register.spec.ts',
         '**/e2e/chat/chat-waiting-state.spec.ts',
         '**/e2e/chat/chat-team-wait.spec.ts',
+        '**/e2e/chat/chat-unreadable-proposal.spec.ts',
         '**/e2e/settings/delete-account-assignment.spec.ts',
         '**/e2e/settings/discord-thread-settings.spec.ts',
         '**/e2e/settings/discord-config-load-error.spec.ts',

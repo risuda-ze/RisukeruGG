@@ -339,36 +339,15 @@ describe('AI 相談の提案の登録', () => {
     expect(buttonLabels()).toContain('修正する');
   });
 
-  it('AC-17: 時刻を持たない日時（2026-12-15）の提案は登録せず、定型の理由で止める', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const K: Proposal = {
-      type: 'collab',
-      title: 'Kコラボ',
-      partnerName: '相手',
-      proposedDates: ['2026-12-15'],
-    };
-    await propose([K]);
-    await click('登録する');
-
-    expect(mocks.createCollabSession).not.toHaveBeenCalled();
-    expect(lastMessage()).toBe([UNKNOWN, rest(1)].join('\n'));
-    expect(consoleError).toHaveBeenCalledWith(expect.any(String), expect.any(RangeError));
-    expect(store().pendingProposals).toEqual([K]);
-  });
-
   it.each([
     ['1 日の終日', '2026-05-21', '2026-05-22', true, true],
     ['複数日の終日', '2026-05-21', '2026-05-24', true, true],
     ['false', '2026-05-21', '2026-05-22', false, false],
     ['指定なし', '2026-05-21', '2026-05-22', undefined, false],
-    ['文字列', '2026-05-21', '2026-05-22', 'true', false],
-    ['数値', '2026-05-21', '2026-05-22', 1, false],
-    ['null', '2026-05-21', '2026-05-22', null, false],
   ])('#638: schedule の allDay（%s）', async (_name, from, to, allDay, expected) => {
     const startAt = `${from}T00:00:00`;
     const endAt = `${to}T00:00:00`;
-    // 型を検査していない応答を再現するため、真偽値以外も渡す
-    await propose([{ ...A, startAt, endAt, allDay: allDay as boolean | undefined }]);
+    await propose([{ ...A, startAt, endAt, allDay }]);
     await click('登録する');
 
     expect(mocks.createSchedule.mock.calls[0][1]).toMatchObject({
@@ -505,6 +484,301 @@ describe('AI 相談の提案の登録', () => {
 
       expect(buttonLabels()).not.toContain('修正する');
       expect(store().pendingProposals).toEqual([]);
+    });
+  });
+
+  describe('提案の検査（AI-011-1〜AI-011-4）', () => {
+    const UNREADABLE =
+      '❌ 読み取れなかった提案があるよ。その分は登録できないから、もう一度頼んでね。';
+    const COMM_ERROR = 'エラーが発生しました。もう一度お試しください。';
+    const block = (p: unknown) => `%%PROPOSAL%%${JSON.stringify(p)}%%/PROPOSAL%%`;
+    const VALID: Proposal = { type: 'task', title: '有効タスク' };
+    const valid = block(VALID);
+    const invalid = block({
+      type: 'schedule',
+      title: '無効予定',
+      startAt: '2026-12-15',
+      endAt: '2026-12-15',
+    });
+    const unclosed = '%%PROPOSAL%%{"type":"ta';
+
+    async function ask(reply: string) {
+      fetchMock.mockImplementation(async () => new Response(reply));
+      await act(async () => root.render(<AIChatPage />));
+      await send('登録して欲しい');
+    }
+
+    /** 応答の本文を少しずつ届ける */
+    async function streamReply() {
+      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+      const writer = writable.getWriter();
+      fetchMock.mockImplementationOnce(async () => new Response(readable));
+      await act(async () => root.render(<AIChatPage />));
+      await submit('登録して欲しい');
+      return {
+        push: (text: string) => act(async () => writer.write(new TextEncoder().encode(text))),
+        close: () =>
+          act(async () => {
+            await writer.close();
+            await vi.waitFor(() => expect(store().isLoading).toBe(false));
+          }),
+        fail: () =>
+          act(async () => {
+            await writer.abort(new Error('network'));
+            await vi.waitFor(() => expect(store().isLoading).toBe(false));
+          }),
+      };
+    }
+
+    const bubbles = () => [...container.querySelectorAll('.rounded-\\[18px\\]')];
+    const lastBubble = () => defined(bubbles().at(-1));
+    const alerts = () =>
+      [...container.querySelectorAll('[role="alert"]')].map((e) => e.textContent);
+    const dots = (bubble: Element) => bubble.querySelectorAll('.animate-bounce').length;
+    /** 提案カードが出ていない（登録も修正もできない） */
+    function expectNoCard() {
+      expect(buttonLabels().filter((l) => /登録|更新する|修正する/.test(l))).toEqual([]);
+    }
+    const lastRequest = () =>
+      JSON.parse(defined(fetchMock.mock.calls.at(-1))[1].body as string) as {
+        messages: Array<{ role: string; content: string }>;
+      };
+    function expectNothingRegistered() {
+      expect(mocks.createSchedule).not.toHaveBeenCalled();
+      expect(mocks.createCollabSession).not.toHaveBeenCalled();
+      expect(mocks.commit).not.toHaveBeenCalled();
+    }
+
+    it('AC-1: 有効な 2 件だけなら、カードに 2 件が出て、文言は出ない', async () => {
+      await ask(valid + block({ ...VALID, title: '有効タスク2' }));
+      expect(button('まとめて登録する（2件）').disabled).toBe(false);
+      expect(container.textContent).toContain('有効タスク2');
+      expect(alerts()).toEqual([]);
+    });
+
+    it('AC-2: 無効と有効が混ざれば、本文・文言・カードの順に出て、有効なものだけを登録する', async () => {
+      await ask(`本文\n${invalid}\n${valid}`);
+      expect(lastBubble().textContent).toMatch(
+        new RegExp(`^本文${UNREADABLE}.*有効タスク.*登録する`)
+      );
+      expect(alerts()).toEqual([UNREADABLE]);
+      expect(container.textContent).not.toContain('無効予定');
+
+      await click('登録する');
+      expect(mocks.commit).toHaveBeenCalledTimes(1);
+      expect(mocks.createSchedule).not.toHaveBeenCalled();
+      expect(lastMessage()).toContain('「有効タスク」をタスクに追加');
+    });
+
+    it.each([
+      [
+        'AC-3: 本文と無効 2 件なら、本文と文言（1 回）',
+        `本文\n${invalid}${invalid}`,
+        `本文${UNREADABLE}`,
+      ],
+      ['AC-4: 無効 1 件だけなら、文言だけ', invalid, UNREADABLE],
+      ['AC-7: JSON として読めなければ、文言だけ', '%%PROPOSAL%%{bad%%/PROPOSAL%%', UNREADABLE],
+    ])('%sが出て、カードは出ない', async (_name, reply, expected) => {
+      await ask(reply);
+      expect(lastBubble().textContent).toBe(expected);
+      expect(alerts()).toEqual([UNREADABLE]);
+      expectNoCard();
+    });
+
+    describe.each([
+      '2026-12-15',
+      '2026-12',
+      '2026-12-15T20:00Z',
+      '2026-12-15T20:00+09:00',
+      '2026-02-30T10:00:00',
+    ])('AC-5: 形式外の日時 %s', (value) => {
+      it.each([
+        ['schedule の startAt', { ...A, startAt: value }],
+        [
+          'collab の proposedDates の 1 つ',
+          {
+            type: 'collab',
+            title: 'コラボ',
+            partnerName: '相手',
+            proposedDates: ['2026-12-15T20:00:00', value],
+          },
+        ],
+      ])('%sにあれば、カードに出さず文言を出す', async (_name, proposal) => {
+        await ask(block(proposal));
+        expect(alerts()).toEqual([UNREADABLE]);
+        expectNoCard();
+        expect(store().pendingProposals).toEqual([]);
+        await send('OK');
+        expectNothingRegistered();
+      });
+    });
+
+    it.each([
+      ['2026-12-15T20:00', 0],
+      ['2026-12-15T20:00:00', 0],
+      ['2026-12-15T20:00:00.123', 123],
+      ['2026-12-15T20:00:00+09:00', 0],
+    ])('AC-6: startAt が %s なら、JST の 20:00 で登録する', async (startAt, ms) => {
+      await ask(block({ ...A, startAt }));
+      expect(alerts()).toEqual([]);
+      await click('登録する');
+      expect(mocks.createSchedule.mock.calls[0][1]).toMatchObject({
+        startAt: new Date(Date.UTC(2026, 11, 15, 11, 0, 0, ms)),
+      });
+    });
+
+    it('AC-8・AC-9: 閉じていないブロックは、応答待ちの間は隠すだけにし、終わると文言を出す', async () => {
+      const reply = await streamReply();
+      await reply.push(`本文\n${valid}\n${unclosed}`);
+      expect(lastBubble().textContent).toBe('本文');
+      expect(alerts()).toEqual([]);
+
+      await reply.close();
+      expect(lastBubble().textContent).toMatch(new RegExp(`^本文${UNREADABLE}.*有効タスク`));
+      expect(button('登録する').disabled).toBe(false);
+      expect(container.textContent).not.toContain('%%PROPOSAL%%');
+      expect(container.textContent).not.toContain('{"type":"ta');
+    });
+
+    it('AC-10: 待っている応答に出す文字が無い間は、読み込み中の点を出す', async () => {
+      const reply = await streamReply();
+      await reply.push(unclosed);
+      expect(dots(lastBubble())).toBe(3);
+      expect(lastBubble().textContent).toBe('');
+      expect(alerts()).toEqual([]);
+
+      await reply.close();
+      expect(dots(lastBubble())).toBe(0);
+      expect(lastBubble().textContent).toBe(UNREADABLE);
+    });
+
+    it('AC-11: 途中で失敗しても、届いた分の文言とカードに加えて、通信のエラーを出す', async () => {
+      const reply = await streamReply();
+      await reply.push(`本文\n${valid}\n${unclosed}`);
+      await reply.fail();
+      expect(lastBubble().textContent).toMatch(new RegExp(`^本文${UNREADABLE}.*有効タスク`));
+      expect(button('登録する').disabled).toBe(false);
+      expect(container.textContent).toContain(COMM_ERROR);
+      expect(container.textContent).not.toContain('{"type":"ta');
+    });
+
+    it.each([
+      ['AC-12: 確認待ちの', async () => propose([A])],
+      [
+        'AC-13: 途中で失敗した',
+        async () => {
+          await propose([A, B]);
+          await click('まとめて登録する（2件）');
+          expect(buttonLabels()).toContain('もう一度登録する（1件）');
+          mocks.createSchedule.mockClear();
+        },
+      ],
+      [
+        'AC-21: 登録が終わった',
+        async () => {
+          await propose([A]);
+          await click('登録する');
+          expect(container.textContent).toContain('登録しました！');
+          mocks.createSchedule.mockClear();
+        },
+      ],
+    ])('%sカードは、無効だけの応答で消え、「OK」は AI に送る', async (_name, prepare) => {
+      await prepare();
+      fetchMock.mockImplementation(async () => new Response(invalid));
+      await send('直して');
+      expectNoCard();
+      expect(container.textContent).not.toContain('登録しました！');
+      expect(container.textContent).not.toContain('確認する →');
+      expect(lastBubble().textContent).toBe(UNREADABLE);
+      expect(placeholder()).toBe('メッセージを入力...');
+
+      const calls = fetchMock.mock.calls.length;
+      await send('OK');
+      expect(fetchMock).toHaveBeenCalledTimes(calls + 1);
+      expectNothingRegistered();
+    });
+
+    it('AC-14: 提案を含まない応答では、カードが残って登録できる', async () => {
+      await propose([A]);
+      fetchMock.mockImplementation(async () => new Response('なるほど'));
+      await send('ちょっと待って');
+      expect(alerts()).toEqual([]);
+      await click('登録する');
+      expect(scheduleTitles()).toEqual(['A予定']);
+    });
+
+    it('AC-15: 応答待ちの間に「修正する」を押しても、文言はその応答の吹き出しに、終わってから出る', async () => {
+      await propose([A]);
+      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+      const writer = writable.getWriter();
+      fetchMock.mockImplementationOnce(async () => new Response(readable));
+      await submit('直して');
+      await act(async () => writer.write(new TextEncoder().encode(invalid)));
+      await click('修正する');
+      expect(alerts()).toEqual([]);
+      expect(dots(defined(bubbles().at(-2)))).toBe(3);
+
+      await act(async () => {
+        await writer.close();
+        await vi.waitFor(() => expect(store().isLoading).toBe(false));
+      });
+      expect(defined(bubbles().at(-2)).textContent).toBe(UNREADABLE);
+      expect(lastBubble().textContent).toBe('わかった！どこを修正したい？教えてね。');
+      expect(alerts()).toEqual([UNREADABLE]);
+      expectNoCard();
+    });
+
+    it('AC-16: リセットした後に前の応答が無効だけで終わっても、何も出ない', async () => {
+      await propose([A]);
+      const reply = holdReply();
+      await submit('直して');
+      await act(async () => resetButton().click());
+      await reply.succeed(invalid);
+      expect(alerts()).toEqual([]);
+      expect(bubbles()).toEqual([]);
+      expect(store().pendingProposals).toEqual([]);
+    });
+
+    it('AC-17: 履歴にはブロックを含む全文を送り、前の応答の文言は応答待ちの間も出たまま', async () => {
+      const full = `本文\n${invalid}${invalid}`;
+      await ask(full);
+      const reply = holdReply();
+      await submit('もう一度');
+      expect(alerts()).toEqual([UNREADABLE]);
+      expect(lastRequest().messages).toEqual([
+        { role: 'user', content: '登録して欲しい' },
+        { role: 'assistant', content: full },
+        { role: 'user', content: 'もう一度' },
+      ]);
+      await reply.succeed('はい');
+      expect(alerts()).toEqual([UNREADABLE]);
+    });
+
+    it('AC-18: 利用者が送ったブロックは、入力のとおりに出す', async () => {
+      fetchMock.mockImplementation(async () => new Response('はい'));
+      await act(async () => root.render(<AIChatPage />));
+      await send(valid);
+      expect(defined(bubbles().at(-2)).textContent).toBe(valid);
+      expect(alerts()).toEqual([]);
+      expectNoCard();
+    });
+
+    it.each([
+      ['101 文字の title', { type: 'task', title: 'あ'.repeat(101) }],
+      ['空文字の dueDate', { ...VALID, dueDate: '' }],
+      ['null の description', { ...A, description: null }],
+      ['空の changes', { type: 'task_update', taskId: 'x', changes: {} }],
+      ['task の dueDate が 2026/12/15', { ...VALID, dueDate: '2026/12/15' }],
+      [
+        'changes.dueDate が 2026/12/15',
+        { type: 'task_update', taskId: 'x', changes: { dueDate: '2026/12/15' } },
+      ],
+      ['文字列の allDay', { ...A, allDay: 'true' }],
+      ['4 種に無い type', { type: 'update', taskId: 'x', changes: { title: '変更' } }],
+    ])('AC-20: %sは、カードに出さず文言を出す', async (_name, proposal) => {
+      await ask(block(proposal));
+      expect(lastBubble().textContent).toBe(UNREADABLE);
+      expectNoCard();
     });
   });
 

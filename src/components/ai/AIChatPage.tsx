@@ -17,7 +17,11 @@ import { createSchedule, subscribeSchedules } from '@/lib/repositories/schedules
 import { fetchTaskItemsInStatuses, firestoreTaskItemsPort } from '@/lib/repositories/taskItems';
 import { createCollabSession, subscribeCollabSessions } from '@/lib/repositories/collabs';
 import { canRegisterProposals } from '@/lib/ai/proposalPermission';
-import { parseProposalDateTime } from '@/lib/ai/parseProposal';
+import {
+  extractProposals,
+  parseProposalDateTime,
+  stripProposalBlocks,
+} from '@/lib/ai/parseProposal';
 import { toAiScheduleContext } from '@/lib/ai/scheduleContext';
 import { TaskItemOperationError } from '@/lib/taskItems/operations';
 import {
@@ -38,7 +42,11 @@ import { Pressable } from '@/components/ui/Pressable';
 
 // ── 定数 ───────────────────────────────────────────────────────
 
-const PROPOSAL_REGEX = /%%PROPOSAL%%([\s\S]*?)%%\/PROPOSAL%%/g;
+const PROPOSAL_OPEN = '%%PROPOSAL%%';
+const PROPOSAL_BLOCK_REGEX = /%%PROPOSAL%%[\s\S]*?%%\/PROPOSAL%%/g;
+
+const UNREADABLE_PROPOSAL =
+  '❌ 読み取れなかった提案があるよ。その分は登録できないから、もう一度頼んでね。';
 
 /** ユーザーが確認の意思を示すパターン */
 const CONFIRM_PATTERN =
@@ -93,21 +101,24 @@ const EXAMPLE_CHIPS = [
 
 // ── ヘルパー関数 ─────────────────────────────────────────────
 
-function parseProposalFromContent(content: string): { text: string; proposals: Proposal[] } {
-  const proposals: Proposal[] = [];
-  // グローバルフラグ付き正規表現は lastIndex を再利用するので、毎回リセットする
-  PROPOSAL_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = PROPOSAL_REGEX.exec(content)) !== null) {
-    try {
-      proposals.push(JSON.parse(match[1].trim()) as Proposal);
-    } catch {
-      // 無効な JSON はスキップ
-    }
-  }
-  const text = content.replace(PROPOSAL_REGEX, '').trim();
-  PROPOSAL_REGEX.lastIndex = 0;
-  return { text, proposals };
+/**
+ * 応答を、会話に出す本文・検査に通った提案・読み取れない提案の有無に分ける（AI-011）。
+ * 読み取れないブロックと閉じていないブロックの文字列は、本文に残さない
+ */
+function parseProposalFromContent(content: string): {
+  text: string;
+  proposals: Proposal[];
+  hasUnreadable: boolean;
+} {
+  const proposals = extractProposals(content);
+  const blockCount = content.match(PROPOSAL_BLOCK_REGEX)?.length ?? 0;
+  const stripped = stripProposalBlocks(content);
+  const unclosedAt = stripped.indexOf(PROPOSAL_OPEN);
+  return {
+    text: unclosedAt === -1 ? stripped : stripped.slice(0, unclosedAt).trim(),
+    proposals,
+    hasUnreadable: blockCount > proposals.length || unclosedAt !== -1,
+  };
 }
 
 function formatDateTimeDisplay(iso: string): string {
@@ -577,10 +588,13 @@ export function AIChatPage() {
     }
   }
 
-  /** 応答が提案を含めば、確認待ちの提案を入れ替える。応答の後ろに足されたメッセージには左右されない */
+  /**
+   * 応答が提案を含めば、確認待ちの提案を入れ替える。応答の後ろに足されたメッセージには左右されない。
+   * 読み取れない提案だけでも入れ替える（空になる）。前の提案を残すと、直しを頼んだ後の「OK」で直す前の内容が登録される
+   */
   function showProposals(reply: ChatMessage) {
-    const { proposals } = parseProposalFromContent(reply.content);
-    if (proposals.length === 0) return;
+    const { proposals, hasUnreadable } = parseProposalFromContent(reply.content);
+    if (proposals.length === 0 && !hasUnreadable) return;
     setProposalMessageId(reply.id);
     setPendingProposals(proposals);
     setProposalStatus('pending');
@@ -616,8 +630,7 @@ export function AIChatPage() {
           collabPartnerName: null,
           linkedTaskIds: [],
           createdBy: taskCtx.actorId,
-          // /chat は提案の型を検査していないので、true 以外はすべて false にする
-          allDay: p.allDay === true,
+          allDay: p.allDay ?? false,
         });
       } else if (p.type === 'task') {
         await registerTaskProposal(firestoreTaskItemsPort, taskCtx, p, lookups);
@@ -732,19 +745,43 @@ export function AIChatPage() {
   }
 
   // ── メッセージ内容のレンダリング ─────────────────────────────
+  // 待っている応答。応答待ちの間に「修正する」を押すと後ろにメッセージが足されるので、会話の最後とは限らない
+  const awaitedReplyId = isLoading
+    ? messages.at(messages.findLastIndex((m) => m.role === 'user') + 1)?.id
+    : undefined;
+
   function renderMessageContent(msg: ChatMessage) {
-    const { text, proposals } = parseProposalFromContent(msg.content);
-    const isActiveProposal = msg.id === proposalMessageId;
-    const hasProposals = proposals.length > 0;
+    if (msg.role === 'user') return <span className="whitespace-pre-wrap">{msg.content}</span>;
+
+    const { text, proposals, hasUnreadable } = parseProposalFromContent(msg.content);
+    const isAwaited = msg.id === awaitedReplyId;
+
+    // タイピングインジケーター
+    if (msg.content === '' || (isAwaited && text === '')) {
+      return (
+        <div className="flex gap-1.5 py-0.5">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="w-2 h-2 bg-text-muted rounded-full animate-bounce"
+              style={{ animationDelay: `${i * 0.15}s` }}
+            />
+          ))}
+        </div>
+      );
+    }
 
     return (
       <>
-        {/* %%PROPOSAL%% ブロックを除いたテキスト */}
-        {(hasProposals ? text : msg.content) && (
-          <span className="whitespace-pre-wrap">{hasProposals ? text : msg.content}</span>
+        {text && <span className="whitespace-pre-wrap">{text}</span>}
+        {/* 応答の途中のブロックはまだ閉じていないだけかもしれないので、読み込みが終わるまで出さない */}
+        {hasUnreadable && !isAwaited && (
+          <p role="alert" className="text-live">
+            {UNREADABLE_PROPOSAL}
+          </p>
         )}
         {/* アクティブな提案カードをインライン描画 */}
-        {isActiveProposal && hasProposals && (
+        {msg.id === proposalMessageId && proposals.length > 0 && (
           <ProposalCard
             proposals={proposals}
             status={proposalStatus}
@@ -858,20 +895,7 @@ export function AIChatPage() {
                       : 'bg-surface text-text rounded-bl-[4px] border border-border'
                   }`}
                 >
-                  {/* タイピングインジケーター */}
-                  {m.content === '' && m.role === 'assistant' ? (
-                    <div className="flex gap-1.5 py-0.5">
-                      {[0, 1, 2].map((i) => (
-                        <div
-                          key={i}
-                          className="w-2 h-2 bg-text-muted rounded-full animate-bounce"
-                          style={{ animationDelay: `${i * 0.15}s` }}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    renderMessageContent(m)
-                  )}
+                  {renderMessageContent(m)}
                 </div>
               </div>
             ))}
