@@ -55,7 +55,6 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
   const [loadFailed, setLoadFailed] = useState(false);
 
   // チャンネル選択モード用の state
-  const [dismissedNonce, setDismissedNonce] = useState<string | null>(null);
   const [pendingGuildId, setPendingGuildId] = useState<string | null>(null);
   const [availableChannels, setAvailableChannels] = useState<Array<{ id: string; name: string }>>(
     []
@@ -83,8 +82,7 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
 
   const notifyDisabled = savingNotify || disconnecting;
   const loading = loadedTeamId !== teamId;
-  const pendingNonce =
-    discordParam === 'channel-select' && nonce && nonce !== dismissedNonce ? nonce : null;
+  const pendingNonce = discordParam === 'channel-select' && nonce ? nonce : null;
 
   // 取得した設定を画面に反映する。設定が無いときのトグルは、接続済みになるまで表示しない
   const applyConfig = useCallback((cfg: DiscordTeamConfig | null) => {
@@ -198,6 +196,17 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
     }
   }
 
+  /**
+   * 使い終わった招待のクエリを URL から消す。残すと、再読み込みで消費済みの nonce を読み、失敗の文言が出る。
+   * router.replace は使わない。応答を待つ間に別の画面へ移っていると、この画面へ引き戻す
+   */
+  function clearInviteQuery() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('discord');
+    url.searchParams.delete('nonce');
+    window.history.replaceState(null, '', url);
+  }
+
   async function handleChannelSave() {
     if (!idToken || !pendingNonce || !pendingGuildId || !selectedChannelId) return;
     setSavingChannel(true);
@@ -220,7 +229,7 @@ export function DiscordSettingsSection({ teamId }: DiscordSettingsSectionProps) 
         const data = (await res.json()) as { error?: string };
         throw new Error(data.error ?? '設定の保存に失敗しました');
       }
-      setDismissedNonce(pendingNonce);
+      clearInviteQuery();
       setPendingGuildId(null);
       setAvailableChannels([]);
       showToast('success', 'Discord Botを接続しました！');
