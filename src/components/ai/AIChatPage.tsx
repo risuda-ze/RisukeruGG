@@ -616,7 +616,8 @@ export function AIChatPage() {
           collabPartnerName: null,
           linkedTaskIds: [],
           createdBy: taskCtx.actorId,
-          allDay: false,
+          // /chat は提案の型を検査していないので、true 以外はすべて false にする
+          allDay: p.allDay === true,
         });
       } else if (p.type === 'task') {
         await registerTaskProposal(firestoreTaskItemsPort, taskCtx, p, lookups);

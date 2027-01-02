@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/stores/auth';
 
 /**
- * 確認を開いた後にアクティブチームが変わったら close を呼ぶ。
+ * ダイアログを開いた後にアクティブチームが変わったら close を呼ぶ。
  * 実行中（busy）は呼ばず、終わっても開いたままなら呼ぶ。実行は押した時点のチームに対して続く。
  */
 export function useCloseOnTeamChange(open: boolean, busy: boolean, close: () => void): void {
