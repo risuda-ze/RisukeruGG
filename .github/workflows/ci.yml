@@ -69,6 +69,28 @@ jobs:
       - run: pnpm test:rules
       - run: pnpm test:emulator
 
+  build:
+    # PR のブランチは Vercel でビルドされないので、ビルドできない変更をマージの前にここで止める
+    name: Build (Next.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # ビルドできるかだけを見るので、値はダミーでよい。Firebase SDK の初期化は apiKey が空だと落ちるため渡す
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_FIREBASE_API_KEY: ci-dummy-api-key
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-risukeru-ci.firebaseapp.com
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-risukeru-ci
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: demo-risukeru-ci.appspot.com
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '000000000000'
+          NEXT_PUBLIC_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000'
+
   e2e-tests:
     # smokeプロジェクトのみ実行（Firebase Emulator不要のテスト）
     # ログイン後の画面は下の e2e-emulator-tests で実行する
