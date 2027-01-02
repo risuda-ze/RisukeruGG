@@ -214,8 +214,9 @@ service cloud.firestore {
       }
 
       match /collabSessions/{sessionId} {
-        // URLトークン（UUID v4）が事実上の認証となるため公開読み取りOK
-        allow read: if true;
+        // 1 件の取得は、URLトークン（UUID v4）が事実上の認証となるため公開。一覧はトークンなしで読めるため所属者だけ
+        allow get: if true;
+        allow list: if isTeamMember(teamId);
         allow update: if isMemberRole(teamId) && createdByUnchanged();
         allow delete: if isMemberRole(teamId);
         // 新規作成は Cloud Function (Admin SDK) 経由のみ。クライアント直接作成は不可。
